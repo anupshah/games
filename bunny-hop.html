@@ -1,0 +1,1760 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>Bunny Hop</title>
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ctext y='52' font-size='52'%3E%F0%9F%90%B0%3C/text%3E%3C/svg%3E">
+    <link rel="manifest" href="manifest.webmanifest">
+    <style>
+        *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            background: #1a1a2e;
+            color: #fff;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            min-height: 100dvh;
+            overflow: hidden;
+            touch-action: none;
+            -webkit-touch-callout: none;
+            -webkit-user-select: none;
+            user-select: none;
+            overscroll-behavior: none;
+            padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+        }
+
+        #wrap {
+            position: relative;
+            width: min(800px, 100vw);
+            aspect-ratio: 800 / 350;
+            max-height: 80vh;
+        }
+
+        canvas {
+            width: 100%;
+            height: 100%;
+            display: block;
+            border-radius: 8px;
+            image-rendering: pixelated;
+        }
+
+        .overlay {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            border-radius: 8px;
+            z-index: 10;
+        }
+
+        #welcomeScreen {
+            background: rgba(20, 20, 50, 0.85);
+            gap: 1rem;
+        }
+
+        #welcomeScreen h1 {
+            font-size: clamp(2rem, 6vw, 3.5rem);
+            font-weight: 900;
+            background: linear-gradient(135deg, #ff9a56, #ff6b6b, #ee5a9f);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-shadow: none;
+        }
+
+        #welcomeScreen .subtitle {
+            font-size: clamp(0.9rem, 2.5vw, 1.2rem);
+            color: rgba(255,255,255,0.7);
+            margin-bottom: 0.5rem;
+        }
+
+        #welcomeScreen .tap-msg {
+            font-size: clamp(1rem, 3vw, 1.4rem);
+            color: #fff;
+            animation: pulse 1.5s ease-in-out infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.6; transform: scale(1); }
+            50% { opacity: 1; transform: scale(1.05); }
+        }
+
+        #gameOverScreen {
+            background: rgba(20, 20, 50, 0.9);
+            gap: 0.75rem;
+            display: none;
+        }
+
+        #gameOverScreen h2 {
+            font-size: clamp(1.5rem, 5vw, 2.5rem);
+            font-weight: 800;
+            color: #ff6b6b;
+        }
+
+        #gameOverScreen .stat {
+            font-size: clamp(0.95rem, 2.5vw, 1.15rem);
+            color: rgba(255,255,255,0.85);
+        }
+
+        #gameOverScreen .stat strong {
+            color: #fff;
+        }
+
+        .btn-row {
+            display: flex;
+            gap: 0.75rem;
+            margin-top: 0.5rem;
+        }
+
+        .btn {
+            padding: 0.6rem 1.5rem;
+            border: none;
+            border-radius: 8px;
+            font-size: clamp(0.9rem, 2.5vw, 1.1rem);
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.1s, opacity 0.1s;
+        }
+
+        .btn:active { transform: scale(0.95); }
+
+        .btn-primary {
+            background: linear-gradient(135deg, #ff9a56, #ff6b6b);
+            color: #fff;
+        }
+
+        .btn-secondary {
+            background: rgba(255,255,255,0.15);
+            color: #fff;
+        }
+
+        #soundToggle {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            z-index: 20;
+            background: rgba(0,0,0,0.4);
+            border: none;
+            color: #fff;
+            font-size: 1.3rem;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        #homeBtn {
+            position: absolute;
+            top: 8px;
+            left: 8px;
+            z-index: 20;
+            background: rgba(0,0,0,0.4);
+            border: none;
+            color: #fff;
+            font-size: 1.1rem;
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-decoration: none;
+        }
+
+        /* Break overlay */
+        @keyframes breakFadeIn {
+            from { opacity: 0; }
+            to   { opacity: 1; }
+        }
+
+        #breakOverlay {
+            display: none;
+            position: fixed;
+            inset: 0;
+            z-index: 2000;
+            background: hsla(220, 30%, 8%, 0.92);
+            backdrop-filter: blur(12px);
+            align-items: center;
+            justify-content: center;
+            animation: breakFadeIn 0.4s ease-out forwards;
+
+            &.active {
+                display: flex;
+            }
+
+            & .break-content {
+                text-align: center;
+                width: 300px;
+                max-width: calc(100vw - 4rem);
+                padding: 2.5rem 1.5rem;
+                display: flex;
+                flex-direction: column;
+                gap: 1.25rem;
+                align-items: center;
+            }
+
+            & .break-emoji-row {
+                font-size: 2.5rem;
+                letter-spacing: 0.25em;
+            }
+
+            & h2 {
+                font-size: clamp(1.5rem, 5vw, 2rem);
+                color: #fff;
+                font-weight: 800;
+            }
+
+            & .break-sub {
+                color: rgba(255,255,255,0.75);
+                font-size: 1rem;
+                line-height: 1.5;
+            }
+
+            & .break-tip {
+                color: rgba(255,255,255,0.9);
+                font-size: 1.1rem;
+                font-weight: 600;
+                line-height: 1.5;
+            }
+
+            & .break-timer-wrap {
+                display: flex;
+                flex-direction: column;
+                align-items: center;
+                gap: 0.25rem;
+            }
+
+            & .timer-display {
+                font-size: 3.5rem;
+                font-weight: 900;
+                color: hsl(210, 70%, 65%);
+                font-variant-numeric: tabular-nums;
+                line-height: 1;
+            }
+
+            & .break-timer-label {
+                color: rgba(255,255,255,0.5);
+                font-size: 0.85rem;
+                text-transform: uppercase;
+                letter-spacing: 0.1em;
+            }
+
+            & .break-save-note {
+                color: rgba(255,255,255,0.5);
+                font-size: 0.85rem;
+                line-height: 1.5;
+                max-width: 360px;
+                border-top: 1px solid rgba(255,255,255,0.1);
+                padding-top: 1rem;
+            }
+        }
+
+        /* Orientation hint */
+        #orientHint {
+            position: fixed;
+            inset: 0;
+            z-index: 3000;
+            background: rgba(20, 20, 50, 0.95);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            font-size: 1.2rem;
+            color: rgba(255,255,255,0.8);
+            padding: 2rem;
+            animation: breakFadeIn 0.3s ease-out;
+        }
+
+        @media (orientation: portrait) and (max-width: 600px) {
+            #orientHint { display: flex; }
+        }
+    </style>
+</head>
+<body>
+    <div id="wrap">
+        <canvas id="gameCanvas"></canvas>
+        <a id="homeBtn" href="./" aria-label="Home">&#8962;</a>
+        <button id="soundToggle" aria-label="Toggle sound"></button>
+
+        <div id="welcomeScreen" class="overlay">
+            <h1>Bunny Hop</h1>
+            <p class="subtitle">Help a little rabbit leap over obstacles and collect carrots!</p>
+            <p class="tap-msg">Tap or press Space to play</p>
+        </div>
+
+        <div id="gameOverScreen" class="overlay">
+            <h2>Game Over</h2>
+            <p class="stat">Score: <strong id="finalScore">0</strong></p>
+            <p class="stat">Best: <strong id="finalBest">0</strong></p>
+            <p class="stat">Carrots: <strong id="finalCarrots">0</strong></p>
+            <p class="stat" id="newBestMsg" style="display:none; color:#ffcc00; font-weight:700;">New Best Score!</p>
+            <div class="btn-row">
+                <button class="btn btn-secondary" id="shareBtn">Share</button>
+                <button class="btn btn-primary" id="playAgainBtn">Play Again</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="breakOverlay" aria-live="polite" aria-atomic="true">
+        <div class="break-content">
+            <div class="break-emoji-row">🐰 🌟 💚</div>
+            <h2>Time for a little break!</h2>
+            <p class="break-sub" id="breakMessage">You've been playing for 10 minutes — great going!</p>
+            <p class="break-tip" id="breakTip">Rest your eyes and look at something far away!</p>
+            <div class="break-timer-wrap">
+                <p class="break-timer-label">Resuming in...</p>
+                <div class="timer-display" id="breakTimer">1:00</div>
+            </div>
+            <p class="break-save-note">No rush — the game is paused until you're ready!</p>
+        </div>
+    </div>
+
+    <div id="orientHint">
+        <p>Rotate your device for the best experience! 📱➡️</p>
+    </div>
+
+    <script>
+    (function() {
+        'use strict';
+
+        // ── Constants ──────────────────────────────────────────────
+        const W = 800, H = 350;
+        const GROUND_H = 60;
+        const GROUND_Y = H - GROUND_H;
+        const GRAVITY = 0.7;
+        // The rabbit takes off at short-hop speed and keeps pushing upwards
+        // only while the button is held during the first PUSH_MS. After that
+        // it's plain gravity, so every jump finishes as a natural arc:
+        // a quick tap hops ~70px, a 100ms hold ~115px, 250ms or more ~170px.
+        // The push is only a little stronger than gravity, so a long press
+        // rises steadily rather than visibly speeding up, and it eases out
+        // over its last PUSH_EASE_MS so the switch to plain gravity doesn't show.
+        // (A 150ms window made normal-length taps hop nearly as high as a full
+        // jump. Taking off at full speed and cutting the jump on release made
+        // short hops drop too fast to clear a hedgehog reliably.)
+        const JUMP_VY = -8.4;
+        const PUSH_ACCEL = 0.76;
+        const PUSH_MS = 250;
+        const PUSH_EASE_MS = 100;
+        // A press just before landing still counts, so the rabbit hops as soon as it lands
+        const JUMP_BUFFER_MS = 150;
+        const RABBIT_W = 44, RABBIT_H = 38;
+        const INITIAL_SPEED = 4;
+        const MAX_SPEED = 12;
+        const SPEED_INCREMENT = 0.15; // per 30s
+        const BREAK_INTERVAL_MS = 10 * 60 * 1000;
+        const BREAK_DURATION_MS = (count) => (count >= 2 ? 2 : 1) * 60 * 1000;
+
+        // ── Canvas setup ───────────────────────────────────────────
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function resizeCanvas() {
+            const dpr = window.devicePixelRatio || 1;
+            canvas.width = W * dpr;
+            canvas.height = H * dpr;
+            ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+
+        // ── Game state ─────────────────────────────────────────────
+        const game = {
+            phase: 'welcome',
+            score: 0,
+            carrots: 0,
+            bestScore: parseInt(localStorage.getItem('bunny_best')) || 0,
+            speed: INITIAL_SPEED,
+            rabbit: {
+                x: W * 0.2,
+                y: GROUND_Y - RABBIT_H,
+                vy: 0,
+                onGround: true,
+                gait: 0,
+            },
+            obstacles: [],
+            collectibles: [],
+            clouds: [],
+            dustParticles: [],
+            groundOffset: 0,
+            hillOffset: 0,
+            pressing: false,
+            jumpHeld: false,
+            holdTime: 0,
+            jumpBuffer: 0,
+            frameCount: 0,
+            spawnTimer: 0,
+            carrotTimer: 0,
+            speedTimer: 0,
+            playStartTime: 0,
+            totalPlayTime: 0,
+            breakReminder: null,
+            breakCount: 0,
+            breakEndTime: 0,
+            paused: false,
+            lastObstacleRight: 0,
+        };
+
+        // ── Audio ──────────────────────────────────────────────────
+        let audioCtx = null;
+        let soundEnabled = localStorage.getItem('bunny_sound') !== 'false';
+
+        function initAudio() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function playHop() {
+            if (!soundEnabled || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = 'sine';
+            osc.frequency.setValueAtTime(300, t);
+            osc.frequency.linearRampToValueAtTime(450, t + 0.08);
+            gain.gain.setValueAtTime(0.25, t);
+            gain.gain.linearRampToValueAtTime(0, t + 0.08);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start(t);
+            osc.stop(t + 0.08);
+        }
+
+        function playCarrotCollect() {
+            if (!soundEnabled || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            // E5 then G5
+            [659.25, 783.99].forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(freq, t + i * 0.08);
+                gain.gain.setValueAtTime(0.15, t + i * 0.08);
+                gain.gain.linearRampToValueAtTime(0, t + i * 0.08 + 0.07);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t + i * 0.08);
+                osc.stop(t + i * 0.08 + 0.07);
+            });
+        }
+
+        function playGameOver() {
+            if (!soundEnabled || !audioCtx) return;
+            const t = audioCtx.currentTime;
+            const freqs = [392, 349.23, 311.13, 261.63]; // G4 F4 Eb4 C4
+            freqs.forEach((freq, i) => {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(freq, t + i * 0.2);
+                gain.gain.setValueAtTime(0.2, t + i * 0.2);
+                gain.gain.linearRampToValueAtTime(0, t + i * 0.2 + 0.18);
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+                osc.start(t + i * 0.2);
+                osc.stop(t + i * 0.2 + 0.2);
+            });
+        }
+
+        function updateSoundBtn() {
+            document.getElementById('soundToggle').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+        updateSoundBtn();
+
+        document.getElementById('soundToggle').addEventListener('click', (e) => {
+            e.stopPropagation();
+            soundEnabled = !soundEnabled;
+            localStorage.setItem('bunny_sound', soundEnabled);
+            updateSoundBtn();
+            if (soundEnabled) initAudio();
+        });
+
+        // ── Clouds init ────────────────────────────────────────────
+        function makeCloud() {
+            return {
+                x: W + Math.random() * 300,
+                y: 20 + Math.random() * 80,
+                speed: 0.3 + Math.random() * 0.5,
+                size: 0.6 + Math.random() * 0.8,
+            };
+        }
+
+        for (let i = 0; i < 6; i++) {
+            const c = makeCloud();
+            c.x = Math.random() * W;
+            game.clouds.push(c);
+        }
+
+        // ── Obstacle definitions ───────────────────────────────────
+        const OBSTACLE_TYPES = {
+            mushroom:   { w: 22, h: 24, category: 'small' },
+            smallRock:  { w: 28, h: 22, category: 'small' },
+            hedgehog:   { w: 40, h: 22, category: 'small' },
+            largeRock:  { w: 38, h: 38, category: 'tall' },
+            treeStump:  { w: 36, h: 42, category: 'tall' },
+            beeSwarm:   { w: 44, h: 28, category: 'mid', floatY: 55 },
+        };
+
+        function pickObstacleType() {
+            const score = game.score;
+            const types = ['mushroom', 'smallRock', 'hedgehog'];
+            if (score > 200) types.push('largeRock', 'largeRock');
+            if (score > 400) types.push('treeStump', 'treeStump');
+            if (score > 600) types.push('beeSwarm');
+            return types[Math.floor(Math.random() * types.length)];
+        }
+
+        function spawnObstacle() {
+            const type = pickObstacleType();
+            const def = OBSTACLE_TYPES[type];
+            let y = GROUND_Y - def.h;
+            if (def.floatY) y = GROUND_Y - def.h - def.floatY;
+            const obs = { type, x: W + 10, y, w: def.w, h: def.h };
+            game.obstacles.push(obs);
+            game.lastObstacleRight = obs.x + obs.w;
+        }
+
+        function randomCarrotWait() {
+            return 1200 + Math.random() * 1000;
+        }
+
+        function spawnCarrot() {
+            // Scatter 1-3 carrots at varying heights (all reachable by high jump)
+            const count = 1 + Math.floor(Math.random() * 3);
+            const baseX = W + 10;
+            for (let i = 0; i < count; i++) {
+                // A held jump lifts the rabbit's feet ~170px, so every carrot is reachable
+                const minY = GROUND_Y - 100;
+                const maxY = GROUND_Y - 35;  // just above ground, easy grab
+                game.collectibles.push({
+                    x: baseX + i * (30 + Math.random() * 25),
+                    y: minY + Math.random() * (maxY - minY),
+                    w: 16,
+                    h: 22,
+                    collected: false,
+                });
+            }
+        }
+
+        // ── Collision (AABB, shrunk 80%) ───────────────────────────
+        function aabb(a, b) {
+            const shrink = 0.1; // 10% on each side = 80% box
+            const ax = a.x + a.w * shrink, ay = a.y + a.h * shrink;
+            const aw = a.w * (1 - 2 * shrink), ah = a.h * (1 - 2 * shrink);
+            const bx = b.x + b.w * shrink, by = b.y + b.h * shrink;
+            const bw = b.w * (1 - 2 * shrink), bh = b.h * (1 - 2 * shrink);
+            return ax < bx + bw && ax + aw > bx && ay < by + bh && ay + ah > by;
+        }
+
+        // ── Drawing helpers ────────────────────────────────────────
+        const TAU = Math.PI * 2;
+        const lerp = (a, b, t) => a + (b - a) * t;
+        const lerpPt = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t)];
+        const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+
+        function ellipsePath(x, y, rx, ry, rot = 0) {
+            ctx.beginPath();
+            ctx.ellipse(x, y, rx, ry, rot, 0, TAU);
+        }
+
+        // Points are fractions of the obstacle's width and height
+        function polyPath(points, w, h, close = true) {
+            ctx.beginPath();
+            points.forEach(([px, py], i) => i ? ctx.lineTo(px * w, py * h) : ctx.moveTo(px * w, py * h));
+            if (close) ctx.closePath();
+        }
+
+        // A thick rounded line with a darker edge, used for legs
+        function drawLimb(points, width, color, outline) {
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(points[0][0], points[0][1]);
+            for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0], points[i][1]);
+            ctx.strokeStyle = outline;
+            ctx.lineWidth = width + 2;
+            ctx.stroke();
+            ctx.strokeStyle = color;
+            ctx.lineWidth = width;
+            ctx.stroke();
+        }
+
+        function drawGroundShadow(cx, width, alpha = 0.22) {
+            ctx.fillStyle = `rgba(40, 30, 10, ${alpha})`;
+            ellipsePath(cx, GROUND_Y + 1, width / 2, 3);
+            ctx.fill();
+        }
+
+        function drawSky() {
+            const grad = ctx.createLinearGradient(0, 0, 0, GROUND_Y);
+            grad.addColorStop(0, '#4ab3f4');
+            grad.addColorStop(1, '#bfe6f7');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, GROUND_Y);
+        }
+
+        const CLOUD_PUFFS = [[0, 0, 20], [18, -5, 16], [-16, 2, 14], [8, 6, 13], [-6, -8, 15], [26, 4, 12]];
+
+        function drawCloud(c) {
+            ctx.save();
+            ctx.translate(c.x, c.y);
+            ctx.scale(c.size, c.size);
+            // Grey underside first, white puffs on top, so the bottom edge looks shaded
+            [['rgba(205, 220, 235, 0.8)', 3], ['rgba(255, 255, 255, 0.9)', 0]].forEach(([color, dy]) => {
+                ctx.fillStyle = color;
+                ctx.beginPath();
+                CLOUD_PUFFS.forEach(([x, y, r]) => {
+                    ctx.moveTo(x + r, y + dy);
+                    ctx.arc(x, y + dy, r, 0, TAU);
+                });
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        const HILL_LAYERS = [
+            { color: '#a8d5a0', base: GROUND_Y - 38, amp: [18, 9], freq: [0.006, 0.017], parallax: 0.15 },
+            { color: '#86c27a', base: GROUND_Y - 14, amp: [12, 6], freq: [0.011, 0.027], parallax: 0.35 },
+        ];
+
+        function drawHills() {
+            HILL_LAYERS.forEach(l => {
+                const offset = game.hillOffset * l.parallax;
+                ctx.fillStyle = l.color;
+                ctx.beginPath();
+                ctx.moveTo(0, GROUND_Y);
+                for (let x = 0; x <= W; x += 8) {
+                    const wx = x + offset;
+                    const y = l.base
+                        - l.amp[0] * (1 + Math.sin(wx * l.freq[0]))
+                        - l.amp[1] * (1 + Math.sin(wx * l.freq[1] + 1.3));
+                    ctx.lineTo(x, y);
+                }
+                ctx.lineTo(W, GROUND_Y);
+                ctx.closePath();
+                ctx.fill();
+            });
+        }
+
+        // [x, y, radius] - the pattern repeats every 160px
+        const PEBBLES = [[14, 20, 2.5], [52, 34, 1.8], [77, 16, 1.5], [103, 41, 2.8], [131, 26, 2], [150, 48, 1.6]];
+        // [x, height, lean] - the pattern repeats every 96px
+        const GRASS_BLADES = [
+            [0, 6, -2], [5, 9, 1], [11, 5, 3], [19, 8, -1], [26, 4, 2], [33, 10, -3], [40, 6, 1],
+            [47, 7, 2], [55, 5, -2], [61, 9, 1], [70, 6, 3], [78, 8, -2], [86, 5, 1], [91, 7, -1],
+        ];
+
+        function scrollOffset(period) {
+            return ((game.groundOffset % period) + period) % period;
+        }
+
+        function drawGround() {
+            // Soil
+            ctx.fillStyle = '#8a5f34';
+            ctx.fillRect(0, GROUND_Y, W, GROUND_H);
+            ctx.fillStyle = '#74502b';
+            ctx.fillRect(0, GROUND_Y + 30, W, GROUND_H - 30);
+
+            const pOff = scrollOffset(160);
+            for (let i = -1; i <= W / 160; i++) {
+                PEBBLES.forEach(([px, py, pr]) => {
+                    const x = i * 160 + px + pOff;
+                    ctx.fillStyle = '#5e4022';
+                    ellipsePath(x, GROUND_Y + py + 0.8, pr * 1.3, pr);
+                    ctx.fill();
+                    ctx.fillStyle = '#a07a50';
+                    ellipsePath(x, GROUND_Y + py, pr * 1.2, pr * 0.85);
+                    ctx.fill();
+                });
+            }
+
+            // Grass strip, with a ragged lower edge hanging over the soil
+            ctx.fillStyle = '#4e9a35';
+            ctx.fillRect(0, GROUND_Y, W, 9);
+            ctx.fillStyle = '#3c7d29';
+            ctx.beginPath();
+            for (let x = scrollOffset(12) - 12; x < W + 12; x += 12) {
+                ctx.moveTo(x + 4, GROUND_Y + 9);
+                ctx.ellipse(x, GROUND_Y + 9, 4, 2.5, 0, 0, TAU);
+            }
+            ctx.fill();
+            ctx.fillStyle = '#6cbf4a';
+            ctx.fillRect(0, GROUND_Y, W, 2);
+
+            ctx.lineWidth = 1.5;
+            ctx.lineCap = 'round';
+            const gOff = scrollOffset(96);
+            ['#3c7d29', '#6cbf4a'].forEach((color, shade) => {
+                ctx.strokeStyle = color;
+                ctx.beginPath();
+                for (let i = -1; i <= W / 96; i++) {
+                    GRASS_BLADES.forEach(([bx, bh, lean], j) => {
+                        if ((j % 3 === 0) !== (shade === 0)) return;
+                        const x = i * 96 + bx + gOff;
+                        ctx.moveTo(x, GROUND_Y + 2);
+                        ctx.quadraticCurveTo(x + lean * 0.3, GROUND_Y - bh * 0.6, x + lean, GROUND_Y - bh);
+                    });
+                }
+                ctx.stroke();
+            });
+        }
+
+        // ── Rabbit ─────────────────────────────────────────────────
+        // Drawn around (0, 0) = middle of the rabbit's feet, facing right
+        const BUNNY = {
+            fur: '#a9876a',
+            furDark: '#86684e',
+            furFar: '#7a5e46',
+            cream: '#efe4d2',
+            muzzle: '#e2d2bb',
+            outline: '#3f2c1d',
+            earInner: '#e7b2a4',
+            earTip: '#4e3828',
+            eye: '#24160c',
+            nose: '#d88b8b',
+        };
+
+        const BODY_PATH = new Path2D();
+        BODY_PATH.moveTo(-19, -10);
+        BODY_PATH.bezierCurveTo(-24, -22, -14, -32, -2, -30);
+        BODY_PATH.bezierCurveTo(6, -29, 13, -26, 15, -19);
+        BODY_PATH.bezierCurveTo(16, -13, 12, -8, 6, -7);
+        BODY_PATH.bezierCurveTo(-2, -6, -10, -5, -15, -6);
+        BODY_PATH.bezierCurveTo(-18, -7, -19, -8, -19, -10);
+        BODY_PATH.closePath();
+        const HEAD_PATH = new Path2D();
+        HEAD_PATH.ellipse(15, -27, 8, 7, 0.15, 0, TAU);
+        const MUZZLE_PATH = new Path2D();
+        MUZZLE_PATH.ellipse(21, -24, 5.2, 4.3, 0.2, 0, TAU);
+        const THIGH_PATH = new Path2D();
+        THIGH_PATH.ellipse(-10, -15, 9, 8.5, -0.3, 0, TAU);
+
+        const HIP = [-10, -13];
+        const SHOULDER = [9, -11];
+        const HIND_GATHERED = { heel: [-13, -2], toe: [-2, 0] };
+        const HIND_EXTENDED = { heel: [-23, -8], toe: [-32, -5] };
+        const PAW_BACK = [0, -1];
+        const PAW_FORWARD = [20, -2];
+        const PAW_TUCKED = [14, -7];
+        const PAW_SITTING = [11, 0];
+
+        // hindT: 0 = hind legs stretched back, 1 = gathered under the body
+        function rabbitPose(r) {
+            if (!r.onGround) {
+                const up = clamp(-r.vy / 10, -1, 1);
+                const falling = clamp(-up, 0, 1);
+                return {
+                    hindT: falling * 0.7,
+                    paw: lerpPt(PAW_TUCKED, PAW_FORWARD, falling),
+                    tilt: -0.3 * up,
+                    bob: 0,
+                    ear: -1.15,
+                };
+            }
+            if (game.phase !== 'playing') {
+                return { hindT: 1, paw: PAW_SITTING, tilt: -0.04, bob: 0, ear: -0.35 };
+            }
+            // Rabbits bound rather than trot: hind feet swing forward as the front feet go back
+            const s = Math.sin(r.gait * TAU);
+            return {
+                hindT: 0.5 + 0.5 * s,
+                paw: lerpPt(PAW_BACK, PAW_FORWARD, 0.5 - 0.5 * s),
+                tilt: 0.06 * s,
+                bob: -3 * (0.5 - 0.5 * s),
+                ear: -0.8 + 0.08 * s,
+            };
+        }
+
+        function drawHindLeg(t, dx, color) {
+            const heel = lerpPt(HIND_EXTENDED.heel, HIND_GATHERED.heel, t);
+            const toe = lerpPt(HIND_EXTENDED.toe, HIND_GATHERED.toe, t);
+            drawLimb([[HIP[0] + dx, HIP[1]], [heel[0] + dx, heel[1]], [toe[0] + dx, toe[1]]], 4.5, color, BUNNY.outline);
+        }
+
+        function drawFrontLeg(paw, dx, color) {
+            drawLimb([[SHOULDER[0] + dx, SHOULDER[1]], [paw[0] + dx, paw[1]]], 3.5, color, BUNNY.outline);
+        }
+
+        function drawEar(x, y, angle, len, fill, withInner) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            const ear = new Path2D();
+            ear.ellipse(0, -len / 2, 3.4, len / 2, 0, 0, TAU);
+            ctx.fillStyle = fill;
+            ctx.fill(ear);
+            ctx.save();
+            ctx.clip(ear);
+            if (withInner) {
+                ctx.fillStyle = BUNNY.earInner;
+                ellipsePath(0.9, -len / 2 + 1.5, 1.5, len / 2 - 3);
+                ctx.fill();
+            }
+            ctx.fillStyle = BUNNY.earTip;
+            ctx.fillRect(-4, -len - 1, 8, 4);
+            ctx.restore();
+            ctx.strokeStyle = BUNNY.outline;
+            ctx.lineWidth = 1.2;
+            ctx.stroke(ear);
+            ctx.restore();
+        }
+
+        function drawRabbit() {
+            const r = game.rabbit;
+            const pose = rabbitPose(r);
+            const cx = r.x + RABBIT_W / 2;
+            const lift = GROUND_Y - (r.y + RABBIT_H);
+            const shadowScale = clamp(1 - lift / 200, 0.35, 1);
+            drawGroundShadow(cx, 36 * shadowScale, 0.25 * shadowScale);
+
+            ctx.save();
+            ctx.translate(cx, r.y + RABBIT_H + pose.bob);
+            ctx.translate(0, -18);
+            ctx.rotate(pose.tilt);
+            ctx.translate(0, 18);
+
+            // Far-side ear and legs go behind the body, a shade darker
+            drawEar(10, -32, pose.ear - 0.2, 17, BUNNY.furFar, false);
+            drawHindLeg(clamp(pose.hindT + 0.12, 0, 1), 3, BUNNY.furFar);
+            drawFrontLeg([pose.paw[0] - 4, pose.paw[1]], 3, BUNNY.furFar);
+
+            // Tail
+            ctx.fillStyle = '#fff';
+            ellipsePath(-20, -20, 5, 4.5);
+            ctx.fill();
+            ctx.strokeStyle = BUNNY.outline;
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            // Stroke every part first, then fill them all, so the outline only
+            // shows round the outside of body + head
+            ctx.strokeStyle = BUNNY.outline;
+            ctx.lineWidth = 2.4;
+            [BODY_PATH, HEAD_PATH, MUZZLE_PATH].forEach(p => ctx.stroke(p));
+            ctx.fillStyle = BUNNY.fur;
+            ctx.fill(BODY_PATH);
+            ctx.fill(HEAD_PATH);
+            ctx.fillStyle = BUNNY.muzzle;
+            ctx.fill(MUZZLE_PATH);
+
+            // Darker back, pale belly and chest
+            ctx.save();
+            ctx.clip(BODY_PATH);
+            ctx.fillStyle = BUNNY.furDark;
+            ellipsePath(-3, -34, 20, 7);
+            ctx.fill();
+            ctx.fillStyle = BUNNY.cream;
+            ellipsePath(4, -4, 14, 6);
+            ctx.fill();
+            ellipsePath(14, -13, 4, 6);
+            ctx.fill();
+            ctx.restore();
+
+            // Near hind leg, with the thigh drawn over its top
+            drawHindLeg(pose.hindT, 0, BUNNY.fur);
+            ctx.save();
+            ctx.clip(BODY_PATH);
+            ctx.fillStyle = BUNNY.fur;
+            ctx.fill(THIGH_PATH);
+            ctx.strokeStyle = BUNNY.furDark;
+            ctx.lineWidth = 1.1;
+            ctx.beginPath();
+            ctx.ellipse(-10, -15, 9, 8.5, -0.3, -1.4, 1.1);
+            ctx.stroke();
+            ctx.restore();
+
+            drawFrontLeg(pose.paw, 0, BUNNY.fur);
+            drawEar(12, -32, pose.ear, 18, BUNNY.fur, true);
+
+            // Eye, with the pale ring wild rabbits have
+            ctx.fillStyle = BUNNY.cream;
+            ellipsePath(17, -29, 3.4, 3.4);
+            ctx.fill();
+            ctx.fillStyle = BUNNY.eye;
+            ellipsePath(17.2, -29, 2.4, 2.6);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ellipsePath(18, -29.9, 0.8, 0.8);
+            ctx.fill();
+
+            // Nose, mouth and whiskers
+            ctx.fillStyle = BUNNY.nose;
+            ellipsePath(25.4, -24.6, 1.4, 1.1);
+            ctx.fill();
+            ctx.strokeStyle = BUNNY.outline;
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            ctx.moveTo(25.2, -23.4);
+            ctx.quadraticCurveTo(24.6, -21.8, 23.2, -21.6);
+            ctx.stroke();
+            ctx.strokeStyle = 'rgba(60, 40, 30, 0.55)';
+            ctx.lineWidth = 0.6;
+            ctx.beginPath();
+            [[30, -26.5], [31, -23.5], [30, -20.5]].forEach(([x, y]) => {
+                ctx.moveTo(23.5, -23.5);
+                ctx.lineTo(x, y);
+            });
+            ctx.stroke();
+
+            ctx.restore();
+        }
+
+        // ── Obstacles ──────────────────────────────────────────────
+        // Animals face left, towards the rabbit
+        function drawHedgehog(obs) {
+            const { w, h } = obs;
+            drawGroundShadow(obs.x + w / 2, w * 0.9);
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // Feet
+            ctx.fillStyle = '#4a3322';
+            ellipsePath(13, h - 1, 3, 1.6);
+            ctx.fill();
+            ellipsePath(28, h - 1, 3, 1.6);
+            ctx.fill();
+
+            // Body dome
+            const cx = 23, cy = h - 2;
+            ctx.fillStyle = '#5a3f28';
+            ctx.beginPath();
+            ctx.ellipse(cx, cy, 16, 17, 0, Math.PI, TAU);
+            ctx.closePath();
+            ctx.fill();
+
+            // Spines sweep back, dark with pale tips, in three rows
+            ctx.lineCap = 'round';
+            [0.6, 0.78, 0.95].forEach((k, row) => {
+                const dark = new Path2D(), tips = new Path2D();
+                for (let i = 0; i <= 20; i++) {
+                    const a = Math.PI * (1.12 + 0.88 * i / 20) + row * 0.05;
+                    const px = cx + Math.cos(a) * 16 * k;
+                    const py = cy + Math.sin(a) * 17 * k;
+                    const dx = Math.cos(a + 0.45), dy = Math.sin(a + 0.45);
+                    dark.moveTo(px, py);
+                    dark.lineTo(px + dx * 5, py + dy * 5);
+                    tips.moveTo(px + dx * 3.4, py + dy * 3.4);
+                    tips.lineTo(px + dx * 5.2, py + dy * 5.2);
+                }
+                ctx.strokeStyle = '#3a2716';
+                ctx.lineWidth = 1.4;
+                ctx.stroke(dark);
+                ctx.strokeStyle = '#e3cfa8';
+                ctx.lineWidth = 1;
+                ctx.stroke(tips);
+            });
+
+            // Face with a pointed snout
+            ctx.fillStyle = '#c9a477';
+            ctx.beginPath();
+            ctx.moveTo(15, h - 2);
+            ctx.quadraticCurveTo(14, h - 13, 7, h - 9);
+            ctx.quadraticCurveTo(2, h - 7, -1, h - 6);
+            ctx.quadraticCurveTo(-1, h - 3.5, 3, h - 3);
+            ctx.quadraticCurveTo(9, h - 1, 15, h - 2);
+            ctx.fill();
+            ctx.strokeStyle = '#5a3f28';
+            ctx.lineWidth = 0.8;
+            ctx.stroke();
+
+            ctx.fillStyle = '#a8835a';
+            ellipsePath(12, h - 10.5, 1.8, 1.8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.fillStyle = '#1d140c';
+            ellipsePath(-0.6, h - 5, 1.5, 1.4);
+            ctx.fill();
+            ellipsePath(8.5, h - 7.5, 1.3, 1.3);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ellipsePath(8.1, h - 7.9, 0.45, 0.45);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        const SMALL_ROCK = {
+            outline: [[0.04, 1], [0, 0.62], [0.16, 0.22], [0.46, 0.02], [0.78, 0.12], [0.97, 0.5], [1, 1]],
+            light: [[0.16, 0.22], [0.46, 0.02], [0.58, 0.34], [0.3, 0.52], [0.02, 0.6]],
+            dark: [[0.78, 0.12], [0.97, 0.5], [1, 1], [0.6, 1], [0.58, 0.34]],
+            crack: [[0.42, 0.45], [0.5, 0.7], [0.46, 0.92]],
+        };
+        const LARGE_ROCK = {
+            outline: [[0.06, 1], [0, 0.55], [0.12, 0.2], [0.38, 0.03], [0.68, 0], [0.9, 0.22], [1, 0.62], [0.97, 1]],
+            light: [[0.12, 0.2], [0.38, 0.03], [0.68, 0], [0.55, 0.32], [0.25, 0.45], [0.02, 0.5]],
+            dark: [[0.9, 0.22], [1, 0.62], [0.97, 1], [0.6, 1], [0.55, 0.32], [0.68, 0]],
+            crack: [[0.3, 0.55], [0.38, 0.72], [0.33, 0.9]],
+        };
+
+        function drawRock(obs, shape, mossy) {
+            const { w, h } = obs;
+            drawGroundShadow(obs.x + w / 2, w * 1.1);
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+
+            polyPath(shape.outline, w, h);
+            ctx.fillStyle = '#8c9196';
+            ctx.fill();
+            ctx.save();
+            ctx.clip();
+            polyPath(shape.light, w, h);
+            ctx.fillStyle = '#aab0b5';
+            ctx.fill();
+            polyPath(shape.dark, w, h);
+            ctx.fillStyle = '#6c7176';
+            ctx.fill();
+            ctx.restore();
+
+            polyPath(shape.outline, w, h);
+            ctx.strokeStyle = '#41464a';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+            polyPath(shape.crack, w, h, false);
+            ctx.strokeStyle = '#55595d';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            if (mossy) {
+                ctx.fillStyle = '#6f9a3a';
+                [[0.42, 0.05, 6, 2.5], [0.6, 0.03, 4, 2], [0.2, 0.2, 3, 1.8]].forEach(([mx, my, rx, ry]) => {
+                    ellipsePath(mx * w, my * h + 1, rx, ry);
+                    ctx.fill();
+                });
+            }
+
+            // Grass growing round the base
+            ctx.strokeStyle = '#4e9a35';
+            ctx.lineWidth = 1.4;
+            ctx.beginPath();
+            [[1, -2], [3, 1], [w - 3, -1], [w - 1, 2]].forEach(([gx, lean]) => {
+                ctx.moveTo(gx, h + 1);
+                ctx.lineTo(gx + lean, h - 5);
+            });
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawTreeStump(obs) {
+            const { w, h } = obs;
+            const top = 7;
+            drawGroundShadow(obs.x + w / 2, w * 1.3);
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // Trunk with roots flaring out at the base
+            const trunk = new Path2D();
+            trunk.moveTo(4, top);
+            trunk.lineTo(4, h - 8);
+            trunk.quadraticCurveTo(3, h - 2, -3, h);
+            trunk.lineTo(w + 3, h);
+            trunk.quadraticCurveTo(w - 3, h - 2, w - 4, h - 8);
+            trunk.lineTo(w - 4, top);
+            trunk.closePath();
+            ctx.fillStyle = '#7a5434';
+            ctx.fill(trunk);
+
+            ctx.save();
+            ctx.clip(trunk);
+            ctx.fillStyle = '#946a44';
+            ctx.fillRect(0, 0, 10, h);
+            ctx.fillStyle = '#5e3f25';
+            ctx.fillRect(w - 11, 0, 12, h);
+            ctx.strokeStyle = '#4a311c';
+            ctx.lineWidth = 1.2;
+            [9, 16, 23, 29].forEach((x, i) => {
+                ctx.beginPath();
+                ctx.moveTo(x, top + 3 + (i % 2) * 4);
+                ctx.bezierCurveTo(x + 2, top + 14, x - 2, h - 16, x + (i % 2 ? 1 : -1), h - 4);
+                ctx.stroke();
+            });
+            ctx.restore();
+            ctx.strokeStyle = '#3e2815';
+            ctx.lineWidth = 1.4;
+            ctx.stroke(trunk);
+
+            // Cut top with growth rings and a crack
+            ctx.fillStyle = '#d9b47e';
+            ellipsePath(w / 2, top, w / 2 - 4, 5.5);
+            ctx.fill();
+            ctx.stroke();
+            ctx.strokeStyle = '#b48a56';
+            ctx.lineWidth = 0.8;
+            [0.72, 0.45, 0.2].forEach(k => {
+                ellipsePath(w / 2 + 0.5, top + 0.3, (w / 2 - 4) * k, 5.5 * k);
+                ctx.stroke();
+            });
+            ctx.strokeStyle = '#8f6a3c';
+            ctx.beginPath();
+            ctx.moveTo(w / 2, top);
+            ctx.lineTo(w / 2 + 9, top - 2.5);
+            ctx.stroke();
+
+            ctx.fillStyle = '#6f9a3a';
+            ellipsePath(8, top + 7, 3.5, 2);
+            ctx.fill();
+            ellipsePath(6, top + 10, 2.5, 1.6);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        // Fly agaric toadstool
+        function drawMushroom(obs) {
+            const { w, h } = obs;
+            drawGroundShadow(obs.x + w / 2, w * 0.9);
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+
+            // Stem with a bulb at the base
+            const stem = new Path2D();
+            stem.moveTo(8.5, 11);
+            stem.lineTo(7.5, h - 5);
+            stem.quadraticCurveTo(5, h, 11, h);
+            stem.quadraticCurveTo(17, h, 14.5, h - 5);
+            stem.lineTo(13.5, 11);
+            stem.closePath();
+            ctx.fillStyle = '#f3eee0';
+            ctx.fill(stem);
+            ctx.save();
+            ctx.clip(stem);
+            ctx.fillStyle = '#d9d0ba';
+            ctx.fillRect(12.3, 0, 6, h);
+            ctx.restore();
+            ctx.strokeStyle = '#6b5a45';
+            ctx.lineWidth = 1;
+            ctx.stroke(stem);
+
+            // Skirt round the stem
+            ctx.fillStyle = '#fbf8ef';
+            ctx.beginPath();
+            ctx.moveTo(7.5, 14);
+            ctx.quadraticCurveTo(11, 19, 14.5, 14);
+            ctx.quadraticCurveTo(11, 15.5, 7.5, 14);
+            ctx.fill();
+            ctx.stroke();
+
+            // Gills under the cap
+            ctx.fillStyle = '#e8dcc0';
+            ellipsePath(11, 11.5, 9.5, 2.2);
+            ctx.fill();
+
+            const cap = new Path2D();
+            cap.moveTo(0, 11.5);
+            cap.bezierCurveTo(0, 2, 6, 0, 11, 0);
+            cap.bezierCurveTo(16, 0, 22, 2, 22, 11.5);
+            cap.quadraticCurveTo(11, 9, 0, 11.5);
+            cap.closePath();
+            ctx.fillStyle = '#d42a22';
+            ctx.fill(cap);
+            ctx.save();
+            ctx.clip(cap);
+            ctx.fillStyle = '#ee5442';
+            ellipsePath(8, 3, 7, 3.5, -0.3);
+            ctx.fill();
+            ctx.fillStyle = '#a81d17';
+            ellipsePath(19, 10, 6, 4);
+            ctx.fill();
+            ctx.restore();
+            ctx.strokeStyle = '#5c1410';
+            ctx.stroke(cap);
+
+            ctx.fillStyle = '#fffaf0';
+            [[6, 5, 1.6], [11, 2.8, 1.3], [15.5, 5.5, 1.8], [4, 9, 1.1], [10, 7.5, 1.2], [18.5, 8.8, 1.1]].forEach(([x, y, rr]) => {
+                ellipsePath(x, y, rr * 1.15, rr);
+                ctx.fill();
+            });
+            ctx.restore();
+        }
+
+        const BEE_DARK = '#2a1f14';
+
+        function drawBeeWing(dx, flap) {
+            ctx.fillStyle = 'rgba(235, 245, 255, 0.7)';
+            ctx.strokeStyle = 'rgba(120, 150, 180, 0.8)';
+            ctx.lineWidth = 0.7;
+            ellipsePath(dx, -4.5, 2.6, 4.5 * (0.4 + 0.6 * flap), -0.4);
+            ctx.fill();
+            ctx.stroke();
+        }
+
+        function drawBee(x, y, wingPhase) {
+            const flap = Math.abs(Math.sin(wingPhase));
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(-0.85, 0.85);
+
+            drawBeeWing(-1, flap);
+
+            // Striped abdomen and sting
+            const abdomen = new Path2D();
+            abdomen.ellipse(-2, 0, 5.5, 4.2, 0, 0, TAU);
+            ctx.fillStyle = '#f4c021';
+            ctx.fill(abdomen);
+            ctx.save();
+            ctx.clip(abdomen);
+            ctx.fillStyle = BEE_DARK;
+            ctx.fillRect(-4.6, -5, 1.8, 10);
+            ctx.fillRect(-1.2, -5, 1.8, 10);
+            ctx.fillRect(-8, -5, 1.4, 10);
+            ctx.restore();
+            ctx.strokeStyle = BEE_DARK;
+            ctx.lineWidth = 0.8;
+            ctx.stroke(abdomen);
+            ctx.fillStyle = BEE_DARK;
+            ctx.beginPath();
+            ctx.moveTo(-7.3, -0.8);
+            ctx.lineTo(-9.5, 0);
+            ctx.lineTo(-7.3, 0.8);
+            ctx.fill();
+
+            // Fuzzy thorax, head, eye and antenna
+            ctx.fillStyle = '#6b4a1e';
+            ellipsePath(4, -0.5, 3.2, 3.2);
+            ctx.fill();
+            ctx.fillStyle = BEE_DARK;
+            ellipsePath(7.4, 0.2, 2.3, 2.3);
+            ctx.fill();
+            ctx.fillStyle = '#fff';
+            ellipsePath(8.2, -0.6, 0.6, 0.6);
+            ctx.fill();
+            ctx.strokeStyle = BEE_DARK;
+            ctx.lineWidth = 0.6;
+            ctx.beginPath();
+            ctx.moveTo(8, -1.8);
+            ctx.quadraticCurveTo(9.5, -4.5, 11, -4.2);
+            ctx.stroke();
+
+            drawBeeWing(1, flap);
+            ctx.restore();
+        }
+
+        const BEES = [[10, 9], [25, 5], [38, 12], [17, 20], [32, 22]];
+
+        function drawBeeSwarm(obs) {
+            drawGroundShadow(obs.x + obs.w / 2, obs.w * 0.7, 0.1);
+            ctx.save();
+            ctx.translate(obs.x, obs.y);
+            BEES.forEach(([bx, by], i) => {
+                const t = game.frameCount * 0.12 + i * 1.7;
+                drawBee(bx + Math.cos(t * 0.7) * 2, by + Math.sin(t) * 2.5, game.frameCount * 1.3 + i);
+            });
+            ctx.restore();
+        }
+
+        const CARROT_LEAVES = [[-0.5, '#2f7d2a', 9], [0, '#45a33a', 10], [0.5, '#2f7d2a', 8.5], [0.25, '#45a33a', 7]];
+
+        function drawCarrot(c) {
+            if (c.collected) return;
+            const bob = Math.sin(game.frameCount * 0.08 + c.x * 0.05) * 1.5;
+            ctx.save();
+            ctx.translate(c.x, c.y + bob);
+
+            // Leaves first so their stalks tuck behind the carrot's shoulders
+            ctx.lineCap = 'round';
+            ctx.lineWidth = 2.2;
+            CARROT_LEAVES.forEach(([lean, color, len]) => {
+                ctx.strokeStyle = color;
+                ctx.beginPath();
+                ctx.moveTo(8, 6);
+                ctx.quadraticCurveTo(8 + lean * 3, 6 - len * 0.6, 8 + lean * 8, 6 - len);
+                ctx.stroke();
+            });
+
+            const body = new Path2D();
+            body.moveTo(2, 7);
+            body.quadraticCurveTo(8, 3, 14, 7);
+            body.quadraticCurveTo(13, 15, 8.5, c.h);
+            body.quadraticCurveTo(4, 15, 2, 7);
+            ctx.fillStyle = '#f28a1c';
+            ctx.fill(body);
+            ctx.save();
+            ctx.clip(body);
+            ctx.fillStyle = '#ffae4f';
+            ctx.fillRect(0, 0, 5.5, c.h);
+            ctx.restore();
+            ctx.strokeStyle = '#8f4a0c';
+            ctx.lineWidth = 1;
+            ctx.stroke(body);
+
+            ctx.strokeStyle = '#c4650f';
+            ctx.lineWidth = 0.8;
+            ctx.beginPath();
+            [[5, 11, 9], [9, 14, 12], [6, 16.5, 8]].forEach(([x1, y, x2]) => {
+                ctx.moveTo(x1, y);
+                ctx.lineTo(x2, y + 0.6);
+            });
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        function drawDust() {
+            game.dustParticles.forEach(p => {
+                ctx.fillStyle = `rgba(180,160,120,${p.alpha})`;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
+                ctx.fill();
+            });
+        }
+
+        function drawHUD() {
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.fillRect(0, 0, W, 28);
+
+            ctx.fillStyle = '#fff';
+            ctx.font = 'bold 14px system-ui, sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText('Score: ' + Math.floor(game.score), 10, 18);
+
+            ctx.textAlign = 'center';
+            ctx.fillText('🥕 ' + game.carrots, W / 2, 18);
+
+            ctx.textAlign = 'right';
+            ctx.fillText('Best: ' + game.bestScore, W - 10, 18);
+            ctx.textAlign = 'left';
+        }
+
+        function drawObstacle(obs) {
+            switch (obs.type) {
+                case 'hedgehog': drawHedgehog(obs); break;
+                case 'smallRock': drawRock(obs, SMALL_ROCK, false); break;
+                case 'largeRock': drawRock(obs, LARGE_ROCK, true); break;
+                case 'treeStump': drawTreeStump(obs); break;
+                case 'mushroom': drawMushroom(obs); break;
+                case 'beeSwarm': drawBeeSwarm(obs); break;
+            }
+        }
+
+        // ── Render ─────────────────────────────────────────────────
+        function render() {
+            ctx.clearRect(0, 0, W, H);
+            drawSky();
+            game.clouds.forEach(drawCloud);
+            drawHills();
+            drawGround();
+            game.obstacles.forEach(drawObstacle);
+            game.collectibles.forEach(drawCarrot);
+            drawRabbit();
+            drawDust();
+            if (game.phase === 'playing') drawHUD();
+        }
+
+        // ── Update ─────────────────────────────────────────────────
+        function update(dt) {
+            if (game.phase !== 'playing' || game.paused) return;
+
+            const step = dt / 16; // normalize to ~60fps
+
+            // Speed increase
+            game.speedTimer += dt;
+            if (game.speedTimer > 30000) {
+                game.speedTimer -= 30000;
+                game.speed = Math.min(game.speed + SPEED_INCREMENT, MAX_SPEED);
+            }
+
+            // Ground scroll
+            game.groundOffset -= game.speed * step;
+            game.hillOffset += game.speed * step;
+
+            // Clouds
+            game.clouds.forEach(c => {
+                c.x -= c.speed * step;
+                if (c.x < -80) {
+                    c.x = W + 20 + Math.random() * 100;
+                    c.y = 20 + Math.random() * 80;
+                    c.size = 0.6 + Math.random() * 0.8;
+                }
+            });
+
+            // Rabbit physics
+            const r = game.rabbit;
+            if (!r.onGround) {
+                let push = 0;
+                if (game.jumpHeld && game.holdTime < PUSH_MS) {
+                    push = PUSH_ACCEL * Math.min(1, (PUSH_MS - game.holdTime) / PUSH_EASE_MS);
+                }
+                game.holdTime += dt;
+                r.vy += (GRAVITY - push) * step;
+                r.y += r.vy * step;
+                if (r.y >= GROUND_Y - RABBIT_H) {
+                    r.y = GROUND_Y - RABBIT_H;
+                    r.vy = 0;
+                    r.onGround = true;
+                    // Dust on landing
+                    for (let i = 0; i < 5; i++) {
+                        game.dustParticles.push({
+                            x: r.x + RABBIT_W * 0.4 + Math.random() * 20 - 10,
+                            y: GROUND_Y - 2,
+                            vx: (Math.random() - 0.5) * 2,
+                            vy: -Math.random() * 1.5,
+                            size: 2 + Math.random() * 2,
+                            alpha: 0.7,
+                        });
+                    }
+                }
+            }
+
+            if (game.jumpBuffer > 0) {
+                game.jumpBuffer -= dt;
+                if (r.onGround) startJump();
+            }
+
+            // Running animation speeds up with the game
+            if (r.onGround) r.gait = (r.gait + dt * (0.0022 + game.speed * 0.00025)) % 1;
+
+            // Counts in 60fps frames whatever the physics step, for the bee and carrot animations
+            game.frameCount += step;
+
+            // Dust particles
+            game.dustParticles.forEach(p => {
+                p.x += p.vx * step;
+                p.y += p.vy * step;
+                p.alpha -= 0.03 * step;
+            });
+            game.dustParticles = game.dustParticles.filter(p => p.alpha > 0);
+
+            // Move obstacles
+            game.obstacles.forEach(o => o.x -= game.speed * step);
+            game.obstacles = game.obstacles.filter(o => o.x + o.w > -20);
+
+            // Move collectibles
+            game.collectibles.forEach(c => c.x -= game.speed * step);
+            game.collectibles = game.collectibles.filter(c => c.x + c.w > -20 && !c.collected);
+
+            // Track rightmost obstacle position
+            if (game.obstacles.length > 0) {
+                game.lastObstacleRight = Math.max(...game.obstacles.map(o => o.x + o.w));
+            } else {
+                game.lastObstacleRight = 0;
+            }
+
+            // Spawn obstacles with fairness gap
+            game.spawnTimer += dt;
+            const minGap = 160 + game.speed * 18; // scales with speed
+            if (game.spawnTimer > 800 && (game.lastObstacleRight < W - minGap)) {
+                game.spawnTimer = 0;
+                if (Math.random() < 0.6 + Math.min(game.score / 3000, 0.3)) {
+                    spawnObstacle();
+                }
+            }
+
+            // Spawn carrots
+            game.carrotTimer -= dt;
+            if (game.carrotTimer <= 0) {
+                game.carrotTimer = randomCarrotWait();
+                if (Math.random() < 0.65) spawnCarrot();
+            }
+
+            // Collision with obstacles
+            const rBox = { x: r.x, y: r.y, w: RABBIT_W, h: RABBIT_H };
+            for (const obs of game.obstacles) {
+                if (aabb(rBox, obs)) {
+                    gameOver();
+                    return;
+                }
+            }
+
+            // Collect carrots
+            for (const c of game.collectibles) {
+                if (!c.collected && aabb(rBox, c)) {
+                    c.collected = true;
+                    game.carrots++;
+                    game.score += 50;
+                    playCarrotCollect();
+                }
+            }
+
+            // Score (distance-based)
+            game.score += game.speed * step * 0.3;
+        }
+
+        // ── Game lifecycle ─────────────────────────────────────────
+        function startGame() {
+            initAudio();
+            game.phase = 'playing';
+            game.score = 0;
+            game.carrots = 0;
+            game.speed = INITIAL_SPEED;
+            game.obstacles = [];
+            game.collectibles = [];
+            game.dustParticles = [];
+            game.frameCount = 0;
+            game.spawnTimer = 0;
+            game.carrotTimer = randomCarrotWait();
+            game.speedTimer = 0;
+            game.lastObstacleRight = 0;
+            game.paused = false;
+            game.rabbit.y = GROUND_Y - RABBIT_H;
+            game.rabbit.vy = 0;
+            game.rabbit.onGround = true;
+            game.rabbit.gait = 0;
+            game.pressing = false;
+            game.jumpHeld = false;
+            game.jumpBuffer = 0;
+            game.playStartTime = Date.now();
+            game.totalPlayTime = 0;
+            game.breakCount = 0;
+
+            document.getElementById('welcomeScreen').style.display = 'none';
+            document.getElementById('gameOverScreen').style.display = 'none';
+
+            setupBreakReminder();
+        }
+
+        function gameOver() {
+            game.phase = 'gameover';
+            playGameOver();
+
+            const finalScore = Math.floor(game.score);
+            const isNewBest = finalScore > game.bestScore;
+            if (isNewBest) {
+                game.bestScore = finalScore;
+                localStorage.setItem('bunny_best', finalScore);
+            }
+
+            // Save to high scores
+            let scores = [];
+            try { scores = JSON.parse(localStorage.getItem('bunny_highscores')) || []; } catch {}
+            scores.push({ score: finalScore, carrots: game.carrots, date: new Date().toISOString() });
+            scores.sort((a, b) => b.score - a.score);
+            scores = scores.slice(0, 5);
+            localStorage.setItem('bunny_highscores', JSON.stringify(scores));
+
+            document.getElementById('finalScore').textContent = finalScore;
+            document.getElementById('finalBest').textContent = game.bestScore;
+            document.getElementById('finalCarrots').textContent = game.carrots;
+            document.getElementById('newBestMsg').style.display = isNewBest ? '' : 'none';
+            document.getElementById('gameOverScreen').style.display = 'flex';
+
+            clearTimeout(game.breakReminder);
+        }
+
+        // ── Break system ───────────────────────────────────────────
+        function setupBreakReminder() {
+            clearTimeout(game.breakReminder);
+            game.breakReminder = setTimeout(() => {
+                showBreakOverlay();
+            }, BREAK_INTERVAL_MS);
+        }
+
+        function showBreakOverlay() {
+            game.paused = true;
+            game.breakCount++;
+
+            const duration = BREAK_DURATION_MS(game.breakCount);
+            game.breakEndTime = Date.now() + duration;
+
+            const tips = [
+                'Stand up and stretch your arms above your head!',
+                'Look out the window and count three different colours!',
+                'Do five jumping jacks — or bunny hops!',
+                'Get a glass of water and take a big drink!',
+                'Take three slow, deep breaths!',
+                'Give your eyes a rest and look at something far away!',
+            ];
+
+            const playedMins = Math.round(game.breakCount * (BREAK_INTERVAL_MS / 60000));
+            const breakMins = duration / 60000;
+
+            document.getElementById('breakMessage').textContent =
+                `You've been playing for ${playedMins} minutes — great going!`;
+            document.getElementById('breakTip').textContent =
+                tips[Math.floor(Math.random() * tips.length)];
+
+            document.getElementById('breakOverlay').classList.add('active');
+            updateBreakTimer();
+        }
+
+        function updateBreakTimer() {
+            const remaining = Math.max(0, game.breakEndTime - Date.now());
+            const secs = Math.ceil(remaining / 1000);
+            const m = Math.floor(secs / 60);
+            const s = secs % 60;
+            document.getElementById('breakTimer').textContent =
+                `${m}:${s.toString().padStart(2, '0')}`;
+
+            if (remaining > 0) {
+                setTimeout(updateBreakTimer, 250);
+            } else {
+                document.getElementById('breakOverlay').classList.remove('active');
+                setupBreakReminder();
+                // Game stays paused, player resumes by tapping
+            }
+        }
+
+        // ── Input ──────────────────────────────────────────────────
+        function handlePressDown() {
+            if (game.phase === 'welcome') {
+                startGame();
+                return;
+            }
+            if (game.phase === 'gameover') return;
+            if (game.paused) {
+                game.paused = false;
+                return;
+            }
+            if (game.phase === 'playing') {
+                game.pressing = true;
+                if (game.rabbit.onGround) {
+                    startJump();
+                } else {
+                    game.jumpBuffer = JUMP_BUFFER_MS;
+                }
+            }
+        }
+
+        function startJump() {
+            const r = game.rabbit;
+            r.vy = JUMP_VY;
+            r.onGround = false;
+            game.holdTime = 0;
+            game.jumpBuffer = 0;
+            // Only the press that starts a jump can make it higher. A second
+            // press in mid-air would otherwise start the push again.
+            game.jumpHeld = game.pressing;
+            playHop();
+        }
+
+        function handlePressUp() {
+            game.pressing = false;
+            game.jumpHeld = false;
+        }
+
+        // Keyboard
+        document.addEventListener('keydown', (e) => {
+            if (e.code === 'Space' && !e.repeat) {
+                e.preventDefault();
+                handlePressDown();
+            }
+        });
+        document.addEventListener('keyup', (e) => {
+            if (e.code === 'Space') {
+                e.preventDefault();
+                handlePressUp();
+            }
+        });
+
+        // Touch/mouse on wrap area
+        const wrap = document.getElementById('wrap');
+        wrap.addEventListener('pointerdown', (e) => {
+            if (e.target.closest('#soundToggle') || e.target.closest('#homeBtn')) return;
+            e.preventDefault();
+            initAudio();
+            handlePressDown();
+        });
+        // Listen on window so a finger that slides off the game still ends the hold
+        window.addEventListener('pointerup', handlePressUp);
+        window.addEventListener('pointercancel', handlePressUp);
+        // A long press on a tablet would otherwise open the "save image" menu
+        wrap.addEventListener('contextmenu', (e) => e.preventDefault());
+
+        // Play again and share
+        document.getElementById('playAgainBtn').addEventListener('click', (e) => {
+            e.stopPropagation();
+            startGame();
+        });
+
+        document.getElementById('shareBtn').addEventListener('click', async (e) => {
+            e.stopPropagation();
+            const score = Math.floor(game.score);
+            const url = window.location.href;
+            const text = `I scored ${score} points and collected ${game.carrots} carrots in Bunny Hop! Can you beat that?\n\nPlay here: ${url}`;
+
+            if (navigator.share) {
+                try {
+                    await navigator.share({ title: 'Bunny Hop', text });
+                } catch (err) {
+                    if (err.name !== 'AbortError') {
+                        try {
+                            await navigator.clipboard.writeText(text);
+                            showToast('Score copied to clipboard!');
+                        } catch {}
+                    }
+                }
+            } else {
+                try {
+                    await navigator.clipboard.writeText(text);
+                    showToast('Score copied to clipboard!');
+                } catch {
+                    alert(text);
+                }
+            }
+        });
+
+        function showToast(msg) {
+            const el = document.createElement('div');
+            el.textContent = msg;
+            Object.assign(el.style, {
+                position: 'fixed', bottom: '20%', left: '50%', transform: 'translateX(-50%)',
+                background: 'rgba(0,0,0,0.8)', color: '#fff', padding: '0.6rem 1.2rem',
+                borderRadius: '8px', fontSize: '0.95rem', zIndex: '9999',
+                transition: 'opacity 0.4s',
+            });
+            document.body.appendChild(el);
+            setTimeout(() => { el.style.opacity = '0'; }, 1500);
+            setTimeout(() => el.remove(), 2000);
+        }
+
+        // ── Pause on visibility / blur ─────────────────────────────
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden && game.phase === 'playing') game.paused = true;
+        });
+        window.addEventListener('blur', () => {
+            handlePressUp();
+            if (game.phase === 'playing') game.paused = true;
+        });
+
+        // ── Orientation hint ───────────────────────────────────────
+        const orientHint = document.getElementById('orientHint');
+        if (orientHint) {
+            setTimeout(() => {
+                orientHint.style.transition = 'opacity 0.5s';
+                orientHint.style.opacity = '0';
+                setTimeout(() => { orientHint.style.display = 'none'; }, 500);
+            }, 3000);
+        }
+
+        // ── Main loop ──────────────────────────────────────────────
+        // Physics runs in fixed small steps however often the screen redraws, so
+        // a jump has the same height and shape at 30, 60 or 120 frames a second.
+        // Steps this small don't need smoothing between them on 120Hz screens.
+        const PHYSICS_STEP_MS = 1000 / 240;
+        let lastTime = 0;
+        let unsimulatedMs = 0;
+
+        function gameLoop(timestamp) {
+            // The cap stops a long stall (say, a backgrounded tab) running minutes of game at once
+            unsimulatedMs += lastTime ? Math.min(timestamp - lastTime, 250) : PHYSICS_STEP_MS;
+            lastTime = timestamp;
+
+            while (unsimulatedMs >= PHYSICS_STEP_MS) {
+                update(PHYSICS_STEP_MS);
+                unsimulatedMs -= PHYSICS_STEP_MS;
+            }
+            render();
+
+            requestAnimationFrame(gameLoop);
+        }
+
+        requestAnimationFrame(gameLoop);
+
+    })();
+    </script>
+</body>
+</html>
