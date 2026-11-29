@@ -1,6 +1,6 @@
 # Mini games
 
-Quick fun little games.
+Quick fun little games. [**Play them!**](https://anupshah.github.io/games/)
 
 Intentions:
 
@@ -57,6 +57,26 @@ Should work across devices, though might not be easiest on mobile phones. Tablet
   &nbsp;
   <a href="./screenshots/maths-quest/maths-quest-desktop.webp">
     <img src="./screenshots/maths-quest/maths-quest-desktop.webp" alt="Maths Quest Desktop" width="150">
+  </a>
+</details>
+
+## [🐰 Bunny Hop](https://anupshah.github.io/games/bunny-hop.html)
+
+An endless runner where a little rabbit hops over hedgehogs, rocks, toadstools, tree stumps and the odd swarm of bees, collecting carrots on the way. It speeds up the further you go.
+
+One button does everything: tap for a small hop, or hold for a bigger jump. Space bar on a keyboard, or tap anywhere on a touch screen.
+
+Like Block Drop, every 10 minutes it will ask you to take a break.
+
+Works on desktop, tablet and mobile - best with the phone turned sideways.
+
+[**Play Bunny Hop ⏩**](https://anupshah.github.io/games/bunny-hop.html)
+
+<details>
+  <summary>Screenshots</summary>
+
+  <a href="./screenshots/bunny-hop/bunny-hop.webp">
+    <img src="./screenshots/bunny-hop/bunny-hop.webp" alt="Bunny Hop Gameplay" width="300">
   </a>
 </details>
 
