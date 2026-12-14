@@ -143,7 +143,7 @@
 
         .best {
           margin-top: 0.5rem;
-          color: var(--game);
+          color: var(--game-text, var(--game));
           font-weight: 600;
         }
 
@@ -160,7 +160,8 @@
           border-radius: 999px;
           background: var(--game);
           color: light-dark(#ffffff, #16181d);
-          font-size: 1.125rem;
+          /* 1.25rem bold (20px at the default text size) counts as large text, so white on a bright colour only needs 3:1 contrast */
+          font-size: 1.25rem;
           font-weight: 700;
 
           &::before {
@@ -204,9 +205,11 @@
         }
       }
 
-      /* Accent colours come from each game, darkened in light mode for 3:1 contrast */
+      /* Accent colours come from each game, darkened in light mode so the white Play text has enough contrast */
       .block-drop {
-        --game: light-dark(#c2410c, #f97316);
+        --game: light-dark(#e07000, #f97316);
+        /* The line above the Play label is normal-size text, so it needs a darker orange for 4.5:1 on white */
+        --game-text: light-dark(#b35900, #f97316);
       }
 
       .maths-quest {
