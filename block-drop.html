@@ -3,6 +3,8 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#f0f2f5" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#181f25" media="(prefers-color-scheme: dark)">
     <!-- 
         Block Drop - A Block-stacking Puzzle Game
         For personal use only. Not for distribution or commercial use.
@@ -33,8 +35,10 @@
                 --color-surface: hsl(var(--hue-primary), 25%, 98%);
                 --color-text: hsl(var(--hue-primary), 30%, 15%);
                 --color-text-muted: hsl(var(--hue-primary), 15%, 45%);
-                --color-primary: hsl(var(--hue-primary), 70%, 50%);
-                --color-primary-hover: hsl(var(--hue-primary), 70%, 45%);
+                /* Dark enough for white button text to reach 4.5:1 contrast */
+                --color-primary: hsl(var(--hue-primary), 70%, 44%);
+                --color-primary-hover: hsl(var(--hue-primary), 70%, 38%);
+                --color-primary-text: var(--color-primary);
                 --color-shadow: hsl(var(--hue-primary), 20%, 80%);
                 --color-grid-bg: hsl(var(--hue-primary), 25%, 98%);
                 --color-grid-border: hsl(var(--hue-primary), 20%, 85%);
@@ -49,6 +53,7 @@
                 --color-surface: hsl(var(--hue-primary), 20%, 16%);
                 --color-text: hsl(var(--hue-primary), 20%, 92%);
                 --color-text-muted: hsl(var(--hue-primary), 15%, 65%);
+                --color-primary-text: hsl(var(--hue-primary), 70%, 60%);
                 --color-shadow: hsl(var(--hue-primary), 30%, 5%);
                 --color-grid-bg: hsl(var(--hue-primary), 20%, 16%);
                 --color-grid-border: hsl(var(--hue-primary), 20%, 25%);
@@ -62,6 +67,7 @@
                     --color-surface: hsl(var(--hue-primary), 20%, 16%);
                     --color-text: hsl(var(--hue-primary), 20%, 92%);
                     --color-text-muted: hsl(var(--hue-primary), 15%, 65%);
+                    --color-primary-text: hsl(var(--hue-primary), 70%, 60%);
                     --color-shadow: hsl(var(--hue-primary), 30%, 5%);
                     --color-grid-bg: hsl(var(--hue-primary), 20%, 16%);
                     --color-grid-border: hsl(var(--hue-primary), 20%, 25%);
@@ -182,13 +188,7 @@
             /* Header */
             .desktop-header h1 {
                 font-size: 2.5rem;
-                background: linear-gradient(135deg, 
-                    hsl(340, 80%, 60%), 
-                    hsl(260, 80%, 60%), 
-                    hsl(200, 80%, 60%));
-                -webkit-background-clip: text;
-                background-clip: text;
-                -webkit-text-fill-color: transparent;
+                color: var(--color-primary-text);
                 margin-bottom: 0.5rem;
             }
 
@@ -221,7 +221,7 @@
             .mobile-stat .value {
                 font-size: 1.25rem;
                 font-weight: 700;
-                color: var(--color-primary);
+                color: var(--color-primary-text);
                 line-height: 1;
             }
 
@@ -437,7 +437,7 @@
             .stat-item .value {
                 font-size: 1.5rem;
                 font-weight: 600;
-                color: var(--color-primary);
+                color: var(--color-primary-text);
             }
 
             /* Controls */
@@ -526,7 +526,7 @@
 
             .score-entry .rank {
                 font-weight: 600;
-                color: var(--color-primary);
+                color: var(--color-primary-text);
                 width: 2rem;
                 flex-shrink: 0;
             }
@@ -580,8 +580,8 @@
             }
 
             .share-scores-btn:hover {
-                color: var(--color-primary);
-                border-color: var(--color-primary);
+                color: var(--color-primary-text);
+                border-color: var(--color-primary-text);
             }
 
             /* Keyboard Hints */
@@ -877,7 +877,7 @@
             .timer-display {
                 font-size: 3rem;
                 font-weight: 700;
-                color: var(--color-primary);
+                color: var(--color-primary-text);
                 margin: 0 0 1.5rem;
                 font-variant-numeric: tabular-nums;
             }
@@ -933,13 +933,7 @@
 
             .welcome-screen h2 {
                 font-size: 2rem;
-                background: linear-gradient(135deg, 
-                    hsl(340, 80%, 60%), 
-                    hsl(260, 80%, 60%), 
-                    hsl(200, 80%, 60%));
-                -webkit-background-clip: text;
-                background-clip: text;
-                -webkit-text-fill-color: transparent;
+                color: var(--color-primary-text);
             }
 
             .welcome-screen.hidden {
@@ -1889,6 +1883,11 @@
                 // Mobile header icons
                 document.getElementById('sunIcon').style.display = isDark ? 'none' : 'block';
                 document.getElementById('moonIcon').style.display = isDark ? 'block' : 'none';
+
+                // The browser bar follows the system theme by default, so set it to match a theme picked in the game
+                document.querySelectorAll('meta[name="theme-color"]').forEach(meta => {
+                    meta.content = isDark ? '#181f25' : '#f0f2f5';
+                });
             }
 
             toggle() {
@@ -2138,7 +2137,7 @@
                 
                 // Draw welcome text
                 this.ctx.fillStyle = getComputedStyle(document.documentElement)
-                    .getPropertyValue('--color-primary');
+                    .getPropertyValue('--color-primary-text');
                 this.ctx.font = 'bold 24px system-ui, sans-serif';
                 this.ctx.textAlign = 'center';
                 this.ctx.fillText('Block Drop', 150, 200);
@@ -2149,7 +2148,7 @@
                 this.ctx.fillText('Stack blocks, clear lines!', 150, 240);
                 
                 this.ctx.fillStyle = getComputedStyle(document.documentElement)
-                    .getPropertyValue('--color-primary');
+                    .getPropertyValue('--color-primary-text');
                 this.ctx.font = 'bold 18px system-ui, sans-serif';
                 this.ctx.fillText('↑ Hit Play to Start', 150, 320);
                 
@@ -2671,7 +2670,7 @@
 
             showClearFlash(lines, points, overrideLabel, overrideColor) {
                 const labels = ['', '', 'DOUBLE!', 'TRIPLE!', 'FOUR LINES!'];
-                const colors = ['', '', '#4ade80', '#f97316', '#a855f7'];
+                const colors = ['', '', '#4ade80', '#f97316', '#facc15'];
                 const label = overrideLabel || labels[lines] || `${lines} LINES!`;
                 const color = overrideColor || colors[lines] || '#f97316';
 
@@ -2689,7 +2688,7 @@
                     'left:50%',
                     'transform:translate(-50%,-50%) scale(0.5)',
                     `background:${color}`,
-                    'color:#fff',
+                    'color:#16181d',
                     'font-weight:900',
                     'font-size:clamp(1rem,4vw,1.5rem)',
                     'padding:0.5rem 1.25rem',
@@ -2697,7 +2696,6 @@
                     'pointer-events:none',
                     'z-index:100',
                     'opacity:0',
-                    'text-shadow:0 1px 4px rgba(0,0,0,0.4)',
                     'box-shadow:0 4px 16px rgba(0,0,0,0.3)',
                     'animation:flashIn 0.8s cubic-bezier(0.175,0.885,0.32,1.275) forwards',
                     'white-space:nowrap',
