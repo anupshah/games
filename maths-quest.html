@@ -334,6 +334,70 @@ body::after {
 #pauseDlg h2 { color:var(--yellow); font-size:22px; margin-bottom:16px; text-shadow:0 0 12px var(--yellow); }
 #pauseDlg p  { color:var(--cyan); font-family:'VT323', monospace; font-size:20px; margin-bottom:20px; }
 
+/* ── break dialog ─────────────────────────────────── */
+#breakDlg {
+  border:4px solid var(--lime);
+  outline:4px solid var(--black);
+  background: var(--darkblue);
+  box-shadow:0 0 0 8px var(--green), 0 0 60px rgba(168,255,62,.3);
+  color: var(--white);
+  font-family: 'Press Start 2P', monospace;
+  padding:32px 24px;
+  text-align:center;
+  max-width:420px;
+  width:90%;
+  margin: auto;
+  animation: popIn .2s cubic-bezier(.34,1.56,.64,1) both;
+
+  &::backdrop {
+    background:rgba(13,13,13,.85);
+    backdrop-filter:blur(4px);
+  }
+  & .brk-icons { color:var(--red); font-size:20px; letter-spacing:10px; margin-bottom:16px; }
+  & h2 {
+    color:var(--lime);
+    font-size:16px;
+    line-height:1.6;
+    text-shadow:0 0 12px var(--lime);
+    margin-bottom:14px;
+  }
+  & .brk-msg {
+    color:var(--cyan);
+    font-family:'VT323', monospace;
+    font-size:22px;
+    line-height:1.3;
+    margin-bottom:14px;
+  }
+  & .brk-tip {
+    color:var(--yellow);
+    font-family:'VT323', monospace;
+    font-size:24px;
+    line-height:1.3;
+    padding:10px 12px;
+    border:2px dashed var(--steel);
+    margin-bottom:20px;
+  }
+  & .brk-label {
+    color:var(--cyan);
+    font-size:9px;
+    letter-spacing:2px;
+    margin-bottom:12px;
+    animation: brkBlink 1s steps(1) infinite;
+  }
+  & .brk-timer {
+    color:var(--yellow);
+    font-size:32px;
+    text-shadow:0 0 14px var(--yellow);
+  }
+  & .mbtn { background:var(--green); }
+  & .mbtn:hover { background:var(--lime); color:var(--black); }
+  & [hidden] { display:none; }
+}
+@keyframes brkBlink { 50% { opacity:.35; } }
+@media (prefers-reduced-motion: reduce) {
+  #breakDlg .brk-label { animation:none; }
+}
+
 /* ── flash message ────────────────────────────────── */
 #flash {
   position:fixed; top:50%; left:50%;
@@ -474,6 +538,8 @@ body::after {
   .lvl-btn     { width:32px; height:32px; font-size:9px; }
   #stuck-title { font-size:9px; }
   #stuck-picked, #stuck-needed { font-size:16px; }
+  #breakDlg h2 { font-size:13px; }
+  #breakDlg .brk-timer { font-size:26px; }
   .tc-btn  { width:64px; height:64px; }
   #tc-up, #tc-down { width:54px; height:50px; }
   #tc-jump { width:78px; height:78px; }
@@ -583,6 +649,19 @@ body::after {
   <h2>⏸ PAUSED</h2>
   <p>Press ESC or tap below<br>to resume</p>
   <button class="mbtn" id="resumeBtn">▶ RESUME</button>
+</dialog>
+
+<!-- break reminder dialog -->
+<dialog id="breakDlg" closedby="none" aria-labelledby="breakTitle">
+  <div class="brk-icons" aria-hidden="true">♥ ★ ♥</div>
+  <h2 id="breakTitle">TIME FOR<br>A BREAK!</h2>
+  <p class="brk-msg" id="breakMessage">You've been playing for 10 minutes - great work!</p>
+  <p class="brk-tip" id="breakTip">Rest your eyes and look at something far away!</p>
+  <div id="breakCountdown">
+    <p class="brk-label">BACK IN</p>
+    <div class="brk-timer" id="breakTimer">1:00</div>
+  </div>
+  <button class="mbtn" id="breakDoneBtn" hidden>► CARRY ON</button>
 </dialog>
 
 <!-- modal -->
@@ -727,7 +806,7 @@ function pixRect(x,y,w,h,fill,hi=null,sh=null) {
 //  GAME STATE
 // ═══════════════════════════════════════════════════
 const G = {
-  state: 'menu',   // menu playing paused levelComplete gameOver
+  state: 'menu',   // menu playing paused break levelComplete impossible gameOver
   level: 1,
   score: 0,
   lives: 3,
@@ -1131,16 +1210,20 @@ window.addEventListener('blur', ()=>{
 // ═══════════════════════════════════════════════════
 //  PAUSE
 // ═══════════════════════════════════════════════════
+// Clear all held inputs so nothing gets "stuck" after pausing mid-press
+function releaseHeldInputs() {
+  for (const k of Object.keys(keys)) keys[k] = false;
+  for (const id of Object.keys(activePointers)) delete activePointers[id];
+  document.querySelectorAll('.tc-btn').forEach(b => b.classList.remove('pressed'));
+}
+
 function togglePause() {
   const dlg = document.getElementById('pauseDlg');
   if (G.state==='playing') {
     G.state='paused';
     dlg.showModal();
     document.getElementById('resumeBtn').focus();
-    // Clear all held inputs so nothing gets "stuck" after pausing mid-press
-    for (const k of Object.keys(keys)) keys[k] = false;
-    for (const id of Object.keys(activePointers)) delete activePointers[id];
-    document.querySelectorAll('.tc-btn').forEach(b => b.classList.remove('pressed'));
+    releaseHeldInputs();
   } else if (G.state==='paused') {
     G.state='playing';
     dlg.close();
@@ -1153,6 +1236,78 @@ document.getElementById('pauseDlg').addEventListener('cancel', e => {
   e.preventDefault();
   if (G.state==='paused') togglePause();
 });
+
+// ═══════════════════════════════════════════════════
+//  BREAK REMINDER
+// ═══════════════════════════════════════════════════
+// Play time only counts while a level is being played, and it keeps adding
+// up across levels and new games, so starting again doesn't skip the break.
+const BREAK_INTERVAL_MS = 10 * 60 * 1000;
+// Break duration: 1 min for first break, 2 min from second break onward
+const BREAK_DURATION_MS = (breakCount) => (breakCount >= 2 ? 2 : 1) * 60 * 1000;
+const BREAK_TIPS = [
+  'Rest your eyes - look out of the window or across the room! 🌳',
+  'Stand up and have a big stretch! 🙌',
+  'Get a glass of water! 💧',
+  'Hug a family member or pet! 🤗',
+  'Count to 20 while you hop on one foot! 🦶',
+  'Take three slow, deep breaths! 💨',
+  'Look at something far away to rest your eyes! 👀',
+];
+const brk = { playedMs: 0, count: 0, endTime: 0 };
+
+function addPlayTime(ms) {
+  brk.playedMs += ms;
+  if (brk.playedMs >= BREAK_INTERVAL_MS) startBreak();
+}
+
+function startBreak() {
+  brk.playedMs = 0;
+  brk.count++;
+  G.state = 'break';
+  releaseHeldInputs();
+
+  const duration = BREAK_DURATION_MS(brk.count);
+  brk.endTime = Date.now() + duration;
+  const playedMins = brk.count * BREAK_INTERVAL_MS / 60000;
+
+  document.getElementById('breakMessage').textContent =
+    `You've been playing for ${playedMins} minute${playedMins !== 1 ? 's' : ''} - great work!`;
+  document.getElementById('breakTip').textContent =
+    BREAK_TIPS[Math.floor(Math.random() * BREAK_TIPS.length)];
+  document.getElementById('breakCountdown').hidden = false;
+  document.getElementById('breakDoneBtn').hidden = true;
+
+  document.getElementById('breakDlg').showModal();
+  updateBreakTimer();
+}
+
+function updateBreakTimer() {
+  const remaining = Math.max(0, brk.endTime - Date.now());
+  const secs = Math.ceil(remaining / 1000);
+  document.getElementById('breakTimer').textContent =
+    `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+
+  if (remaining > 0) {
+    setTimeout(updateBreakTimer, 250);
+  } else {
+    // Wait for a tap rather than resuming, so a child who wandered off
+    // doesn't come back to a level timer that has been running down
+    document.getElementById('breakCountdown').hidden = true;
+    const btn = document.getElementById('breakDoneBtn');
+    btn.hidden = false;
+    btn.focus();
+    sfxSuccess();
+  }
+}
+
+document.getElementById('breakDoneBtn').addEventListener('click', () => {
+  unlockAudio();
+  document.getElementById('breakDlg').close();
+  G.state = 'playing';
+  G.lastTS = performance.now();
+});
+document.getElementById('breakDlg').addEventListener('cancel', e => e.preventDefault());
 
 // ═══════════════════════════════════════════════════
 //  START LEVEL
@@ -1728,7 +1883,7 @@ function drawHint() {
 function draw() {
   ctx.clearRect(0,0,CW,CH);
   drawBg();
-  if (G.state==='playing'||G.state==='paused') {
+  if (G.state==='playing'||G.state==='paused'||G.state==='break') {
     drawPlatforms();
     drawLadders();
     drawCollectibles();
@@ -1751,7 +1906,8 @@ function draw() {
 //  GAME LOOP
 // ═══════════════════════════════════════════════════
 function loop(ts) {
-  const dt = Math.min((ts - G.lastTS)/1000, 0.05);
+  const elapsedMs = ts - G.lastTS;
+  const dt = Math.min(elapsedMs/1000, 0.05);
   G.lastTS = ts;
 
   if (G.state==='playing') {
@@ -1759,6 +1915,8 @@ function loop(ts) {
     updateTimer(dt);
     updateParticles(dt);
     updateHUD();
+    // Ignore long gaps between frames (a backgrounded tab), which aren't play
+    if (G.state==='playing') addPlayTime(Math.min(elapsedMs, 1000));
   }
   draw();
   requestAnimationFrame(loop);

@@ -44,6 +44,8 @@ This was built to make number skills fun - while you're too busy jumping between
 
 It's a retro arcade platformer where you control a pixel-art character across a multi-floor Donkey Kong/Chucky-Egg -style stage, collecting numbers and mathematical operators to build an equation that hits a target number - before the clock runs out. As levels progress, the maths gets harder (multiplication, division, squares, square roots), the map fills with more distractors, and time pressure mounts. Inspired by a kid at high school who made something much better, in the 1990s for the BBC Micro!
 
+Like the other games, every 10 minutes it will ask you to take a break.
+
 Should work across devices, though might not be easiest on mobile phones. Tablet and desktop is easier.
 
 [**Play Maths Quest ⏩**](https://anupshah.github.io/games/maths-quest.html)

@@ -176,92 +176,88 @@
             text-decoration: none;
         }
 
-        /* Break overlay */
         @keyframes breakFadeIn {
             from { opacity: 0; }
             to   { opacity: 1; }
         }
 
-        #breakOverlay {
-            display: none;
-            position: fixed;
-            inset: 0;
-            z-index: 2000;
-            background: hsla(220, 30%, 8%, 0.92);
-            backdrop-filter: blur(12px);
-            align-items: center;
-            justify-content: center;
-            animation: breakFadeIn 0.4s ease-out forwards;
+        @keyframes bunnyBob {
+            0%, 100% { transform: translateY(0); }
+            50% { transform: translateY(-8px); }
+        }
 
-            &.active {
-                display: flex;
+        /* Break reminder: a sunny sky card with a strip of grass along the bottom */
+        #breakDlg {
+            margin: auto;
+            width: min(360px, calc(100vw - 2rem));
+            border: none;
+            border-radius: 20px;
+            padding: 1.5rem 1.5rem 2.75rem;
+            text-align: center;
+            font-family: inherit;
+            color: #2f4a1f;
+            background:
+                linear-gradient(#6cbf4a, #4e9a35) bottom / 100% 1.25rem no-repeat,
+                linear-gradient(#bfe6f7, #fffbea);
+            box-shadow: 0 12px 40px rgba(0, 0, 0, 0.3);
+            animation: breakFadeIn 0.4s ease-out;
+
+            /* The card takes focus during the countdown because nothing in it is clickable yet */
+            &:focus { outline: none; }
+
+            &::backdrop {
+                background: rgba(74, 179, 244, 0.55);
+                backdrop-filter: blur(6px);
             }
 
-            & .break-content {
-                text-align: center;
-                width: 300px;
-                max-width: calc(100vw - 4rem);
-                padding: 2.5rem 1.5rem;
-                display: flex;
-                flex-direction: column;
-                gap: 1.25rem;
-                align-items: center;
-            }
-
-            & .break-emoji-row {
-                font-size: 2.5rem;
-                letter-spacing: 0.25em;
+            & .break-bunny {
+                font-size: 3rem;
+                line-height: 1;
+                animation: bunnyBob 1.2s ease-in-out infinite;
             }
 
             & h2 {
-                font-size: clamp(1.5rem, 5vw, 2rem);
-                color: #fff;
+                font-size: clamp(1.4rem, 5vw, 1.8rem);
                 font-weight: 800;
+                color: #c94f17;
+                margin: 0.5rem 0 0.75rem;
             }
 
             & .break-sub {
-                color: rgba(255,255,255,0.75);
-                font-size: 1rem;
+                color: #3c5a2a;
                 line-height: 1.5;
             }
 
             & .break-tip {
-                color: rgba(255,255,255,0.9);
-                font-size: 1.1rem;
+                margin: 1rem 0;
+                padding: 0.75rem 1rem;
+                background: rgba(255, 255, 255, 0.75);
+                border-radius: 12px;
                 font-weight: 600;
-                line-height: 1.5;
-            }
-
-            & .break-timer-wrap {
-                display: flex;
-                flex-direction: column;
-                align-items: center;
-                gap: 0.25rem;
-            }
-
-            & .timer-display {
-                font-size: 3.5rem;
-                font-weight: 900;
-                color: hsl(210, 70%, 65%);
-                font-variant-numeric: tabular-nums;
-                line-height: 1;
+                line-height: 1.4;
             }
 
             & .break-timer-label {
-                color: rgba(255,255,255,0.5);
-                font-size: 0.85rem;
+                color: #4e6b3c;
+                font-size: 0.8rem;
                 text-transform: uppercase;
                 letter-spacing: 0.1em;
             }
 
-            & .break-save-note {
-                color: rgba(255,255,255,0.5);
-                font-size: 0.85rem;
-                line-height: 1.5;
-                max-width: 360px;
-                border-top: 1px solid rgba(255,255,255,0.1);
-                padding-top: 1rem;
+            & .break-timer {
+                font-size: 3rem;
+                font-weight: 900;
+                color: #c94f17;
+                font-variant-numeric: tabular-nums;
+                line-height: 1.1;
             }
+
+            & .btn { margin-top: 0.25rem; }
+            & [hidden] { display: none; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            #breakDlg .break-bunny { animation: none; }
         }
 
         /* Orientation hint */
@@ -310,19 +306,17 @@
         </div>
     </div>
 
-    <div id="breakOverlay" aria-live="polite" aria-atomic="true">
-        <div class="break-content">
-            <div class="break-emoji-row">🐰 🌟 💚</div>
-            <h2>Time for a little break!</h2>
-            <p class="break-sub" id="breakMessage">You've been playing for 10 minutes — great going!</p>
-            <p class="break-tip" id="breakTip">Rest your eyes and look at something far away!</p>
-            <div class="break-timer-wrap">
-                <p class="break-timer-label">Resuming in...</p>
-                <div class="timer-display" id="breakTimer">1:00</div>
-            </div>
-            <p class="break-save-note">No rush — the game is paused until you're ready!</p>
+    <dialog id="breakDlg" closedby="none" aria-labelledby="breakTitle">
+        <div class="break-bunny" aria-hidden="true">🐰</div>
+        <h2 id="breakTitle">Time for a little break!</h2>
+        <p class="break-sub" id="breakMessage">You've been hopping for 10 minutes - great going!</p>
+        <p class="break-tip" id="breakTip">Rest your eyes and look at something far away!</p>
+        <div id="breakCountdown">
+            <p class="break-timer-label">Back in</p>
+            <div class="break-timer" id="breakTimer">1:00</div>
         </div>
-    </div>
+        <button class="btn btn-primary" id="breakDoneBtn" hidden>Keep hopping!</button>
+    </dialog>
 
     <div id="orientHint">
         <p>Rotate your device for the best experience! 📱➡️</p>
@@ -357,6 +351,8 @@
         const INITIAL_SPEED = 4;
         const MAX_SPEED = 12;
         const SPEED_INCREMENT = 0.15; // per 30s
+        // Play time only counts while the rabbit is running, and it keeps adding
+        // up across runs, so a quick game over and restart doesn't skip the break.
         const BREAK_INTERVAL_MS = 10 * 60 * 1000;
         const BREAK_DURATION_MS = (count) => (count >= 2 ? 2 : 1) * 60 * 1000;
 
@@ -401,11 +397,10 @@
             spawnTimer: 0,
             carrotTimer: 0,
             speedTimer: 0,
-            playStartTime: 0,
-            totalPlayTime: 0,
-            breakReminder: null,
+            playedMs: 0,
             breakCount: 0,
             breakEndTime: 0,
+            onBreak: false,
             paused: false,
             lastObstacleRight: 0,
         };
@@ -1359,6 +1354,12 @@
         function update(dt) {
             if (game.phase !== 'playing' || game.paused) return;
 
+            game.playedMs += dt;
+            if (game.playedMs >= BREAK_INTERVAL_MS) {
+                startBreak();
+                return;
+            }
+
             const step = dt / 16; // normalize to ~60fps
 
             // Speed increase
@@ -1507,14 +1508,9 @@
             game.pressing = false;
             game.jumpHeld = false;
             game.jumpBuffer = 0;
-            game.playStartTime = Date.now();
-            game.totalPlayTime = 0;
-            game.breakCount = 0;
 
             document.getElementById('welcomeScreen').style.display = 'none';
             document.getElementById('gameOverScreen').style.display = 'none';
-
-            setupBreakReminder();
         }
 
         function gameOver() {
@@ -1541,43 +1537,37 @@
             document.getElementById('finalCarrots').textContent = game.carrots;
             document.getElementById('newBestMsg').style.display = isNewBest ? '' : 'none';
             document.getElementById('gameOverScreen').style.display = 'flex';
-
-            clearTimeout(game.breakReminder);
         }
 
         // ── Break system ───────────────────────────────────────────
-        function setupBreakReminder() {
-            clearTimeout(game.breakReminder);
-            game.breakReminder = setTimeout(() => {
-                showBreakOverlay();
-            }, BREAK_INTERVAL_MS);
-        }
+        const BREAK_TIPS = [
+            'Stand up and stretch your arms above your head!',
+            'Look out of the window and count three different colours!',
+            'Do five jumping jacks - or bunny hops!',
+            'Get a glass of water and take a big drink!',
+            'Take three slow, deep breaths!',
+            'Give your eyes a rest and look at something far away!',
+        ];
 
-        function showBreakOverlay() {
-            game.paused = true;
+        function startBreak() {
+            game.playedMs = 0;
             game.breakCount++;
+            game.onBreak = true;
+            game.paused = true;
+            handlePressUp();
 
             const duration = BREAK_DURATION_MS(game.breakCount);
             game.breakEndTime = Date.now() + duration;
-
-            const tips = [
-                'Stand up and stretch your arms above your head!',
-                'Look out the window and count three different colours!',
-                'Do five jumping jacks — or bunny hops!',
-                'Get a glass of water and take a big drink!',
-                'Take three slow, deep breaths!',
-                'Give your eyes a rest and look at something far away!',
-            ];
-
-            const playedMins = Math.round(game.breakCount * (BREAK_INTERVAL_MS / 60000));
-            const breakMins = duration / 60000;
+            const playedMins = game.breakCount * BREAK_INTERVAL_MS / 60000;
 
             document.getElementById('breakMessage').textContent =
-                `You've been playing for ${playedMins} minutes — great going!`;
+                `You've been hopping for ${playedMins} minute${playedMins !== 1 ? 's' : ''} - great going!`;
             document.getElementById('breakTip').textContent =
-                tips[Math.floor(Math.random() * tips.length)];
+                BREAK_TIPS[Math.floor(Math.random() * BREAK_TIPS.length)];
+            document.getElementById('breakCountdown').hidden = false;
+            document.getElementById('breakDoneBtn').hidden = true;
 
-            document.getElementById('breakOverlay').classList.add('active');
+            document.getElementById('breakDlg').showModal();
             updateBreakTimer();
         }
 
@@ -1592,14 +1582,25 @@
             if (remaining > 0) {
                 setTimeout(updateBreakTimer, 250);
             } else {
-                document.getElementById('breakOverlay').classList.remove('active');
-                setupBreakReminder();
-                // Game stays paused, player resumes by tapping
+                // Wait for a tap rather than resuming, so a child who wandered off
+                // doesn't come back to a rabbit that has already run into a rock
+                document.getElementById('breakCountdown').hidden = true;
+                const btn = document.getElementById('breakDoneBtn');
+                btn.hidden = false;
+                btn.focus();
             }
         }
 
+        document.getElementById('breakDoneBtn').addEventListener('click', () => {
+            document.getElementById('breakDlg').close();
+            game.onBreak = false;
+            game.paused = false;
+        });
+        document.getElementById('breakDlg').addEventListener('cancel', (e) => e.preventDefault());
+
         // ── Input ──────────────────────────────────────────────────
         function handlePressDown() {
+            if (game.onBreak) return;
             if (game.phase === 'welcome') {
                 startGame();
                 return;
@@ -1637,13 +1638,16 @@
         }
 
         // Keyboard
+        // During a break, leave Space alone so it can press the "Keep hopping!" button
         document.addEventListener('keydown', (e) => {
+            if (game.onBreak) return;
             if (e.code === 'Space' && !e.repeat) {
                 e.preventDefault();
                 handlePressDown();
             }
         });
         document.addEventListener('keyup', (e) => {
+            if (game.onBreak) return;
             if (e.code === 'Space') {
                 e.preventDefault();
                 handlePressUp();
