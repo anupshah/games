@@ -1,12 +1,12 @@
 {
   "name": "Mini Games",
   "short_name": "MiniGames",
-  "description": "Quick, fun, kid-friendly games. No ads, no tracking, no dark patterns.",
+  "description": "Short games for kids. No ads, no tracking.",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#181a20",
-  "theme_color": "#6c63ff",
+  "background_color": "#16181d",
+  "theme_color": "#16181d",
   "icons": [
     {
       "src": "./icon.svg",

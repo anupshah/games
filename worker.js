@@ -1,7 +1,7 @@
 // worker.js - Service Worker for Mini Games PWA
 // Caches all static assets for offline use and updates cache on new deploy
 
-const CACHE_NAME = 'mini-games-v18';
+const CACHE_NAME = 'mini-games-v19';
 
 // Dynamically determine base path from service worker location to support
 // localhost vs GitHub Pages deployment without hardcoding paths
@@ -21,6 +21,12 @@ const ASSETS = [
   basePath + 'manifest.webmanifest',
   basePath + 'worker.js',
   basePath + 'icon.svg',
+  basePath + 'screenshots/block-drop/block-drop-light-desktop.webp',
+  basePath + 'screenshots/block-drop/block-drop-dark-desktop.webp',
+  basePath + 'screenshots/block-drop/block-drop-light-mobile.webp',
+  basePath + 'screenshots/block-drop/block-drop-dark-mobile.webp',
+  basePath + 'screenshots/maths-quest/maths-quest-desktop.webp',
+  basePath + 'screenshots/bunny-hop/bunny-hop.webp',
 ];
 
 self.addEventListener('install', event => {
