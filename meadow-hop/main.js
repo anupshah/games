@@ -65,7 +65,6 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   // Pull back on portrait screens so upcoming bends and side lanes stay visible.
   narrow = THREE.MathUtils.clamp((.9-camera.aspect)/.45, 0, 1);
-  camera.position.y = 3.3 + narrow*2.3;
   camera.position.z = 6 + narrow*3.5;
   camera.rotation.x = -.205 - narrow*.05;
   camera.updateProjectionMatrix();
@@ -92,6 +91,7 @@ const acceleration = (maxSpeed - startSpeed) / 120;
 let speed = startSpeed;
 const gravity = 22;
 const launch = 9.4;
+const jumpPeak = launch ** 2 / (2 * gravity);
 const trackEdge = 3.4;
 let x, target, height, velocity, distance;
 const course = createCourse(scene, { launch, gravity });
@@ -154,7 +154,7 @@ function finish(expired) {
     if (!session.pause()) return updateClock();
     game.update({ highScore: menu.record(game.score) });
     const { hop, pitch } = runningPose();
-    fall = { time: 0, x, hop, pitch, duration: .46 + .12*hop };
+    fall = { time: 0, x, hop, height, pitch, duration: .46 + .12*hop };
     audio.collision();
   }
   pausedRun = expired && (game.phase === 'playing' || game.phase === 'paused');
@@ -317,6 +317,9 @@ renderer.setAnimationLoop(now => {
   if (game.phase === 'playing' || game.phase === 'ready' || game.phase === 'over' ||
       (game.phase === 'countdown' && !pausedRun)) animate(now/1000);
   const followX = bunny.body.position.x * Math.min(1-.28*narrow, .85/camera.aspect);
+  // Ease into takeoff and landing without tracking the small running hops.
+  const lift = fall ? fall.height * (1-THREE.MathUtils.smoothstep(fall.time, 0, fall.duration)) : height;
+  camera.position.y = 3.3 + narrow*2.3 + (reducedMotion.matches ? 0 : lift ** 2 / jumpPeak);
   const framingResult = game.phase === 'over' || isBreak() || (game.phase === 'countdown' && freshSessionOnGo);
   // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
   camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;
