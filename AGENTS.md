@@ -14,7 +14,7 @@ Before editing `meadow-hop.html` or anything under `meadow-hop/`, read `meadow-h
 
 - **Game rendering**: Block Drop, Maths Quest and Bunny Hop use Canvas 2D. Meadow Hop uses Three.js for 3D rendering. Games use the Web Audio API for sound and `localStorage` for persistence.
 - **Home page**: `index.html` is the launcher with game cards, screenshot gallery, PWA install prompt, and share functionality.
-- **Service worker**: `worker.js` caches all assets for offline use. Uses a versioned `CACHE_NAME` (e.g., `mini-games-v12`) — **bump this version whenever any cached file changes** so users get updates.
+- **Service worker**: `worker.js` caches all assets for offline use.
 - **PWA manifest**: `manifest.webmanifest` defines the installable app metadata.
 
 ## Key Conventions
@@ -24,4 +24,4 @@ Before editing `meadow-hop.html` or anything under `meadow-hop/`, read `meadow-h
 
 ## Deployment
 
-Push to `main` branch — GitHub Pages serves automatically. After any content change, remember to bump the `CACHE_NAME` version in `worker.js`.
+Push to `main` branch — GitHub Pages serves automatically. Bump `CACHE_NAME` in `worker.js` only once per deployment that changes cached files or dependencies, even if you make several changes before pushing.

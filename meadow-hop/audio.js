@@ -1,10 +1,8 @@
+import { createMusic } from './music.js';
+
 const muteKey = 'meadowHopMuted';
 const musicKey = 'meadowHopMusic';
 const sfxKey = 'meadowHopSfx';
-const melody = [
-  72, 76, 79, 76, 74, 77, 81, 77,
-  76, 79, 84, 79, 74, 77, 79, 71
-];
 
 export function createAudio(mute, musicToggle, sfxToggle) {
   const Audio = window.AudioContext || window.webkitAudioContext;
@@ -13,8 +11,7 @@ export function createAudio(mute, musicToggle, sfxToggle) {
   let sfxEnabled = true;
   let context, output, effects, musicOutput, buzzGain, resumePending;
   let musicPlaying = false;
-  let step = 0;
-  let nextNote = 0;
+  let score;
   try {
     muted = localStorage.getItem(muteKey) === 'true';
     musicEnabled = localStorage.getItem(musicKey) === 'true';
@@ -84,7 +81,7 @@ export function createAudio(mute, musicToggle, sfxToggle) {
   sfxToggle.onchange = () => {
     sfxEnabled = sfxToggle.checked;
     save(sfxKey, sfxEnabled);
-    setVolume(effects, sfxEnabled ? 1 : 0);
+    updateEffectsVolume();
     if (!sfxEnabled) bees(0);
     unlock();
   };
@@ -118,42 +115,66 @@ export function createAudio(mute, musicToggle, sfxToggle) {
     playTone(effects, ...notes);
   }
 
+  function updateEffectsVolume() {
+    setVolume(effects, sfxEnabled ? (musicPlaying ? .68 : 1) : 0);
+  }
+
   function music(active) {
     const playing = active && musicEnabled && !muted && !document.hidden && context?.state === 'running';
     if (playing !== musicPlaying) {
       musicPlaying = playing;
-      setVolume(musicOutput, playing ? .24 : 0);
-      if (playing) nextNote = context.currentTime;
+      setVolume(musicOutput, playing ? .8 : 0);
+      updateEffectsVolume();
+      if (playing) {
+        score ??= createMusic(context, musicOutput);
+        score.resume();
+      }
     }
-    if (!playing || context.currentTime < nextNote) return;
-    const note = 440 * 2 ** ((melody[step] - 69) / 12);
-    playTone(musicOutput, note, note, .22, .13);
-    if (step % 4 === 0) playTone(musicOutput, note / 4, note / 4, .48, .12);
-    step = (step + 1) % melody.length;
-    nextNote = context.currentTime + .27;
+    if (playing) score.schedule();
+  }
+
+  function createSwarm() {
+    const gain = context.createGain();
+    gain.gain.value = 0;
+    gain.connect(effects);
+
+    // Keep the wingbeat audible under stronger, brighter second and third harmonics.
+    const harmonics = new Float32Array([0, .42, .92, 1, .69, .48, .32, .21, .15, .09, .05]);
+    const wings = context.createPeriodicWave(new Float32Array(harmonics.length), harmonics);
+    const motion = context.createBuffer(1, 3 * 8000, 8000);
+    const data = motion.getChannelData(0);
+    let drift = 0;
+    for (let i = 0; i < data.length; i++) {
+      drift += .009 * (Math.random() * 2 - 1 - drift);
+      data[i] = 240 * drift + 9 * Math.sin(2 * Math.PI * 7 * i / motion.sampleRate);
+    }
+    // Each bee samples a different part of the flight pattern. Their changing
+    // pitch differences make the wings beat against one another irregularly.
+    for (const [i, hz] of [277, 301, 318].entries()) {
+      const bee = context.createOscillator();
+      bee.setPeriodicWave(wings);
+      bee.frequency.value = hz;
+      const flight = context.createBufferSource();
+      flight.buffer = motion;
+      flight.loop = true;
+      flight.playbackRate.value = .84 + i * .17;
+      flight.connect(bee.frequency);
+      bee.connect(gain);
+      flight.start(0, i);
+      bee.start();
+    }
+    return gain;
   }
 
   function bees(proximity) {
     if (muted || !sfxEnabled || document.hidden) proximity = 0;
     if (!buzzGain) {
       if (!proximity || context?.state !== 'running') return;
-      const carrier = context.createOscillator();
-      carrier.type = 'triangle';
-      carrier.frequency.value = 120;
-      const flutter = context.createOscillator();
-      flutter.frequency.value = 24;
-      const depth = context.createGain();
-      depth.gain.value = 9;
-      flutter.connect(depth).connect(carrier.frequency);
-      buzzGain = context.createGain();
-      buzzGain.gain.value = 0;
-      carrier.connect(buzzGain).connect(effects);
-      carrier.start();
-      flutter.start();
+      buzzGain = createSwarm();
     }
     const now = context.currentTime;
     buzzGain.gain.cancelScheduledValues(now);
-    buzzGain.gain.setTargetAtTime(proximity * .042, now, .05);
+    buzzGain.gain.setTargetAtTime(proximity * .028, now, .05);
   }
 
   return {
@@ -183,13 +204,13 @@ export function createAudio(mute, musicToggle, sfxToggle) {
     },
     collision: () => tone(132, 48, .24, .27),
     twinkle() {
-      [1319, 1760, 1568, 2093].forEach((hz, i) => {
-        tone(hz, hz*.995, .38, .052-i*.006, i*.115);
+      [1568, 1175, 880, 587].forEach((hz, i) => {
+        tone(hz, hz*.96, .38, .052-i*.006, i*.115);
         tone(hz*2.01, hz*2, .13, .012, i*.115);
       });
     },
     boing() {
-      tone(174, 392, .44, .19, 0, [[.045, 130], [.14, 560], [.21, 315], [.29, 455]]);
+      tone(440, 110, .44, .15, 0, [[.06, 330], [.14, 294], [.22, 165]]);
     },
     breakTime() {
       [523.25, 659.25, 783.99, 659.25, 880, 1046.5].forEach((note, index) => {
