@@ -6,30 +6,72 @@ import { createPuffs } from './particles.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
+const main = $('main');
 const play = $('#play');
+const pause = $('#pause');
+const pauseLabel = pause.querySelector('span');
+const countdown = $('#countdown');
+const clock = $('#clock');
+const clockLabel = $('#clock-label');
 const audio = createAudio($('#mute'));
+const sidePanelLayout = matchMedia('(min-aspect-ratio: 3/2) and (max-height: 500px)');
 const sessionKey = 'meadowHopSessionStart';
+const pausedAtKey = 'meadowHopSessionPausedAt';
+const pausedMsKey = 'meadowHopSessionPausedMs';
 const sessionLength = 10 * 60_000;
 const breakLength = 60_000;
 let started = Number(sessionStorage.getItem(sessionKey));
+let pausedAt = Number(sessionStorage.getItem(pausedAtKey));
+let pausedMs = Number(sessionStorage.getItem(pausedMsKey));
 let state = 'ready';
 let pausedRun = false;
+let freshSessionOnGo = false;
+let countdownLeft = 0;
+let goUntil = 0;
 
 function formatTime(ms) {
   const seconds = Math.max(0, Math.ceil(ms / 1000));
   return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
 }
 
+function sessionDeadline() {
+  return started + sessionLength + pausedMs;
+}
+
+function startClock() {
+  const now = Date.now();
+  if (!started || freshSessionOnGo) {
+    started = now;
+    pausedMs = 0;
+    sessionStorage.setItem(sessionKey, started);
+  } else if (pausedAt) {
+    pausedMs += now - pausedAt;
+  } else {
+    return;
+  }
+  pausedAt = 0;
+  sessionStorage.setItem(pausedMsKey, pausedMs);
+  sessionStorage.removeItem(pausedAtKey);
+}
+
+function pauseClock() {
+  const now = Date.now();
+  if (now >= sessionDeadline()) return;
+  pausedAt = now;
+  sessionStorage.setItem(pausedAtKey, pausedAt);
+}
+
 function updateClock() {
-  const remaining = started + sessionLength - Date.now();
-  const time = formatTime(remaining);
-  if ($('#clock').textContent !== time) $('#clock').textContent = time;
+  if (!started || (state === 'countdown' && freshSessionOnGo)) return true;
+  const remaining = sessionDeadline() - (pausedAt || Date.now());
+  // Anchor the break to the adjusted deadline so its minute keeps counting during reloads.
+  const rest = remaining + breakLength;
+  const time = formatTime(remaining > 0 ? remaining : rest);
+  if (clock.textContent !== time) clock.textContent = time;
   if (remaining > 0) return true;
 
   if (state !== 'break') finish(true);
-  // Anchor the break to the session deadline so reloads and background tabs count.
-  const rest = remaining + breakLength;
-  const message = rest > 0 ? `Resume in ${formatTime(rest)}` : 'Ready to hop again?';
+  const message = rest > 0 ? 'Time to stretch!' : 'Ready to hop again?';
   if ($('p').textContent !== message) $('p').textContent = message;
   play.hidden = rest > 0;
   return false;
@@ -126,11 +168,42 @@ function prepare() {
 }
 
 function start() {
-  audio.unlock();
-  if (!updateClock() || state === 'playing') return;
+  if ((state !== 'ready' && state !== 'over') || !updateClock()) return;
   prepare();
-  state = 'playing';
-  $('main').hidden = true;
+  startCountdown();
+}
+
+function startCountdown(afterBreak = false) {
+  audio.unlock();
+  freshSessionOnGo = afterBreak;
+  state = 'countdown';
+  main.hidden = true;
+  countdownLeft = 3;
+  countdown.hidden = false;
+  advanceCountdown(0);
+}
+
+function advanceCountdown(dt) {
+  countdownLeft = Math.max(0, countdownLeft - dt);
+  if (!countdownLeft) {
+    enterPlay();
+    showCountdown('Go!');
+    audio.go();
+    goUntil = performance.now() + 650;
+    return;
+  }
+
+  const step = String(Math.ceil(countdownLeft));
+  if (countdown.textContent === step) return;
+  showCountdown(step);
+  audio.countdown();
+}
+
+function showCountdown(text) {
+  const digit = document.createElement('span');
+  digit.textContent = text;
+  if (text === 'Go!') digit.className = 'go';
+  countdown.replaceChildren(digit);
 }
 
 function clearControls() {
@@ -142,28 +215,65 @@ function clearControls() {
 function finish(expired) {
   audio.bees(0);
   if (expired) audio.breakTime();
-  else audio.collision();
+  else {
+    audio.collision();
+    pauseClock();
+  }
   clearControls();
-  pausedRun = expired && state === 'playing';
+  pausedRun = expired && (state === 'playing' || state === 'paused');
   state = expired ? 'break' : 'over';
-  $('main').hidden = false;
+  updatePauseButton();
+  goUntil = 0;
+  countdown.hidden = true;
+  main.hidden = false;
   $('h1').hidden = true;
   $('section').hidden = false;
   $('h2').textContent = expired ? 'Break Time!' : 'Nice run!';
+  if (expired) clockLabel.textContent = 'Break left';
   if (!expired) $('p').textContent = `You collected ${score} carrot${score === 1 ? '' : 's'}!`;
-  play.hidden = $('footer').hidden = expired;
+  $('.controls').hidden = true;
+  play.hidden = expired;
   play.textContent = expired ? 'Resume' : 'Play Again';
 }
 
 function resume() {
-  if (Date.now() < started + sessionLength + breakLength) return;
-  audio.unlock();
-  started = Date.now();
-  sessionStorage.setItem(sessionKey, started);
-  state = 'playing';
-  $('main').hidden = true;
+  if (Date.now() < sessionDeadline() + breakLength) return;
+  clockLabel.textContent = 'Break in';
+  clock.textContent = formatTime(sessionLength);
   if (!pausedRun) prepare();
-  updateClock();
+  startCountdown(true);
+}
+
+pause.onclick = () => {
+  if (state === 'playing') {
+    if (!updateClock()) return;
+    pauseClock();
+    clearControls();
+    audio.bees(0);
+    goUntil = 0;
+    countdown.hidden = true;
+    state = 'paused';
+    updatePauseButton();
+  } else if (state === 'paused') {
+    audio.unlock();
+    enterPlay();
+  }
+};
+
+function enterPlay() {
+  startClock();
+  freshSessionOnGo = false;
+  state = 'playing';
+  updatePauseButton();
+  canvas.focus({ preventScroll: true });
+}
+
+function updatePauseButton() {
+  const paused = state === 'paused';
+  pause.hidden = !paused && state !== 'playing';
+  pause.classList.toggle('is-paused', paused);
+  pauseLabel.textContent = paused ? 'Play' : 'Pause';
+  pause.setAttribute('aria-label', paused ? 'Resume game' : 'Pause game');
 }
 
 function jump() {
@@ -193,30 +303,37 @@ document.addEventListener('visibilitychange', () => {
 });
 
 canvas.onpointerdown = event => {
-  if (state !== 'playing' || !event.isPrimary) return;
+  if (state !== 'playing' || gesture || !event.isPrimary || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
-  gesture = { x: event.clientX, y: event.clientY, moved: false, steered: false };
+  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, tap: true, handled: false };
 };
-canvas.onpointermove = event => {
-  if (!gesture || !event.isPrimary) return;
+
+function readSwipe(event) {
+  if (gesture?.id !== event.pointerId || gesture.handled) return;
   const dx = event.clientX - gesture.x;
   const dy = event.clientY - gesture.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) < 22) return;
+  const travel = Math.max(Math.abs(dx), Math.abs(dy));
+  if (travel > 12) gesture.tap = false;
+  if (travel < 18) return;
+
+  gesture.handled = true;
   if (Math.abs(dx) > Math.abs(dy)) {
-    if (gesture.steered) return;
-    gesture.steered = true;
     target = THREE.MathUtils.clamp(target + Math.sign(dx)*2.6, -2.6, 2.6);
   } else if (dy < 0) jump();
-  gesture.moved = true;
-  gesture.x = event.clientX;
-  gesture.y = event.clientY;
-};
+}
+
+canvas.onpointermove = readSwipe;
 canvas.onpointerup = event => {
-  if (!event.isPrimary) return;
-  if (gesture && !gesture.moved) jump();
-  gesture = null;
+  if (gesture?.id !== event.pointerId) return;
+  readSwipe(event);
+  if (gesture.tap) jump();
+  cancelGesture(event);
 };
-canvas.onpointercancel = () => gesture = null;
+
+function cancelGesture(event) {
+  if (gesture?.id === event.pointerId) gesture = null;
+}
+canvas.onpointercancel = canvas.onlostpointercapture = cancelGesture;
 
 function advance(dt) {
   const right = keys.has('ArrowRight') || keys.has('KeyD');
@@ -277,7 +394,6 @@ function animate(time) {
   bunny.pose(time, phase, height/2);
   shade.position.x = x;
   shade.scale.setScalar(1-hop*.18);
-  camera.position.x = x * Math.min(1-.28*narrow, .85/camera.aspect);
   for (const { kind, model, base, frame } of objects) {
     // Rotate about the row center while keeping local x/z intact for collisions.
     const z = model.position.z;
@@ -302,8 +418,17 @@ renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now-last)/1000);
   last = now;
   updateClock();
+  if (state === 'countdown' && !document.hidden) advanceCountdown(dt);
   if (state === 'playing') advance(dt);
+  if (goUntil && now >= goUntil) {
+    goUntil = 0;
+    countdown.hidden = true;
+  }
   if (state === 'playing' || state === 'ready') animate(now/1000);
-  puffs.update(dt, state === 'playing' ? speed : 0);
+  const followX = x * Math.min(1-.28*narrow, .85/camera.aspect);
+  const framingResult = state === 'over' || state === 'break' || (state === 'countdown' && freshSessionOnGo);
+  // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
+  camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;
+  if (state !== 'paused') puffs.update(dt, state === 'playing' ? speed : 0);
   renderer.render(scene, camera);
 });

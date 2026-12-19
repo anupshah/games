@@ -1,6 +1,7 @@
 const muteKey = 'meadowHopMuted';
 
 export function createAudio(button) {
+  const label = button.querySelector('span');
   let muted = false;
   let context, output, buzzGain, resumePending;
   try {
@@ -10,7 +11,7 @@ export function createAudio(button) {
   }
 
   function updateButton() {
-    button.textContent = muted ? 'Sound off' : 'Sound on';
+    label.textContent = muted ? 'Sound off' : 'Sound on';
     button.setAttribute('aria-pressed', String(muted));
   }
 
@@ -89,6 +90,22 @@ export function createAudio(button) {
   return {
     unlock,
     bees,
+    countdown() {
+      const beep = () => tone(740, 710, .095, .12);
+      if (!resumePending) {
+        beep();
+        return;
+      }
+      // Let a newly unlocked context catch the first beat without playing it late.
+      const deadline = performance.now() + 250;
+      resumePending.then(() => {
+        if (performance.now() < deadline) beep();
+      });
+    },
+    go() {
+      tone(784, 880, .15, .13);
+      tone(1047, 1175, .22, .12, .08);
+    },
     hop: () => tone(220, 480, .18, .13),
     carrot() {
       tone(660, 660, .18, .11);

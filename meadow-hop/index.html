@@ -6,42 +6,66 @@
   <meta name="theme-color" content="#83dcff">
   <title>Meadow Hop</title>
   <link rel="stylesheet" href="./meadow-hop/style.css">
-  <script>
-    const key = 'meadowHopSessionStart';
-    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, Date.now());
-  </script>
   <script type="importmap">
     {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
   </script>
   <script type="module" src="./meadow-hop/main.js"></script>
 </head>
 <body>
-  <canvas aria-label="Meadow Hop game"></canvas>
-  <header>
-    <div aria-label="Carrots">
+  <canvas aria-label="Meadow Hop game" tabindex="-1"></canvas>
+  <header aria-label="Game scoreboard">
+    <div class="badge">
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <path d="M25 16Q16 -2 26 2L28 10Q37 -4 38 5L32 12Q46 13 35 19Z" fill="#52b942"/>
         <path d="M3 36Q9 10 21 10Q33 12 30 22Q25 31 3 38Z" fill="#ff8625" stroke="#db6018" stroke-width="2"/>
         <path d="M14 16l5 4M18 29l-3 -3" stroke="#dc5b12" stroke-width="3" stroke-linecap="round"/>
       </svg>
-      <span id="score">0</span>
+      <div><span class="badge-label">Carrots</span><span id="score">0</span></div>
     </div>
-    <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false" hidden>Sound on</button>
-    <div aria-label="Time left">
+    <div class="game-buttons">
+      <button id="pause" type="button" aria-label="Pause game" hidden>
+        <span>Pause</span>
+        <svg class="icon-idle" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
+        </svg>
+        <svg class="icon-toggled" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M7 3v18l14-9z"/>
+        </svg>
+      </button>
+      <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false" hidden>
+        <span>Sound on</span>
+        <svg class="icon-idle" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/>
+          <path d="M15 9a4.5 4.5 0 0 1 0 6m2-8a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <svg class="icon-toggled" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M2 9h4l5-4v14l-5-4H2z"/>
+          <circle cx="17" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
+          <path d="m14 9 6 6" stroke="currentColor" stroke-width="1.8"/>
+        </svg>
+      </button>
+    </div>
+    <div class="badge">
       <svg viewBox="0 0 40 40" fill="none" stroke="#24899a" stroke-width="4" stroke-linecap="round" aria-hidden="true">
         <circle cx="20" cy="20" r="16" fill="#d1f7f4"/><path d="M20 10v11l7 4"/>
       </svg>
-      <span id="clock">10:00</span>
+      <div><span class="badge-label" id="clock-label">Break in</span><span id="clock">10:00</span></div>
     </div>
   </header>
   <main>
-    <h1>Meadow <em>Hop</em></h1>
-    <section hidden>
-      <h2></h2>
-      <p></p>
-    </section>
-    <button id="play" disabled>Loading…</button>
-    <footer><span>← → &nbsp; Move &nbsp; · &nbsp; Space &nbsp; Jump</span><span>Swipe to move &nbsp; · &nbsp; Tap to jump</span></footer>
+    <div class="panel">
+      <h1>Meadow <em>Hop</em></h1>
+      <section hidden>
+        <h2></h2>
+        <p></p>
+      </section>
+      <button id="play" type="button" disabled>Loading…</button>
+      <p class="controls">
+        <span>← → to move · Space to jump</span>
+        <span>Swipe to move · Tap to jump</span>
+      </p>
+    </div>
   </main>
+  <div id="countdown" role="status" aria-atomic="true" hidden></div>
 </body>
 </html>

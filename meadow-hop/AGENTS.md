@@ -18,6 +18,11 @@
 - Preserve the persistent 10-minute session countdown stored in `sessionStorage` (`meadowHopSessionStart`). Clicking "Play again" after a game over must NEVER reset the 10-minute timer.
 - Keep controls responsive for both desktop (Arrow keys / A-D / Space) and mobile/tablet (touch swipe left/right/up + tap).
 
+## UI Design
+
+- Reuse the panel in `index.html` for Play, Nice run, and Break Time. Place it in the upper third below the scoreboard and keep the relevant action inside it.
+- Keep the rabbit fully visible. On short landscape screens, align result and break panels under the timer badge to leave room for the rabbit.
+
 ## Play Meadow Hop locally
 
 From the directory containing this AGENTS.md and index.html, run the following command.
