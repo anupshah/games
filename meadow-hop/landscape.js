@@ -215,6 +215,50 @@ function section(start) {
   return {group,flowers};
 }
 
+function makeClouds(scene) {
+  const puff = new THREE.SphereGeometry(1, 20, 12);
+  const positions = puff.getAttribute('position');
+  const colors = [];
+  const shade = new THREE.Color(0xdce6f3);
+  const light = new THREE.Color(0xffffff);
+  const tint = new THREE.Color();
+  for (let i=0; i<positions.count; i++) {
+    const lightAngle = positions.getY(i)-.35*positions.getX(i)-.22*positions.getZ(i);
+    const brightness = THREE.MathUtils.smoothstep(lightAngle,-.95,.8);
+    colors.push(...tint.copy(shade).lerp(light,brightness).toArray());
+  }
+  puff.setAttribute('color', new THREE.Float32BufferAttribute(colors,3));
+  const material = new THREE.MeshBasicMaterial({vertexColors:true});
+  const puffTransform = new THREE.Object3D();
+
+  return Array.from({length:21},(_,i) => {
+    const width = 4.5+random()*4.4;
+    const height = 1.25+random()*1.65;
+    const crest = (random()-.5)*.56;
+    const count = 3+Math.floor(random()*3);
+    const cloud = new THREE.InstancedMesh(puff,material,count);
+    // Tuck the core behind the puffs so their curves also shape the underside.
+    puffTransform.position.set(width*crest*.4,-height*.06,-.85);
+    puffTransform.scale.set(width*.77,height*.79,2.3);
+    puffTransform.updateMatrix();
+    cloud.setMatrixAt(0,puffTransform.matrix);
+    for (let j=1; j<count; j++) {
+      const offset = (j-1)/(count-2)*1.16-.58+(random()-.5)*.18;
+      const lift = 1-Math.abs(offset-crest);
+      const rise = height*(lift*.43+random()*.34-.16);
+      puffTransform.position.set(width*offset,rise,random()*1.7);
+      puffTransform.scale.set(width*(.31+random()*.13),height*(.4+lift*.65),1.7+random());
+      puffTransform.updateMatrix();
+      cloud.setMatrixAt(j,puffTransform.matrix);
+    }
+    const x = i*16+(random()-.5)*15;
+    cloud.position.set(x-168,12+random()*7,-43-random()*23);
+    cloud.rotation.y = (random()-.5)*.52;
+    scene.add(cloud);
+    return {cloud,x,speed:i%2 ? .48 : .31};
+  });
+}
+
 export function landscape(scene) {
   const meadow = new THREE.Mesh(new THREE.PlaneGeometry(230,150),
     new THREE.MeshLambertMaterial({color:0x84cd45}));
@@ -226,27 +270,14 @@ export function landscape(scene) {
 
   const hills = new THREE.Group();
   const {add,finish} = planter(hills);
-  const clouds = [];
-  const puff = new THREE.SphereGeometry(1,12,8);
-  const white = new THREE.MeshLambertMaterial({color:0xfffeff});
   for (let i=-10;i<=10;i++) {
     add(crown,0x5fa4b3,i*14,-4,-68,21,13+random()*11,14);
     add(crown,0x4fb491,i*12,-3,-52,16,9+random()*7,11);
     add(crown,0x87cd51,i*10,-3,-41,12,5+random()*5,8);
-    const cloud = new THREE.InstancedMesh(puff,white,5);
-    const mesh = new THREE.Object3D();
-    for (let j=-2;j<=2;j++) {
-      mesh.position.set(j*2.2,0,0);
-      mesh.scale.set(3,1.2+(2-Math.abs(j))*random()*1.55,2.2);
-      mesh.updateMatrix();
-      cloud.setMatrixAt(j+2,mesh.matrix);
-    }
-    cloud.position.set(i*16,9+random()*10,-43-random()*20);
-    clouds.push(cloud);
-    scene.add(cloud);
   }
   finish();
   scene.add(hills);
+  const clouds = makeClouds(scene);
   return (distance,time=0,reducedMotion=false) => {
     strips.forEach(({group,flowers},i) => {
       group.position.z = (distance-i*12+72+period)%period-72;
@@ -255,9 +286,9 @@ export function landscape(scene) {
       flowers.matrix.elements[4] = reducedMotion ? 0 : .115*Math.sin(phase)+.038*Math.sin(time*2.7+i);
       flowers.matrixWorldNeedsUpdate = true;
     });
-    clouds.forEach((cloud,i) => {
-      const drift = reducedMotion ? 0 : time*(i%2 ? .48 : .31);
-      cloud.position.x = (i*16+drift)%336-168;
+    clouds.forEach(({cloud,x,speed}) => {
+      const drift = reducedMotion ? 0 : time*speed;
+      cloud.position.x = (x+drift+336)%336-168;
     });
   };
 }
