@@ -138,8 +138,8 @@ export function createMenu({ onOpen, onResume, onNewRun, unlockAudio }) {
   resume.onclick = () => closeMenu(onResume);
   newRun.onclick = () => closeMenu(onNewRun);
   share.onclick = async () => {
-    const text = ['Meadow Hop high scores',
-      ...scores.map((score, index) => `${index + 1}. ${carrots(score)}`)].join('\n');
+    const topScores = scores.map((score, index) => `${index + 1}. ${carrots(score)}`).join('\n');
+    const text = `I just played Meadow Hop and these are my top scores!\n\n${topScores}\n\nGive it a go:\n${window.location.href}`;
     shareStatus.textContent = '';
     shareText.hidden = true;
     try {
