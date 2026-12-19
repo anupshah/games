@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#83dcff">
+  <title>Meadow Hop</title>
+  <link rel="stylesheet" href="./meadow-hop/style.css">
+  <script>
+    const key = 'meadowHopSessionStart';
+    if (!sessionStorage.getItem(key)) sessionStorage.setItem(key, Date.now());
+  </script>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+  </script>
+  <script type="module" src="./meadow-hop/main.js"></script>
+</head>
+<body>
+  <canvas aria-label="Meadow Hop game"></canvas>
+  <header>
+    <div aria-label="Carrots">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <path d="M25 16Q16 -2 26 2L28 10Q37 -4 38 5L32 12Q46 13 35 19Z" fill="#52b942"/>
+        <path d="M3 36Q9 10 21 10Q33 12 30 22Q25 31 3 38Z" fill="#ff8625" stroke="#db6018" stroke-width="2"/>
+        <path d="M14 16l5 4M18 29l-3 -3" stroke="#dc5b12" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+      <span id="score">0</span>
+    </div>
+    <div aria-label="Time left">
+      <svg viewBox="0 0 40 40" fill="none" stroke="#24899a" stroke-width="4" stroke-linecap="round" aria-hidden="true">
+        <circle cx="20" cy="20" r="16" fill="#d1f7f4"/><path d="M20 10v11l7 4"/>
+      </svg>
+      <span id="clock">10:00</span>
+    </div>
+  </header>
+  <main>
+    <h1>Meadow <em>Hop</em></h1>
+    <section hidden>
+      <h2></h2>
+      <p></p>
+    </section>
+    <button id="play" disabled>Loading…</button>
+    <footer><span>← → &nbsp; Move &nbsp; · &nbsp; Space &nbsp; Jump</span><span>Swipe to move &nbsp; · &nbsp; Tap to jump</span></footer>
+  </main>
+</body>
+</html>
