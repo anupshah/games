@@ -1,55 +1,98 @@
 const muteKey = 'meadowHopMuted';
+const musicKey = 'meadowHopMusic';
+const sfxKey = 'meadowHopSfx';
+const melody = [
+  72, 76, 79, 76, 74, 77, 81, 77,
+  76, 79, 84, 79, 74, 77, 79, 71
+];
 
-export function createAudio(button) {
-  const label = button.querySelector('span');
+export function createAudio(mute, musicToggle, sfxToggle) {
+  const Audio = window.AudioContext || window.webkitAudioContext;
   let muted = false;
-  let context, output, buzzGain, resumePending;
+  let musicEnabled = false;
+  let sfxEnabled = true;
+  let context, output, effects, musicOutput, buzzGain, resumePending;
+  let musicPlaying = false;
+  let step = 0;
+  let nextNote = 0;
   try {
     muted = localStorage.getItem(muteKey) === 'true';
+    musicEnabled = localStorage.getItem(musicKey) === 'true';
+    sfxEnabled = localStorage.getItem(sfxKey) !== 'false';
   } catch {
     // Sound still works if storage is unavailable.
   }
 
-  function updateButton() {
-    label.textContent = muted ? 'Sound off' : 'Sound on';
-    button.setAttribute('aria-pressed', String(muted));
-  }
-
   function unlock() {
-    if (muted) return;
+    if (!Audio || muted || (!sfxEnabled && !musicEnabled)) return;
     if (!context) {
-      const Audio = window.AudioContext || window.webkitAudioContext;
-      if (!Audio) return;
       context = new Audio();
       output = context.createGain();
       output.gain.value = .4;
       output.connect(context.destination);
+      effects = context.createGain();
+      effects.gain.value = sfxEnabled ? 1 : 0;
+      effects.connect(output);
+      musicOutput = context.createGain();
+      musicOutput.gain.value = 0;
+      musicOutput.connect(output);
     }
     if (context.state !== 'running' && !resumePending) {
       resumePending = context.resume().catch(() => {}).finally(() => { resumePending = null; });
     }
   }
 
-  button.hidden = !(window.AudioContext || window.webkitAudioContext);
-  updateButton();
-  button.onclick = () => {
-    muted = !muted;
-    updateButton();
+  function save(key, value) {
     try {
-      localStorage.setItem(muteKey, String(muted));
+      localStorage.setItem(key, String(value));
     } catch {
       // Keep the setting for the current page.
     }
-    if (output) {
-      const now = context.currentTime;
-      output.gain.cancelScheduledValues(now);
-      output.gain.setTargetAtTime(muted ? 0 : .4, now, .015);
+  }
+
+  function setVolume(bus, volume) {
+    if (!bus) return;
+    const now = context.currentTime;
+    bus.gain.cancelScheduledValues(now);
+    bus.gain.setTargetAtTime(volume, now, .015);
+  }
+
+  function updateMute() {
+    mute.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
+    mute.setAttribute('aria-pressed', String(muted));
+  }
+
+  mute.hidden = !Audio;
+  updateMute();
+  mute.onclick = () => {
+    muted = !muted;
+    updateMute();
+    save(muteKey, muted);
+    setVolume(output, muted ? 0 : .4);
+    if (muted) {
+      bees(0);
+      music(false);
     }
     unlock();
   };
+  musicToggle.disabled = sfxToggle.disabled = !Audio;
+  musicToggle.checked = musicEnabled;
+  sfxToggle.checked = sfxEnabled;
+  sfxToggle.onchange = () => {
+    sfxEnabled = sfxToggle.checked;
+    save(sfxKey, sfxEnabled);
+    setVolume(effects, sfxEnabled ? 1 : 0);
+    if (!sfxEnabled) bees(0);
+    unlock();
+  };
+  musicToggle.onchange = () => {
+    musicEnabled = musicToggle.checked;
+    save(musicKey, musicEnabled);
+    if (!musicEnabled) music(false);
+    unlock();
+  };
 
-  function tone(from, to, duration, volume, delay = 0, bends = []) {
-    if (muted || context?.state !== 'running' || document.hidden) return;
+  function playTone(bus, from, to, duration, volume, delay = 0, bends = []) {
     const now = context.currentTime + delay;
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
@@ -61,14 +104,34 @@ export function createAudio(button) {
     envelope.gain.setValueAtTime(0, now);
     envelope.gain.linearRampToValueAtTime(volume, now + .014);
     envelope.gain.exponentialRampToValueAtTime(.0001, now + duration);
-    oscillator.connect(envelope).connect(output);
+    oscillator.connect(envelope).connect(bus);
     oscillator.start(now);
     oscillator.stop(now + duration);
     oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
   }
 
+  function tone(...notes) {
+    if (muted || !sfxEnabled || context?.state !== 'running' || document.hidden) return;
+    playTone(effects, ...notes);
+  }
+
+  function music(active) {
+    const playing = active && musicEnabled && !muted && !document.hidden && context?.state === 'running';
+    if (playing !== musicPlaying) {
+      musicPlaying = playing;
+      setVolume(musicOutput, playing ? .24 : 0);
+      if (playing) nextNote = context.currentTime;
+    }
+    if (!playing || context.currentTime < nextNote) return;
+    const note = 440 * 2 ** ((melody[step] - 69) / 12);
+    playTone(musicOutput, note, note, .22, .13);
+    if (step % 4 === 0) playTone(musicOutput, note / 4, note / 4, .48, .12);
+    step = (step + 1) % melody.length;
+    nextNote = context.currentTime + .27;
+  }
+
   function bees(proximity) {
-    if (muted || document.hidden) proximity = 0;
+    if (muted || !sfxEnabled || document.hidden) proximity = 0;
     if (!buzzGain) {
       if (!proximity || context?.state !== 'running') return;
       const carrier = context.createOscillator();
@@ -81,7 +144,7 @@ export function createAudio(button) {
       flutter.connect(depth).connect(carrier.frequency);
       buzzGain = context.createGain();
       buzzGain.gain.value = 0;
-      carrier.connect(buzzGain).connect(output);
+      carrier.connect(buzzGain).connect(effects);
       carrier.start();
       flutter.start();
     }
@@ -92,6 +155,7 @@ export function createAudio(button) {
 
   return {
     unlock,
+    music,
     bees,
     countdown() {
       const beep = () => tone(740, 710, .095, .12);

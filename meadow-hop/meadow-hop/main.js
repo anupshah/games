@@ -3,6 +3,7 @@ import { rabbit, entity, sizes, shadow } from './entities.js';
 import { landscape, center, heading } from './landscape.js';
 import { createAudio } from './audio.js';
 import { createPuffs } from './particles.js';
+import { createMenu } from './menu.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
@@ -13,7 +14,15 @@ const pauseLabel = pause.querySelector('span');
 const countdown = $('#countdown');
 const clock = $('#clock');
 const clockLabel = $('#clock-label');
-const audio = createAudio($('#mute'));
+const result = main.querySelector('section');
+const resultMessage = result.querySelector('p');
+const audio = createAudio($('#mute'), $('#music'), $('#sfx'));
+const menu = createMenu({
+  onOpen: pauseGame,
+  onResume: resumeGame,
+  onNewRun: start,
+  unlockAudio: audio.unlock
+});
 const sidePanelLayout = matchMedia('(min-aspect-ratio: 3/2) and (max-height: 500px)');
 const sessionKey = 'meadowHopSessionStart';
 const pausedAtKey = 'meadowHopSessionPausedAt';
@@ -72,8 +81,12 @@ function updateClock() {
 
   if (state !== 'break') finish(true);
   const message = rest > 0 ? 'Time to stretch!' : 'Ready to hop again?';
-  if ($('p').textContent !== message) $('p').textContent = message;
-  play.hidden = rest > 0;
+  if (resultMessage.textContent !== message) resultMessage.textContent = message;
+  const breakComplete = rest <= 0;
+  if (play.hidden === breakComplete) {
+    play.hidden = !breakComplete;
+    menu.update(state, breakComplete);
+  }
   return false;
 }
 
@@ -173,8 +186,11 @@ function prepare() {
 }
 
 function start() {
-  if ((state !== 'ready' && state !== 'over') || !updateClock()) return;
+  if (!['ready', 'over', 'paused'].includes(state) || !updateClock()) return;
+  if (state === 'paused') menu.record(score);
   greeting = state === 'ready';
+  pausedRun = false;
+  fall = null;
   prepare();
   startCountdown();
 }
@@ -183,8 +199,10 @@ function startCountdown(afterBreak = false) {
   audio.unlock();
   freshSessionOnGo = afterBreak;
   state = 'countdown';
+  updatePauseButton();
   main.hidden = true;
   countdownLeft = 3;
+  countdown.replaceChildren();
   countdown.hidden = false;
   advanceCountdown(0);
 }
@@ -222,6 +240,9 @@ function finish(expired) {
   audio.bees(0);
   if (expired) audio.breakTime();
   else {
+    const highScore = menu.record(score);
+    const collected = `You collected ${score} carrot${score === 1 ? '' : 's'}!`;
+    resultMessage.textContent = highScore ? `${collected} Top 10 score!` : collected;
     const phase = distance*3.5;
     const hop = height || (1-Math.cos(phase))*.084;
     fall = { time:0, x, hop, duration:.46+.12*hop,
@@ -237,10 +258,9 @@ function finish(expired) {
   countdown.hidden = true;
   main.hidden = false;
   $('h1').hidden = true;
-  $('section').hidden = false;
-  $('h2').textContent = expired ? 'Break Time!' : 'Nice run!';
+  result.hidden = false;
+  result.querySelector('h2').textContent = expired ? 'Break Time!' : 'Nice run!';
   if (expired) clockLabel.textContent = 'Break left';
-  if (!expired) $('p').textContent = `You collected ${score} carrot${score === 1 ? '' : 's'}!`;
   $('.controls').hidden = true;
   play.hidden = expired;
   play.textContent = expired ? 'Resume' : 'Play Again';
@@ -254,20 +274,29 @@ function resume() {
   startCountdown(true);
 }
 
-pause.onclick = () => {
-  if (state === 'playing') {
-    if (!updateClock()) return;
-    pauseClock();
-    clearControls();
-    audio.bees(0);
-    goUntil = 0;
-    countdown.hidden = true;
-    state = 'paused';
-    updatePauseButton();
-  } else if (state === 'paused') {
+function pauseGame() {
+  if (state !== 'playing' || !updateClock()) return;
+  pauseClock();
+  clearControls();
+  audio.bees(0);
+  audio.music(false);
+  goUntil = 0;
+  countdown.hidden = true;
+  state = 'paused';
+  updatePauseButton();
+}
+
+function resumeGame() {
+  if (state === 'break') resume();
+  else if (state === 'paused') {
     audio.unlock();
     enterPlay();
   }
+}
+
+pause.onclick = () => {
+  if (state === 'playing') pauseGame();
+  else resumeGame();
 };
 
 function enterPlay() {
@@ -284,8 +313,9 @@ function updatePauseButton() {
   const paused = state === 'paused';
   pause.hidden = !paused && state !== 'playing';
   pause.classList.toggle('is-paused', paused);
-  pauseLabel.textContent = paused ? 'Play' : 'Pause';
+  pauseLabel.textContent = paused ? 'Resume' : 'Pause';
   pause.setAttribute('aria-label', paused ? 'Resume game' : 'Pause game');
+  menu.update(state, false);
 }
 
 function jump() {
@@ -295,12 +325,12 @@ function jump() {
   velocity = launch;
 }
 window.addEventListener('keydown', event => {
-  if (state === 'break' || !['ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp'].includes(event.code)) return;
+  if (menu.open || state === 'break' || !['ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp'].includes(event.code)) return;
   if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
   event.preventDefault();
   if (event.repeat) return;
   if (state !== 'playing') {
-    if (event.code === 'Space') start();
+    if (event.code === 'Space' && state !== 'paused') start();
     return;
   }
   keys.add(event.code);
@@ -310,7 +340,10 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', clearControls);
 document.addEventListener('visibilitychange', () => {
   clearControls();
-  if (document.hidden) audio.bees(0);
+  if (document.hidden) {
+    audio.bees(0);
+    audio.music(false);
+  }
   updateClock();
 });
 
@@ -440,14 +473,17 @@ animate(performance.now()/1000);
 play.textContent = 'Play';
 play.disabled = false;
 play.onclick = () => state === 'break' ? resume() : start();
+updatePauseButton();
+menu.enable();
 updateClock();
 let last = performance.now();
 renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now-last)/1000);
   last = now;
   updateClock();
-  if (state === 'countdown' && !document.hidden) advanceCountdown(dt);
+  if (state === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
   if (state === 'playing') advance(dt);
+  audio.music(state === 'playing');
   if (goUntil && now >= goUntil) {
     goUntil = 0;
     countdown.hidden = true;

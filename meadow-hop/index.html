@@ -24,24 +24,31 @@
     </div>
     <div class="game-buttons">
       <button id="pause" type="button" aria-label="Pause game" hidden>
-        <span>Pause</span>
         <svg class="icon-idle" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M6 4h4v16H6zm8 0h4v16h-4z"/>
         </svg>
         <svg class="icon-toggled" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M7 3v18l14-9z"/>
         </svg>
+        <span>Pause</span>
       </button>
-      <button id="mute" type="button" aria-label="Mute sound" aria-pressed="false" hidden>
-        <span>Sound on</span>
+      <button id="mute" type="button" aria-label="Mute game audio" aria-pressed="false" hidden>
         <svg class="icon-idle" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M3 9h4l5-4v14l-5-4H3z"/>
           <path d="M15 9a4.5 4.5 0 0 1 0 6m2-8a7 7 0 0 1 0 10" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
         </svg>
         <svg class="icon-toggled" viewBox="0 0 24 24" aria-hidden="true">
           <path fill="currentColor" d="M2 9h4l5-4v14l-5-4H2z"/>
-          <circle cx="17" cy="12" r="4.5" fill="none" stroke="currentColor" stroke-width="1.8"/>
-          <path d="m14 9 6 6" stroke="currentColor" stroke-width="1.8"/>
+          <path d="m14 9 6 6m0-6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+        </svg>
+        <span>Sound on</span>
+      </button>
+      <button id="menu" type="button" aria-label="Game menu" title="Game menu" aria-haspopup="dialog" aria-controls="game-menu" disabled>
+        <svg class="icon-idle" viewBox="0 0 24 24" aria-hidden="true">
+          <g fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round">
+            <path d="m10 3-.5 2.6-1.8 1-2.5-.8-2 3.4 2 1.7v2.2l-2 1.7 2 3.4 2.5-.8 1.8 1 .5 2.6h4l.5-2.6 1.8-1 2.5.8 2-3.4-2-1.7v-2.2l2-1.7-2-3.4-2.5.8-1.8-1L14 3z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </g>
         </svg>
       </button>
     </div>
@@ -67,5 +74,28 @@
     </div>
   </main>
   <div id="countdown" role="status" aria-atomic="true" hidden></div>
+  <dialog id="game-menu" aria-labelledby="menu-title">
+    <div class="menu-heading">
+      <h2 id="menu-title">Game menu</h2>
+      <form method="dialog"><button type="submit" autofocus>Close</button></form>
+    </div>
+    <div id="menu-options" class="menu-actions">
+      <button id="menu-resume" type="button">Resume</button>
+      <button id="new-run" type="button">Start new run</button>
+      <button id="view-scores" type="button">High scores</button>
+      <label class="sound-setting"><input id="music" type="checkbox"> Music</label>
+      <label class="sound-setting"><input id="sfx" type="checkbox" checked> Sound effects</label>
+    </div>
+    <div id="menu-scores" hidden>
+      <p id="empty-scores">Collect carrots to earn a spot on the leaderboard.</p>
+      <ol id="score-list" aria-label="Top 10 scores"></ol>
+      <div class="menu-actions">
+        <button id="share-scores" type="button">Share high scores</button>
+        <button id="back-to-menu" type="button">Back to menu</button>
+      </div>
+      <p id="share-status" role="status"></p>
+      <textarea id="share-text" aria-label="High scores to copy" readonly hidden></textarea>
+    </div>
+  </dialog>
 </body>
 </html>
