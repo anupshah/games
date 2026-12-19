@@ -7,14 +7,14 @@ const sfxKey = 'meadowHopSfx';
 export function createAudio(mute, musicToggle, sfxToggle) {
   const Audio = window.AudioContext || window.webkitAudioContext;
   let muted = false;
-  let musicEnabled = false;
+  let musicEnabled = true;
   let sfxEnabled = true;
   let context, output, effects, musicOutput, buzzGain, resumePending;
   let musicPlaying = false;
   let score;
   try {
     muted = localStorage.getItem(muteKey) === 'true';
-    musicEnabled = localStorage.getItem(musicKey) === 'true';
+    musicEnabled = localStorage.getItem(musicKey) !== 'false';
     sfxEnabled = localStorage.getItem(sfxKey) !== 'false';
   } catch {
     // Sound still works if storage is unavailable.

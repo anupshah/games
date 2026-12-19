@@ -142,22 +142,31 @@ function pivot(parent, x, y, z) {
   return joint;
 }
 
+// Slice one oval along the flight axis so the bands meet flush.
+const abdomen = [0, 1.12, 1.58, 2.03, 2.55].map((start, i, edges) => {
+  const arc = (edges[i+1] ?? Math.PI) - start;
+  return new THREE.SphereGeometry(1, 16, Math.ceil(arc*5), 0, 2*Math.PI, start, arc)
+    .rotateX(Math.PI/2);
+});
+
 function swarm(group) {
   const flights = [[-1.48,-.64,.52], [.35,.45,-1.25], [1.56,-.94,-.34]];
   const bees = flights.map(() => {
     const bee = pivot(group, 0, 0, 0);
-    part(bee, 0xffbe05, 0,0,0, .296,.205,.202);
-    part(bee, 0xffd12c, 0,.005,.143, .152,.153,.102);
-    const detail = details(bee,small,8);
+    abdomen.forEach((band, i) => {
+      part(bee, i%2 ? 0x402332 : 0xffbd09, 0,0,-.072, .201,.194,.278, band);
+    });
+    part(bee, 0xffd439, 0,.014,.149, .177,.169,.15);
+    const detail = details(bee,small,10);
     for (const s of [-1,1]) {
-      part(bee, 0x3f2228, s*.147,0,0, .067,.19,.189);
-      detail(0x301628,s*.071,.021,.23,.036,.052,.029,new THREE.Euler());
-      detail(0xffffff,s*.071-.009,.04,.255,.011,.014,.009,new THREE.Euler());
-      detail(0x462331,s*.079,.18,.149,.012,.102,.012,new THREE.Euler(.23,0,-s*.43));
-      detail(0x462331,s*.12,.268,.17,.026,.026,.026,new THREE.Euler());
+      detail(0x301628,s*.076,.036,.28,.036,.052,.024,new THREE.Euler(0,s*.4,0));
+      detail(0xffffff,s*.071-.008,.054,.301,.012,.014,.009,new THREE.Euler());
+      detail(0xff8758,s*.116,-.018,.258,.032,.018,.012,new THREE.Euler(0,s*.65,0));
+      detail(0x462331,s*.082,.205,.167,.012,.088,.012,new THREE.Euler(.23,0,-s*.43));
+      detail(0x462331,s*.117,.282,.185,.027,.027,.027,new THREE.Euler());
       const wing = pivot(bee, s*.044, .14, -.015);
-      part(wing, 0xd9faff, 0,.15,0, .096,.206,.037);
-      part(wing, 0xa9eaff, 0,.102,-.072, .078,.15,.032).rotation.x = -.59;
+      part(wing, 0xd9faff, 0,.15,-.04, .054,.205,.1).rotation.x = -.3;
+      part(wing, 0xa9eaff, 0,.09,-.108, .043,.148,.073).rotation.x = -.88;
       wing.userData.side = s;
     }
     return bee;
@@ -167,7 +176,7 @@ function swarm(group) {
     const [dx,dy,dz] = flights[i];
     const hover = (i === 1 ? .14 : -.06) + .074*Math.sin(time*8+i*2);
     bee.position.set(side*.63 + dx*scatter, hover + dy*scatter, side*.14 + dz*scatter);
-    bee.rotation.y = -side*.36 + side*1.1*scatter;
+    bee.rotation.y = -side*.91 + .12*Math.sin(time*3+i) + side*1.65*scatter;
     bee.rotation.z = .15*Math.cos(time*7+i) - side*.4*scatter;
     for (const wing of bee.children) {
       const side = wing.userData.side;
