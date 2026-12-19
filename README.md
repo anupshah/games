@@ -18,25 +18,7 @@ Mobile and desktop friendly.
 
 [**Play Block Drop ⏩**](https://anupshah.github.io/games/block-drop.html)
 
-<details>
-  <summary>Screenshots</summary>
-
-  <a href="./screenshots/block-drop/block-drop-light-mobile.webp">
-    <img src="./screenshots/block-drop/block-drop-light-mobile.webp" alt="Block Drop Light Mobile" width="150">
-  </a>
-  &nbsp;
-  <a href="./screenshots/block-drop/block-drop-dark-mobile.webp">
-    <img src="./screenshots/block-drop/block-drop-dark-mobile.webp" alt="Block Drop Dark Mobile" width="150">
-  </a>
-  &nbsp;
-  <a href="./screenshots/block-drop/block-drop-light-desktop.webp">
-    <img src="./screenshots/block-drop/block-drop-light-desktop.webp" alt="Block Drop Light Desktop" width="150">
-  </a>
-  &nbsp;
-  <a href="./screenshots/block-drop/block-drop-dark-desktop.webp">
-    <img src="./screenshots/block-drop/block-drop-dark-desktop.webp" alt="Block Drop Dark Desktop" width="150">
-  </a>
-</details>
+[![Block Drop gameplay](./screenshots/block-drop/block-drop-dark-desktop.webp)](./screenshots/block-drop/block-drop-dark-desktop.webp)
 
 ## [🔢 Maths Quest](https://anupshah.github.io/games/maths-quest.html)
 
@@ -50,17 +32,7 @@ Should work across devices, though might not be easiest on mobile phones. Tablet
 
 [**Play Maths Quest ⏩**](https://anupshah.github.io/games/maths-quest.html)
 
-<details>
-  <summary>Screenshots</summary>
-
-  <a href="./screenshots/maths-quest/maths-quest-mobile.webp">
-    <img src="./screenshots/maths-quest/maths-quest-mobile.webp" alt="Maths Quest Mobile" width="150">
-  </a>
-  &nbsp;
-  <a href="./screenshots/maths-quest/maths-quest-desktop.webp">
-    <img src="./screenshots/maths-quest/maths-quest-desktop.webp" alt="Maths Quest Desktop" width="150">
-  </a>
-</details>
+[![Maths Quest gameplay](./screenshots/maths-quest/maths-quest-desktop.webp)](./screenshots/maths-quest/maths-quest-desktop.webp)
 
 ## [🐰 Bunny Hop](https://anupshah.github.io/games/bunny-hop.html)
 
@@ -74,13 +46,7 @@ Works on desktop, tablet and mobile - best with the phone turned sideways.
 
 [**Play Bunny Hop ⏩**](https://anupshah.github.io/games/bunny-hop.html)
 
-<details>
-  <summary>Screenshots</summary>
-
-  <a href="./screenshots/bunny-hop/bunny-hop.webp">
-    <img src="./screenshots/bunny-hop/bunny-hop.webp" alt="Bunny Hop Gameplay" width="300">
-  </a>
-</details>
+[![Bunny Hop gameplay](./screenshots/bunny-hop/bunny-hop.webp)](./screenshots/bunny-hop/bunny-hop.webp)
 
 ## Meadow Hop
 
