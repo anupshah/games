@@ -132,6 +132,7 @@ const acceleration = (maxSpeed - startSpeed) / 120;
 let speed = startSpeed;
 const gravity = 22;
 const launch = 9.4;
+const trackEdge = 3.4;
 let x, target, height, velocity, distance, nextRow, score;
 let gesture = null;
 
@@ -350,27 +351,32 @@ document.addEventListener('visibilitychange', () => {
 canvas.onpointerdown = event => {
   if (state !== 'playing' || gesture || !event.isPrimary || event.button !== 0) return;
   canvas.setPointerCapture(event.pointerId);
-  gesture = { id: event.pointerId, x: event.clientX, y: event.clientY, tap: true, handled: false };
+  gesture = {
+    id: event.pointerId, x: event.clientX, y: event.clientY,
+    tap: true, mode: null
+  };
 };
 
-function readSwipe(event) {
-  if (gesture?.id !== event.pointerId || gesture.handled) return;
+function readGesture(event) {
+  if (gesture?.id !== event.pointerId || gesture.mode === 'vertical') return;
   const dx = event.clientX - gesture.x;
   const dy = event.clientY - gesture.y;
-  const travel = Math.max(Math.abs(dx), Math.abs(dy));
-  if (travel > 12) gesture.tap = false;
-  if (travel < 18) return;
-
-  gesture.handled = true;
-  if (Math.abs(dx) > Math.abs(dy)) {
-    target = THREE.MathUtils.clamp(target + Math.sign(dx)*2.6, -2.6, 2.6);
-  } else if (dy < 0) jump();
+  if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) gesture.tap = false;
+  if (gesture.mode === 'drag' || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy))) {
+    gesture.mode = 'drag';
+    const dragRange = THREE.MathUtils.clamp(canvas.clientWidth * .6, 200, 360);
+    target = THREE.MathUtils.clamp(target + dx * 2 * trackEdge / dragRange, -trackEdge, trackEdge);
+    gesture.x = event.clientX;
+  } else if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
+    gesture.mode = 'vertical';
+    if (dy < 0) jump();
+  }
 }
 
-canvas.onpointermove = readSwipe;
+canvas.onpointermove = readGesture;
 canvas.onpointerup = event => {
   if (gesture?.id !== event.pointerId) return;
-  readSwipe(event);
+  readGesture(event);
   if (gesture.tap) jump();
   cancelGesture(event);
 };
@@ -383,7 +389,7 @@ canvas.onpointercancel = canvas.onlostpointercapture = cancelGesture;
 function advance(dt) {
   const right = keys.has('ArrowRight') || keys.has('KeyD');
   const left = keys.has('ArrowLeft') || keys.has('KeyA');
-  target = THREE.MathUtils.clamp(target + (right-left)*dt*7, -3.4, 3.4);
+  target = THREE.MathUtils.clamp(target + (right-left)*dt*7, -trackEdge, trackEdge);
   x = THREE.MathUtils.damp(x, target, 16, dt);
   const wasAirborne = height > 0;
   if (dt > 0) {
