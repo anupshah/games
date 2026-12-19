@@ -16,7 +16,7 @@
 ## Core Gameplay & Kid-Safety Invariants
 
 - Preserve the persistent 10-minute session countdown stored in `sessionStorage` (`meadowHopSessionStart`). Clicking "Play again" after a game over must NEVER reset the 10-minute timer.
-- Keep controls responsive for both desktop (Arrow keys / A-D / Space) and mobile/tablet (touch swipe left/right/up + tap).
+- Keep controls responsive for both desktop (Arrow keys / Space) and mobile/tablet (touch swipe left/right/up + tap).
 
 ## UI Design
 

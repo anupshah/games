@@ -1,4 +1,4 @@
-const controlKeys = new Set(['ArrowLeft', 'ArrowRight', 'KeyA', 'KeyD', 'Space', 'ArrowUp']);
+const controlKeys = new Set(['ArrowLeft', 'ArrowRight', 'Space', 'ArrowUp']);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function createControls({
@@ -62,8 +62,8 @@ export function createControls({
 
   return {
     move(dt) {
-      const right = keys.has('ArrowRight') || keys.has('KeyD');
-      const left = keys.has('ArrowLeft') || keys.has('KeyA');
+      const right = keys.has('ArrowRight');
+      const left = keys.has('ArrowLeft');
       target = clamp(target + (right - left) * dt * 7, -trackEdge, trackEdge);
       return target;
     },

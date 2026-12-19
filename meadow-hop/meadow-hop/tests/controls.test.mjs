@@ -23,9 +23,9 @@ function setup() {
 
 test('movement follows held keys, stops on release and clamps at the trail edge', () => {
   const { controls, key } = setup();
-  key('KeyA');
+  key('ArrowLeft');
   assert.equal(controls.move(1), -3.4);
-  key('KeyA', 'keyup');
+  key('ArrowLeft', 'keyup');
   assert.equal(controls.move(.1), -3.4);
   key('ArrowRight');
   assert.equal(controls.move(1), 3.4);
