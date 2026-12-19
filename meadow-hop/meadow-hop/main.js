@@ -111,10 +111,12 @@ scene.add(rider);
 const keys = new Set();
 const objects = [];
 const pool = new Map();
-const speed = 9;
+const startSpeed = 9;
+const maxSpeed = startSpeed * 1.2;
+const acceleration = (maxSpeed - startSpeed) / 120;
+let speed = startSpeed;
 const gravity = 22;
 const launch = 9.4;
-const jumpLength = speed * 2 * launch / gravity;
 let x, target, height, velocity, distance, nextRow, score;
 let gesture = null;
 
@@ -147,6 +149,7 @@ function row(ahead) {
   spawn(kind, lane, ahead, kind === 'bees' ? 2.65 : 0);
   const arc = kind !== 'bees' && Math.random() < .55;
   const trail = arc ? lane : lane === 0 ? 2.6 : 0;
+  const jumpLength = speed * 2 * launch / gravity;
   for (let i = -2; i <= 2; i++) {
     const lift = arc ? launch**2 / (2*gravity) * (1-(i/2)**2) : 0;
     spawn('carrot', trail, ahead + i*jumpLength/4, .68+lift);
@@ -156,6 +159,7 @@ function row(ahead) {
 function prepare() {
   while (objects.length) recycle(0);
   puffs.clear();
+  speed = startSpeed;
   x = target = height = velocity = distance = score = 0;
   $('#score').textContent = score;
   for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, .68);
@@ -345,6 +349,7 @@ function advance(dt) {
     height = Math.max(0, height + velocity*dt - gravity*dt*dt/2);
     velocity = height ? velocity-gravity*dt : 0;
   }
+  speed = Math.min(maxSpeed, speed + acceleration*dt);
   distance += speed*dt;
   if (wasAirborne && height === 0) {
     const angle = heading(distance);
