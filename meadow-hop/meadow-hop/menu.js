@@ -86,6 +86,7 @@ export function createMenu({ onOpen, onResume, onNewRun, unlockAudio }) {
 
   trigger.onclick = () => {
     onOpen();
+    if (trigger.disabled) return;
     showOptions();
     dialog.showModal();
     if (reducedMotion.matches) return;

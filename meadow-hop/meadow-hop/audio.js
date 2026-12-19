@@ -58,8 +58,11 @@ export function createAudio(mute, musicToggle, sfxToggle) {
   }
 
   function updateMute() {
-    mute.querySelector('span').textContent = muted ? 'Sound off' : 'Sound on';
-    mute.setAttribute('aria-pressed', String(muted));
+    const label = muted ? 'Sound off' : 'Sound on';
+    mute.querySelector('span').textContent = label;
+    mute.setAttribute('aria-label', label);
+    mute.title = muted ? 'Unmute game audio' : 'Mute game audio';
+    mute.classList.toggle('is-muted', muted);
   }
 
   mute.hidden = !Audio;

@@ -23,6 +23,16 @@
 - Reuse the panel in `index.html` for Play, Nice run, and Break Time. Place it in the upper third below the scoreboard and keep the relevant action inside it.
 - Keep the rabbit fully visible. On short landscape screens, align result and break panels under the timer badge to leave room for the rabbit.
 
+## Test Meadow Hop
+
+From the directory containing this file, run the regression suite with a recent Node.js release (22.7+). No install or build step is needed.
+
+```sh
+node --test meadow-hop/tests/*.test.mjs
+```
+
+Keep tests in `meadow-hop/tests/`. They cover session timing and storage failures, keyboard and pointer controls, and reactive state updates. For rendering and accessibility changes, also check the browser preview in portrait and short landscape. Verify keyboard focus, the menu, pause and replay, and confirm the session countdown survives a same-tab reload.
+
 ## Play Meadow Hop locally
 
 From the directory containing this AGENTS.md and index.html, run the following command.

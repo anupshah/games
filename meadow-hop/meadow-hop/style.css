@@ -1,11 +1,36 @@
+:root {
+  --text: #18483d;
+  --heading: #185245;
+  --cream: #fffdef;
+  --panel: #fff8d6;
+  --aqua: #d1f7f4;
+  --gold: #ffcb42;
+  --gold-border: #a85415;
+  --gold-text: #4b230d;
+  --white-border: 2px solid white;
+  --panel-border: 3px solid white;
+  --badge-shadow: 0 4px 0 #317e9955;
+  --panel-shadow: 0 6px 0 #24664665;
+  --touch-target: 44px;
+}
+
 * { box-sizing: border-box }
 [hidden] { display: none !important }
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
 
 body {
   margin: 0;
   height: 100dvh;
   background: linear-gradient(#61caff, #cff8ff 34%, #fffad0 43%);
-  color: #18483d;
+  color: var(--text);
   font: 800 20px ui-rounded, "Arial Rounded MT Bold", "Trebuchet MS", system-ui, sans-serif;
   user-select: none;
   -webkit-user-select: none;
@@ -38,11 +63,11 @@ header {
   align-items: center;
   justify-self: start;
   gap: .35rem;
-  background: #fffdef;
-  border: 2px solid white;
+  background: var(--cream);
+  border: var(--white-border);
   padding: .35rem .6rem;
   border-radius: 1rem;
-  box-shadow: 0 4px 0 #317e9955;
+  box-shadow: var(--badge-shadow);
   font-variant-numeric: tabular-nums;
   line-height: 1;
 
@@ -72,16 +97,16 @@ header {
     aspect-ratio: 1;
     border: .065em solid #fffbea;
     border-radius: 50%;
-    background: radial-gradient(circle at 36% 25%, #fff1a3, #ffcb42 70%);
-    color: #4b230d;
+    background: radial-gradient(circle at 36% 25%, #fff1a3, var(--gold) 70%);
+    color: var(--gold-text);
     font-size: clamp(2.5rem, 14vmin, 7rem);
     line-height: 1;
-    box-shadow: 0 .08em #a85415, 0 .16em .3em #18483d45;
+    box-shadow: 0 .08em var(--gold-border), 0 .16em .3em #18483d45;
     animation: countdown-pop .35s ease-out;
   }
   & .go {
     background: #c5f48a;
-    color: #18483d;
+    color: var(--text);
     font-size: clamp(1.45rem, 8vmin, 4rem);
     box-shadow: 0 .12em #3a7728, 0 .2em .35em #18483d45;
   }
@@ -109,9 +134,9 @@ main {
 .panel {
   width: min(100%, 30rem);
   padding: clamp(.65rem, 3vmin, 1.4rem);
-  background: #fff8d6;
-  border: 3px solid white;
-  box-shadow: 0 6px 0 #24664665;
+  background: var(--panel);
+  border: var(--panel-border);
+  box-shadow: var(--panel-shadow);
   border-radius: 1.5rem;
 }
 
@@ -135,18 +160,9 @@ main {
   }
 }
 
-@media (min-aspect-ratio: 3/2) and (max-height: 500px) {
-  .panel:has(section:not([hidden])) {
-    width: min(38vw, 22rem);
-    justify-self: end;
-    flex-direction: column;
-    gap: .4rem;
-  }
-}
-
 h1, h2 { margin: 0; line-height: 1.08 }
 h1 {
-  color: #185245;
+  color: var(--heading);
   font-size: clamp(2rem, 9vw, 3.5rem);
   letter-spacing: -.045em;
   & em { color: #a13f08; font-style: normal }
@@ -159,7 +175,7 @@ button {
   font: inherit;
   border-radius: 2em;
   touch-action: manipulation;
-  &:focus-visible { outline: 3px solid #185245; outline-offset: 4px }
+  &:focus-visible { outline: 3px solid var(--heading); outline-offset: 4px }
 }
 
 .game-buttons {
@@ -174,20 +190,20 @@ button {
     align-items: center;
     justify-content: center;
     gap: .35em;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
     padding: .25em .65em;
     font-size: clamp(.8rem, 2.7vmin, 1.1rem);
     white-space: nowrap;
-    color: #18483d;
-    background: #fffdef;
-    border: 2px solid white;
-    box-shadow: 0 4px 0 #317e9955;
+    color: var(--text);
+    background: var(--cream);
+    border: var(--white-border);
+    box-shadow: var(--badge-shadow);
 
     & svg { flex: none; width: 20px }
     & .icon-toggled { display: none }
-    &:is(.is-paused, [aria-pressed="true"]) {
-      background: #d1f7f4;
+    &:is(.is-paused, .is-muted) {
+      background: var(--aqua);
       & .icon-idle { display: none }
       & .icon-toggled { display: block }
     }
@@ -195,14 +211,6 @@ button {
 
   & #menu { padding: 0 }
   & #menu svg { width: 23px }
-}
-
-@media (max-width: 520px) {
-  .game-buttons button {
-    padding: 0;
-    & span { display: none }
-    & svg { width: 23px }
-  }
 }
 
 #game-menu {
@@ -213,11 +221,11 @@ button {
   width: min(22rem, calc(100% - 1.5rem));
   max-height: calc(100dvh - max(5rem, calc(env(safe-area-inset-top) + 4.5rem)) - env(safe-area-inset-bottom));
   padding: .9rem;
-  color: #18483d;
-  background: #fff8d6;
-  border: 3px solid white;
+  color: var(--text);
+  background: var(--panel);
+  border: var(--panel-border);
   border-radius: 1.25rem;
-  box-shadow: 0 6px 0 #24664665;
+  box-shadow: var(--panel-shadow);
   font-size: 1rem;
   overflow: auto;
   overscroll-behavior: contain;
@@ -235,11 +243,11 @@ button {
   }
   & h2 { font-size: 1.5rem }
   & button, & .sound-setting {
-    min-height: 44px;
+    min-height: var(--touch-target);
     padding: .35rem .8rem;
     border: 2px solid #e9db9c;
     color: inherit;
-    background: #fffdef;
+    background: var(--cream);
   }
   & button:hover, & .sound-setting:hover { background: #fff0b4 }
   & p { margin: .6rem 0 }
@@ -291,16 +299,8 @@ button {
     margin: .2rem 0;
     padding: .2rem .45rem;
     border-radius: .45rem;
-    background: #fffdef;
+    background: var(--cream);
   }
-}
-
-@media (max-width: 400px) {
-  .badge { padding-inline: .35rem }
-}
-
-@media (max-width: 360px) {
-  .badge svg { display: none }
 }
 
 #play {
@@ -309,10 +309,10 @@ button {
   margin-top: .7rem;
   font-size: clamp(1.4rem, 4.6vmin, 2rem);
   padding: .25em 1em;
-  color: #4b230d;
-  background: #ffcb42;
-  border: 2px solid #a85415;
-  box-shadow: 0 4px #a85415;
+  color: var(--gold-text);
+  background: var(--gold);
+  border: 2px solid var(--gold-border);
+  box-shadow: 0 4px var(--gold-border);
   &:hover { background: #ffda6d }
   &:active { translate: 0 3px }
   &:disabled { cursor: wait }
@@ -324,9 +324,41 @@ button {
   & span:last-child { display: none }
 }
 
+@media (max-width: 32.5rem) {
+  .game-buttons button {
+    padding: 0;
+    & span { display: none }
+    & svg { width: 23px }
+  }
+}
+
+@media (max-width: 25rem) {
+  .badge { padding-inline: .35rem }
+  .panel:has(section:not([hidden])) { flex-wrap: wrap }
+}
+
+@media (max-width: 22.5rem) {
+  .badge svg { display: none }
+}
+
+@media (max-width: 18.75rem) {
+  header { grid-template-columns: 1fr 1fr }
+  .badge:last-child { grid-column: 2; grid-row: 1 }
+  .game-buttons { grid-column: 1 / -1; justify-self: center }
+}
+
 @media (pointer: coarse) {
   .controls span:first-child { display: none }
   .controls span:last-child { display: inline }
+}
+
+@media (min-aspect-ratio: 3/2) and (max-height: 500px) {
+  .panel:has(section:not([hidden])) {
+    width: min(38vw, 22rem);
+    justify-self: end;
+    flex-direction: column;
+    gap: .4rem;
+  }
 }
 
 @media (orientation: landscape) and (max-height: 500px) {

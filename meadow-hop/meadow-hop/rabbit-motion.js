@@ -8,6 +8,28 @@ function arc(t, start, end) {
 }
 
 export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars}) {
+  function pose(time, phase, airborne, greeting = 0) {
+    stars.visible = false;
+    torso.position.y = 0;
+    torso.rotation.set(0,0,0);
+    body.rotation.y = (Math.PI-.18)*greeting;
+    head.rotation.set(.38*greeting,.18*greeting,(.14+.06*Math.sin(time*3))*greeting);
+    const wink = smooth(Math.cos(time*2-2),.86,.98);
+    eyes[0].scale.y = 1;
+    eyes[1].scale.y = 1-.87*wink*greeting;
+    tail.rotation.x = -.3 + .38*Math.sin(phase-.7) + .09*Math.sin(time*5);
+    ears.forEach((ear, i) => {
+      const flick = Math.sin(time*(i ? 2.7 : 3.2)+i*2);
+      ear.rotation.z = (i ? -1 : 1)*(.23+.058*Math.sin(phase+i*.55)+airborne*.12+.064*flick);
+      ear.rotation.x = .19+.16*Math.sin(phase-.8+i*.42)+airborne*.68+.085*flick;
+      const {leg, arm} = legs[i];
+      leg.rotation.z = 0;
+      leg.rotation.x = -.08-.48*Math.sin(phase)-.65*airborne;
+      arm.rotation.z = i ? -.23*greeting : -(2.36+.32*Math.sin(time*9))*greeting;
+      arm.rotation.x = .23+.45*Math.sin(phase)+.58*airborne;
+    });
+  }
+
   function turnAround(t) {
     // Change heading while the paws are off the ground. Look into each hop first.
     const first = arc(t,.29,.66);
@@ -89,5 +111,5 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
     });
     return { sparkle: progress >= .88, pushing: replay >= push-.05 };
   }
-  return { turnAround, tumble };
+  return { pose, turnAround, tumble };
 }

@@ -247,16 +247,17 @@ export function landscape(scene) {
   }
   finish();
   scene.add(hills);
-  return (distance,time=0) => {
+  return (distance,time=0,reducedMotion=false) => {
     strips.forEach(({group,flowers},i) => {
       group.position.z = (distance-i*12+72+period)%period-72;
       // Shear by height so flower heads drift together and roots stay planted.
       const phase = time*1.65-i*Math.PI/4;
-      flowers.matrix.elements[4] = .115*Math.sin(phase)+.038*Math.sin(time*2.7+i);
+      flowers.matrix.elements[4] = reducedMotion ? 0 : .115*Math.sin(phase)+.038*Math.sin(time*2.7+i);
       flowers.matrixWorldNeedsUpdate = true;
     });
     clouds.forEach((cloud,i) => {
-      cloud.position.x = (i*16+time*(i%2 ? .48 : .31))%336-168;
+      const drift = reducedMotion ? 0 : time*(i%2 ? .48 : .31);
+      cloud.position.x = (i*16+drift)%336-168;
     });
   };
 }

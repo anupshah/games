@@ -1,5 +1,10 @@
+import { GameState } from './state.js';
+import { bindHud } from './hud.js';
+import { createControls } from './controls.js';
+import { createSession } from './session.js';
+import { createCourse } from './course.js';
 import * as THREE from 'three';
-import { rabbit, entity, sizes, shadow } from './entities.js';
+import { rabbit, shadow } from './entities.js';
 import { landscape, center, heading } from './landscape.js';
 import { createAudio } from './audio.js';
 import { createPuffs } from './particles.js';
@@ -7,15 +12,8 @@ import { createMenu } from './menu.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
-const main = $('main');
 const play = $('#play');
 const pause = $('#pause');
-const pauseLabel = pause.querySelector('span');
-const countdown = $('#countdown');
-const clock = $('#clock');
-const clockLabel = $('#clock-label');
-const result = main.querySelector('section');
-const resultMessage = result.querySelector('p');
 const audio = createAudio($('#mute'), $('#music'), $('#sfx'));
 const menu = createMenu({
   onOpen: pauseGame,
@@ -24,69 +22,32 @@ const menu = createMenu({
   unlockAudio: audio.unlock
 });
 const sidePanelLayout = matchMedia('(min-aspect-ratio: 3/2) and (max-height: 500px)');
-const sessionKey = 'meadowHopSessionStart';
-const pausedAtKey = 'meadowHopSessionPausedAt';
-const pausedMsKey = 'meadowHopSessionPausedMs';
-const sessionLength = 10 * 60_000;
-const breakLength = 60_000;
-let started = Number(sessionStorage.getItem(sessionKey));
-let pausedAt = Number(sessionStorage.getItem(pausedAtKey));
-let pausedMs = Number(sessionStorage.getItem(pausedMsKey));
-let state = 'ready';
+const session = createSession();
+const game = new GameState();
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+let needsRender = true;
 let pausedRun = false;
 let freshSessionOnGo = false;
 let countdownLeft = 0;
 let goUntil = 0;
 
-function formatTime(ms) {
-  const seconds = Math.max(0, Math.ceil(ms / 1000));
-  return [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
-}
-
-function sessionDeadline() {
-  return started + sessionLength + pausedMs;
-}
-
-function startClock() {
-  const now = Date.now();
-  if (!started || freshSessionOnGo) {
-    started = now;
-    pausedMs = 0;
-    sessionStorage.setItem(sessionKey, started);
-  } else if (pausedAt) {
-    pausedMs += now - pausedAt;
-  } else {
-    return;
-  }
-  pausedAt = 0;
-  sessionStorage.setItem(pausedMsKey, pausedMs);
-  sessionStorage.removeItem(pausedAtKey);
-}
-
-function pauseClock() {
-  const now = Date.now();
-  if (now >= sessionDeadline()) return;
-  pausedAt = now;
-  sessionStorage.setItem(pausedAtKey, pausedAt);
+function isBreak() {
+  return game.phase === 'break' || game.phase === 'rested';
 }
 
 function updateClock() {
-  if (!started || (state === 'countdown' && freshSessionOnGo)) return true;
-  const remaining = sessionDeadline() - (pausedAt || Date.now());
-  // Anchor the break to the adjusted deadline so its minute keeps counting during reloads.
-  const rest = remaining + breakLength;
-  const time = formatTime(remaining > 0 ? remaining : rest);
-  if (clock.textContent !== time) clock.textContent = time;
-  if (remaining > 0) return true;
-
-  if (state !== 'break') finish(true);
-  const message = rest > 0 ? 'Time to stretch!' : 'Ready to hop again?';
-  if (resultMessage.textContent !== message) resultMessage.textContent = message;
-  const breakComplete = rest <= 0;
-  if (play.hidden === breakComplete) {
-    play.hidden = !breakComplete;
-    menu.update(state, breakComplete);
+  if (game.phase === 'error') return false;
+  const { available, remaining, expired, breakRemaining, breakComplete } = session.status();
+  if (!available) {
+    changePhase('error');
+    return false;
   }
+  if (game.phase === 'countdown' && freshSessionOnGo) return true;
+  const seconds = Math.ceil((expired ? breakRemaining : remaining) / 1000);
+  if (seconds !== game.seconds) game.update({ seconds });
+  if (!expired) return true;
+  if (!isBreak()) finish(true);
+  if (breakComplete && game.phase === 'break') changePhase('rested');
   return false;
 }
 
@@ -98,6 +59,7 @@ const camera = new THREE.PerspectiveCamera(58, 1, .1, 100);
 camera.rotation.order = 'YXZ';
 let narrow;
 function resize() {
+  needsRender = true;
   renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75));
   renderer.setSize(innerWidth, innerHeight, false);
   camera.aspect = innerWidth / innerHeight;
@@ -116,16 +78,14 @@ sun.position.set(-6, 9, 4);
 scene.add(sun);
 const scroll = landscape(scene);
 const bunny = rabbit();
-const shade = shadow(.54);
+const shadeRadius = .54;
+const shade = shadow(shadeRadius);
 const rider = new THREE.Group();
 rider.add(bunny.body, bunny.stars, shade, camera);
 let fall = null;
 let greeting = true;
 scene.add(rider);
 
-const keys = new Set();
-const objects = [];
-const pool = new Map();
 const startSpeed = 9;
 const maxSpeed = startSpeed * 1.2;
 const acceleration = (maxSpeed - startSpeed) / 120;
@@ -133,65 +93,23 @@ let speed = startSpeed;
 const gravity = 22;
 const launch = 9.4;
 const trackEdge = 3.4;
-let x, target, height, velocity, distance, nextRow, score;
-let gesture = null;
-
-function spawn(kind, lane, ahead, altitude = 0) {
-  if (!pool.has(kind)) pool.set(kind, []);
-  let item = pool.get(kind).pop();
-  if (!item) {
-    const model = entity(kind);
-    const spot = shadow(sizes[kind][0]);
-    const frame = new THREE.Group();
-    frame.add(model, spot);
-    item = { kind, model, spot, frame };
-  }
-  item.base = altitude;
-  item.model.position.set(lane, altitude, -ahead);
-  item.spot.position.set(lane, .014, -ahead);
-  scene.add(item.frame);
-  objects.push(item);
-}
-
-function recycle(index) {
-  const [item] = objects.splice(index, 1);
-  scene.remove(item.frame);
-  pool.get(item.kind).push(item);
-}
-
-function row(ahead) {
-  const lane = (Math.floor(Math.random()*3)-1)*2.6;
-  const kind = ['rock', 'mushroom', 'hedgehog', 'bees'][Math.floor(Math.random()*4)];
-  spawn(kind, lane, ahead, kind === 'bees' ? 2.65 : 0);
-  const arc = kind !== 'bees' && Math.random() < .55;
-  const trail = arc ? lane : lane === 0 ? 2.6 : 0;
-  const jumpLength = speed * 2 * launch / gravity;
-  for (let i = -2; i <= 2; i++) {
-    const lift = arc ? launch**2 / (2*gravity) * (1-(i/2)**2) : 0;
-    spawn('carrot', trail, ahead + i*jumpLength/4, .68+lift);
-  }
-}
+let x, target, height, velocity, distance;
+const course = createCourse(scene, { launch, gravity });
 
 function prepare() {
-  while (objects.length) recycle(0);
+  course.reset();
   puffs.clear();
   speed = startSpeed;
-  x = target = height = velocity = distance = score = 0;
-  $('#score').textContent = score;
-  for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, .68);
-  spawn('mushroom', -2.6, 8);
-  spawn('rock', 2.6, 13);
-  spawn('hedgehog', 0, 19);
-  spawn('bees', -2.6, 24, 2.65);
-  nextRow = 32;
+  x = target = height = velocity = distance = 0;
+  game.update({ score: 0, highScore: false });
 }
 
 function start() {
-  if (!['ready', 'over', 'paused'].includes(state) || !updateClock()) return;
-  if (state === 'paused') menu.record(score);
-  greeting = state === 'ready';
+  if (!['ready', 'over', 'paused'].includes(game.phase) || !updateClock()) return;
+  if (game.phase === 'paused') menu.record(game.score);
+  greeting = game.phase === 'ready';
   pausedRun = false;
-  fall = null;
+  if (game.phase !== 'over') fall = null;
   prepare();
   startCountdown();
 }
@@ -199,148 +117,110 @@ function start() {
 function startCountdown(afterBreak = false) {
   audio.unlock();
   freshSessionOnGo = afterBreak;
-  state = 'countdown';
-  updatePauseButton();
-  main.hidden = true;
   countdownLeft = 3;
-  countdown.replaceChildren();
-  countdown.hidden = false;
-  advanceCountdown(0);
+  changePhase('countdown', String(countdownLeft));
+  audio.countdown();
 }
 
 function advanceCountdown(dt) {
   countdownLeft = Math.max(0, countdownLeft - dt);
   if (!countdownLeft) {
-    enterPlay();
-    showCountdown('Go!');
+    if (!enterPlay()) return;
     audio.go();
     goUntil = performance.now() + 650;
     return;
   }
 
   const step = String(Math.ceil(countdownLeft));
-  if (countdown.textContent === step) return;
-  showCountdown(step);
+  if (game.cue === step) return;
+  game.update({ cue: step });
   audio.countdown();
 }
 
-function showCountdown(text) {
-  const digit = document.createElement('span');
-  digit.textContent = text;
-  if (text === 'Go!') digit.className = 'go';
-  countdown.replaceChildren(digit);
+function clearControls() {
+  controls.clear(x);
+  target = x;
 }
 
-function clearControls() {
-  keys.clear();
-  target = x;
-  gesture = null;
+function runningPose() {
+  const phase = distance * 3.5;
+  return { phase, hop: height || (1-Math.cos(phase))*.084,
+    pitch: velocity*.025 + .05*Math.sin(phase) };
 }
 
 function finish(expired) {
-  audio.bees(0);
   if (expired) audio.breakTime();
   else {
-    const highScore = menu.record(score);
-    const collected = `You collected ${score} carrot${score === 1 ? '' : 's'}!`;
-    resultMessage.textContent = highScore ? `${collected} Top 10 score!` : collected;
-    const phase = distance*3.5;
-    const hop = height || (1-Math.cos(phase))*.084;
-    fall = { time:0, x, hop, duration:.46+.12*hop,
-      pitch:velocity*.025 + .05*Math.sin(phase) };
+    if (!session.pause()) return updateClock();
+    game.update({ highScore: menu.record(game.score) });
+    const { hop, pitch } = runningPose();
+    fall = { time: 0, x, hop, pitch, duration: .46 + .12*hop };
     audio.collision();
-    pauseClock();
   }
-  clearControls();
-  pausedRun = expired && (state === 'playing' || state === 'paused');
-  state = expired ? 'break' : 'over';
-  updatePauseButton();
-  goUntil = 0;
-  countdown.hidden = true;
-  main.hidden = false;
-  $('h1').hidden = true;
-  result.hidden = false;
-  result.querySelector('h2').textContent = expired ? 'Break Time!' : 'Nice run!';
-  if (expired) clockLabel.textContent = 'Break left';
-  $('.controls').hidden = true;
-  play.hidden = expired;
-  play.textContent = expired ? 'Resume' : 'Play Again';
+  pausedRun = expired && (game.phase === 'playing' || game.phase === 'paused');
+  changePhase(expired ? 'break' : 'over');
 }
 
-function resume() {
-  if (Date.now() < sessionDeadline() + breakLength) return;
-  clockLabel.textContent = 'Break in';
-  clock.textContent = formatTime(sessionLength);
+function resumeAfterBreak() {
+  if (!session.status().breakComplete) return;
+  game.update({ seconds: session.duration / 1000 });
   if (!pausedRun) prepare();
   startCountdown(true);
 }
 
 function pauseGame() {
-  if (state !== 'playing' || !updateClock()) return;
-  pauseClock();
-  clearControls();
-  audio.bees(0);
-  audio.music(false);
-  goUntil = 0;
-  countdown.hidden = true;
-  state = 'paused';
-  updatePauseButton();
+  if (game.phase !== 'playing' || !updateClock()) return;
+  if (!session.pause()) return updateClock();
+  changePhase('paused');
 }
 
 function resumeGame() {
-  if (state === 'break') resume();
-  else if (state === 'paused') {
+  if (game.phase === 'rested') resumeAfterBreak();
+  else if (game.phase === 'paused') {
     audio.unlock();
     enterPlay();
   }
 }
 
 pause.onclick = () => {
-  if (state === 'playing') pauseGame();
+  if (game.phase === 'playing') pauseGame();
   else resumeGame();
 };
 
 function enterPlay() {
+  if (!session.start(freshSessionOnGo)) {
+    freshSessionOnGo = false;
+    updateClock();
+    return false;
+  }
   fall = null;
   greeting = false;
-  startClock();
   freshSessionOnGo = false;
-  state = 'playing';
-  updatePauseButton();
-  canvas.focus({ preventScroll: true });
+  changePhase('playing', game.phase === 'countdown' ? 'Go!' : '');
+  return true;
 }
 
-function updatePauseButton() {
-  const paused = state === 'paused';
-  pause.hidden = !paused && state !== 'playing';
-  pause.classList.toggle('is-paused', paused);
-  pauseLabel.textContent = paused ? 'Resume' : 'Pause';
-  pause.setAttribute('aria-label', paused ? 'Resume game' : 'Pause game');
-  menu.update(state, false);
+function changePhase(phase, cue = '') {
+  game.update({ phase, cue });
 }
 
 function jump() {
-  if (height !== 0 || velocity !== 0 || state !== 'playing') return;
+  if (height !== 0 || velocity !== 0 || game.phase !== 'playing') return;
   audio.unlock();
   audio.hop();
   velocity = launch;
 }
-window.addEventListener('keydown', event => {
-  if (menu.open || state === 'break' || !['ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp'].includes(event.code)) return;
-  if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
-  event.preventDefault();
-  if (event.repeat) return;
-  if (state !== 'playing') {
-    if (event.code === 'Space' && state !== 'paused') start();
-    return;
-  }
-  keys.add(event.code);
-  if (event.code === 'Space' || event.code === 'ArrowUp') jump();
+
+const controls = createControls({
+  canvas, trackEdge, onJump: jump, onStart: start,
+  isPlaying: () => game.phase === 'playing' && !menu.open,
+  isBlocked: () => menu.open || isBreak(),
+  canStart: () => game.phase === 'ready' || game.phase === 'over'
 });
-window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', clearControls);
 document.addEventListener('visibilitychange', () => {
   clearControls();
+  // Hidden time still counts during active play. Only an explicit pause stops the timer.
   if (document.hidden) {
     audio.bees(0);
     audio.music(false);
@@ -348,48 +228,8 @@ document.addEventListener('visibilitychange', () => {
   updateClock();
 });
 
-canvas.onpointerdown = event => {
-  if (state !== 'playing' || gesture || !event.isPrimary || event.button !== 0) return;
-  canvas.setPointerCapture(event.pointerId);
-  gesture = {
-    id: event.pointerId, x: event.clientX, y: event.clientY,
-    tap: true, mode: null
-  };
-};
-
-function readGesture(event) {
-  if (gesture?.id !== event.pointerId || gesture.mode === 'vertical') return;
-  const dx = event.clientX - gesture.x;
-  const dy = event.clientY - gesture.y;
-  if (Math.max(Math.abs(dx), Math.abs(dy)) > 8) gesture.tap = false;
-  if (gesture.mode === 'drag' || (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy))) {
-    gesture.mode = 'drag';
-    const dragRange = THREE.MathUtils.clamp(canvas.clientWidth * .6, 200, 360);
-    target = THREE.MathUtils.clamp(target + dx * 2 * trackEdge / dragRange, -trackEdge, trackEdge);
-    gesture.x = event.clientX;
-  } else if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
-    gesture.mode = 'vertical';
-    if (dy < 0) jump();
-  }
-}
-
-canvas.onpointermove = readGesture;
-canvas.onpointerup = event => {
-  if (gesture?.id !== event.pointerId) return;
-  readGesture(event);
-  if (gesture.tap) jump();
-  cancelGesture(event);
-};
-
-function cancelGesture(event) {
-  if (gesture?.id === event.pointerId) gesture = null;
-}
-canvas.onpointercancel = canvas.onlostpointercapture = cancelGesture;
-
 function advance(dt) {
-  const right = keys.has('ArrowRight') || keys.has('KeyD');
-  const left = keys.has('ArrowLeft') || keys.has('KeyA');
-  target = THREE.MathUtils.clamp(target + (right-left)*dt*7, -trackEdge, trackEdge);
+  target = controls.move(dt);
   x = THREE.MathUtils.damp(x, target, 16, dt);
   const wasAirborne = height > 0;
   if (dt > 0) {
@@ -402,51 +242,24 @@ function advance(dt) {
     const angle = heading(distance);
     puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
   }
-  if (nextRow-distance < 38) {
-    row(nextRow-distance);
-    nextRow += 14 + Math.random()*4;
-  }
-  let buzz = 0;
-  for (let i = objects.length-1; i >= 0; i--) {
-    const { model, spot, kind } = objects[i];
-    const pos = model.position;
-    spot.position.z = pos.z += speed*dt;
-    if (pos.z > 5) {
-      recycle(i);
-      continue;
-    }
-    if (kind === 'bees' && pos.z > -9) {
-      const proximity = 1 - Math.hypot(pos.z, pos.x-x, pos.y-height-.8)/9;
-      buzz = Math.max(buzz, proximity);
-    }
-    const [radius, size] = sizes[kind];
-    if (Math.abs(pos.z) > radius+.32 || Math.abs(pos.x-x) > radius+.32) continue;
-    const bottom = kind === 'bees' || kind === 'carrot' ? pos.y-size : 0;
-    if (height >= pos.y+size || height+1.3 <= bottom) continue;
-    if (kind !== 'carrot') return finish(false);
-    $('#score').textContent = ++score;
-    const s = distance-pos.z;
-    const angle = heading(s);
-    puffs.emit(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle), true);
-    audio.carrot();
-    recycle(i);
-  }
+  const { hit, buzz } = course.advance(distance, speed, dt, x, height, collect);
+  if (hit) return finish(false);
   audio.bees(buzz);
 }
 
 function animate(time) {
-  scroll(distance, time);
+  const reduced = reducedMotion.matches;
+  scroll(distance, time, reduced);
   rider.position.x = center(distance);
   rider.rotation.y = heading(distance);
-  const phase = distance*3.5;
-  const hop = height || (1-Math.cos(phase))*.084;
+  const { phase, hop, pitch } = runningPose();
   bunny.body.position.set(x, hop, 0);
   bunny.body.rotation.z = (x-target)*.09;
-  bunny.body.rotation.x = velocity*.025 + .05*Math.sin(phase);
-  const elapsed = state === 'countdown' ? 3-countdownLeft : 0;
+  bunny.body.rotation.x = pitch;
+  const elapsed = game.phase === 'countdown' ? 3-countdownLeft : 0;
   bunny.pose(time, phase, height/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
-  if (greeting && elapsed) bunny.turnAround(elapsed);
-  if (fall) {
+  if (!reduced && greeting && elapsed) bunny.turnAround(elapsed);
+  if (fall && !reduced) {
     const cues = bunny.tumble(fall, elapsed);
     if (cues?.sparkle && !fall.twinkled) {
       audio.twinkle();
@@ -459,27 +272,30 @@ function animate(time) {
   }
   shade.position.x = bunny.body.position.x;
   shade.position.z = bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
-  shade.scale.setScalar(1-bunny.body.position.y*.18);
-  for (const { kind, model, base, frame } of objects) {
-    // Rotate about the row center while keeping local x/z intact for collisions.
-    const z = model.position.z;
-    const s = distance-z;
-    const angle = heading(s);
-    frame.rotation.y = angle;
-    frame.position.set(center(s)-z*Math.sin(angle), 0, z*(1-Math.cos(angle)));
-    if (kind === 'bees') model.userData.buzz(time);
-    if (!base) continue;
-    model.position.y = base+.09*Math.sin(time*3+model.position.z*.4);
-    if (kind === 'carrot') model.rotation.y = time*2 + model.position.z*.2;
-  }
+  shade.scale.setScalar(shadeRadius * (1-bunny.body.position.y*.18));
+  course.animate(distance, time);
+}
+
+function collect(x, y, z) {
+  game.update({ score: game.score + 1 });
+  puffs.emit(x, y, z, true);
+  audio.carrot();
 }
 
 prepare();
 animate(performance.now()/1000);
-play.textContent = 'Play';
 play.disabled = false;
-play.onclick = () => state === 'break' ? resume() : start();
-updatePauseButton();
+play.onclick = () => game.phase === 'rested' ? resumeAfterBreak() : start();
+game.watch('phase', phase => {
+  needsRender = true;
+  goUntil = 0;
+  if (phase !== 'playing') {
+    clearControls();
+    audio.bees(0);
+    audio.music(false);
+  }
+});
+bindHud(game, menu);
 menu.enable();
 updateClock();
 let last = performance.now();
@@ -487,20 +303,23 @@ renderer.setAnimationLoop(now => {
   const dt = Math.min(.05, (now-last)/1000);
   last = now;
   updateClock();
-  if (state === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
-  if (state === 'playing') advance(dt);
-  audio.music(state === 'playing');
+  if (game.phase === 'error') return;
+  if ((game.phase === 'paused' || isBreak()) && !needsRender) return;
+  needsRender = false;
+  if (game.phase === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
+  if (game.phase === 'playing') advance(dt);
+  audio.music(game.phase === 'playing');
   if (goUntil && now >= goUntil) {
     goUntil = 0;
-    countdown.hidden = true;
+    game.update({ cue: '' });
   }
-  if (state === 'over') fall.time += dt;
-  if (state === 'playing' || state === 'ready' || state === 'over' ||
-      (state === 'countdown' && !pausedRun)) animate(now/1000);
+  if (game.phase === 'over') fall.time += dt;
+  if (game.phase === 'playing' || game.phase === 'ready' || game.phase === 'over' ||
+      (game.phase === 'countdown' && !pausedRun)) animate(now/1000);
   const followX = bunny.body.position.x * Math.min(1-.28*narrow, .85/camera.aspect);
-  const framingResult = state === 'over' || state === 'break' || (state === 'countdown' && freshSessionOnGo);
+  const framingResult = game.phase === 'over' || isBreak() || (game.phase === 'countdown' && freshSessionOnGo);
   // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
   camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;
-  if (state !== 'paused') puffs.update(dt, state === 'playing' ? speed : 0);
+  if (game.phase !== 'paused' && !isBreak()) puffs.update(dt, game.phase === 'playing' ? speed : 0);
   renderer.render(scene, camera);
 });
