@@ -313,9 +313,13 @@ button {
   background: var(--gold);
   border: 2px solid var(--gold-border);
   box-shadow: 0 4px var(--gold-border);
-  &:hover { background: #ffda6d }
-  &:active { translate: 0 3px }
-  &:disabled { cursor: wait }
+  &:enabled:hover { background: #ffda6d }
+  &:enabled:active { translate: 0 3px }
+}
+
+#play:disabled, #new-run:disabled {
+  opacity: .6;
+  pointer-events: none;
 }
 
 .controls {

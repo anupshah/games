@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { bindHud } from '../hud.js';
+import { GameState } from '../state.js';
+
+function setup(t) {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  const elements = new Map();
+  function querySelector(selector) {
+    if (!elements.has(selector)) {
+      elements.set(selector, Object.assign(new EventTarget(), {
+        querySelector, classList: { toggle() {} }, setAttribute() {},
+        focus() { document.activeElement = this; }
+      }));
+    }
+    return elements.get(selector);
+  }
+  globalThis.document = { querySelector };
+  t.after(() => { delete globalThis.document; });
+  const state = new GameState();
+  bindHud(state, { update() {} });
+  state.update({ phase: 'playing', score: 3 });
+  state.update({ phase: 'over' });
+  return { state, play: querySelector('#play'), newRun: querySelector('#new-run'), querySelector };
+}
+
+test('results appear immediately but replay needs a fresh press after one second', t => {
+  const { play, newRun, querySelector } = setup(t);
+  assert.match(querySelector('p').textContent, /3 carrots/);
+  assert.equal(document.activeElement, querySelector('h2'));
+  t.mock.timers.tick(999);
+  assert.ok(play.disabled && newRun.disabled);
+  t.mock.timers.tick(1);
+  assert.ok(!play.disabled && !newRun.disabled);
+  assert.equal(document.activeElement, play);
+  for (const key of [' ', 'Enter']) {
+    for (const repeat of [true, false]) {
+      const event = Object.assign(new Event('keydown', { cancelable: true }), { key, repeat });
+      play.dispatchEvent(event);
+      assert.equal(event.defaultPrevented, repeat);
+    }
+  }
+});
+
+test('replay does not steal focus from another control', t => {
+  const { querySelector } = setup(t);
+  querySelector('#menu').focus();
+  t.mock.timers.tick(1000);
+  assert.equal(document.activeElement, querySelector('#menu'));
+});

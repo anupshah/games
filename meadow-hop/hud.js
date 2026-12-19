@@ -2,6 +2,8 @@ export function bindHud(state, menu) {
   const $ = selector => document.querySelector(selector);
   const main = $('main');
   const play = $('#play');
+  const newRun = $('#new-run');
+  let replayTimer;
   const pause = $('#pause');
   const result = main.querySelector('section');
   const heading = result.querySelector('h2');
@@ -9,6 +11,13 @@ export function bindHud(state, menu) {
   const announcer = $('#announcer');
   const countdown = $('#countdown');
   heading.tabIndex = -1;
+
+  for (const button of [play, newRun]) {
+    button.addEventListener('keydown', event => {
+      // A held jump can start repeating on the newly focused button.
+      if (event.repeat && (event.key === ' ' || event.key === 'Enter')) event.preventDefault();
+    });
+  }
 
   state.watch('score', score => { $('#score').textContent = score; });
   state.watch('seconds', seconds => {
@@ -24,6 +33,8 @@ export function bindHud(state, menu) {
     countdown.replaceChildren(digit);
   });
   state.watch('phase', phase => {
+    clearTimeout(replayTimer);
+    play.disabled = newRun.disabled = phase === 'over';
     if (phase === 'error') {
       window.showGameError('The break timer needs session storage. Check your browser settings and try again.');
       return;
@@ -56,6 +67,14 @@ export function bindHud(state, menu) {
     }
     announcer.textContent = (phase === 'rested' ? 'Break complete.' : heading.textContent)
       + ' ' + message.textContent;
+    if (over) {
+      if (!menu.open) heading.focus({ preventScroll: true });
+      replayTimer = setTimeout(() => {
+        play.disabled = newRun.disabled = false;
+        if (!menu.open && document.activeElement === heading) play.focus({ preventScroll: true });
+      }, 1000);
+      return;
+    }
     if (menu.open || (phase === 'rested' && document.activeElement !== heading)) return;
     (phase === 'break' ? heading : play).focus({ preventScroll: true });
   });

@@ -212,7 +212,7 @@ function jump() {
 }
 
 const controls = createControls({
-  canvas, trackEdge, onJump: jump, onStart: start,
+  canvas, trackEdge, onJump: jump, onStart: () => play.click(),
   isPlaying: () => game.phase === 'playing' && !menu.open,
   isBlocked: () => menu.open || isBreak(),
   canStart: () => game.phase === 'ready' || game.phase === 'over'
@@ -286,7 +286,6 @@ function collect(x, y, z) {
 
 prepare();
 animate(performance.now()/1000);
-play.disabled = false;
 play.onclick = () => game.phase === 'rested' ? resumeAfterBreak() : start();
 game.watch('phase', phase => {
   needsRender = true;
