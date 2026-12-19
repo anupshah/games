@@ -27,3 +27,11 @@ python3 -m http.server 8765 --bind 127.0.0.1
 ```
 
 Keep the server running and open [Meadow Hop](http://127.0.0.1:8765/) in the integrated browser. If the sandbox blocks port binding, retry the same command with `require_escalated`.
+
+The integrated browser sometimes shows outdated JavaScript modules even after a reload. If edits are missing, start a second server from the same directory on an unused port.
+
+```sh
+python3 -m http.server 8766 --bind 127.0.0.1
+```
+
+Open [the fresh preview](http://127.0.0.1:8766/) in a new tab and verify the change there. If 8766 is busy, change the port in both the command and URL. Each port has separate session storage, so test countdown persistence in the same tab on the same port.

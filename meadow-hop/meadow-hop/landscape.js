@@ -42,6 +42,54 @@ const leaf = new THREE.ConeGeometry(1, 1, 4);
 const disk = new THREE.CircleGeometry(1, 14);
 const foliage = new THREE.MeshLambertMaterial({flatShading:true});
 
+// Build one leafy crown and reuse it on every branch near the trail.
+function leafyCrown() {
+  const positions = [], normals = [], colors = [], indices = [];
+  const shade = new THREE.Color(0x208054), sun = new THREE.Color(0x99d83f);
+  const mid = new THREE.Color(0x44b542);
+  const count = 240;
+  for (let i=0;i<count;i++) {
+    // A golden-angle spiral distributes leaves evenly around the crown.
+    const y = 2*(i+.5)/count-1, angle = i*2.4;
+    const radius = Math.sqrt(1-y*y);
+    const outward = new THREE.Vector3(radius*Math.cos(angle),y,radius*Math.sin(angle));
+    const across = new THREE.Vector3(-Math.sin(angle),0,Math.cos(angle));
+    across.applyAxisAngle(outward,random()*2.2-1.1);
+    const down = outward.clone().cross(across);
+    // Vary the length and curl around the rim, keeping each base in the core.
+    const width = .75+random()*.56, length = .78+random()*.59;
+    const reach = .92+.13*Math.sin(5*angle+3*y)+.105*random();
+    const curl = random()*.22-.09;
+    const color = mid.clone().lerp(y<0 ? shade : sun,Math.abs(y))
+      .offsetHSL(random()*.044-.022,0,random()*.075-.035);
+    const start = positions.length/3;
+    // Each leaf arches along its midrib and tapers to a hanging tip.
+    function vertex(x,v,depth,light) {
+      const point = outward.clone().multiplyScalar(depth)
+        .addScaledVector(across,x*width).addScaledVector(down,v*length);
+      positions.push(...point.toArray());
+      normals.push(...outward.toArray());
+      colors.push(...color.clone().multiplyScalar(light).toArray());
+    }
+    vertex(0,-.22,.6,.65);
+    vertex(-.144,-.05,reach-.06,.86);
+    vertex(0,0,reach+.035,1.16);
+    vertex(.144,-.05,reach-.06,.98);
+    vertex(-.109,.13,reach,.91);
+    vertex(.109,.13,reach,1.05);
+    vertex(0,.33,reach+curl,1.12);
+    for (const j of [0,2,1,0,3,2,1,2,4,2,3,5,4,2,6,2,5,6]) indices.push(start+j);
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+  geometry.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
+  geometry.setIndex(indices);
+  return geometry;
+}
+const leaves = leafyCrown();
+const leafMaterial = new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+
 // Store only matrices and colors for the repeated details of each section.
 function planter(group) {
   const batches = new Map();
@@ -56,7 +104,7 @@ function planter(group) {
   }
   function finish() {
     for (const [shape, data] of batches) {
-      const mesh = new THREE.InstancedMesh(shape, foliage, data.length);
+      const mesh = new THREE.InstancedMesh(shape, shape === leaves ? leafMaterial : foliage, data.length);
       data.forEach(([matrix,color],i) => {
         mesh.setMatrixAt(i,matrix);
         mesh.setColorAt(i,color);
@@ -67,31 +115,58 @@ function planter(group) {
   return {add,finish};
 }
 
-function tree(add,x,z,r) {
+function tree(add,x,z,r,nearTrail) {
   const greens = random()<.5 ? [0x248554,0x44a942,0x86c638] : [0x197b59,0x369f58,0x61be54];
+  const hue = (random()-.5)*.035;
+  const shades = greens.map(color => new THREE.Color(color).offsetHSL(hue,0,0));
+  const tint = greens[0] === 0x248554 ? 0xfffcec : 0xbdefff;
+  function canopy(cx,cy,cz,w,h,angle) {
+    const core = nearTrail ? .74 : .94;
+    add(crown,shades[0],cx,cy,cz,w*core,h*core,w*core,0,0,angle);
+    if (nearTrail) {
+      add(leaves,tint,cx,cy,cz,w,h,w,0,0,angle);
+    } else {
+      add(crown,shades[1],cx,cy+.26*h,cz,w*.88,h*.83,w*.88);
+      add(crown,shades[2],cx-.13*w,cy+.62*h,cz,w*.64,h*.52,w*.64);
+    }
+  }
   add(disk,0x62ad3b,x+.32*r,-.018,z,r*1.42,r,1,0,-Math.PI/2);
-  add(trunk,0x905130,x,1.23*r,z,.235*r,2.52*r,.235*r);
+  const turn = random()*Math.PI*2;
+  const spread = (nearTrail ? 1.03 : .88)+random()*.31;
+  add(trunk,0x905130,x,1.71*r,z,.26*r,3.46*r,.26*r);
   for (let i=0; i<5; i++) {
-    const a = i*2.51;
+    const a = turn+i*2.51;
     const dx = Math.cos(a), dz = -Math.sin(a);
     add(trunk,0x85452a,x+.21*r*dx,.16*r,z+.21*r*dz,.14*r,.66*r,.14*r,.97,0,a);
-    add(trunk,0x99502d,x+.39*r*dx,(1.6+i*.11)*r,z+.39*r*dz,.113*r,1.38*r,.113*r,-.68,0,a);
-    const size = (.84+random()*.38)*r;
-    add(crown,greens[i%2],x+dx*.77*r,(2.36+i*.16)*r,z+dz*.77*r,size,size*.94,size,0,0,a);
-    add(crown,greens[2],x+dx*.88*r,(2.89+i*.16)*r,z+dz*.88*r,size*.69,size*.66,size*.7);
+
+    // Connect each elbow and fork in a vertical plane through the trunk.
+    function limb(from,y,to,top,width) {
+      const offset = (from+to)*r/2;
+      const height = Math.hypot(to-from,top-y)*r;
+      add(trunk,0x99552e,x+offset*dx,(y+top)*r/2,z+offset*dz,
+        width*r,height+.055*r,width*r,-Math.atan2(to-from,top-y),0,a);
+    }
+    const y = 1.12+i*.19+random()*.15;
+    const reach = spread*(1.12+.31*random());
+    limb(0,y,reach*.62,y+.59,.148);
+    limb(reach*.62,y+.59,reach,y+1.47,.092);
+    limb(reach*.62,y+.59,reach*.68,y+1.58,.071);
+    const size = (.77+random()*.23)*r;
+    const cx = x+dx*reach*r, cy = (y+1.7)*r, cz = z+dz*reach*r;
+    canopy(cx,cy+.17*r,cz,size*1.07,size*(.84+random()*.23),a);
   }
-  add(crown,greens[1],x,3.42*r,z,1.29*r,1.23*r,1.24*r);
-  add(crown,greens[2],x-.24*r,3.98*r,z,1.04*r,.86*r,1.02*r);
+  canopy(x,4.02*r,z,1.33*r,1.21*r,turn);
 }
 
 function flower(add,x,z,color) {
   const h = .26+random()*.35, r = .066+random()*.042;
   const tilt = random()*.9-.45, y = h*Math.cos(tilt);
-  add(trunk,0x348538,x,y/2,z,.018,h,.018,tilt);
+  const lean = Math.sin(tilt)*h;
+  add(trunk,0x348538,x-lean/2,y/2,z,.018,h,.018,tilt);
   for (const side of [-1,1]) {
-    add(bud,0x4caa32,x+side*.061,.13,z,.053,.14,.044,-side*.94);
+    add(bud,0x4caa32,x-.13*Math.tan(tilt)+side*.061,.13,z,.053,.14,.044,-side*.94);
   }
-  x -= Math.sin(tilt)*h/2;
+  x -= lean;
   const pitch = -.28-random()*.8;
   for (let i=0;i<6;i++) {
     const a = i*Math.PI/3;
@@ -106,6 +181,10 @@ function section(start) {
   const group = new THREE.Group();
   group.add(trail(start));
   const {add,finish} = planter(group);
+  const flowers = new THREE.Group();
+  flowers.matrixAutoUpdate = false;
+  group.add(flowers);
+  const moving = planter(flowers);
   function place(offset) {
     const s = start+12*random(), a = heading(s);
     return [center(s)+offset*Math.cos(a),start-s-offset*Math.sin(a)];
@@ -114,7 +193,7 @@ function section(start) {
     for (let i=0;i<7;i++) {
       const s = start+random()*12;
       const gap = i ? 12+random()*20 : 7.8+random()*1.6;
-      tree(add,center(s)+side*gap,start-s,.86+random()*.89);
+      tree(add,center(s)+side*gap,start-s,.86+random()*.89,gap<16);
     }
     for (let i=0;i<95;i++) {
       const [x,z] = place(side*(4.64+random()*5));
@@ -123,7 +202,7 @@ function section(start) {
       }
       if (i%4) continue;
       const color = [0xfffcdf,0xff5782,0xffca29,0xaf77ff][i/4%4];
-      flower(add,x,z,color);
+      flower(i%12 === 0 ? moving.add : add,x,z,color);
       flower(add,x+side*.28,z+.21,color);
     }
     for (let i=0;i<54;i++) {
@@ -132,7 +211,8 @@ function section(start) {
     }
   }
   finish();
-  return group;
+  moving.finish();
+  return {group,flowers};
 }
 
 export function landscape(scene) {
@@ -142,7 +222,7 @@ export function landscape(scene) {
   meadow.position.set(0,-.025,-44);
   scene.add(meadow);
   const strips = Array.from({length:8},(_,i)=>section(i*12));
-  scene.add(...strips);
+  for (const {group} of strips) scene.add(group);
 
   const hills = new THREE.Group();
   const {add,finish} = planter(hills);
@@ -168,8 +248,12 @@ export function landscape(scene) {
   finish();
   scene.add(hills);
   return (distance,time=0) => {
-    strips.forEach((strip,i) => {
-      strip.position.z = (distance-i*12+72+period)%period-72;
+    strips.forEach(({group,flowers},i) => {
+      group.position.z = (distance-i*12+72+period)%period-72;
+      // Shear by height so flower heads drift together and roots stay planted.
+      const phase = time*1.65-i*Math.PI/4;
+      flowers.matrix.elements[4] = .115*Math.sin(phase)+.038*Math.sin(time*2.7+i);
+      flowers.matrixWorldNeedsUpdate = true;
     });
     clouds.forEach((cloud,i) => {
       cloud.position.x = (i*16+time*(i%2 ? .48 : .31))%336-168;
