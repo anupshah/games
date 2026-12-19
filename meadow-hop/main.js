@@ -311,7 +311,7 @@ renderer.setAnimationLoop(now => {
   if (game.phase === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
   if (game.phase === 'over') fall.time += dt;
   if (game.phase === 'playing') advance(dt);
-  audio.music(game.phase === 'playing');
+  audio.music(game.phase === 'playing', (speed - startSpeed) / (maxSpeed - startSpeed));
   if (goUntil && now >= goUntil) {
     goUntil = 0;
     game.update({ cue: '' });

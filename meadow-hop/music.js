@@ -1,6 +1,5 @@
 // A 6/8 country dance. Each row is one bar, with MIDI pitches on eighth notes.
 // A dash sustains the last note, a dot takes a breath.
-const eighth = 60 / (104 * 3);
 const chords = {
   G:  [43, 55, 59, 62, 67],
   D:  [38, 54, 57, 62, 66],
@@ -148,8 +147,11 @@ export function createMusic(context, output) {
   }
 
   let step = 0, next = 0;
-  function schedule() {
+  function schedule(speedFraction) {
     if (next > context.currentTime + .12) return;
+    // Three eighth notes per beat in 6/8. Change timing without shifting pitch.
+    const bpm = 104 + 20 * speedFraction;
+    const eighth = 60 / (bpm * 3);
     const when = Math.max(next, context.currentTime);
     const bar = Math.floor(step / 6);
     const i = step % 6;

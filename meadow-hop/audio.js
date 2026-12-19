@@ -119,7 +119,7 @@ export function createAudio(mute, musicToggle, sfxToggle) {
     setVolume(effects, sfxEnabled ? (musicPlaying ? .68 : 1) : 0);
   }
 
-  function music(active) {
+  function music(active, speedFraction = 0) {
     const playing = active && musicEnabled && !muted && !document.hidden && context?.state === 'running';
     if (playing !== musicPlaying) {
       musicPlaying = playing;
@@ -130,7 +130,7 @@ export function createAudio(mute, musicToggle, sfxToggle) {
         score.resume();
       }
     }
-    if (playing) score.schedule();
+    if (playing) score.schedule(speedFraction);
   }
 
   function createSwarm() {
