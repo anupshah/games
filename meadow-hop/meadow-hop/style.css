@@ -60,6 +60,19 @@ button {
   white-space: nowrap;
   touch-action: none;
 }
+#mute {
+  position: static;
+  transform: none;
+  align-self: center;
+  min-height: 44px;
+  padding: .25em .7em;
+  font-size: clamp(14px, 2.7vmin, 20px);
+  color: #18483d;
+  background: #fffdef;
+  border: 3px solid white;
+  box-shadow: 0 4px 0 #317e993d;
+  &[aria-pressed="true"] { background: #d1f7f4 }
+}
 #play {
   bottom: 7.6%;
   font-size: clamp(20px, 3.6vmin, 36px);

@@ -1,10 +1,13 @@
 import * as THREE from 'three';
 import { rabbit, entity, sizes, shadow } from './entities.js';
 import { landscape, center, heading } from './landscape.js';
+import { createAudio } from './audio.js';
+import { createPuffs } from './particles.js';
 
 const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
 const play = $('#play');
+const audio = createAudio($('#mute'));
 const sessionKey = 'meadowHopSessionStart';
 const sessionLength = 10 * 60_000;
 const breakLength = 60_000;
@@ -34,6 +37,7 @@ function updateClock() {
 
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 const scene = new THREE.Scene();
+const puffs = createPuffs(scene);
 scene.fog = new THREE.FogExp2(0xd6faff, .016);
 const camera = new THREE.PerspectiveCamera(58, 1, .1, 100);
 camera.rotation.order = 'YXZ';
@@ -109,6 +113,7 @@ function row(ahead) {
 
 function prepare() {
   while (objects.length) recycle(0);
+  puffs.clear();
   x = target = height = velocity = distance = score = 0;
   $('#score').textContent = score;
   for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, .68);
@@ -121,6 +126,7 @@ function prepare() {
 }
 
 function start() {
+  audio.unlock();
   if (!updateClock() || state === 'playing') return;
   prepare();
   state = 'playing';
@@ -134,6 +140,9 @@ function clearControls() {
 }
 
 function finish(expired) {
+  audio.bees(0);
+  if (expired) audio.breakTime();
+  else audio.collision();
   clearControls();
   pausedRun = expired && state === 'playing';
   state = expired ? 'break' : 'over';
@@ -148,6 +157,7 @@ function finish(expired) {
 
 function resume() {
   if (Date.now() < started + sessionLength + breakLength) return;
+  audio.unlock();
   started = Date.now();
   sessionStorage.setItem(sessionKey, started);
   state = 'playing';
@@ -157,10 +167,14 @@ function resume() {
 }
 
 function jump() {
-  if (height === 0 && state === 'playing') velocity = launch;
+  if (height !== 0 || velocity !== 0 || state !== 'playing') return;
+  audio.unlock();
+  audio.hop();
+  velocity = launch;
 }
 window.addEventListener('keydown', event => {
   if (state === 'break' || !['ArrowLeft','ArrowRight','KeyA','KeyD','Space','ArrowUp'].includes(event.code)) return;
+  if (event.code === 'Space' && event.target instanceof HTMLButtonElement) return;
   event.preventDefault();
   if (event.repeat) return;
   if (state !== 'playing') {
@@ -174,6 +188,7 @@ window.addEventListener('keyup', event => keys.delete(event.code));
 window.addEventListener('blur', clearControls);
 document.addEventListener('visibilitychange', () => {
   clearControls();
+  if (document.hidden) audio.bees(0);
   updateClock();
 });
 
@@ -208,13 +223,21 @@ function advance(dt) {
   const left = keys.has('ArrowLeft') || keys.has('KeyA');
   target = THREE.MathUtils.clamp(target + (right-left)*dt*7, -3.4, 3.4);
   x = THREE.MathUtils.damp(x, target, 16, dt);
-  height = Math.max(0, height + velocity*dt - gravity*dt*dt/2);
-  velocity = height ? velocity-gravity*dt : 0;
+  const wasAirborne = height > 0;
+  if (dt > 0) {
+    height = Math.max(0, height + velocity*dt - gravity*dt*dt/2);
+    velocity = height ? velocity-gravity*dt : 0;
+  }
   distance += speed*dt;
+  if (wasAirborne && height === 0) {
+    const angle = heading(distance);
+    puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
+  }
   if (nextRow-distance < 38) {
     row(nextRow-distance);
     nextRow += 14 + Math.random()*4;
   }
+  let buzz = 0;
   for (let i = objects.length-1; i >= 0; i--) {
     const { model, spot, kind } = objects[i];
     const pos = model.position;
@@ -223,14 +246,23 @@ function advance(dt) {
       recycle(i);
       continue;
     }
+    if (kind === 'bees' && pos.z > -9) {
+      const proximity = 1 - Math.hypot(pos.z, pos.x-x, pos.y-height-.8)/9;
+      buzz = Math.max(buzz, proximity);
+    }
     const [radius, size] = sizes[kind];
     if (Math.abs(pos.z) > radius+.32 || Math.abs(pos.x-x) > radius+.32) continue;
     const bottom = kind === 'bees' || kind === 'carrot' ? pos.y-size : 0;
     if (height >= pos.y+size || height+1.3 <= bottom) continue;
     if (kind !== 'carrot') return finish(false);
     $('#score').textContent = ++score;
+    const s = distance-pos.z;
+    const angle = heading(s);
+    puffs.emit(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle), true);
+    audio.carrot();
     recycle(i);
   }
+  audio.bees(buzz);
 }
 
 function animate(time) {
@@ -272,5 +304,6 @@ renderer.setAnimationLoop(now => {
   updateClock();
   if (state === 'playing') advance(dt);
   if (state === 'playing' || state === 'ready') animate(now/1000);
+  puffs.update(dt, state === 'playing' ? speed : 0);
   renderer.render(scene, camera);
 });

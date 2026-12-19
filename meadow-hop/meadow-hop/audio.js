@@ -1,0 +1,104 @@
+const muteKey = 'meadowHopMuted';
+
+export function createAudio(button) {
+  let muted = false;
+  let context, output, buzzGain, resumePending;
+  try {
+    muted = localStorage.getItem(muteKey) === 'true';
+  } catch {
+    // Sound still works if storage is unavailable.
+  }
+
+  function updateButton() {
+    button.textContent = muted ? 'Sound off' : 'Sound on';
+    button.setAttribute('aria-pressed', String(muted));
+  }
+
+  function unlock() {
+    if (muted) return;
+    if (!context) {
+      const Audio = window.AudioContext || window.webkitAudioContext;
+      if (!Audio) return;
+      context = new Audio();
+      output = context.createGain();
+      output.gain.value = .4;
+      output.connect(context.destination);
+    }
+    if (context.state !== 'running' && !resumePending) {
+      resumePending = context.resume().catch(() => {}).finally(() => { resumePending = null; });
+    }
+  }
+
+  button.hidden = !(window.AudioContext || window.webkitAudioContext);
+  updateButton();
+  button.onclick = () => {
+    muted = !muted;
+    updateButton();
+    try {
+      localStorage.setItem(muteKey, String(muted));
+    } catch {
+      // Keep the setting for the current page.
+    }
+    if (output) {
+      const now = context.currentTime;
+      output.gain.cancelScheduledValues(now);
+      output.gain.setTargetAtTime(muted ? 0 : .4, now, .015);
+    }
+    unlock();
+  };
+
+  function tone(from, to, duration, volume, delay = 0) {
+    if (muted || context?.state !== 'running' || document.hidden) return;
+    const now = context.currentTime + delay;
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.frequency.setValueAtTime(from, now);
+    oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
+    envelope.gain.setValueAtTime(0, now);
+    envelope.gain.linearRampToValueAtTime(volume, now + .014);
+    envelope.gain.exponentialRampToValueAtTime(.0001, now + duration);
+    oscillator.connect(envelope).connect(output);
+    oscillator.start(now);
+    oscillator.stop(now + duration);
+    oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
+  }
+
+  function bees(proximity) {
+    if (muted || document.hidden) proximity = 0;
+    if (!buzzGain) {
+      if (!proximity || context?.state !== 'running') return;
+      const carrier = context.createOscillator();
+      carrier.type = 'triangle';
+      carrier.frequency.value = 120;
+      const flutter = context.createOscillator();
+      flutter.frequency.value = 24;
+      const depth = context.createGain();
+      depth.gain.value = 9;
+      flutter.connect(depth).connect(carrier.frequency);
+      buzzGain = context.createGain();
+      buzzGain.gain.value = 0;
+      carrier.connect(buzzGain).connect(output);
+      carrier.start();
+      flutter.start();
+    }
+    const now = context.currentTime;
+    buzzGain.gain.cancelScheduledValues(now);
+    buzzGain.gain.setTargetAtTime(proximity * .042, now, .05);
+  }
+
+  return {
+    unlock,
+    bees,
+    hop: () => tone(220, 480, .18, .13),
+    carrot() {
+      tone(660, 660, .18, .11);
+      tone(990, 990, .24, .085, .065);
+    },
+    collision: () => tone(132, 48, .24, .27),
+    breakTime() {
+      [523.25, 659.25, 783.99, 659.25, 880, 1046.5].forEach((note, index) => {
+        tone(note, note, index === 5 ? .55 : .28, .12, index * .16);
+      });
+    }
+  };
+}
