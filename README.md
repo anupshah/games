@@ -5,7 +5,7 @@ Quick fun little games. [**Play them!**](https://anupshah.github.io/games/)
 Intentions:
 
 - Kid-friendly - no ads, no dark patterns to keep kids hooked, no gamification/manipulation to buy stuff, etc.
-- Each game is packaged in a single file where possible and dependency-free
+- Prefer single-file games and native browser APIs. Larger games can use local CSS and JavaScript modules and documented, pinned runtime dependencies. All games run without a build step.
 - Not for redistribution/resale etc - just a fun way to explore some AI capabilities
 
 ## [🎮 Block Drop](https://anupshah.github.io/games/block-drop.html)
@@ -82,6 +82,16 @@ Works on desktop, tablet and mobile - best with the phone turned sideways.
   </a>
 </details>
 
+## Meadow Hop
+
+Switch lanes and jump over obstacles to collect carrots in a 3D meadow. Use Left and Right to steer and Space or Up to jump. On a touchscreen, drag left or right to steer and tap or swipe up to jump. The ten-minute break timer continues across runs and reloads in the same tab.
+
+The game uses Three.js 0.180.0 from jsDelivr. Mini Games caches both Three.js modules during offline setup. If the CDN is unreachable during setup, open Meadow Hop online with offline setup already complete to cache the modules for future play.
+
+[**Play Meadow Hop**](https://anupshah.github.io/games/meadow-hop.html)
+
+[![Meadow Hop gameplay](./screenshots/meadow-hop/meadow-hop.webp)](./screenshots/meadow-hop/meadow-hop.webp)
+
 ---
 
 ### Technical stuff
@@ -93,7 +103,7 @@ Some follow-up prompts were used to improve game play and provide some technical
 - Refactor Block Drop to use a reactive state management approach (but dependency-free, so no React/Vue etc just a light-weight native implementation) where it struggled to keep track of all the different things to update.
 - Help it where it was getting its CSS mixed up,
 
-The intent here wasn't to make it code-perfect. Instead, I wanted to see what it could do so each game is standalone and dependency-free, while also providing some games for my kids, away from online distractions and dark patterns!
+The intent was to see what it could build with browser APIs and few dependencies, while providing some games for my kids away from online distractions and dark patterns.
 
 I am not experienced in creating games or using `canvas`, so I mostly let it do what it needed in terms of rendering.
 

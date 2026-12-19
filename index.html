@@ -217,13 +217,18 @@
       .bunny-hop {
         --game: light-dark(#3c7d29, #6cbf4a);
       }
+
+      .meadow-hop {
+        --game: light-dark(#13756f, #60c8ba);
+      }
     }
   </style>
 </head>
 <body>
   <header>
     <h1>Mini Games</h1>
-    <p>Short games for kids, with no ads or tracking. They work offline, and every game asks you to take a break after 10 minutes of play.</p>
+    <p>Short games for kids, with no ads or tracking. Every game asks you to take a break after 10 minutes of play.</p>
+    <p>Games work offline after setup. If Meadow Hop has trouble loading, open it online before playing offline.</p>
     <div class="actions">
       <button type="button" id="installBtn" hidden>Install</button>
       <button type="button" id="shareBtn" hidden>Share</button>
@@ -270,6 +275,17 @@
           </article>
         </a>
       </li>
+      <li>
+        <a class="game meadow-hop" href="./meadow-hop.html">
+          <article>
+            <img src="./screenshots/meadow-hop/meadow-hop.webp" alt="" width="1000" height="560" loading="lazy">
+            <h2>Meadow Hop</h2>
+            <p>Like Bunny Hop, but in 3D! Steer and jump to collect carrots.</p>
+            <p class="best">How many carrots can you collect?</p>
+            <span class="play">Play</span>
+          </article>
+        </a>
+      </li>
     </ul>
   </main>
 
@@ -278,6 +294,12 @@
       'block-drop': () => JSON.parse(localStorage.getItem('blockdrop_highscores') || '[]')[0]?.score,
       'maths-quest': () => Number(localStorage.getItem('mq2_hi')),
       'bunny-hop': () => Number(localStorage.getItem('bunny_best')),
+      'meadow-hop': () => {
+        const scores = JSON.parse(localStorage.getItem('meadowHopHighScores'));
+        if (!Array.isArray(scores)) return 0;
+        return scores.reduce((best, score) =>
+          Number.isSafeInteger(score) && score > best ? score : best, 0);
+      },
     };
 
     function showBestScores() {
@@ -287,6 +309,8 @@
         if (score > 0) {
           const best = document.querySelector(`.${game} .best`);
           best.textContent = `Your best: ${score.toLocaleString()}`;
+        } else if (game === 'meadow-hop') {
+          document.querySelector('.meadow-hop .best').textContent = 'How many carrots can you collect?';
         }
       }
     }

@@ -103,6 +103,12 @@
     </div>
   </dialog>
   <script type="module">
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./worker.js').catch(error => {
+        console.warn('Offline setup could not start', error);
+      });
+    }
+
     window.showGameError = function (message) {
       const main = document.querySelector('main');
       const result = main.querySelector('section');
