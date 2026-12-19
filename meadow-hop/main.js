@@ -109,7 +109,7 @@ function start() {
   if (game.phase === 'paused') menu.record(game.score);
   greeting = game.phase === 'ready';
   pausedRun = false;
-  if (game.phase !== 'over') fall = null;
+  if (game.phase !== 'over' || reducedMotion.matches) fall = null;
   prepare();
   startCountdown();
 }
@@ -144,7 +144,7 @@ function clearControls() {
 
 function runningPose() {
   const phase = distance * 3.5;
-  return { phase, hop: height || (1-Math.cos(phase))*.084,
+  return { phase, lean: (x-target)*.09, hop: height || (1-Math.cos(phase))*.084,
     pitch: velocity*.025 + .05*Math.sin(phase) };
 }
 
@@ -153,8 +153,8 @@ function finish(expired) {
   else {
     if (!session.pause()) return updateClock();
     game.update({ highScore: menu.record(game.score) });
-    const { hop, pitch } = runningPose();
-    fall = { time: 0, x, hop, height, pitch, duration: .46 + .12*hop };
+    const pose = runningPose();
+    fall = { ...pose, time: 0, x, height, duration: .46 + .12*pose.hop };
     audio.collision();
   }
   pausedRun = expired && (game.phase === 'playing' || game.phase === 'paused');
@@ -247,20 +247,22 @@ function advance(dt) {
   audio.bees(buzz);
 }
 
-function animate(time) {
+function animate(time, elapsed = 0) {
   const reduced = reducedMotion.matches;
   scroll(distance, time, reduced);
   rider.position.x = center(distance);
   rider.rotation.y = heading(distance);
-  const { phase, hop, pitch } = runningPose();
+  if (fall && game.phase === 'countdown' && (reduced || elapsed >= 2.2)) fall = null;
+  // During a quick replay, finish the fall before switching to the new stride.
+  const falling = fall && fall.time + elapsed < fall.duration;
+  const { phase, hop, pitch, lean } = falling ? fall : runningPose();
   bunny.body.position.set(x, hop, 0);
-  bunny.body.rotation.z = (x-target)*.09;
+  bunny.body.rotation.z = lean;
   bunny.body.rotation.x = pitch;
-  const elapsed = game.phase === 'countdown' ? 3-countdownLeft : 0;
-  bunny.pose(time, phase, height/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
+  bunny.pose(time, phase, (falling ? fall.height : height)/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
   if (!reduced && greeting && elapsed) bunny.turnAround(elapsed);
-  if (fall && !reduced) {
-    const cues = bunny.tumble(fall, elapsed);
+  if (fall) {
+    const cues = bunny.tumble(fall, elapsed, reduced);
     if (cues?.sparkle && !fall.twinkled) {
       audio.twinkle();
       fall.twinkled = true;
@@ -273,7 +275,7 @@ function animate(time) {
   shade.position.x = bunny.body.position.x;
   shade.position.z = bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
   shade.scale.setScalar(shadeRadius * (1-bunny.body.position.y*.18));
-  course.animate(distance, time);
+  course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
 
 function collect(x, y, z) {
@@ -307,18 +309,19 @@ renderer.setAnimationLoop(now => {
   if ((game.phase === 'paused' || isBreak()) && !needsRender) return;
   needsRender = false;
   if (game.phase === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
+  if (game.phase === 'over') fall.time += dt;
   if (game.phase === 'playing') advance(dt);
   audio.music(game.phase === 'playing');
   if (goUntil && now >= goUntil) {
     goUntil = 0;
     game.update({ cue: '' });
   }
-  if (game.phase === 'over') fall.time += dt;
+  const elapsed = game.phase === 'countdown' ? 3-countdownLeft : 0;
   if (game.phase === 'playing' || game.phase === 'ready' || game.phase === 'over' ||
-      (game.phase === 'countdown' && !pausedRun)) animate(now/1000);
+      (game.phase === 'countdown' && !pausedRun)) animate(now/1000, elapsed);
   const followX = bunny.body.position.x * Math.min(1-.28*narrow, .85/camera.aspect);
   // Ease into takeoff and landing without tracking the small running hops.
-  const lift = fall ? fall.height * (1-THREE.MathUtils.smoothstep(fall.time, 0, fall.duration)) : height;
+  const lift = fall ? fall.height * (1-THREE.MathUtils.smoothstep(fall.time + elapsed, 0, fall.duration)) : height;
   camera.position.y = 3.3 + narrow*2.3 + (reducedMotion.matches ? 0 : lift ** 2 / jumpPeak);
   const framingResult = game.phase === 'over' || isBreak() || (game.phase === 'countdown' && freshSessionOnGo);
   // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.

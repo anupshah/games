@@ -143,9 +143,9 @@ function pivot(parent, x, y, z) {
 }
 
 function swarm(group) {
-  const bees = [-1,0,1].map(i => {
-    const bee = pivot(group, i*.63, 0, i*.14);
-    bee.rotation.y = -i*.36;
+  const flights = [[-1.48,-.64,.52], [.35,.45,-1.25], [1.56,-.94,-.34]];
+  const bees = flights.map(() => {
+    const bee = pivot(group, 0, 0, 0);
     part(bee, 0xffbe05, 0,0,0, .296,.205,.202);
     part(bee, 0xffd12c, 0,.005,.143, .152,.153,.102);
     const detail = details(bee,small,8);
@@ -162,9 +162,13 @@ function swarm(group) {
     }
     return bee;
   });
-  group.userData.buzz = time => bees.forEach((bee, i) => {
-    bee.position.y = (i === 1 ? .14 : -.06) + .074*Math.sin(time*8+i*2);
-    bee.rotation.z = .15*Math.cos(time*7+i);
+  group.userData.buzz = (time, scatter = 0) => bees.forEach((bee, i) => {
+    const side = i-1;
+    const [dx,dy,dz] = flights[i];
+    const hover = (i === 1 ? .14 : -.06) + .074*Math.sin(time*8+i*2);
+    bee.position.set(side*.63 + dx*scatter, hover + dy*scatter, side*.14 + dz*scatter);
+    bee.rotation.y = -side*.36 + side*1.1*scatter;
+    bee.rotation.z = .15*Math.cos(time*7+i) - side*.4*scatter;
     for (const wing of bee.children) {
       const side = wing.userData.side;
       if (side) wing.rotation.z = -side*(.9+.6*Math.sin(time*68+i));

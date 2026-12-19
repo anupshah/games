@@ -10,6 +10,7 @@ export function createCourse(scene, { launch, gravity }) {
   const objects = [];
   const pool = new Map();
   let nextRow;
+  let impact = null;
 
   function spawn(kind, lane, ahead, altitude = 0) {
     if (!pool.has(kind)) pool.set(kind, []);
@@ -48,6 +49,13 @@ export function createCourse(scene, { launch, gravity }) {
   }
 
   function reset() {
+    if (impact) {
+      const { model, kind } = impact.item;
+      model.rotation.z = 0;
+      impact.item.spot.visible = true;
+      if (kind === 'bees') model.userData.buzz(0);
+      impact = null;
+    }
     while (objects.length) recycle(0);
     for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, carrotHeight);
     spawn('mushroom', -laneWidth, 8);
@@ -79,7 +87,13 @@ export function createCourse(scene, { launch, gravity }) {
       if (Math.abs(pos.z) > radius+.32 || Math.abs(pos.x-x) > radius+.32) continue;
       const bottom = kind === 'bees' || kind === 'carrot' ? pos.y-size : 0;
       if (height >= pos.y+size || height+1.3 <= bottom) continue;
-      if (kind !== 'carrot') return { hit: true, buzz: 0 };
+      if (kind !== 'carrot') {
+        if (kind !== 'rock') {
+          const side = Math.sign(pos.x-x) || (pos.x > 0 ? -1 : 1);
+          impact = { item: objects[i], x: pos.x, side };
+        }
+        return { hit: true, buzz: 0 };
+      }
       const s = distance-pos.z;
       const angle = heading(s);
       collect(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle));
@@ -88,14 +102,60 @@ export function createCourse(scene, { launch, gravity }) {
     return { hit: false, buzz };
   }
 
-  function animate(distance, time) {
-    for (const { kind, model, base, frame } of objects) {
+  function react(time, elapsed) {
+    const { item: { model, spot, kind }, x, side } = impact;
+    if (kind === 'bees') {
+      const u = THREE.MathUtils.smoothstep(elapsed, 0, .48);
+      model.userData.buzz(time, u);
+      spot.visible = u < .5;
+      return;
+    }
+
+    const roll = kind === 'hedgehog';
+    const duration = roll ? .65 : .48;
+    const p = Math.min(1, elapsed/duration);
+    const u = p*p*(3-2*p);
+    const t = Math.max(0, elapsed-duration);
+    const speed = roll ? 3.6 : 2.7;
+    const frequency = roll ? 14 : 19;
+    // Carry the incoming angular velocity into a damped oscillation.
+    const offset = t >= 1.2 ? 0 : speed * (duration*p*p*(p-1)
+      + Math.exp(-4*t)*Math.sin(frequency*t)/frequency);
+    if (roll) {
+      // Roll on the quills once the belly has turned over.
+      const angle = Math.PI*u + offset;
+      model.rotation.z = -side*angle;
+      spot.position.x = x + side*(1.65*u + .58*offset);
+      model.position.x = spot.position.x - side*.31*Math.sin(angle);
+      model.position.y = .31*(1-Math.cos(angle)) + .27*u + .24*Math.sin(Math.PI*u);
+    } else {
+      // Rock alternately on the rim of the cap and the edge of the stem.
+      const rest = Math.atan2(.55, .614-.203);
+      const angle = rest*u + offset;
+      const onCap = angle > rest;
+      const r = onCap ? .614 : .203;
+      const h = onCap ? .55 : 0;
+      const pivot = a => r*Math.cos(a) + h*Math.sin(a);
+      model.rotation.z = -side*angle;
+      model.position.x = x + side*(.68*u + pivot(rest*u)-pivot(angle));
+      model.position.y = r*Math.sin(angle) - h*Math.cos(angle);
+      spot.position.x = model.position.x + side*.48*Math.sin(angle);
+    }
+  }
+
+  function animate(distance, time, elapsed = 0) {
+    for (const item of objects) {
+      const { kind, model, base, frame } = item;
       // Rotate about the row center while keeping local x/z intact for collisions.
       const z = model.position.z;
       const s = distance-z;
       const angle = heading(s);
       frame.rotation.y = angle;
       frame.position.set(center(s)-z*Math.sin(angle), 0, z*(1-Math.cos(angle)));
+      if (item === impact?.item) {
+        react(time, elapsed);
+        continue;
+      }
       if (kind === 'bees') model.userData.buzz(time);
       if (!base) continue;
       model.position.y = base+.09*Math.sin(time*3+model.position.z*.4);
