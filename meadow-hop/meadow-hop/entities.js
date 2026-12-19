@@ -1,3 +1,4 @@
+import { rabbitMotion } from './rabbit-motion.js';
 import * as THREE from 'three';
 
 const sphere = new THREE.SphereGeometry(1, 16, 12);
@@ -215,40 +216,79 @@ function coat(parent, color, x,y,z, w,h,d, count, length, taper=0) {
   parent.add(fur);
 }
 
+function starRing() {
+  const ring = new THREE.Group();
+  const shape = new THREE.Shape();
+  for (let i=0; i<10; i++) {
+    const a = i*Math.PI/5, r = i%2 ? .061 : .135;
+    const x = r*Math.sin(a), y = r*Math.cos(a);
+    if (i) shape.lineTo(x,y);
+    else shape.moveTo(x,y);
+  }
+  const geometry = new THREE.ExtrudeGeometry(shape, {
+    depth:.018, bevelThickness:.009, bevelSize:.009, bevelSegments:1
+  });
+  const gold = new THREE.MeshStandardMaterial({color:0xffba10, emissive:0xff9500, emissiveIntensity:.48});
+  for (let i=0; i<3; i++) ring.add(new THREE.Mesh(geometry,gold));
+  return ring;
+}
+
 export function rabbit() {
   const body = new THREE.Group();
-  const legs = [], ears = [];
-  coat(body, 0xf9e6d5, 0,.56,0, .515,.5,.62, 3200,.06,.2);
-  const head = pivot(body, 0,1.035,-.22);
+  const legs = [], ears = [], eyes = [];
+  const stars = starRing();
+  const ink = 0x392033;
+  const torso = pivot(body, 0,0,0);
+  coat(torso, 0xf9e6d5, 0,.56,0, .515,.5,.62, 3200,.06,.2);
+  const head = pivot(torso, 0,1.035,-.22);
   head.scale.setScalar(.91);
   coat(head, 0xfff8ef, 0,0,0, .49,.44,.45, 2800,.052);
-  const tail = pivot(body, 0, .54, .58);
+  part(head, 0xd76779, 0,-.042,-.478, .064,.042,.042);
+  const smile = new THREE.TorusGeometry(.093,.017,6,16,Math.PI*.84);
+  part(head, ink, 0,-.063,-.452, 1,1,1,smile).rotation.z = Math.PI*1.08;
+  const tail = pivot(torso, 0, .54, .58);
   coat(tail, 0xffffff, 0,.04,.087, .213,.218,.21, 1250,.07);
   for (const side of [-1, 1]) {
     coat(head, 0xfff8ef, side*.365,-.096,.04, .15,.144,.21, 420,.059);
-    const ear = pivot(body, side*.165, 1.26, -.2);
+    const ear = pivot(torso, side*.165, 1.26, -.2);
     coat(ear, 0xfffcf7, 0,.32,0, .14,.45,.105, 900,.028);
     part(ear, 0xff91a8, 0, .34, .064, .083, .34, .055);
     ears.push(ear);
-    part(head, 0x342130, side*.3, 0, -.34, .054, .08, .05);
+    part(ear, 0xff91a8, 0, .34, -.064, .083, .34, .055);
+    const eye = pivot(head,side*.203,.046,-.416);
+    part(eye, ink, 0,0,0, .061,.087,.052);
+    part(eye, 0xffffff, .014,.032,-.045, .021);
+    eyes.push(eye);
+    part(head, 0xff9a9f, side*.28,-.086,-.368, .085,.043,.027).rotation.y = -side*.59;
     const leg = pivot(body, side*.35, .47, .15);
     coat(leg, 0xffe9da, 0,-.064,.05, .23,.294,.287, 860,.044);
     part(leg, 0xfff6ed, 0, -.333, .09, .174, .136, .3);
     part(leg, 0xffb3ad, 0, -.347, .37, .088, .066, .03);
-    const arm = pivot(body, side*.27, .54, -.3);
+    const arm = pivot(torso, side*.27, .54, -.3);
     part(arm, 0xfff6ec, 0, -.22, -.04, .129, .265, .15);
     legs.push({leg, arm});
   }
-  function pose(time, phase, airborne) {
+  function pose(time, phase, airborne, greeting = 0) {
+    stars.visible = false;
+    torso.position.y = 0;
+    torso.rotation.set(0,0,0);
+    body.rotation.y = (Math.PI-.18)*greeting;
+    head.rotation.set(.38*greeting,.18*greeting,(.14+.06*Math.sin(time*3))*greeting);
+    const wink = THREE.MathUtils.smoothstep(Math.cos(time*2-2),.86,.98);
+    eyes[0].scale.y = 1;
+    eyes[1].scale.y = 1-.87*wink*greeting;
     tail.rotation.x = -.3 + .38*Math.sin(phase-.7) + .09*Math.sin(time*5);
     ears.forEach((ear, i) => {
       const flick = Math.sin(time*(i ? 2.7 : 3.2)+i*2);
       ear.rotation.z = (i ? -1 : 1)*(.23+.058*Math.sin(phase+i*.55)+airborne*.12+.064*flick);
       ear.rotation.x = .19+.16*Math.sin(phase-.8+i*.42)+airborne*.68+.085*flick;
       const {leg, arm} = legs[i];
+      leg.rotation.z = 0;
       leg.rotation.x = -.08-.48*Math.sin(phase)-.65*airborne;
+      arm.rotation.z = i ? -.23*greeting : -(2.36+.32*Math.sin(time*9))*greeting;
       arm.rotation.x = .23+.45*Math.sin(phase)+.58*airborne;
     });
   }
-  return { body, pose };
+  const motion = rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars});
+  return { body, pose, stars, ...motion };
 }

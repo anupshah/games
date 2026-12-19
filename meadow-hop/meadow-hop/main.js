@@ -105,7 +105,9 @@ const scroll = landscape(scene);
 const bunny = rabbit();
 const shade = shadow(.54);
 const rider = new THREE.Group();
-rider.add(bunny.body, shade, camera);
+rider.add(bunny.body, bunny.stars, shade, camera);
+let fall = null;
+let greeting = true;
 scene.add(rider);
 
 const keys = new Set();
@@ -168,11 +170,11 @@ function prepare() {
   spawn('hedgehog', 0, 19);
   spawn('bees', -2.6, 24, 2.65);
   nextRow = 32;
-  animate(performance.now()/1000);
 }
 
 function start() {
   if ((state !== 'ready' && state !== 'over') || !updateClock()) return;
+  greeting = state === 'ready';
   prepare();
   startCountdown();
 }
@@ -220,6 +222,10 @@ function finish(expired) {
   audio.bees(0);
   if (expired) audio.breakTime();
   else {
+    const phase = distance*3.5;
+    const hop = height || (1-Math.cos(phase))*.084;
+    fall = { time:0, x, hop, duration:.46+.12*hop,
+      pitch:velocity*.025 + .05*Math.sin(phase) };
     audio.collision();
     pauseClock();
   }
@@ -265,6 +271,8 @@ pause.onclick = () => {
 };
 
 function enterPlay() {
+  fall = null;
+  greeting = false;
   startClock();
   freshSessionOnGo = false;
   state = 'playing';
@@ -396,9 +404,23 @@ function animate(time) {
   bunny.body.position.set(x, hop, 0);
   bunny.body.rotation.z = (x-target)*.09;
   bunny.body.rotation.x = velocity*.025 + .05*Math.sin(phase);
-  bunny.pose(time, phase, height/2);
-  shade.position.x = x;
-  shade.scale.setScalar(1-hop*.18);
+  const elapsed = state === 'countdown' ? 3-countdownLeft : 0;
+  bunny.pose(time, phase, height/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
+  if (greeting && elapsed) bunny.turnAround(elapsed);
+  if (fall) {
+    const cues = bunny.tumble(fall, elapsed);
+    if (cues?.sparkle && !fall.twinkled) {
+      audio.twinkle();
+      fall.twinkled = true;
+    }
+    if (cues?.pushing && !fall.sprang) {
+      audio.boing();
+      fall.sprang = true;
+    }
+  }
+  shade.position.x = bunny.body.position.x;
+  shade.position.z = bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
+  shade.scale.setScalar(1-bunny.body.position.y*.18);
   for (const { kind, model, base, frame } of objects) {
     // Rotate about the row center while keeping local x/z intact for collisions.
     const z = model.position.z;
@@ -414,6 +436,7 @@ function animate(time) {
 }
 
 prepare();
+animate(performance.now()/1000);
 play.textContent = 'Play';
 play.disabled = false;
 play.onclick = () => state === 'break' ? resume() : start();
@@ -429,8 +452,10 @@ renderer.setAnimationLoop(now => {
     goUntil = 0;
     countdown.hidden = true;
   }
-  if (state === 'playing' || state === 'ready') animate(now/1000);
-  const followX = x * Math.min(1-.28*narrow, .85/camera.aspect);
+  if (state === 'over') fall.time += dt;
+  if (state === 'playing' || state === 'ready' || state === 'over' ||
+      (state === 'countdown' && !pausedRun)) animate(now/1000);
+  const followX = bunny.body.position.x * Math.min(1-.28*narrow, .85/camera.aspect);
   const framingResult = state === 'over' || state === 'break' || (state === 'countdown' && freshSessionOnGo);
   // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
   camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;

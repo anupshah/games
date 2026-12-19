@@ -48,12 +48,15 @@ export function createAudio(button) {
     unlock();
   };
 
-  function tone(from, to, duration, volume, delay = 0) {
+  function tone(from, to, duration, volume, delay = 0, bends = []) {
     if (muted || context?.state !== 'running' || document.hidden) return;
     const now = context.currentTime + delay;
     const oscillator = context.createOscillator();
     const envelope = context.createGain();
     oscillator.frequency.setValueAtTime(from, now);
+    for (const [offset, hz] of bends) {
+      oscillator.frequency.exponentialRampToValueAtTime(hz, now + offset);
+    }
     oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
     envelope.gain.setValueAtTime(0, now);
     envelope.gain.linearRampToValueAtTime(volume, now + .014);
@@ -112,6 +115,15 @@ export function createAudio(button) {
       tone(990, 990, .24, .085, .065);
     },
     collision: () => tone(132, 48, .24, .27),
+    twinkle() {
+      [1319, 1760, 1568, 2093].forEach((hz, i) => {
+        tone(hz, hz*.995, .38, .052-i*.006, i*.115);
+        tone(hz*2.01, hz*2, .13, .012, i*.115);
+      });
+    },
+    boing() {
+      tone(174, 392, .44, .19, 0, [[.045, 130], [.14, 560], [.21, 315], [.29, 455]]);
+    },
     breakTime() {
       [523.25, 659.25, 783.99, 659.25, 880, 1046.5].forEach((note, index) => {
         tone(note, note, index === 5 ? .55 : .28, .12, index * .16);
