@@ -86,8 +86,8 @@ let greeting = true;
 scene.add(rider);
 
 const startSpeed = 9;
-const maxSpeed = startSpeed * 1.2;
-const acceleration = (maxSpeed - startSpeed) / 120;
+const maxSpeed = 13.5;
+const acceleration = (maxSpeed - startSpeed) / 300;
 let speed = startSpeed;
 const gravity = 22;
 const launch = 9.4;
