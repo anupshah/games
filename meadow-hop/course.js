@@ -81,7 +81,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
     nextRow = 32;
   }
 
-  function advance(distance, speed, dt, x, height, collect) {
+  function advance(distance, speed, dt, x, height, collect, energy) {
     const ahead = treeAt-distance;
     const seconds = ahead/speed;
     slide.advance(dt, seconds);
@@ -117,6 +117,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       row(nextRow-distance, speed);
       nextRow += 14 + Math.random()*4;
     }
+    let clear = !crossing && seconds > 1.6;
     let buzz = 0;
     for (let i = objects.length-1; i >= 0; i--) {
       const item = objects[i];
@@ -139,6 +140,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
         continue;
       }
       if (kick) continue;
+      if (kind !== 'carrot' && pos.z > -speed && pos.z < 1) clear = false;
       if (kind === 'bees' && pos.z > -9) {
         const proximity = 1 - Math.hypot(pos.z, pos.x-x, pos.y-height-.8)/9;
         buzz = Math.max(buzz, proximity);
@@ -150,7 +152,8 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       if (kind !== 'carrot') {
         const action = slideImpact(kind, slide.active);
         if (action === 'kick') {
-          audio.boing();
+          energy.mushroom();
+          audio.mushroom();
           if (reducedMotion.matches) recycle(i);
           else {
             item.kick = { lane: pos.x, side: Math.sign(pos.x) || Math.sign(pos.x-x) || 1, time: 0 };
@@ -171,7 +174,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       collect(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle));
       recycle(i);
     }
-    return { hit: false, buzz, hint: seconds > 0 && seconds <= 1.4 && !slide.active };
+    return { hit: false, buzz, clear, hint: seconds > 0 && seconds <= 1.4 && !slide.active };
   }
 
   function react(time, elapsed) {

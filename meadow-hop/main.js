@@ -1,5 +1,5 @@
 import { createSlide } from './slide.js';
-import { GameState } from './state.js';
+import { GameState, RunEnergy } from './state.js';
 import { bindHud } from './hud.js';
 import { createControls } from './controls.js';
 import { createSession } from './session.js';
@@ -88,7 +88,7 @@ scene.add(rider);
 const startSpeed = 9;
 const maxSpeed = 13.5;
 const acceleration = (maxSpeed - startSpeed) / 300;
-let speed = startSpeed;
+let baseSpeed, speed, energy;
 const gravity = 22;
 const launch = 9.4;
 const jumpPeak = launch ** 2 / (2 * gravity);
@@ -103,9 +103,10 @@ function prepare() {
   skidDelay = 0;
   course.reset();
   puffs.clear();
-  speed = startSpeed;
+  energy = new RunEnergy();
+  baseSpeed = speed = startSpeed;
   x = target = height = velocity = distance = 0;
-  game.update({ score: 0, highScore: false });
+  game.update({ score: 0, energy: energy.level, sick: false, highScore: false });
 }
 
 function start() {
@@ -248,21 +249,36 @@ document.addEventListener('visibilitychange', () => {
 function advance(dt) {
   target = controls.move(dt);
   x = THREE.MathUtils.damp(x, target, 16, dt);
+  // Steering stays live while the course waits. Jumping or sliding defers the rest.
+  if (energy.rest(dt, velocity !== 0 || slide.active)) {
+    // Restore the tip after a manual pause and clear it before running again.
+    const cue = energy.cue(false);
+    if (cue !== game.cue || !energy.restLeft) game.update({ energy: Math.ceil(energy.level), cue });
+    return;
+  }
   const wasAirborne = height > 0;
   if (dt > 0) {
     height = Math.max(0, height + velocity*dt - gravity*dt*dt/2);
     velocity = height ? velocity-gravity*dt : 0;
   }
-  speed = Math.min(maxSpeed, speed + acceleration*dt);
+  energy.advance(dt);
+  baseSpeed = Math.min(maxSpeed, baseSpeed + acceleration*dt);
+  speed = baseSpeed * (1-energy.slowdown);
   distance += speed*dt;
   if (wasAirborne && height === 0) {
     const angle = heading(distance);
     puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
   }
   const grounded = slide.grounded;
-  const { hit, buzz, deerHit, hint, action } = course.advance(distance, speed, dt, x, height, collect);
+  const { hit, buzz, deerHit, clear, hint, action } = course.advance(distance, speed, dt, x, height, collect, energy);
+  const level = Math.ceil(energy.level);
+  if (level !== game.energy || game.sick !== !!energy.sickness) {
+    game.update({ energy: level, sick: !!energy.sickness });
+  }
   if (hit) return finish(false,deerHit,action);
-  if (hint !== (game.cue === 'Slide!')) game.update({ cue: hint ? 'Slide!' : '' });
+  energy.tryRest(clear && !height && !slide.active);
+  const cue = energy.cue(hint);
+  if (game.cue !== 'Go!' && cue !== game.cue) game.update({ cue });
   if (slide.grounded && !grounded) {
     audio.skid();
     skidDelay = 0;
@@ -298,6 +314,7 @@ function animate(time, elapsed = 0) {
   bunny.body.rotation.z = lean;
   bunny.body.rotation.x = pitch;
   bunny.pose(time, phase, (falling ? fall.height : height)/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
+  bunny.expression(energy, time, reduced, !fall && !slide.active);
   if (slide.active && !fall) bunny.slide(slide, reduced);
   if (!reduced && greeting && elapsed) bunny.turnAround(elapsed);
   if (fall) {
@@ -325,6 +342,7 @@ function animate(time, elapsed = 0) {
 }
 
 function collect(x, y, z) {
+  energy.carrot();
   game.update({ score: game.score + 1 });
   puffs.emit(x, y, z, true);
   audio.carrot();
@@ -359,7 +377,7 @@ renderer.setAnimationLoop(now => {
     if (game.recovering && fall.time >= recoveryTime) game.update({ recovering: false });
   }
   if (game.phase === 'playing') advance(dt);
-  audio.music(game.phase === 'playing', (speed - startSpeed) / (maxSpeed - startSpeed));
+  audio.music(game.phase === 'playing', (baseSpeed - startSpeed) / (maxSpeed - startSpeed));
   if (goUntil && now >= goUntil) {
     goUntil = 0;
     game.update({ cue: '' });
@@ -368,7 +386,7 @@ renderer.setAnimationLoop(now => {
   if (game.phase === 'playing' || game.phase === 'ready' || game.phase === 'over' ||
       (game.phase === 'countdown' && !pausedRun)) animate(now/1000, elapsed);
   frameCamera(elapsed);
-  if (game.phase !== 'paused' && !isBreak()) puffs.update(dt, game.phase === 'playing' ? speed : 0);
+  if (!energy.restLeft && game.phase !== 'paused' && !isBreak()) puffs.update(dt, game.phase === 'playing' ? speed : 0);
   renderer.render(scene, camera);
 });
 

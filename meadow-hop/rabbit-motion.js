@@ -1,5 +1,6 @@
-import { Box3, MathUtils } from 'three';
+import { Color, Box3, MathUtils } from 'three';
 
+const sickGreen = new Color(0x83dc70);
 const { smoothstep: smooth, lerp, clamp } = MathUtils;
 const pulse = (t, start, peak, end) => smooth(t,start,peak)*(1-smooth(t,peak,end));
 function arc(t, start, end) {
@@ -7,8 +8,44 @@ function arc(t, start, end) {
   return 4*u*(1-u);
 }
 
-export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars}) {
+// Bend the fur, skin and pink lining along the same arc in ear-local space.
+// Two poses keep the tips from shrinking as they swing through horizontal.
+function prepareEar(ear, side) {
+  for (const mesh of ear.children) {
+    mesh.updateMatrix();
+    const geometry = mesh.geometry.clone().applyMatrix4(mesh.matrix);
+    mesh.position.setScalar(0);
+    mesh.scale.setScalar(1);
+    mesh.geometry = geometry;
+    const { position, normal } = geometry.attributes;
+    const morph = geometry.morphAttributes;
+    morph.position = [];
+    morph.normal = [];
+    for (const bend of [1.44, 2.88]) {
+      const points = position.clone(), normals = normal.clone();
+      const arcLength = .48;
+      const radius = arcLength/bend;
+      for (let i=0; i<position.count; i++) {
+        const length = position.getY(i)-.015;
+        if (length <= 0) continue;
+        const angle = Math.min(length/radius, bend);
+        const c = Math.cos(angle), s = Math.sin(angle);
+        const tip = Math.max(0,length-arcLength)*(1+.15*bend);
+        const x = position.getX(i);
+        points.setXY(i, x*c+side*(radius*(1-c)+tip*s), .015+(radius-side*x)*s+tip*c);
+        const nx = normal.getX(i), ny = normal.getY(i);
+        normals.setXY(i, nx*c+side*ny*s, ny*c-side*nx*s);
+      }
+      morph.position.push(points);
+      morph.normal.push(normals);
+    }
+    mesh.updateMorphTargets();
+  }
+}
+
+export function rabbitMotion({face, coats, motes, body, torso, head, tail, ears, eyes, legs, stars}) {
   const tailZ = tail.position.z;
+  ears.forEach((ear,i) => prepareEar(ear,i ? 1 : -1));
   function pose(time, phase, airborne, greeting = 0) {
     stars.visible = false;
     torso.scale.z = 1;
@@ -29,6 +66,7 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
       ear.rotation.z = (i ? -1 : 1)*(.23+.058*Math.sin(phase+i*.55)+airborne*.12+.064*flick);
       ear.rotation.x = .19+.16*Math.sin(phase-.8+i*.42)+airborne*.68+.085*flick;
       const {leg, arm} = legs[i];
+      arm.position.y = .54;
       arm.position.z = -.3;
       arm.position.x = i ? .27 : -.27;
       leg.position.set(i ? .35 : -.35,.47,.15);
@@ -37,6 +75,72 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
       leg.rotation.x = -.08-.48*Math.sin(phase)-.65*airborne;
       arm.rotation.z = i ? -.23*greeting : -(2.36+.32*Math.sin(time*9))*greeting;
       arm.rotation.x = .23+.45*Math.sin(phase)+.58*airborne;
+    });
+  }
+
+  function expression(energy, time, reduced, running) {
+    const sick = energy.sickness;
+    for (const [material, base] of coats) {
+      material.color.copy(base).lerp(sickGreen, .72*smooth(sick,0,.38));
+    }
+    const rest = running && energy.restLeft
+      ? (reduced ? 1 : smooth(energy.restAge,0,.32)*smooth(energy.restLeft,0,.32)) : 0;
+    const tired = running ? 1-smooth(energy.level,5,50) : 0;
+    const pant = reduced ? 0 : Math.max(0,1-energy.level/30)*Number(running);
+    const cycle = rest ? energy.restAge*1.85 : time*1.9;
+    const breath = (1+Math.sin(cycle*2*Math.PI))*.5*lerp(pant,reduced ? 0 : 1,rest);
+    const perk = reduced || !running ? 0 : Math.sin(Math.PI*energy.perk/.35);
+    torso.scale.y = 1+(.065+.09*rest)*breath;
+    face.flushed.visible = rest > .4;
+    face.cheeks.visible = face.grin.visible = !face.flushed.visible;
+    head.position.y += .04*breath-.12*tired+.06*perk;
+    head.rotation.x -= .34*tired;
+    ears.forEach((ear,i) => {
+      const bend = clamp(tired-.18*perk,0,1);
+      for (const mesh of ear.children) {
+        mesh.morphTargetInfluences[0] = 1-Math.abs(2*bend-1);
+        mesh.morphTargetInfluences[1] = Math.max(0,2*bend-1);
+      }
+      ear.rotation.z *= 1-.75*bend;
+      ear.rotation.z += (i ? 1 : -1)*.18*perk;
+      ear.rotation.x += .12*bend-.21*perk;
+    });
+    if (rest) catchBreath(rest, breath, reduced);
+    motes.forEach((mote,i) => {
+      const t = sick ? (1-sick)*1.6-i*.11 : (cycle+.58-(i>>1)*.09)%1;
+      mote.visible = !reduced && t > 0 && t < 1 && (sick > 0 || (running && energy.level < 25));
+      if (!mote.visible) return;
+      const side = i%2 ? -1 : 1;
+      mote.material.color.setHex(sick ? 0x9bec51 : 0xffffff);
+      mote.material.opacity = (sick ? .85 : .56)*Math.sin(Math.PI*t);
+      mote.scale.setScalar(.035+.085*t);
+      if (rest) mote.position.set(side*(.08+.55*t), .94+.25*t, -.8-.55*t);
+      else mote.position.set(side*(.3+.55*t), (sick ? .55 : .94)+t*(sick ? 1.35 : .48), -.46);
+    });
+  }
+
+  function catchBreath(u, breath, reduced) {
+    // Hop into the turn, then plant both feet for the heavy breaths.
+    body.rotation.order = 'YXZ';
+    body.rotation.y = (Math.PI-.08*body.position.x)*u;
+    body.position.y = body.position.y*(1-u) + (reduced ? 0 : .18*4*u*(1-u));
+    body.rotation.x = lerp(body.rotation.x, -.12+.1*breath, u);
+    head.rotation.x = lerp(head.rotation.x,.44+.12*breath,u);
+    head.rotation.z = -.09*u;
+    head.position.y += .1*u;
+    face.mouth.scale.y = .74+.58*breath;
+    eyes.forEach(eye => { eye.scale.y = lerp(1,.36+.28*breath,u); });
+    body.rotation.z *= 1-u;
+    legs.forEach(({leg, arm}, i) => {
+      const side = i ? 1 : -1;
+      leg.rotation.x *= 1-u;
+      leg.position.x += side*.05*u;
+      // Draw the short forepaws together over the chest as it rises.
+      arm.position.x += side*.08*u;
+      arm.position.y += (.125+.03*breath)*u;
+      arm.position.z -= .15*u;
+      arm.rotation.z = -side*(.68+.055*breath)*u;
+      arm.rotation.x = lerp(arm.rotation.x,1.72+.12*breath,u);
     });
   }
 
@@ -202,5 +306,5 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
     });
     return { sparkle: progress >= .88, pushing: replay >= push-.05 };
   }
-  return { pose, slide, turnAround, tumble };
+  return { pose, expression, slide, turnAround, tumble };
 }

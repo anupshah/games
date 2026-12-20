@@ -244,6 +244,10 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
         tone(hz*2.01, hz*2, .13, .012, i*.115);
       });
     },
+    mushroom() {
+      tone(440, 165, .18, .12);
+      tone(180, 74, .39, .17, .12, [[.08,105],[.16,155],[.23,92],[.29,118]]);
+    },
     boing() {
       tone(440, 110, .44, .15, 0, [[.06, 330], [.14, 294], [.22, 165]]);
     },

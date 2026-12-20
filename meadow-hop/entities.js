@@ -198,7 +198,9 @@ function coat(parent, color, x,y,z, w,h,d, count, length, taper=0) {
     }
     shape.computeVertexNormals();
   }
-  part(parent, color, x,y,z, w,h,d, shape);
+  const skin = part(parent, color, x,y,z, w,h,d, shape);
+  skin.material = skin.material.clone();
+  skin.userData.coat = true;
   const positions = [], normals = [], colors = [];
   const base = new THREE.Color(color);
   for (let i=0; i<count; i++) {
@@ -248,6 +250,26 @@ function starRing() {
   return ring;
 }
 
+// Follow the curve of the cheek and feather the colour out into the fur.
+function blushPatch() {
+  const geometry = new THREE.PlaneGeometry(2,2,20,16);
+  const points = geometry.attributes.position;
+  const colors = [];
+  for (let i=0; i<points.count; i++) {
+    const u = points.getX(i), v = points.getY(i);
+    const longitude = .64-.42*u, latitude = -.2+.27*v;
+    const ring = Math.cos(latitude);
+    points.setXYZ(i, .525*ring*Math.sin(longitude), .475*Math.sin(latitude),
+      -.485*ring*Math.cos(longitude));
+    const fade = 1-THREE.MathUtils.smoothstep(Math.hypot(u,v),.08,1);
+    colors.push(1,1,1,.9*fade);
+  }
+  geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,4));
+  return new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({
+    color: 0xff326b, vertexColors: true, transparent: true, depthWrite: false
+  }));
+}
+
 export function rabbit() {
   const body = new THREE.Group();
   const legs = [], ears = [], eyes = [];
@@ -260,7 +282,15 @@ export function rabbit() {
   coat(head, 0xfff8ef, 0,0,0, .49,.44,.45, 2800,.052);
   part(head, 0xd76779, 0,-.042,-.478, .064,.042,.042);
   const smile = new THREE.TorusGeometry(.093,.017,6,16,Math.PI*.84);
-  part(head, ink, 0,-.063,-.452, 1,1,1,smile).rotation.z = Math.PI*1.08;
+  const grin = part(head, ink, 0,-.063,-.452, 1,1,1,smile);
+  grin.rotation.z = Math.PI*1.08;
+  const flushed = pivot(head,0,0,0);
+  const mouth = pivot(flushed,0,-.172,-.439);
+  part(mouth, ink, 0,0,0, .086,.082,.042);
+  part(mouth, 0xff8295, 0,-.039,-.032, .053,.027,.013);
+  const cheeks = pivot(head,0,0,0);
+  const blush = blushPatch();
+  const face = { grin, cheeks, flushed, mouth };
   const tail = pivot(torso, 0, .54, .58);
   coat(tail, 0xffffff, 0,.04,.087, .213,.218,.21, 1250,.07);
   for (const side of [-1, 1]) {
@@ -274,7 +304,12 @@ export function rabbit() {
     part(eye, ink, 0,0,0, .061,.087,.052);
     part(eye, 0xffffff, .014,.032,-.045, .021);
     eyes.push(eye);
-    part(head, 0xff9a9f, side*.28,-.086,-.368, .085,.043,.027).rotation.y = -side*.59;
+    part(cheeks, 0xff9a9f, side*.28,-.086,-.368, .085,.043,.027).rotation.y = -side*.59;
+    const patch = side === 1 ? blush : blush.clone();
+    patch.scale.x = side;
+    flushed.add(patch);
+    const brow = part(flushed, 0x74413b, side*.19,.168,-.395, .088,.021,.025);
+    brow.rotation.set(0,-side*.46,-side*.48,'YXZ');
     const leg = pivot(body, side*.35, .47, .15);
     coat(leg, 0xffe9da, 0,-.064,.05, .23,.294,.287, 860,.044);
     part(leg, 0xfff6ed, 0, -.333, .09, .174, .136, .3);
@@ -283,6 +318,16 @@ export function rabbit() {
     part(arm, 0xfff6ec, 0, -.22, -.04, .129, .265, .15);
     legs.push({leg, arm});
   }
-  const motion = rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars});
+  const coats = [[plush, plush.color.clone()]];
+  body.traverse(mesh => {
+    if (mesh.userData.coat) coats.push([mesh.material, mesh.material.color.clone()]);
+  });
+  const motes = Array.from({length: 6}, () => {
+    const material = new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false });
+    const mote = new THREE.Mesh(small, material);
+    body.add(mote);
+    return mote;
+  });
+  const motion = rabbitMotion({face, coats, motes, body, torso, head, tail, ears, eyes, legs, stars});
   return { body, stars, ...motion };
 }

@@ -1,8 +1,12 @@
+const startingEnergy = 50;
+const restDuration = 4;
+export const restCue = '🥕 Collect carrots for more energy!';
+
 // Only discrete game and settings updates belong here. A watcher sees all changes in a
 // transition together, including the countdown cue when play begins.
 export class GameState {
   #values = {
-    phase: 'ready', recovering: false, score: 0, seconds: 600, cue: '', highScore: false,
+    phase: 'ready', recovering: false, score: 0, energy: startingEnergy, sick: false, seconds: 600, cue: '', highScore: false,
     musicEnabled: true, sfxEnabled: true
   };
   #watchers = new Map();
@@ -10,6 +14,8 @@ export class GameState {
   get seconds() { return this.#values.seconds; }
   get recovering() { return this.#values.recovering; }
   get phase() { return this.#values.phase; }
+  get energy() { return this.#values.energy; }
+  get sick() { return this.#values.sick; }
   get score() { return this.#values.score; }
   get cue() { return this.#values.cue; }
   get highScore() { return this.#values.highScore; }
@@ -28,5 +34,73 @@ export class GameState {
     for (const key of keys) {
       for (const render of this.#watchers.get(key) ?? []) render(this.#values[key]);
     }
+  }
+}
+
+// Fractional changes and effect timers advance only during active play.
+export class RunEnergy {
+  level = startingEnergy;
+  sickness = 0;
+  perk = 0;
+  slowdown = 0;
+  reminder = 0;
+  warned = false;
+  restLeft = 0;
+  rested = false;
+
+  get restAge() { return restDuration-this.restLeft; }
+
+  tryRest(clear) {
+    if (!clear || this.rested || this.level > 10 || this.sickness) return;
+    this.reminder = 0;
+    this.restLeft = restDuration;
+  }
+
+  rest(dt, interrupted = false) {
+    if (!this.restLeft) return false;
+    if (interrupted) {
+      this.restLeft = 0;
+      return false;
+    }
+    this.restLeft = this.restLeft-dt < 1e-9 ? 0 : this.restLeft-dt;
+    if (!this.restLeft) {
+      this.rested = true;
+      this.level += 5;
+    }
+    return true;
+  }
+
+  advance(dt) {
+    this.level = Math.max(0, this.level - 2*dt);
+    this.sickness = Math.max(0, this.sickness - dt);
+    this.perk = Math.max(0, this.perk - dt);
+    this.reminder = Math.max(0, this.reminder - dt);
+    if (this.level < 25 && !this.warned) {
+      this.warned = true;
+      this.reminder = 2;
+    }
+    if (this.level >= 25) this.reminder = 0;
+    if (this.level >= 30) this.rested = false;
+    if (this.level >= 40) this.warned = false;
+    // Ease back into the normal pace even when collecting a whole trail.
+    const target = Math.max(0, .2*(1-this.level/50));
+    this.slowdown += (target-this.slowdown)*(1-Math.exp(-dt/1.5));
+  }
+
+  carrot() {
+    this.level = Math.min(100, this.level + 8);
+    this.perk = .35;
+    if (this.level >= 25) this.reminder = 0;
+  }
+
+  mushroom() {
+    this.level = Math.max(0, this.level - 5);
+    this.sickness = 1;
+  }
+
+  cue(slide) {
+    if (slide) return 'Slide!';
+    if (this.restLeft) return restCue;
+    return this.reminder ? '🥕 More carrots!' : '';
   }
 }

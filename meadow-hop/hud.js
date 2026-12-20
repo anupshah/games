@@ -1,3 +1,5 @@
+import { restCue } from './state.js';
+
 export function bindHud(state, menu) {
   const $ = selector => document.querySelector(selector);
   const main = $('main');
@@ -20,13 +22,22 @@ export function bindHud(state, menu) {
   }
 
   state.watch('score', score => { $('#score').textContent = score; });
+  const energy = $('#energy');
+  state.watch('energy', value => {
+    energy.value = value;
+    energy.classList.toggle('critical', value <= 10);
+    energy.classList.toggle('low', value <= 25);
+    energy.classList.toggle('tired', value < 50);
+  });
+  state.watch('sick', sick => energy.classList.toggle('sick', sick));
   state.watch('seconds', seconds => {
     $('#clock').textContent = [Math.floor(seconds / 60), seconds % 60]
       .map(n => String(n).padStart(2, '0')).join(':');
   });
   state.watch('cue', text => {
     countdown.hidden = !text;
-    countdown.classList.toggle('slide', text === 'Slide!');
+    countdown.classList.toggle('hint', text === 'Slide!' || text === '🥕 More carrots!');
+    countdown.classList.toggle('rest', text === restCue);
     if (!text) return;
     const digit = document.createElement('span');
     digit.textContent = text === 'Slide!' ? '↓ Slide!' : text;

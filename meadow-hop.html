@@ -13,18 +13,19 @@
 <body>
   <canvas aria-label="Meadow Hop game" aria-describedby="game-description" tabindex="-1"></canvas>
   <p id="game-description" hidden>
-    Guide the rabbit through the meadow. Collect carrots and avoid rocks, mushrooms, hedgehogs, bees and crossing deer.
+    Guide the rabbit through the meadow. Collect carrots to restore energy. Sliding through mushrooms costs a little energy. Avoid rocks, mushrooms, hedgehogs, bees and crossing deer.
     Use the Left and Right arrow keys to move. Press Space or the Up arrow to jump. Press the Down arrow to slide.
     On a touchscreen, drag left or right to move and tap or swipe up to jump. Swipe down to slide.
   </p>
   <header aria-label="Game scoreboard">
-    <div class="badge">
+    <div class="badge harvest">
       <svg viewBox="0 0 40 40" aria-hidden="true">
         <path d="M25 16Q16 -2 26 2L28 10Q37 -4 38 5L32 12Q46 13 35 19Z" fill="#52b942"/>
         <path d="M3 36Q9 10 21 10Q33 12 30 22Q25 31 3 38Z" fill="#ff8625" stroke="#db6018" stroke-width="2"/>
         <path d="M14 16l5 4M18 29l-3 -3" stroke="#dc5b12" stroke-width="3" stroke-linecap="round"/>
       </svg>
       <div><span class="badge-label">Carrots</span><span id="score">0</span></div>
+      <progress id="energy" max="100" value="50" aria-label="Rabbit energy"></progress>
     </div>
     <div class="game-buttons">
       <button id="pause" type="button" aria-label="Pause game" hidden>
@@ -81,6 +82,7 @@
       </section>
       <button id="play" type="button" disabled>Loading…</button>
       <p class="controls">
+        <strong>Collect carrots to keep your energy up!</strong>
         <span>← → to move · Space or ↑ to jump · ↓ to slide</span>
         <span>Drag to move · Tap or ↑ to jump · Swipe ↓ to slide</span>
       </p>
