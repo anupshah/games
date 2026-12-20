@@ -4,31 +4,36 @@ const muteKey = 'meadowHopMuted';
 const musicKey = 'meadowHopMusic';
 const sfxKey = 'meadowHopSfx';
 
-export function createAudio(mute, musicToggle, sfxToggle) {
+export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggle) {
   const Audio = window.AudioContext || window.webkitAudioContext;
-  let muted = false;
-  let musicEnabled = true;
-  let sfxEnabled = true;
   let context, output, effects, musicOutput, buzzGain, resumePending;
   let musicPlaying = false;
   let score;
   try {
-    muted = localStorage.getItem(muteKey) === 'true';
-    musicEnabled = localStorage.getItem(musicKey) !== 'false';
-    sfxEnabled = localStorage.getItem(sfxKey) !== 'false';
+    state.update({
+      musicEnabled: localStorage.getItem(musicKey) !== 'false',
+      sfxEnabled: localStorage.getItem(sfxKey) !== 'false'
+    });
+    // Preserve silence for players who used the old master mute button.
+    if (localStorage.getItem(muteKey) === 'true') {
+      state.update({ musicEnabled: false, sfxEnabled: false });
+      localStorage.setItem(musicKey, 'false');
+      localStorage.setItem(sfxKey, 'false');
+    }
+    localStorage.removeItem(muteKey);
   } catch {
     // Sound still works if storage is unavailable.
   }
 
   function unlock() {
-    if (!Audio || muted || (!sfxEnabled && !musicEnabled)) return;
+    if (!Audio || (!state.sfxEnabled && !state.musicEnabled)) return;
     if (!context) {
       context = new Audio();
       output = context.createGain();
       output.gain.value = .4;
       output.connect(context.destination);
       effects = context.createGain();
-      effects.gain.value = sfxEnabled ? 1 : 0;
+      effects.gain.value = state.sfxEnabled ? 1 : 0;
       effects.connect(output);
       musicOutput = context.createGain();
       musicOutput.gain.value = 0;
@@ -54,43 +59,33 @@ export function createAudio(mute, musicToggle, sfxToggle) {
     bus.gain.setTargetAtTime(volume, now, .015);
   }
 
-  function updateMute() {
-    const label = muted ? 'Sound off' : 'Sound on';
-    mute.querySelector('span').textContent = label;
-    mute.setAttribute('aria-label', label);
-    mute.title = muted ? 'Unmute game audio' : 'Mute game audio';
-    mute.classList.toggle('is-muted', muted);
+  function bindSetting(button, checkbox, label, key, storageKey, apply) {
+    function setEnabled(value) {
+      state.update({ [key]: value });
+      unlock();
+    }
+    button.hidden = checkbox.disabled = !Audio;
+    let initialized = false;
+    state.watch(key, enabled => {
+      checkbox.checked = enabled;
+      button.classList.toggle('is-muted', !enabled);
+      button.setAttribute('aria-pressed', String(enabled));
+      button.title = `${label} ${enabled ? 'on' : 'off'}`;
+      if (initialized) save(storageKey, enabled);
+      apply(enabled);
+    });
+    initialized = true;
+    button.onclick = () => setEnabled(!state[key]);
+    checkbox.onchange = () => setEnabled(checkbox.checked);
   }
 
-  mute.hidden = !Audio;
-  updateMute();
-  mute.onclick = () => {
-    muted = !muted;
-    updateMute();
-    save(muteKey, muted);
-    setVolume(output, muted ? 0 : .4);
-    if (muted) {
-      bees(0);
-      music(false);
-    }
-    unlock();
-  };
-  musicToggle.disabled = sfxToggle.disabled = !Audio;
-  musicToggle.checked = musicEnabled;
-  sfxToggle.checked = sfxEnabled;
-  sfxToggle.onchange = () => {
-    sfxEnabled = sfxToggle.checked;
-    save(sfxKey, sfxEnabled);
+  bindSetting(sfxButton, sfxToggle, 'Sound effects', 'sfxEnabled', sfxKey, enabled => {
     updateEffectsVolume();
-    if (!sfxEnabled) bees(0);
-    unlock();
-  };
-  musicToggle.onchange = () => {
-    musicEnabled = musicToggle.checked;
-    save(musicKey, musicEnabled);
-    if (!musicEnabled) music(false);
-    unlock();
-  };
+    if (!enabled) bees(0);
+  });
+  bindSetting(musicButton, musicToggle, 'Music', 'musicEnabled', musicKey, enabled => {
+    if (!enabled) music(false);
+  });
 
   function playTone(bus, from, to, duration, volume, delay = 0, bends = []) {
     const now = context.currentTime + delay;
@@ -111,16 +106,16 @@ export function createAudio(mute, musicToggle, sfxToggle) {
   }
 
   function tone(...notes) {
-    if (muted || !sfxEnabled || context?.state !== 'running' || document.hidden) return;
+    if (!state.sfxEnabled || context?.state !== 'running' || document.hidden) return;
     playTone(effects, ...notes);
   }
 
   function updateEffectsVolume() {
-    setVolume(effects, sfxEnabled ? (musicPlaying ? .68 : 1) : 0);
+    setVolume(effects, state.sfxEnabled ? (musicPlaying ? .68 : 1) : 0);
   }
 
   function music(active, speedFraction = 0) {
-    const playing = active && musicEnabled && !muted && !document.hidden && context?.state === 'running';
+    const playing = active && state.musicEnabled && !document.hidden && context?.state === 'running';
     if (playing !== musicPlaying) {
       musicPlaying = playing;
       setVolume(musicOutput, playing ? .8 : 0);
@@ -167,7 +162,7 @@ export function createAudio(mute, musicToggle, sfxToggle) {
   }
 
   function bees(proximity) {
-    if (muted || !sfxEnabled || document.hidden) proximity = 0;
+    if (!state.sfxEnabled || document.hidden) proximity = 0;
     if (!buzzGain) {
       if (!proximity || context?.state !== 'running') return;
       buzzGain = createSwarm();

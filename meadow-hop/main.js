@@ -14,7 +14,8 @@ const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
 const play = $('#play');
 const pause = $('#pause');
-const audio = createAudio($('#mute'), $('#music'), $('#sfx'));
+const game = new GameState();
+const audio = createAudio(game, $('#music-button'), $('#sfx-button'), $('#music'), $('#sfx'));
 const menu = createMenu({
   onOpen: pauseGame,
   onResume: resumeGame,
@@ -23,7 +24,6 @@ const menu = createMenu({
 });
 const sidePanelLayout = matchMedia('(min-aspect-ratio: 3/2) and (max-height: 500px)');
 const session = createSession();
-const game = new GameState();
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let needsRender = true;
 let pausedRun = false;

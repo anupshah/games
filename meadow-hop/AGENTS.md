@@ -3,6 +3,7 @@
 ## Tech Stack & Constraints
 
 - Use vanilla HTML, CSS and JavaScript modules, with `meadow-hop.html` at the repo root and styles and modules under `meadow-hop/`.
+- Prefer the existing reactive `GameState` in `state.js` for shared state that needs to keep UI and game behavior synchronized.
 - Load Three.js 0.180.0 via the pinned CDN import map in `meadow-hop.html`. Do NOT use npm, Vite, Webpack, or external build tools.
 - Zero external assets: build all 3D models (rabbit, carrots, rocks, mushrooms, hedgehogs, bees, hills, trees, clouds) using procedural Three.js geometries and generate all sounds via the Web Audio API.
 - Keep the local assets and the full pinned Three.js module graph in the root `worker.js` cache list. Bump `CACHE_NAME` in `worker.js` only once per deployment that changes cached files or dependencies, even if you make several changes before pushing. If CDN precaching fails, an online load under worker control fills the missing modules for offline play.

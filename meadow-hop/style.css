@@ -209,7 +209,7 @@ button {
     }
   }
 
-  & #menu { padding: 0 }
+  & :is(#music-button, #sfx-button, #menu) { padding: 0 }
   & #menu svg { width: 23px }
 }
 
@@ -341,8 +341,20 @@ button {
   .panel:has(section:not([hidden])) { flex-wrap: wrap }
 }
 
+@media (max-width: 27rem) {
+  header:has(#pause:not([hidden])) .badge {
+    padding-inline: .35rem;
+    & svg { display: none }
+  }
+}
+
 @media (max-width: 22.5rem) {
   .badge svg { display: none }
+  header:has(#pause:not([hidden])) {
+    grid-template-columns: 1fr 1fr;
+    & .badge:last-child { grid-column: 2; grid-row: 1 }
+    & .game-buttons { grid-column: 1 / -1; justify-self: center }
+  }
 }
 
 @media (max-width: 18.75rem) {

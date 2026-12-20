@@ -1,7 +1,10 @@
-// Only discrete game events belong here. A watcher sees all changes in a
+// Only discrete game and settings updates belong here. A watcher sees all changes in a
 // transition together, including the countdown cue when play begins.
 export class GameState {
-  #values = { phase: 'ready', score: 0, seconds: 600, cue: '', highScore: false };
+  #values = {
+    phase: 'ready', score: 0, seconds: 600, cue: '', highScore: false,
+    musicEnabled: true, sfxEnabled: true
+  };
   #watchers = new Map();
 
   get seconds() { return this.#values.seconds; }
@@ -9,6 +12,8 @@ export class GameState {
   get score() { return this.#values.score; }
   get cue() { return this.#values.cue; }
   get highScore() { return this.#values.highScore; }
+  get musicEnabled() { return this.#values.musicEnabled; }
+  get sfxEnabled() { return this.#values.sfxEnabled; }
 
   watch(key, render) {
     if (!this.#watchers.has(key)) this.#watchers.set(key, []);
