@@ -141,7 +141,12 @@ const ocean = common + `
     }
     float scatter = .34 - .18*max(ray.y,0.);
     vec3 shafts = light * scatter * stepSize * vec3(.58,.92,.91);
-    float visibility = exp(-.034*dist-.00144*dist*dist);
+    float haze = .034*dist+.00144*dist*dist;
+    #ifdef REEF
+      // Clear the approach without changing the blue beyond the next pillars.
+      haze *= mix(.24,1.,smoothstep(21.,34.,dist));
+    #endif
+    float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);
     result += (1.-exp(-shafts)) * (1.-result) * smoothstep(0.,6.,dist);
     // Subtle spatial dithering for the long blue gradients.

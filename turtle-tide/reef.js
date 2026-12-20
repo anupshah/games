@@ -36,6 +36,9 @@ function outcrops(scene, solid, opening) {
   const random = randomSource(opening ? 175 : 514);
   const group = new THREE.Group();
   const rock = [], coral = [], branch = [];
+  const ledges = [];
+  const colours = [0xff785e,0xff416a,0xb881ff,0xef59bc,0x4cf5bf];
+  const tipColour = new THREE.Color(0xfff4ef);
   const temp = new THREE.Object3D();
   function add(batch, hex, x,y,z, w,h,l, angle = 0, tilt = 0) {
     temp.position.set(x,y,z);
@@ -45,15 +48,19 @@ function outcrops(scene, solid, opening) {
     batch.push([temp.matrix.clone(), new THREE.Color(hex).convertLinearToSRGB()]);
   }
   function fan(x,y,z, size, hex) {
+    // Separate the forks and lighten just the ends against shaded rock.
+    const tip = new THREE.Color(hex).lerp(tipColour,.17);
     function grow(x,y,z, angle, length, n) {
       const dx = -Math.sin(angle)*length, dy = Math.cos(angle)*length;
-      const r = .025*size*(1+n*.36);
-      add(branch,hex,x+dx*.5,y+dy*.5,z,r,length*.63,r,angle);
+      const r = .043*size*(1+n*.33);
+      add(branch,n === 0 ? tip : hex,x+dx*.5,y+dy*.5,z,r,length*.63,r,angle);
       if (n > 0) {
-        for (const s of [-1,1]) grow(x+dx,y+dy,z+random()*.07,angle*.69+s*(.25+random()*.64),length*.76,n-1);
+        for (const s of [-1,1]) {
+          grow(x+dx,y+dy,z+random()*.036*size,angle*.71+s*(.40+random()*.51),length*.80,n-1);
+        }
       }
     }
-    grow(x,y,z,random()-.5,.38*size,3);
+    grow(x,y,z,(random()-.5)*.72,.38*size,3);
   }
   if (!opening) {
     // A distant shoulder outside the right bend, leaving a lit gap to its right.
@@ -72,13 +79,14 @@ function outcrops(scene, solid, opening) {
       const h = opening ? 4 : 14;
       add(rock,0x397d77,x,top-h,-d,radius,h,radius*1.25);
       add(coral,0x448278,x,top-.33,-d,radius*.92,.42,radius*1.12);
-      fan(x,top,-d,.83,0xea7359);
+      fan(x,top,-d,.83,0xff5971);
       for (let k=0; k<6; k++) {
         const angle = k*2.4;
         const r = .31+random()*.37;
-        add(coral,k%2 ? 0xf59a71 : 0xe88945,x+radius*.41*Math.cos(angle),top-.04,
+        add(coral,k%2 ? 0xff957f : 0xf45976,x+radius*.41*Math.cos(angle),top-.04,
           -d+radius*.48*Math.sin(angle),r,.13+random()*.27,r);
       }
+      let inner;
       for (let j=0; j<10; j++) {
         const a = random()*Math.PI*2;
         const dx = radius*.63*Math.sin(a);
@@ -88,7 +96,9 @@ function outcrops(scene, solid, opening) {
         add(rock,j%2 ? 0x508572 : 0x326163,x+dx,y-h*.72,z,w,h*.72,w*1.2);
         // A squat ledge joins the cliff to each cluster of coral.
         add(coral,0x589176,x+dx,y-.29,z,w,.35,w*1.14);
-        const hue = [0xff9558,0xff5565,0xffc863,0xd862be,0x56dca4][j%5];
+        const hue = colours[j%colours.length];
+        const lip = x+dx-side*w*.78;
+        if (!inner || side*(lip-inner.x)<0) inner = {x:lip,y:y-.19,z,w,hue};
         if (j%3 === 0) fan(x+dx,y-.18,z,.64+random(),hue);
         else {
           for (let k=0; k<5; k++) {
@@ -98,13 +108,26 @@ function outcrops(scene, solid, opening) {
           }
         }
       }
+      ledges.push(inner);
     }
+  }
+  // Grow on the exposed lip after placing the rocks so the seed still
+  // gives exactly the same channel, even when the fans change.
+  for (const {x,y,z,w,hue} of ledges) {
+    // Leave flipper room where a wide ledge reaches into the bend.
+    const room = Math.abs(x-center(-z))-edge-1.05;
+    if (room > 0) fan(x,y,z,Math.min(opening ? 1.25 : 1.85,.9+w*.6,room),hue);
   }
   const material = solid(`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b;
     float layers = texture2D(ripple, world.zy*vec2(.2,.57)+world.x*.16).b;
-    colour = lit(tint*(.54+.52*algae+.38*layers));
+    // Only living coral uses saturated pigments. Give it some diffuse
+    // fill even on the shaded side of a ledge.
+    float living = step(.65,max(tint.r,tint.g));
+    colour = lit(tint*(.44+.44*algae+.32*layers));
+    colour += living*tint*vec3(.68,.32,.39)*max(vec3(0.),1.-colour);
   `);
+  material.defines.REEF = 1;
   const cliff = new THREE.CylinderGeometry(.76,.94,2,12,12);
   const vertex = cliff.attributes.position;
   for (let i=0; i<vertex.count; i++) {
