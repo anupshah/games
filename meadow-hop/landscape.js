@@ -177,6 +177,79 @@ function flower(add,x,z,color) {
   add(bud,0xffa315,x,y-.04*Math.sin(pitch),z+.04*Math.cos(pitch),r*.77,r*.77,r*.77);
 }
 
+// Face local +X. Keep the neck and head in one batch that pivots at the shoulder.
+function deer(group, x, z, yaw, {grazing, fawn, glanceAt}) {
+  const body = new THREE.Group(), neck = new THREE.Group();
+  body.position.set(x,0,z);
+  body.rotation.y = yaw;
+  body.scale.setScalar(fawn ? .64 : 1.06);
+  group.add(body);
+  neck.position.set(.48,1.16,0);
+  body.add(neck);
+  const coat = fawn ? 0xe68b43 : 0xbc6436, cream = 0xffebc4, dark = 0x392426;
+  const {add,finish} = planter(body);
+  add(disk,0x60a438,.08,-.014,0,1.12,.54,1,0,-Math.PI/2);
+  add(crown,coat,0,1.09,0,.88,.46,.39);
+  add(crown,cream,0,.91,0,.67,.31,.34);
+  add(crown,cream,-.86,1.29,0,.21,.11,.13,-.65);
+  for (const side of [-1,1]) {
+    for (const end of [-1,1]) {
+      const leg = end*.51+side*.08;
+      add(crown,coat,leg,.84,side*.2,.17,.4,.14);
+      add(trunk,0x974729,leg,.4,side*.2,.065,.69,.065,Math.PI);
+      add(crown,dark,leg+.02,.07,side*.2,.09,.09,.08);
+    }
+    if (fawn) for (const [u,v,w] of [[-.57,1.2,.28],[-.35,1.32,.3],[-.18,1.16,.38],[.06,1.3,.34]]) {
+      add(crown,cream,u,v,side*w,.077,.069,.045);
+    }
+  }
+  finish();
+
+  const throat = planter(neck);
+  throat.add(crown,coat,.42,0,0,.65,.24,.23);
+  throat.add(crown,cream,.46,-.137,0,.49,.13,.17);
+  throat.finish();
+  const skull = new THREE.Group();
+  skull.position.x = .94;
+  neck.add(skull);
+  const head = planter(skull);
+  function detail(color,u,v,w,a,b,c,angle=0,pitch=0) {
+    head.add(crown,color,u,v,w,a,b,c,angle,pitch);
+  }
+  detail(coat,0,0,0,.36,.34,.31);
+  detail(cream,.27,-.105,0,.25,.17,.21);
+  detail(dark,.476,-.065,0,.09,.085,.13);
+  for (const side of [-1,1]) {
+    detail(coat,-.14,.39,side*.23,.125,.31,.095,.52,side*.58);
+    detail(0xf6aa89,-.066,.41,side*.25,.069,.216,.072,.52,side*.58);
+    detail(dark,.128,.037,side*.275,.073,.096,.055);
+    detail(0xffffff,.15,.077,side*.319,.023,.025,.018);
+  }
+  head.finish();
+  return (time,sectionZ,reducedMotion) => {
+    const ahead = -sectionZ-z;
+    const {smoothstep,lerp} = THREE.MathUtils;
+    // Use trail distance so the glance follows the rabbit at any running speed.
+    let lift = grazing ? 0 : 1;
+    if (glanceAt && !reducedMotion) {
+      const approach = glanceAt-ahead;
+      lift = smoothstep(approach,0,5)*(1-smoothstep(approach,8,13));
+    }
+    neck.rotation.z = lerp(-.85+.055*Math.sin(time*3.4+x),1.11+.045*Math.sin(time*1.5+x),lift);
+    skull.rotation.z = lerp(.09,-1.08,lift);
+  };
+}
+
+// Leave gaps between sightings and reserve the near tree's spot for each family.
+const clearings = {
+  0:  {side:-1, gap:8, depth:5.4, family:true},
+  // The first glance starts after the Go badge clears.
+  24: {side:1, gap:8.6, depth:2, grazing:true, glanceAt:20},
+  36: {side:-1, gap:13, grazing:true, glanceAt:22, family:true},
+  60: {side:1, gap:8.3, family:true},
+  72: {side:-1, gap:10.6, grazing:true}
+};
+
 function section(start) {
   const group = new THREE.Group();
   group.add(trail(start));
@@ -185,6 +258,19 @@ function section(start) {
   flowers.matrixAutoUpdate = false;
   group.add(flowers);
   const moving = planter(flowers);
+  const herd = [];
+  const clearing = clearings[start];
+  if (clearing) {
+    const {side, gap, depth=7, family} = clearing;
+    const yaw = side < 0 ? -.56 : .56-Math.PI;
+    const x = center(start+depth)+side*gap;
+    herd.push(deer(group,x,-depth,yaw,clearing));
+    if (family) {
+      // Offset across the meadow and slightly away from the approaching camera.
+      const spacing = clearing.grazing ? 3.4 : 2.25;
+      herd.push(deer(group,x-side*spacing,-depth-.65,yaw-side*.2,{fawn:true}));
+    }
+  }
   function place(offset) {
     const s = start+12*random(), a = heading(s);
     return [center(s)+offset*Math.cos(a),start-s-offset*Math.sin(a)];
@@ -192,7 +278,11 @@ function section(start) {
   for (const side of [-1,1]) {
     for (let i=0;i<7;i++) {
       const s = start+random()*12;
-      const gap = i ? 12+random()*20 : 7.8+random()*1.6;
+      // Keep the approach to a clearing open as well as the spot where the deer stand.
+      const next = clearings[(start+12)%period];
+      const open = side === clearing?.side || side === next?.side;
+      const gap = open || i ? Math.max(12,side === clearing?.side ? clearing.gap+4 : 0)+random()*20
+        : 7.8+random()*1.6;
       tree(add,center(s)+side*gap,start-s,.86+random()*.89,gap<16);
     }
     for (let i=0;i<95;i++) {
@@ -212,7 +302,7 @@ function section(start) {
   }
   finish();
   moving.finish();
-  return {group,flowers};
+  return {group,flowers,herd};
 }
 
 function makeClouds(scene) {
@@ -279,8 +369,9 @@ export function landscape(scene) {
   scene.add(hills);
   const clouds = makeClouds(scene);
   return (distance,time=0,reducedMotion=false) => {
-    strips.forEach(({group,flowers},i) => {
+    strips.forEach(({group,flowers,herd},i) => {
       group.position.z = (distance-i*12+72+period)%period-72;
+      for (const pose of herd) pose(reducedMotion ? 0 : time,group.position.z,reducedMotion);
       // Shear by height so flower heads drift together and roots stay planted.
       const phase = time*1.65-i*Math.PI/4;
       flowers.matrix.elements[4] = reducedMotion ? 0 : .115*Math.sin(phase)+.038*Math.sin(time*2.7+i);
