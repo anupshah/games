@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { water } from './water.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
-import { advance, bodyHeight, cameraRise, center, clamp, drag, heading, smooth, speed, step, swimmer } from './swim.js';
+import { advance, bodyHeight, cameraReach, cameraRise, center, clamp, drag, heading, smooth, speed, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const menu = document.querySelector('main');
@@ -16,15 +16,16 @@ camera.rotation.order = 'YXZ';
 camera.layers.enable(1);
 const scene = new THREE.Scene();
 const sea = water(scene);
-const landscape = reef(scene,sea);
+const params = new URLSearchParams(location.search);
+const wide = params.get('passage') !== 'old';
+const landscape = reef(scene,sea,wide);
 const player = turtle(scene,sea.solid);
 
 // Study controls. A fixed time locks both the pose and the ocean. Holding
 // position instead leaves the ripples, strokes and currents running.
-const params = new URLSearchParams(location.search);
 const seconds = clamp(Number(params.get('at')) || 0, 0, 600);
 const swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
-  params.has('depth') ? Number(params.get('depth')) || 0 : 1.65);
+  params.has('depth') ? Number(params.get('depth')) || 0 : 1.65, wide);
 let ready = !params.has('at');
 let held = params.has('hold');
 // Stop a bend trial before the camera gives away the turn. The water
@@ -141,7 +142,7 @@ function place() {
   player.pose(swim,time,greeting);
   const y = bodyHeight(swim.depth,time,player.nose);
   body.position.y = y;
-  const rear = 2.32+1.12*narrow;
+  const rear = 2.32+(cameraReach-2.32)*narrow;
   const back = rear - greeting*(.47+.31*narrow);
   const angle = -.41 + .64*tilt;
   const above = -Math.sin(angle)*back;

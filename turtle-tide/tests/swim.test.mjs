@@ -49,9 +49,9 @@ test('continuous left and right arcs join straight approaches and the repeating 
   }
 });
 
-test('release preserves offset and depth through bends, including both outer edges', () => {
+test('the original passage preserves released offset and depth through bends, including both outer edges', () => {
   for (const x of [-edge,-2,0,2,edge]) {
-    const body = swimmer(41,x,8);
+    const body = swimmer(41,x,8,false);
     let previous = body.yaw;
     for (let i=0; i<90/step; i++) {
       advance(body,0,0,step);

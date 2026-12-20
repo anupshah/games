@@ -8,7 +8,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 
 - [ ] [1. Prototype the water, swimming route and turtle](#phase-1-prototype-the-water-swimming-route-and-turtle)
 - [x] [1.1. Make the reef easier to see](#phase-11-make-the-reef-easier-to-see)
-- [ ] [1.2. Explore both sides of a pinnacle](#phase-12-explore-both-sides-of-a-pinnacle)
+- [x] [1.2. Explore both sides of a pinnacle](#phase-12-explore-both-sides-of-a-pinnacle)
 - [ ] [1.3. Refine the turtle and its swimming](#phase-13-refine-the-turtle-and-its-swimming)
 - [ ] [1.4. Explore deeper water](#phase-14-explore-deeper-water)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
@@ -105,7 +105,9 @@ Work solo. Resume the existing water and swimming study from the Phase 1 log.
 Focus on the unchecked tasks. Review the face and rear swimming pose on a physical
 phone, measure sustained frame times with ?stats and ask a first-time player to
 predict each turn before the camera moves. Use the blind approaches in the Phase 1
-reference views. Review any saved player feedback. Record unavailable checks explicitly.
+reference views. Also try the Phase 1.2 split without giving away the two paths.
+Ask whether the player noticed both openings and felt free to choose one.
+Review any saved player feedback. Record unavailable checks explicitly.
 Keep scoring and encounters for later phases.
 
 Compare hands-free and diving passes over the shelf, bends with and without particles,
@@ -197,8 +199,8 @@ standalone reef pillar. Keep forward swimming, simple controls, a safe hands-fre
 path and a clear ascent. Rejoin open water naturally. Compare against the old
 passage using the same Phase 1.1 lighting and coral on both routes. Check the
 exposed fans as well as rock when testing clearance and the view from below.
-Keep the fan sizes fixed between trials. They currently use the original swim
-edge to reserve flipper room, so changing that edge alone can shrink the fans.
+Use the Phase 1.2 comparison and &passage=old. Keep the original 4.4 m
+reference for fan sizes in outcrops.js independent of the steering limits.
 Defer turning back, scoring, hazards and procedural course generation.
 
 Add movement and clearance tests. Run node --test turtle-tide/tests/*.test.mjs.
@@ -215,11 +217,11 @@ for later.
 
 #### Phase 1.2 tasks
 
-- [ ] Compare the original ±4.4 m steering range with a wider opening in one later stretch. Leave the opening shelf and an unmodified bend available for comparison. Decouple the landmark position from the steering limit so widening the swim brings it within reach.
-- [ ] Place one off-centre pinnacle early enough to see both options. Give each side a distinct view and space to steer continuously at every depth. Leave the default glide clear. Test whether gently following the player's chosen heading helps the camera show the passage.
-- [ ] Keep the turtle and camera clear of rock, including on late approaches straight at it. Try gentle deflection along the nearer side. Avoid snapping onto a path, pulling the player back to centre or forcing a dive. Preserve released offset and depth wherever there is open water.
-- [ ] Verify both sides, both outer edges, changes of mind and hands-free travel. Test shallow and maximum-depth starts, full ascent within four seconds, camera clearance, release and return to blue. Check that the new guidance never implies an impassable opening.
-- [ ] Record a common starting view and steering instructions for both routes. Compare the sense of freedom with the original passage. Carry the accepted steering and clearance rules into later prompts.
+- [x] Compare the original ±4.4 m steering range with a wider opening in one later stretch. Leave the opening shelf and an unmodified bend available for comparison. Decouple the landmark position from the steering limit so widening the swim brings it within reach.
+- [x] Place one off-centre pinnacle early enough to see both options. Give each side a distinct view and space to steer continuously at every depth. Leave the default glide clear. Test whether gently following the player's chosen heading helps the camera show the passage.
+- [x] Keep the turtle and camera clear of rock, including on late approaches straight at it. Try gentle deflection along the nearer side. Avoid snapping onto a path, pulling the player back to centre or forcing a dive. Preserve released offset and depth wherever there is open water.
+- [x] Verify both sides, both outer edges, changes of mind and hands-free travel. Test shallow and maximum-depth starts, full ascent within four seconds, camera clearance, release and return to blue. Check that the new guidance never implies an impassable opening.
+- [x] Record a common starting view and steering instructions for both routes. Compare the sense of freedom with the original passage. Carry the accepted steering and clearance rules into later prompts.
 
 **Pass when** from the same approach a player can deliberately take either side using the usual controls, see the difference and continue into open blue. Neither path traps the player, hides the turtle behind rock or blocks air. A hands-free swim also passes safely. Keep a full reversal as a separate design question because it changes how the camera, scenery, pickups and encounters work on a return visit.
 
@@ -239,6 +241,8 @@ Keep the turtle's silhouette, proportions and friendly face. Subtly enrich its
 markings. Focus on a convincing reach, power stroke, recovery and relaxed glide.
 Blend the six Phase 1.3 behaviours, including immediate steering during a glide.
 Preserve the water, camera, steering response, swim speeds and breathing geometry.
+Use both Phase 1.2 approaches and the late deflections. Measure the animated
+flipper tips through turns against the clearance test, including branches.
 Leave air rules, physical currents, litter and encounters for their own phases.
 
 Run node --test turtle-tide/tests/*.test.mjs and add relevant motion tests. Share
@@ -288,7 +292,9 @@ Implement only Phase 1.4 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the Phase 1 reference views, progress log and phase
 handoff. Work solo. Inspect the swim limits, lighting, camera, reef and turtle poses.
 
-Compare the 11 m baseline with dives to 30 and 40 m on the accepted route.
+Compare the 11 m baseline with dives to 30 and 40 m on both Phase 1.2 routes.
+Keep the full ascent clear on each side. Check the trailing camera and look up
+past the pillar and exposed fans during late deflections.
 Choose a depth after watching the descent and return to air in motion. Try faster,
 purposeful ascents that remain easy to control. Keep the shallows bright and
 the turtle and route readable at depth. Leave air, scoring and encounters for later.
@@ -330,8 +336,10 @@ the current code and complete the full Phase 2 checklist and acceptance checks.
 Build a complete playable dive with turtle animation, golden fish, air and breathing,
 HUD, session timing, pause, replay and best score. Preserve the water, steering and
 turtle refinements agreed through Phase 1.4. Keep fish trails and breathing routes
-reachable on either side of any retained pinnacle. Use the tested swim limits,
-breathing pose and nostril position when implementing air refills.
+reachable on both sides of the Phase 1.2 pillar without crossing the rock.
+Preserve released offsets through blue and the clear hands-free path.
+Use the tested swim limits, breathing pose and nostril position when implementing
+air refills.
 Compare the new HUD and fish against the Phase 1 reference views with guidance on and off.
 Check that golden fish stand out against the Phase 1.1 coral even in a sunbeam.
 Keep the inspection controls separate from normal pause and session rules.
@@ -381,7 +389,9 @@ the current code and complete the full Phase 3 checklist and acceptance checks.
 Build the reef wildlife and the four collision hazards. Keep scenery distinct from
 pickups and threats. Reserve whales for deep open ocean. Implement seeded course
 generation with reachable breathing routes. Use the Phase 1.2 clearance rules
-for any retained split passage and test each side independently.
+for any retained split passage and test each side independently. Include
+the exposed fans, moving flippers and camera boom in the clearance envelope.
+Keep the late deflection independent of depth and allow the paths to rejoin.
 
 After defining movement paths and collision shapes, you may delegate independent
 collision and reachability tests to one GPT-6.2 Sol child agent. Keep encounter logic,
@@ -444,7 +454,8 @@ the current code and complete the full Phase 4 checklist and acceptance checks.
 
 Work solo. Add waves, physical currents and overtaking dolphin wakes. Preserve the
 gentle guiding currents. Make sideways pushes visibly distinct, predictable and
-counterable. Update route checks to account for drift.
+counterable. Update route checks to account for drift. Test pushing toward
+both faces of the Phase 1.2 pillar without crossing its full-depth buffer.
 
 Use the Phase 1.3 motion table for corrective strokes and recovery. Test both
 edges, surfacing in waves, reduced motion and maximum-speed encounters.
@@ -597,13 +608,27 @@ For timing, add `&stats` or start at `?stats`. Each 180-frame block shows the qu
 
 ### Phase 1.1 comparison
 
-Compare the same seeded swim at `31b3d16` and the end of Phase 1.1. Use `7209a6e` for the original murky reef. Run both layouts and both forced quality levels above without steering. Reload the still separately to match the wave time and camera exactly.
+Compare the same seeded swim at `31b3d16` and the end of Phase 1.1 (`6d0a504`). Append `&passage=old` to reproduce the latter layout in 1.2. Use `7209a6e` for the original murky reef. Run both layouts and both forced quality levels above without steering. Reload the still separately to match the wave time and camera exactly.
 
 | Moving approach | Reference still | What to check |
 | --- | --- | --- |
 | `?at=2` through 6 s | `?at=4&still` | Pink forks on either side of the sand, with the shell clear against the gap. |
 | `?at=27&depth=6` through 32 s | `?at=29&depth=6&still` | In portrait, follow the pink fan on the right through the shaft. The blue opening should remain visible to its left. |
 | `?at=27&depth=10&x=4.4` through 31 s | `?at=29&depth=10&x=4.4&still` | Look up the wall past the mint and violet fans. Check that the pillars behind them fade smoothly. |
+
+### Phase 1.2 comparison
+
+Start at [the split](../turtle-tide.html?at=33&depth=6) in either reference layout. Reload between passes. Full steering means an arrow key or a drag of about 60 CSS pixels held from the same starting point. Add `&hold` and press **H** to start on cue with a keyboard. For matched wave times start directly without holding.
+
+| Pass | Input from 33 s | What to watch |
+| --- | --- | --- |
+| [Original](../turtle-tide.html?at=33&depth=6&passage=old) | Hold Right for 4 s and release. | Sideways travel stops at +4.4 m alongside the right wall. |
+| Left | Glide hands-free or hold Left for ½ s and release. | The tall pink fan passes on the right. A short turn leaves the turtle at −1.65 m. |
+| Right | Start immediately, hold Right for 4 s and release. | The tall pillar passes on the left and a lower garden comes into view on the right. The turtle stays at +13.2 m. |
+| Below the ledges | Use `?at=33&depth=11` and repeat with `&up`. Glide or hold Right for 3½ s. | Look past the forks and rock toward the surface at 37–39 s. **U** restores the chase view. |
+| Late change | Use `?at=36.2&depth=11&x=5.45` or `x=5.75`. Hold Up and steer toward the opposite side. | The turtle slides along the nearer face and reaches air by 39.7 s. Start at 35.9 s instead to change sides before the split. |
+
+Pass the pillar at 39.3 s. By 43.4 s the paths connect across the full width again. Continue to 46 s to see open blue. Add `&passage=old` for the original geometry, steering, camera and streams on any reference view. Both versions use Phase 1.1 light, colours and fan sizes.
 
 ## Progress log
 
@@ -686,3 +711,22 @@ Simulated slow frame intervals triggered the fallback. At 390 CSS pixels wide an
 | 844 × 390 low | 17.0 / 16.8, 16.7 / 16.8 | 16.9 / 16.7, 16.8 / 16.8 |
 
 **Next step** — Use this reef as the baseline for 1.2 in a fresh session. No child reviewed this refinement. Ask what they spotted first in the combined playtest. Physical phones and tablets, higher DPR, other browsers, sustained mobile performance and GPU time remain untested here. Keep Phase 1 open for phone timings and first-time bend predictions with and without guidance.
+
+### 2026-12-20 · Phase 1.2 · Both sides of the pinnacle
+
+- **Player feedback** — The earlier phone and desktop review found the steering restrictive and liked the brighter reef. That prompted a single wider passage. No new player verdict on the split yet. The observations below are from developer trials.
+- **Comparison** — Used the [same approach](#phase-12-comparison) for the old wall and both paths. At 33 s both gaps are visible. Holding Right on the old course left the turtle alongside the wall. In the wider passage the same input took it around the far side, with room to move back toward the pillar. On the left the pink forks stood out against blue. On the right the darker face passed on the left and the lower pink and violet garden opened ahead. Looking up from 11 m showed the ledges and fans to the sides with daylight overhead. Portrait crops the outer ledges sooner. No rock obscured the turtle in the chase view.
+- **Keep** — Move the seeded pillar at 133.71 m inward by 3.6 m and spread its neighbours outward. All 4,140 branch instances retain their dimensions. The left edge stays at −4.4 m and the right opens to +15.5 m. The centre glide stays at zero. The guiding particles divide into two streams before the rock. Steering remains continuous inside each opening. Release holds offset and depth through blue. The extra width tapers only on approach to the next repeating reef.
+- **Steering** — The first trial committed too early. Starting the buffer at 123 m instead of 120 m gives about 1.5 s from the reference start to begin a full right turn from centre. At 36.18 s the nearer side takes over only if steering would enter the rock buffer. It widens smoothly around +5.6 m, leaving centre travel from −4.4 to +0.35 m and +10.85 to +15.5 m alongside the pillar. Keep it at every depth and allow for the trailing camera before reopening. Compared fixed course heading, 0.15 rad and 0.095 rad of steering follow. The last showed more of the intended gap in portrait without losing the pillar as early. Follow actual sideways motion so pressing into a boundary settles the camera.
+- **Verification** — `node --test turtle-tide/tests/*.test.mjs` passed 15/15. Covered both edges, changes of mind, late deflection, release, repeated passages, guidance, ascent and clearance. The sweep used horizontal bounds around every later rock, coral and branch through the whole water column. Sampled minimum distances from the turtle centre were 1.24 m to rock, 1.39 m to coral ledges and 1.30 m to branches. Checked the entire sightline out to the 3.44 m boom, allowing for yaw. In 1,728 browser poses per layout, animated flippers including shader flex reached 0.93 m. The camera stayed at least 0.40 m below the sampled swell and breathing nostrils at least 0.04 m above. Holding Up from 11 m reached zero depth in 3.50 s, including diagonal reversals.
+- **Preview** — Headless Chrome 159 on Mac, DPR 1. Tried keyboard at high quality and emulated single-touch drags at low in 390 × 844 and 844 × 390. Both gave the same offsets, held them on release and surfaced from either side. Saved a local comparison outside the repo using matched 50 ms simulation frames. Ten fixed frames matched `6d0a504` pixel for pixel across both layouts, using the default shelf and open bend at 4 and 13 s and the old passage at 29, 33 and 38 s.
+- **Pacing** — Used real-time `?at=33&depth=6&stats` separately with each forced quality. Recorded the second 180-frame block per pass. Held Right for about 4 s for the original and right passes, hands-free for the left. All runs averaged 16.7 ms (60 fps). No repeatable slowdown in this sample.
+
+| Layout and quality | Original p95 | Left p95 | Right p95 |
+| --- | ---: | ---: | ---: |
+| 390 × 844 high | 16.7 ms | 16.8 ms | 16.7 ms |
+| 390 × 844 low | 16.7 ms | 16.7 ms | 16.7 ms |
+| 844 × 390 high | 16.7 ms | 16.7 ms | 16.8 ms |
+| 844 × 390 low | 16.8 ms | 16.7 ms | 16.8 ms |
+
+**Open checks and next step** — The right route needs an early turn. Ask a new player whether they spotted it and felt free to choose. Physical phones and tablets, other browsers, high DPR, sustained mobile pacing and GPU time remain untested in 1.2. Keep Phase 1 open for measured phone performance and first-time bend predictions. Start 1.3 in a fresh session with both routes and remeasure the flipper reach. Include `outcrops.js` with the runtime modules in Phase 6. Turning back remains a separate design question.
