@@ -105,9 +105,11 @@ export function createCourse(scene, { launch, gravity }) {
   function react(time, elapsed) {
     const { item: { model, spot, kind }, x, side } = impact;
     if (kind === 'bees') {
-      const u = THREE.MathUtils.smoothstep(elapsed, 0, .48);
-      model.userData.buzz(time, u);
-      spot.visible = u < .5;
+      const scatter = THREE.MathUtils.smoothstep(elapsed, 0, .48);
+      const regroup = THREE.MathUtils.smoothstep(elapsed, .95, 2);
+      const spread = scatter - regroup;
+      model.userData.buzz(time, spread);
+      spot.visible = spread < .5;
       return;
     }
 
