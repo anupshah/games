@@ -32,6 +32,13 @@ export function bindHud(state, menu) {
     if (text === 'Go!') digit.className = 'go';
     countdown.replaceChildren(digit);
   });
+  function enableReplay() {
+    play.disabled = newRun.disabled = false;
+    if (!menu.open && document.activeElement === heading) play.focus({ preventScroll: true });
+  }
+  state.watch('recovering', recovering => {
+    if (!recovering && state.phase === 'over') enableReplay();
+  });
   state.watch('phase', phase => {
     clearTimeout(replayTimer);
     play.disabled = newRun.disabled = phase === 'over';
@@ -69,10 +76,7 @@ export function bindHud(state, menu) {
       + ' ' + message.textContent;
     if (over) {
       if (!menu.open) heading.focus({ preventScroll: true });
-      replayTimer = setTimeout(() => {
-        play.disabled = newRun.disabled = false;
-        if (!menu.open && document.activeElement === heading) play.focus({ preventScroll: true });
-      }, 1000);
+      if (!state.recovering) replayTimer = setTimeout(enableReplay, 1000);
       return;
     }
     if (menu.open || (phase === 'rested' && document.activeElement !== heading)) return;

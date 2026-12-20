@@ -2,6 +2,7 @@ import { GameState } from './state.js';
 import { bindHud } from './hud.js';
 import { createControls } from './controls.js';
 import { createSession } from './session.js';
+import { recoveryTime } from './deer-motion.js';
 import { createCourse } from './course.js';
 import * as THREE from 'three';
 import { rabbit, shadow } from './entities.js';
@@ -148,11 +149,11 @@ function runningPose() {
     pitch: velocity*.025 + .05*Math.sin(phase) };
 }
 
-function finish(expired) {
+function finish(expired, deerHit = false) {
   if (expired) audio.breakTime();
   else {
     if (!session.pause()) return updateClock();
-    game.update({ highScore: menu.record(game.score) });
+    game.update({ highScore: menu.record(game.score), recovering: deerHit && !reducedMotion.matches });
     const pose = runningPose();
     fall = { ...pose, time: 0, x, height, duration: .46 + .12*pose.hop };
     audio.collision();
@@ -242,8 +243,8 @@ function advance(dt) {
     const angle = heading(distance);
     puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
   }
-  const { hit, buzz } = course.advance(distance, speed, dt, x, height, collect);
-  if (hit) return finish(false);
+  const { hit, buzz, deerHit } = course.advance(distance, speed, dt, x, height, collect);
+  if (hit) return finish(false,deerHit);
   audio.bees(buzz);
 }
 
@@ -308,7 +309,10 @@ renderer.setAnimationLoop(now => {
   if ((game.phase === 'paused' || isBreak()) && !needsRender) return;
   needsRender = false;
   if (game.phase === 'countdown' && !menu.open && !document.hidden) advanceCountdown(dt);
-  if (game.phase === 'over') fall.time += dt;
+  if (game.phase === 'over') {
+    fall.time += dt;
+    if (game.recovering && fall.time >= recoveryTime) game.update({ recovering: false });
+  }
   if (game.phase === 'playing') advance(dt);
   audio.music(game.phase === 'playing', (speed - startSpeed) / (maxSpeed - startSpeed));
   if (goUntil && now >= goUntil) {

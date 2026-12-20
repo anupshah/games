@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { bindHud } from '../hud.js';
 import { GameState } from '../state.js';
 
-function setup(t) {
+function setup(t, recovering = false) {
   t.mock.timers.enable({ apis: ['setTimeout'] });
   const elements = new Map();
   function querySelector(selector) {
@@ -20,7 +20,7 @@ function setup(t) {
   const state = new GameState();
   bindHud(state, { update() {} });
   state.update({ phase: 'playing', score: 3 });
-  state.update({ phase: 'over' });
+  state.update({ phase: 'over', recovering });
   return { state, play: querySelector('#play'), newRun: querySelector('#new-run'), querySelector };
 }
 
@@ -47,4 +47,13 @@ test('replay does not steal focus from another control', t => {
   querySelector('#menu').focus();
   t.mock.timers.tick(1000);
   assert.equal(document.activeElement, querySelector('#menu'));
+});
+
+test('deer recovery gates both replay actions until the animation finishes', t => {
+  const {state, play, newRun} = setup(t,true);
+  t.mock.timers.tick(5000);
+  assert.ok(play.disabled && newRun.disabled);
+  state.update({recovering:false});
+  assert.ok(!play.disabled && !newRun.disabled);
+  assert.equal(document.activeElement,play);
 });

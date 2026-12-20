@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { entity, sizes, shadow } from './entities.js';
 import { center, heading } from './landscape.js';
+import { createCrossing } from './crossing.js';
+import { nextCrossing } from './deer-motion.js';
 
 const laneWidth = 2.6;
 const carrotHeight = .68;
@@ -9,7 +11,8 @@ const beeHeight = 2.65;
 export function createCourse(scene, { launch, gravity }) {
   const objects = [];
   const pool = new Map();
-  let nextRow;
+  let nextRow, crossingAt, deer;
+  let crossing = false;
   let impact = null;
 
   function spawn(kind, lane, ahead, altitude = 0) {
@@ -49,6 +52,9 @@ export function createCourse(scene, { launch, gravity }) {
   }
 
   function reset() {
+    deer?.remove();
+    crossing = false;
+    crossingAt = nextCrossing();
     if (impact) {
       const { model, kind } = impact.item;
       model.rotation.z = 0;
@@ -66,6 +72,21 @@ export function createCourse(scene, { launch, gravity }) {
   }
 
   function advance(distance, speed, dt, x, height, collect) {
+    // Reserve both approaches, including room to land after a jump.
+    if (nextRow >= crossingAt-22 && nextRow < crossingAt+22) nextRow = crossingAt+22;
+    if (!crossing && crossingAt-distance <= speed*3.8) {
+      deer ??= createCrossing(scene);
+      deer.start(crossingAt);
+      crossing = true;
+    }
+    if (crossing) {
+      if (deer.advance(distance,speed,x,height)) return {hit:true,buzz:0,deerHit:true};
+      if (distance > crossingAt+6) {
+        deer.remove();
+        crossing = false;
+        crossingAt = nextCrossing(crossingAt);
+      }
+    }
     if (nextRow-distance < 38) {
       row(nextRow-distance, speed);
       nextRow += 14 + Math.random()*4;
@@ -146,6 +167,7 @@ export function createCourse(scene, { launch, gravity }) {
   }
 
   function animate(distance, time, elapsed = 0) {
+    if (crossing) deer.pose(elapsed,elapsed === Infinity);
     for (const item of objects) {
       const { kind, model, base, frame } = item;
       // Rotate about the row center while keeping local x/z intact for collisions.

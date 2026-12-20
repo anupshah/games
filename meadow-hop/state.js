@@ -2,12 +2,13 @@
 // transition together, including the countdown cue when play begins.
 export class GameState {
   #values = {
-    phase: 'ready', score: 0, seconds: 600, cue: '', highScore: false,
+    phase: 'ready', recovering: false, score: 0, seconds: 600, cue: '', highScore: false,
     musicEnabled: true, sfxEnabled: true
   };
   #watchers = new Map();
 
   get seconds() { return this.#values.seconds; }
+  get recovering() { return this.#values.recovering; }
   get phase() { return this.#values.phase; }
   get score() { return this.#values.score; }
   get cue() { return this.#values.cue; }
