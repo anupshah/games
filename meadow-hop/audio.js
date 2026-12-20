@@ -105,14 +105,132 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
     oscillator.onended = () => { oscillator.disconnect(); envelope.disconnect(); };
   }
 
+  function canPlay() {
+    return state.sfxEnabled && context?.state === 'running' && !document.hidden;
+  }
+
   function tone(...notes) {
-    if (!state.sfxEnabled || context?.state !== 'running' || document.hidden) return;
-    playTone(effects, ...notes);
+    if (canPlay()) playTone(effects, ...notes);
+  }
+
+  // Reuse a second of noise, starting each strike at a different point.
+  let noise;
+  function burst(at, hz, endHz, q, level, duration, attack = .002) {
+    if (!noise) {
+      noise = context.createBuffer(1, context.sampleRate, context.sampleRate);
+      const samples = noise.getChannelData(0);
+      for (let i = 0; i < samples.length; i++) samples[i] = Math.random()*2-1;
+    }
+    const source = context.createBufferSource();
+    source.buffer = noise;
+    source.loop = true;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(hz, at);
+    filter.frequency.exponentialRampToValueAtTime(endHz, at + duration);
+    const gain = context.createGain();
+    gain.gain.setValueAtTime(0, at);
+    gain.gain.linearRampToValueAtTime(level, at + attack);
+    gain.gain.exponentialRampToValueAtTime(level * .002, at + duration);
+    source.connect(filter).connect(gain).connect(effects);
+    source.start(at, Math.random());
+    source.stop(at + duration);
+  }
+
+  function impact(tree) {
+    if (!canPlay()) return;
+    const at = context.currentTime;
+    // Contact slap, padded body and a low, broad ground resonance.
+    burst(at, 1450, 590, .8, .51, .083);
+    burst(at + .003, 340, 155, 1, 1.75, .26, .009);
+    burst(at + .006, tree ? 95 : 135, 76, .85, 2.7, tree ? .61 : .37, .012);
+    if (tree) {
+      burst(at + .015, 3200, 820, .7, .29, .73, .055);
+      burst(at + .16, 210, 115, 1, 1.15, .34);
+      burst(at + .29, 540, 290, 2, .51, .19);
+    }
+  }
+
+  function mushroom() {
+    if (!canPlay()) return;
+    const rate = 24000;
+    const source = context.createBufferSource();
+    source.buffer = context.createBuffer(1, .72*rate, rate);
+    const samples = source.buffer.getChannelData(0);
+
+    // Each throat closure excites a few short, overlapping resonances.
+    // The bandwidth controls how quickly each one dies away.
+    function ring(t, hz, bandwidth, level) {
+      const decay = Math.exp(-Math.PI*bandwidth/rate);
+      const step = 2*Math.PI*hz/rate;
+      const feedback = 2*decay*Math.cos(step);
+      let last = 0, value = level*Math.sin(step);
+      const start = Math.round(t*rate);
+      const end = Math.min(samples.length, start + 2*rate/bandwidth);
+      for (let i = start; i < end; i++) {
+        samples[i] += value;
+        const next = feedback*value - decay*decay*last;
+        last = value;
+        value = next;
+      }
+    }
+
+    // The lips part in a wet pop.
+    for (const t of [.012, .019, .044]) {
+      ring(t, 350+7900*t, 120, .24);
+      ring(t, 1420+8900*t, 196, -.16);
+    }
+
+    // The mouth pinches shut while the upper resonance sweeps up.
+    for (let t = .035; t < .34;) {
+      const age = t - .035;
+      const pinch = Math.max(0, (age-.13)/.175);
+      const open = Math.min(1, age/.09);
+      // Lift the voice as the mouth opens, then settle into the catch.
+      const lift = Math.sin(Math.PI*Math.min(1, age/.16))**2;
+      const pressure = Math.min(1, age/.078, (.34-t)/.022);
+      const force = pressure*(.63+.74*Math.random())*(1-.4*pinch);
+      const skip = age > .145 && Math.random() < .26;
+      ring(t, 295+221*open+54*lift-185*age+130*pinch**3, 89, .178*force);
+      ring(t, 1140+590*open+590*pinch*pinch, 137, -.20*force);
+      ring(t, 2800+450*pinch, 198, .094*force);
+      ring(t, 5140, 380, -.061*force);
+      ring(t, 8300, 570, .045*force);
+      const pitch = 187 + 69*open + 27*lift + 10*Math.sin(39*age) - 177*age - 50*pinch;
+      t += (skip ? 2 : .92+.16*Math.random())/pitch;
+    }
+
+    // The throat closes in uneven, increasingly spaced clicks.
+    for (const t of [.304, .312, .325, .343, .372]) {
+      const force = .57 - t;
+      ring(t, 580+360*Math.random(), 96, .74*force);
+      ring(t, 1820+460*Math.random(), 242, -.57*force);
+    }
+
+    // Let the breath fade through the last throat clicks.
+    for (let t = .345; t < .59; t += .014+.018*Math.random()) {
+      const force = (.63-t)*(.46+.58*Math.random());
+      ring(t, 650+540*Math.random(), 145, .5*force);
+      for (let dt = 0; dt < .032; dt += .0003+.0005*Math.random()) {
+        const air = force*(1-dt/.032)*(Math.random()-.5);
+        ring(t+dt, 960, 260, .39*air);
+        ring(t+dt, 2920, 460, .37*air);
+        ring(t+dt, 7900, 900, .26*air);
+      }
+    }
+    const at = context.currentTime;
+    source.playbackRate.value = 2**(1/12);
+    source.connect(effects);
+    source.start(at);
+    burst(at, 1230, 680, 1.5, .32, .3, .062);
+    burst(at + .035, 530, 380, 2, .44, .19, .028);
+    burst(at + .23, 2140, 1080, 2, .33, .26, .092);
   }
 
   // Sweep filtered noise for air, then add short gritty transients for the trail.
   function friction(gravel) {
-    if (!state.sfxEnabled || context?.state !== 'running' || document.hidden) return;
+    if (!canPlay()) return;
     const duration = gravel ? .55 : .18;
     const buffer = context.createBuffer(1, Math.ceil(duration*context.sampleRate), context.sampleRate);
     const samples = buffer.getChannelData(0);
@@ -223,31 +341,38 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
     skid: () => friction(true),
     spring: () => tone(170, 670, .21, .095, 0, [[.04,135],[.14,530]]),
     creak() {
-      for (let i=0; i<11; i++) tone(195-i*6, 110+i*5, .11, .057, i*.057);
+      if (!canPlay()) return;
+      const at = context.currentTime;
+      burst(at, 320, 175, 4, 1.2, .72, .35);
+      for (let i = 0; i < 15; i++) {
+        const t = i/15;
+        burst(at + .68*Math.sqrt(t), 630 + Math.random()*260, 390, 9, .5 + t, .125);
+      }
     },
     crack() {
-      for (let i=0; i<6; i++) tone(780-i*99, 80, .065, .13, i*.023);
+      if (!canPlay()) return;
+      const at = context.currentTime;
+      burst(at, 740, 280, 2, 1.65, .26);
+      for (let i = 0; i < 17; i++) {
+        const t = i/17;
+        burst(at + .61*t*t, 1200 + Math.random()*2500, 520, 1.6, .71 - .5*t, .081);
+      }
+      // The crown sweeps through the air for 1.05 seconds before landing.
+      burst(at, 4100, 750, .8, .32, 1.23, .98);
     },
-    thud() {
-      tone(115, 37, .55, .38);
-      tone(204, 65, .18, .14);
-      tone(90, 42, .24, .14, .17);
-    },
+    thud: () => impact(true),
     carrot() {
       tone(660, 660, .18, .11);
       tone(990, 990, .24, .085, .065);
     },
-    collision: () => tone(132, 48, .24, .27),
+    collision: () => impact(false),
     twinkle() {
       [1568, 1175, 880, 587].forEach((hz, i) => {
         tone(hz, hz*.96, .38, .052-i*.006, i*.115);
         tone(hz*2.01, hz*2, .13, .012, i*.115);
       });
     },
-    mushroom() {
-      tone(440, 165, .18, .12);
-      tone(180, 74, .39, .17, .12, [[.08,105],[.16,155],[.23,92],[.29,118]]);
-    },
+    mushroom,
     boing() {
       tone(440, 110, .44, .15, 0, [[.06, 330], [.14, 294], [.22, 165]]);
     },
