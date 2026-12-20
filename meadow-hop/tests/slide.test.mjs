@@ -66,11 +66,16 @@ test('the camera eases down and the slide has a single contact and push-off', ()
   }
 });
 
+test('rocks flip a runner and knock a sliding rabbit back', () => {
+  assert.equal(slideImpact('rock',false),'flip');
+  assert.equal(slideImpact('rock',true),'recoil');
+});
+
 test('only a sliding mushroom hit lets the run continue', () => {
-  for (const kind of ['rock','hedgehog','mushroom','bees','tree','deer']) {
+  for (const kind of ['hedgehog','mushroom','bees','tree','deer']) {
     assert.equal(slideImpact(kind,false),'hit');
     assert.equal(slideImpact(kind,true),kind==='mushroom' ? 'kick'
-      : ['rock','hedgehog'].includes(kind) ? 'flip' : 'hit');
+      : kind==='hedgehog' ? 'flip' : 'hit');
   }
 });
 

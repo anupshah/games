@@ -134,21 +134,29 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
     const settled = Math.max(0,t-duration);
     const rock = .16*Math.sin(13*settled)*(1-smooth(settled,0,.97));
 
-    // Unwind the side kick, tuck through one forward rotation and land on the back.
-    const flip = fall.slide && progress < 1;
+    const flip = fall.flip && progress < 1;
     const curl = flip ? pulse(progress,0,.4,.94) : 0;
-    if (flip) slide({...fall.slide, blend:fall.slide.blend*(1-smooth(progress,0,.36))},false);
-    const initial = flip ? body.rotation.x : fall.pitch;
-    const pitch = (lerp(initial,Math.PI/2,smooth(progress,0,1))+rock)*(1-rise)
-      + .13*tuck-.34*spring*rise - (flip ? 2*Math.PI*smooth(progress,0,1) : 0);
+    const sliding = fall.slide && progress < 1;
+    let initial = fall.pitch;
+    if (sliding) {
+      // Let the kick unwind into the flip, or stay low and turn onto the back.
+      const release = smooth(progress,0,flip ? .36 : .85);
+      slide({...fall.slide, blend:fall.slide.blend*(1-release)},false);
+      initial = body.rotation.x;
+      if (!flip) initial += (Math.PI/2-fall.pitch)*release;
+    }
+    // A running impact starts the spin immediately. A slide needs time to unwind.
+    const rotation = flip && !sliding ? progress : smooth(progress,0,1);
+    const pitch = (lerp(initial,Math.PI/2,rotation)+rock)*(1-rise)
+      + .13*tuck-.34*spring*rise - (flip ? 2*Math.PI*rotation : 0);
     // Rotate around the belly and land on the back, even from a jump.
-    const kick = flip ? 6.7 : 1.32*(1-smooth(fall.height,0,1));
+    const kick = flip ? (sliding ? 6.7 : 4.6) : 1.32*(1-smooth(fall.height,0,1));
     const lift = fall.hop*(1-progress*progress)+kick*progress*(1-progress)+.32*spring;
     const initialPitch = initial*(1-smooth(progress,0,1));
-    if (!flip) body.position.x = fall.x*(1-rise);
-    body.position.y = flip ? lift+.56*(1-Math.cos(pitch))+.09*turn
+    if (!sliding) body.position.x = fall.x*(1-rise);
+    body.position.y = sliding ? lift+.56*(1-Math.cos(pitch))+.09*turn
       : lift+.56*(Math.cos(initialPitch)-Math.cos(pitch))+.09*turn;
-    body.position.z = flip ? .53*turn-.56*Math.sin(pitch)*Math.cos(body.rotation.y)
+    body.position.z = sliding ? .53*turn-.56*Math.sin(pitch)*Math.cos(body.rotation.y)
       : .53*turn-.56*(Math.sin(pitch)-Math.sin(initialPitch));
     body.rotation.x = pitch;
     body.rotation.z = fall.lean*(1-smooth(progress,0,.65))+.07*shake;

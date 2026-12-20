@@ -152,16 +152,20 @@ function runningPose() {
     pitch: velocity*.025 + .05*Math.sin(phase) };
 }
 
-function finish(expired, deerHit = false, flip = false) {
+function finish(expired, deerHit = false, action = 'hit') {
   if (expired) audio.breakTime();
   else {
     if (!session.pause()) return updateClock();
     game.update({ highScore: menu.record(game.score), recovering: deerHit && !reducedMotion.matches });
     const pose = runningPose();
     fall = { ...pose, time: 0, x, height, duration: .46 + .12*pose.hop };
-    if (flip && !reducedMotion.matches) {
-      fall.duration = .83;
-      fall.slide = { blend: slide.blend, age: slide.age, recovery: slide.recovery, cameraBlend: slide.cameraBlend };
+    if (!reducedMotion.matches && (action === 'flip' || action === 'recoil')) {
+      fall.flip = action === 'flip';
+      fall.duration = fall.flip ? (slide.active ? .83 : .45) : .55;
+      fall.travel = fall.flip ? -2.75 : .72;
+      if (slide.active) {
+        fall.slide = { blend: slide.blend, age: slide.age, recovery: slide.recovery, cameraBlend: slide.cameraBlend };
+      }
     }
     audio.collision();
   }
@@ -256,8 +260,8 @@ function advance(dt) {
     puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
   }
   const grounded = slide.grounded;
-  const { hit, buzz, deerHit, hint, flip } = course.advance(distance, speed, dt, x, height, collect);
-  if (hit) return finish(false,deerHit,flip);
+  const { hit, buzz, deerHit, hint, action } = course.advance(distance, speed, dt, x, height, collect);
+  if (hit) return finish(false,deerHit,action);
   if (hint !== (game.cue === 'Slide!')) game.update({ cue: hint ? 'Slide!' : '' });
   if (slide.grounded && !grounded) {
     audio.skid();
@@ -282,9 +286,12 @@ function animate(time, elapsed = 0) {
   if (fall && game.phase === 'countdown' && (reduced || elapsed >= 2.2)) fall = null;
   // During a quick replay, finish the fall before switching to the new stride.
   const falling = fall && fall.time + elapsed < fall.duration;
-  // Follow the trail tangent on bends so the trailing ears clear the rolled hedgehog.
-  if (fall?.slide && !reduced && game.phase === 'over') {
-    rider.translateZ(-2.75*THREE.MathUtils.smoothstep(fall.time,0,fall.duration));
+  // Follow the trail tangent over the obstacle or bounce back from it.
+  if (fall?.travel && !reduced && game.phase === 'over') {
+    const u = Math.min(1,fall.time/fall.duration);
+    // Start near running speed and carry some momentum all the way to contact.
+    const travel = fall.slide ? THREE.MathUtils.smoothstep(u,0,1) : u*(1.5-.5*u);
+    rider.translateZ(fall.travel*travel);
   }
   const { phase, hop, pitch, lean } = falling ? fall : runningPose();
   bunny.body.position.set(x, hop, 0);
@@ -309,6 +316,11 @@ function animate(time, elapsed = 0) {
   shade.position.z = sliding ? 0 : bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
   shade.scale.setScalar(shadeRadius * (1-bunny.body.position.y*.18));
   if (sliding) shade.scale.multiplyScalar(1+.55*slide.blend);
+  if (fall?.flip && !fall.slide && !falling && !fall.landed && !reduced) {
+    fall.landed = true;
+    const contact = shade.getWorldPosition(new THREE.Vector3());
+    puffs.landing(contact.x,contact.z,rider.rotation.y);
+  }
   course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
 

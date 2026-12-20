@@ -20,6 +20,16 @@ export function createPuffs(scene) {
   let count = 0;
 
   return {
+    landing(x,z,angle) {
+      // Spread the puff along both sides of the rabbit's back.
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (const side of [-1,1]) {
+        const dx = side*.46;
+        for (const dz of [-.15,.15]) {
+          this.emit(x+dx*cos+dz*sin,.06,z+dz*cos-dx*sin,false,side);
+        }
+      }
+    },
     skid(x,z,angle) {
       // Short, low sprays from the planted forepaw and the leading heel.
       const cos = Math.cos(angle), sin = Math.sin(angle);

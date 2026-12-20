@@ -42,9 +42,10 @@ export function createSlide() {
 
 // A kicked mushroom can no longer collide, even if the rabbit changes lanes.
 export function slideImpact(kind, sliding) {
+  if (kind === 'rock') return sliding ? 'recoil' : 'flip';
   if (!sliding) return 'hit';
   if (kind === 'mushroom') return 'kick';
-  if (kind === 'hedgehog' || kind === 'rock') return 'flip';
+  if (kind === 'hedgehog') return 'flip';
   return 'hit';
 }
 

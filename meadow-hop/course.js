@@ -164,7 +164,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
           const side = Math.sign(pos.x-x) || (pos.x > 0 ? -1 : 1);
           impact = { item, x: pos.x, side };
         }
-        return { hit: true, buzz: 0, flip: action === 'flip' };
+        return { hit: true, buzz: 0, action };
       }
       const s = distance-pos.z;
       const angle = heading(s);

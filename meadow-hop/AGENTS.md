@@ -38,6 +38,8 @@ For offline changes, test both the root preview and the `/games/` path by servin
 
 ## Play Meadow Hop locally
 
+After major changes, show Meadow Hop in the integrated browser on a fresh port to avoid cached versions.
+
 From the repo root, run the following command.
 
 ```sh
