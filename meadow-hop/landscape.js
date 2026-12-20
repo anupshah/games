@@ -125,7 +125,7 @@ function tree(add,x,z,r,nearTrail) {
   canopy(x,4.02*r,z,1.33*r,1.21*r,turn);
 }
 
-function flower(add,x,z,color) {
+export function flower(add,x,z,color) {
   const h = .26+random()*.35, r = .066+random()*.042;
   const tilt = random()*.9-.45, y = h*Math.cos(tilt);
   const lean = Math.sin(tilt)*h;

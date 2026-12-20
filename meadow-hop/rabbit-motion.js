@@ -11,9 +11,13 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
   const tailZ = tail.position.z;
   function pose(time, phase, airborne, greeting = 0) {
     stars.visible = false;
+    torso.scale.z = 1;
+    body.rotation.order = 'XYZ';
     torso.position.y = 0;
     torso.rotation.set(0,0,0);
     body.rotation.y = (Math.PI-.18)*greeting;
+    head.position.set(0,1.035,-.22);
+    head.rotation.order = 'XYZ';
     head.rotation.set(.38*greeting,.18*greeting,(.14+.06*Math.sin(time*3))*greeting);
     const wink = smooth(Math.cos(time*2-2),.86,.98);
     eyes[0].scale.y = 1;
@@ -25,10 +29,61 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
       ear.rotation.z = (i ? -1 : 1)*(.23+.058*Math.sin(phase+i*.55)+airborne*.12+.064*flick);
       ear.rotation.x = .19+.16*Math.sin(phase-.8+i*.42)+airborne*.68+.085*flick;
       const {leg, arm} = legs[i];
+      arm.position.z = -.3;
+      arm.position.x = i ? .27 : -.27;
+      leg.position.set(i ? .35 : -.35,.47,.15);
+      leg.scale.y = 1;
       leg.rotation.z = 0;
       leg.rotation.x = -.08-.48*Math.sin(phase)-.65*airborne;
       arm.rotation.z = i ? -.23*greeting : -(2.36+.32*Math.sin(time*9))*greeting;
       arm.rotation.x = .23+.45*Math.sin(phase)+.58*airborne;
+    });
+  }
+
+  function slide({blend, age, recovery}, reduced) {
+    const u = smooth(blend,0,1);
+    const kick = reduced ? 0 : pulse(age,.04,.16,.43);
+    const skid = reduced ? 0 : pulse(age,.12,.34,.84);
+    const plant = reduced ? 0 : pulse(recovery,0,.2,.49);
+    const spring = reduced ? 0 : arc(recovery,.18,.9);
+    const wind = reduced ? 0 : Math.sin(age*21)*u;
+
+    // Turn broadside and drive one heel forward, with the other knee high.
+    body.rotation.order = 'YXZ';
+    body.rotation.x = lerp(body.rotation.x,1.32+.1*kick-.18*plant,u)-.29*spring;
+    body.rotation.y = -(.97+.19*skid-.22*plant)*u;
+    body.rotation.z *= 1-u;
+    const lift = reduced ? 0 : .16*arc(age,0,.17)+.33*spring;
+    body.position.y = lerp(body.position.y,.55-.56*Math.cos(body.rotation.x),u)+lift;
+    const pivot = .56*Math.sin(body.rotation.x)*u;
+    body.position.x -= pivot*Math.sin(body.rotation.y);
+    body.position.z = -pivot*Math.cos(body.rotation.y);
+    torso.rotation.y = -1.42*u;
+    torso.scale.z = 1-.14*u;
+    head.position.x = -.15*u;
+    head.position.y += .09*u;
+    head.rotation.set(-.39*u,-.23*u,.88*u+.045*wind,'YXZ');
+    tail.position.z -= .24*u;
+    tail.rotation.x = lerp(tail.rotation.x,-1.25,u);
+
+    ears.forEach((ear,i) => {
+      const side = i ? 1 : -1;
+      const lag = reduced ? 0 : pulse(recovery,.34,.75,1);
+      ear.rotation.z = lerp(ear.rotation.z,-side*.29+.1+.13*kick,u)+.07*wind;
+      ear.rotation.x = lerp(ear.rotation.x,.34,u)+.09*side*wind+.68*lag;
+      const {leg, arm} = legs[i];
+      leg.position.x -= side*(i ? .19 : .25)*u;
+      leg.position.y -= (i ? .51+.04*kick : .17)*u;
+      leg.position.z -= (i ? .13+.12*plant : .36)*u;
+      if (i) leg.scale.y += .43*u;
+      leg.rotation.x = lerp(leg.rotation.x,(i ? .48+.19*kick : 1.88)+.82*plant,u);
+      leg.rotation.z = side*(i ? .1 : .61)*u;
+      if (i) {
+        arm.position.z += .12*u;
+        arm.position.x -= (.02+.06*plant)*u;
+      }
+      arm.rotation.z = lerp(arm.rotation.z,i ? 2.29-.82*plant : .45-.61*kick,u);
+      arm.rotation.x = lerp(arm.rotation.x,i ? .64 : 1.12,u)-.6*spring;
     });
   }
 
@@ -79,32 +134,44 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
     const settled = Math.max(0,t-duration);
     const rock = .16*Math.sin(13*settled)*(1-smooth(settled,0,.97));
 
-    const pitch = (lerp(fall.pitch,Math.PI/2,smooth(progress,0,1))+rock)*(1-rise)
-      + .13*tuck-.34*spring*rise;
+    // Unwind the side kick, tuck through one forward rotation and land on the back.
+    const flip = fall.slide && progress < 1;
+    const curl = flip ? pulse(progress,0,.4,.94) : 0;
+    if (flip) slide({...fall.slide, blend:fall.slide.blend*(1-smooth(progress,0,.36))},false);
+    const initial = flip ? body.rotation.x : fall.pitch;
+    const pitch = (lerp(initial,Math.PI/2,smooth(progress,0,1))+rock)*(1-rise)
+      + .13*tuck-.34*spring*rise - (flip ? 2*Math.PI*smooth(progress,0,1) : 0);
     // Rotate around the belly and land on the back, even from a jump.
-    const kick = 1.32*(1-smooth(fall.height,0,1));
+    const kick = flip ? 6.7 : 1.32*(1-smooth(fall.height,0,1));
     const lift = fall.hop*(1-progress*progress)+kick*progress*(1-progress)+.32*spring;
-    const initialPitch = fall.pitch*(1-smooth(progress,0,1));
-    body.position.x = fall.x*(1-rise);
-    body.position.y = lift+.56*(Math.cos(initialPitch)-Math.cos(pitch))+.09*turn;
-    body.position.z = .53*turn-.56*(Math.sin(pitch)-Math.sin(initialPitch));
+    const initialPitch = initial*(1-smooth(progress,0,1));
+    if (!flip) body.position.x = fall.x*(1-rise);
+    body.position.y = flip ? lift+.56*(1-Math.cos(pitch))+.09*turn
+      : lift+.56*(Math.cos(initialPitch)-Math.cos(pitch))+.09*turn;
+    body.position.z = flip ? .53*turn-.56*Math.sin(pitch)*Math.cos(body.rotation.y)
+      : .53*turn-.56*(Math.sin(pitch)-Math.sin(initialPitch));
     body.rotation.x = pitch;
     body.rotation.z = fall.lean*(1-smooth(progress,0,.65))+.07*shake;
     torso.position.y = -.14*bend;
     torso.rotation.z = .11*tuck-.09*spring;
-    head.rotation.x = 1.02*turn-.58*tuck-.28*bend;
-    head.rotation.y = .42*shake;
-    head.rotation.z = .15*shake;
+    head.rotation.x += 1.02*turn-.58*tuck-.28*bend-.78*curl;
+    head.rotation.y += .42*shake;
+    head.rotation.z += .15*shake;
     tail.position.z -= .21*turn;
     tail.rotation.x = lerp(tail.rotation.x,-1.25,turn);
     ears.forEach((ear,i) => {
       const side = i ? 1 : -1;
       ear.rotation.z = lerp(ear.rotation.z,-side*1.17,turn)+.32*shake-side*.18*tuck;
       ear.rotation.x = lerp(ear.rotation.x,.56,turn)+.63*spring-.4*bend+.22*bounce;
-      legs[i].arm.rotation.z = side*(1.28*turn-.72*tuck+.35*spring);
+      legs[i].arm.rotation.z += side*(1.28*turn-.72*tuck+.35*spring);
       legs[i].arm.rotation.x = lerp(legs[i].arm.rotation.x,.9,turn)+.7*tuck-.45*spring+.48*bend;
       legs[i].leg.rotation.x = lerp(legs[i].leg.rotation.x,1.95,turn)+.61*tuck-.73*spring;
-      legs[i].leg.rotation.z = side*.55*turn;
+      legs[i].leg.rotation.z += side*.55*turn;
+      if (flip) {
+        ear.rotation.x = lerp(ear.rotation.x,1.1,curl);
+        legs[i].arm.rotation.x = lerp(legs[i].arm.rotation.x,1.4,curl);
+        legs[i].leg.rotation.x = lerp(legs[i].leg.rotation.x,1.95,curl);
+      }
       eyes[i].scale.y = 1-.82*smooth(turn,.5,1)*(1-tuck);
     });
     // The lowest point shifts between paws, tail and coat as the body rotates.
@@ -127,5 +194,5 @@ export function rabbitMotion({body, torso, head, tail, ears, eyes, legs, stars})
     });
     return { sparkle: progress >= .88, pushing: replay >= push-.05 };
   }
-  return { pose, turnAround, tumble };
+  return { pose, slide, turnAround, tumble };
 }

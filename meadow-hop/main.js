@@ -1,3 +1,4 @@
+import { createSlide } from './slide.js';
 import { GameState } from './state.js';
 import { bindHud } from './hud.js';
 import { createControls } from './controls.js';
@@ -66,8 +67,6 @@ function resize() {
   camera.aspect = innerWidth / innerHeight;
   // Pull back on portrait screens so upcoming bends and side lanes stay visible.
   narrow = THREE.MathUtils.clamp((.9-camera.aspect)/.45, 0, 1);
-  camera.position.z = 6 + narrow*3.5;
-  camera.rotation.x = -.205 - narrow*.05;
   camera.updateProjectionMatrix();
 }
 resize();
@@ -95,9 +94,13 @@ const launch = 9.4;
 const jumpPeak = launch ** 2 / (2 * gravity);
 const trackEdge = 3.4;
 let x, target, height, velocity, distance;
-const course = createCourse(scene, { launch, gravity });
+const slide = createSlide();
+const course = createCourse(scene, { launch, gravity, slide, audio, puffs, reducedMotion });
+let skidDelay = 0;
 
 function prepare() {
+  slide.reset();
+  skidDelay = 0;
   course.reset();
   puffs.clear();
   speed = startSpeed;
@@ -149,13 +152,17 @@ function runningPose() {
     pitch: velocity*.025 + .05*Math.sin(phase) };
 }
 
-function finish(expired, deerHit = false) {
+function finish(expired, deerHit = false, flip = false) {
   if (expired) audio.breakTime();
   else {
     if (!session.pause()) return updateClock();
     game.update({ highScore: menu.record(game.score), recovering: deerHit && !reducedMotion.matches });
     const pose = runningPose();
     fall = { ...pose, time: 0, x, height, duration: .46 + .12*pose.hop };
+    if (flip && !reducedMotion.matches) {
+      fall.duration = .83;
+      fall.slide = { blend: slide.blend, age: slide.age, recovery: slide.recovery, cameraBlend: slide.cameraBlend };
+    }
     audio.collision();
   }
   pausedRun = expired && (game.phase === 'playing' || game.phase === 'paused');
@@ -206,13 +213,18 @@ function changePhase(phase, cue = '') {
 }
 
 function jump() {
-  if (height !== 0 || velocity !== 0 || game.phase !== 'playing') return;
+  if (slide.active || height !== 0 || velocity !== 0 || game.phase !== 'playing') return;
   audio.unlock();
   audio.hop();
   velocity = launch;
 }
 
 const controls = createControls({
+  onSlide() {
+    if (height || velocity || slide.active) return;
+    slide.start();
+    audio.swoosh();
+  },
   canvas, trackEdge, onJump: jump, onStart: () => play.click(),
   isPlaying: () => game.phase === 'playing' && !menu.open,
   isBlocked: () => menu.open || isBreak(),
@@ -243,24 +255,43 @@ function advance(dt) {
     const angle = heading(distance);
     puffs.emit(center(distance) + x*Math.cos(angle), .12, -x*Math.sin(angle));
   }
-  const { hit, buzz, deerHit } = course.advance(distance, speed, dt, x, height, collect);
-  if (hit) return finish(false,deerHit);
+  const grounded = slide.grounded;
+  const { hit, buzz, deerHit, hint, flip } = course.advance(distance, speed, dt, x, height, collect);
+  if (hit) return finish(false,deerHit,flip);
+  if (hint !== (game.cue === 'Slide!')) game.update({ cue: hint ? 'Slide!' : '' });
+  if (slide.grounded && !grounded) {
+    audio.skid();
+    skidDelay = 0;
+  }
+  if (grounded && !slide.grounded) audio.spring();
+  if (slide.grounded && !reducedMotion.matches && (skidDelay -= dt) <= 0) {
+    const angle = heading(distance);
+    const px = center(distance)+x*Math.cos(angle), pz = -x*Math.sin(angle);
+    if (!grounded) puffs.emit(px,.12,pz);
+    puffs.skid(px,pz,angle);
+    skidDelay = slide.age < .36 ? .036 : .075;
+  }
   audio.bees(buzz);
 }
 
 function animate(time, elapsed = 0) {
   const reduced = reducedMotion.matches;
   scroll(distance, time, reduced);
-  rider.position.x = center(distance);
+  rider.position.set(center(distance),0,0);
   rider.rotation.y = heading(distance);
   if (fall && game.phase === 'countdown' && (reduced || elapsed >= 2.2)) fall = null;
   // During a quick replay, finish the fall before switching to the new stride.
   const falling = fall && fall.time + elapsed < fall.duration;
+  // Follow the trail tangent on bends so the trailing ears clear the rolled hedgehog.
+  if (fall?.slide && !reduced && game.phase === 'over') {
+    rider.translateZ(-2.75*THREE.MathUtils.smoothstep(fall.time,0,fall.duration));
+  }
   const { phase, hop, pitch, lean } = falling ? fall : runningPose();
   bunny.body.position.set(x, hop, 0);
   bunny.body.rotation.z = lean;
   bunny.body.rotation.x = pitch;
   bunny.pose(time, phase, (falling ? fall.height : height)/2, greeting ? 1-THREE.MathUtils.smoothstep(elapsed,0,.32) : 0);
+  if (slide.active && !fall) bunny.slide(slide, reduced);
   if (!reduced && greeting && elapsed) bunny.turnAround(elapsed);
   if (fall) {
     const cues = bunny.tumble(fall, elapsed, reduced);
@@ -273,9 +304,11 @@ function animate(time, elapsed = 0) {
       fall.sprang = true;
     }
   }
-  shade.position.x = bunny.body.position.x;
-  shade.position.z = bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
+  const sliding = slide.active && !fall;
+  shade.position.x = sliding ? x : bunny.body.position.x;
+  shade.position.z = sliding ? 0 : bunny.body.position.z + .56*Math.sin(bunny.body.rotation.x);
   shade.scale.setScalar(shadeRadius * (1-bunny.body.position.y*.18));
+  if (sliding) shade.scale.multiplyScalar(1+.55*slide.blend);
   course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
 
@@ -322,13 +355,27 @@ renderer.setAnimationLoop(now => {
   const elapsed = game.phase === 'countdown' ? 3-countdownLeft : 0;
   if (game.phase === 'playing' || game.phase === 'ready' || game.phase === 'over' ||
       (game.phase === 'countdown' && !pausedRun)) animate(now/1000, elapsed);
-  const followX = bunny.body.position.x * Math.min(1-.28*narrow, .85/camera.aspect);
-  // Ease into takeoff and landing without tracking the small running hops.
-  const lift = fall ? fall.height * (1-THREE.MathUtils.smoothstep(fall.time + elapsed, 0, fall.duration)) : height;
-  camera.position.y = 3.3 + narrow*2.3 + (reducedMotion.matches ? 0 : lift ** 2 / jumpPeak);
-  const framingResult = game.phase === 'over' || isBreak() || (game.phase === 'countdown' && freshSessionOnGo);
-  // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
-  camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;
+  frameCamera(elapsed);
   if (game.phase !== 'paused' && !isBreak()) puffs.update(dt, game.phase === 'playing' ? speed : 0);
   renderer.render(scene, camera);
 });
+
+function frameCamera(elapsed) {
+  const sliding = slide.active && !fall;
+  const blend = fall?.slide ? fall.slide.cameraBlend*(1-THREE.MathUtils.smoothstep(fall.time,0,.38))
+    : sliding ? slide.cameraBlend : 0;
+  const dip = reducedMotion.matches ? 0 : THREE.MathUtils.smoothstep(blend,0,1);
+  // Track the lane more closely as the camera drops behind the rabbit.
+  const follow = Math.min(1-.28*narrow, .85/camera.aspect);
+  const followX = (sliding ? x : bunny.body.position.x)*THREE.MathUtils.lerp(follow,1,dip*(.78+.15*narrow));
+  const portraitMargin = Math.max(0,.45-camera.aspect)*10;
+  camera.position.z = 6+narrow*3.5-dip*(1.1+narrow*1.45-portraitMargin);
+  camera.rotation.x = -.205-narrow*.05+dip*(.19+narrow*.015);
+  // Ease into takeoff and landing without tracking the small running hops.
+  const lift = fall ? fall.height * (1-THREE.MathUtils.smoothstep(fall.time + elapsed, 0, fall.duration)) : height;
+  camera.position.y = 3.3 + narrow*2.3 - dip*(1.48+narrow*1.25) + (reducedMotion.matches ? 0 : lift ** 2 / jumpPeak);
+  if (!reducedMotion.matches && game.phase === 'playing') camera.position.y += course.shake;
+  const framingResult = game.phase === 'over' || isBreak() || (game.phase === 'countdown' && freshSessionOnGo);
+  // Keep the rabbit clear of the panel on the right, even mid-jump in the right lane.
+  camera.position.x = framingResult && sidePanelLayout.matches ? Math.max(x, followX) : followX;
+}

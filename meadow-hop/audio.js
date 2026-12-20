@@ -110,6 +110,32 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
     playTone(effects, ...notes);
   }
 
+  // Sweep filtered noise for air, then add short gritty transients for the trail.
+  function friction(gravel) {
+    if (!state.sfxEnabled || context?.state !== 'running' || document.hidden) return;
+    const duration = gravel ? .55 : .18;
+    const buffer = context.createBuffer(1, Math.ceil(duration*context.sampleRate), context.sampleRate);
+    const samples = buffer.getChannelData(0);
+    let grit = 0;
+    for (let i=0; i<samples.length; i++) {
+      const t = i/samples.length;
+      if (gravel && Math.random()<90/context.sampleRate) grit = Math.random();
+      grit *= Math.exp(-190/context.sampleRate);
+      const envelope = gravel ? (.25+grit)*(1-t)**2 : .37*Math.sin(Math.PI*t);
+      samples[i] = (Math.random()*2-1)*envelope;
+    }
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    const filter = context.createBiquadFilter();
+    filter.type = 'bandpass';
+    const now = context.currentTime;
+    filter.frequency.setValueAtTime(gravel ? 2200 : 450, now);
+    filter.frequency.exponentialRampToValueAtTime(gravel ? 550 : 1900,now+duration);
+    source.connect(filter).connect(effects);
+    source.start(now);
+    source.onended = () => { source.disconnect(); filter.disconnect(); };
+  }
+
   function updateEffectsVolume() {
     setVolume(effects, state.sfxEnabled ? (musicPlaying ? .68 : 1) : 0);
   }
@@ -193,6 +219,20 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
       tone(1047, 1175, .22, .12, .08);
     },
     hop: () => tone(220, 480, .18, .13),
+    swoosh: () => friction(false),
+    skid: () => friction(true),
+    spring: () => tone(170, 670, .21, .095, 0, [[.04,135],[.14,530]]),
+    creak() {
+      for (let i=0; i<11; i++) tone(195-i*6, 110+i*5, .11, .057, i*.057);
+    },
+    crack() {
+      for (let i=0; i<6; i++) tone(780-i*99, 80, .065, .13, i*.023);
+    },
+    thud() {
+      tone(115, 37, .55, .38);
+      tone(204, 65, .18, .14);
+      tone(90, 42, .24, .14, .17);
+    },
     carrot() {
       tone(660, 660, .18, .11);
       tone(990, 990, .24, .085, .065);

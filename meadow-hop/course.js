@@ -1,3 +1,5 @@
+import { createTree } from './tree.js';
+import { nextTree, separateDeer, slideImpact, mushroomFlight } from './slide.js';
 import * as THREE from 'three';
 import { entity, sizes, shadow } from './entities.js';
 import { center, heading } from './landscape.js';
@@ -8,10 +10,11 @@ const laneWidth = 2.6;
 const carrotHeight = .68;
 const beeHeight = 2.65;
 
-export function createCourse(scene, { launch, gravity }) {
+export function createCourse(scene, { launch, gravity, audio, puffs, slide, reducedMotion }) {
   const objects = [];
   const pool = new Map();
   let nextRow, crossingAt, deer;
+  let treeAt, tree, shake = 0;
   let crossing = false;
   let impact = null;
 
@@ -34,6 +37,10 @@ export function createCourse(scene, { launch, gravity }) {
 
   function recycle(index) {
     const [item] = objects.splice(index, 1);
+    if (item.kick) {
+      item.model.rotation.z = 0;
+      item.kick = null;
+    }
     scene.remove(item.frame);
     pool.get(item.kind).push(item);
   }
@@ -54,7 +61,10 @@ export function createCourse(scene, { launch, gravity }) {
   function reset() {
     deer?.remove();
     crossing = false;
-    crossingAt = nextCrossing();
+    tree?.remove();
+    shake = 0;
+    treeAt = nextTree(0);
+    crossingAt = separateDeer(nextCrossing(), treeAt);
     if (impact) {
       const { model, kind } = impact.item;
       model.rotation.z = 0;
@@ -72,7 +82,23 @@ export function createCourse(scene, { launch, gravity }) {
   }
 
   function advance(distance, speed, dt, x, height, collect) {
-    // Reserve both approaches, including room to land after a jump.
+    const ahead = treeAt-distance;
+    const seconds = ahead/speed;
+    slide.advance(dt, seconds);
+    if (ahead < -10) {
+      tree.remove();
+      treeAt = nextTree(treeAt, speed);
+      crossingAt = separateDeer(crossingAt, treeAt);
+    } else if (seconds <= 5) {
+      tree ??= createTree(scene,audio,puffs);
+      shake = tree.advance(treeAt,distance,seconds,reducedMotion.matches);
+      if (Math.abs(ahead) <= .85 && !slide.active) return {hit:true,buzz:0};
+    }
+    // Reserve the approach before the regular rows are generated.
+    if (nextRow-distance < 38 && nextRow >= treeAt-4.5*speed && nextRow < treeAt+22) {
+      for (let i=-2; i<=2; i++) spawn('carrot',0,ahead+i*2.1,.5);
+      nextRow = treeAt+22;
+    }
     if (nextRow >= crossingAt-22 && nextRow < crossingAt+22) nextRow = crossingAt+22;
     if (!crossing && crossingAt-distance <= speed*3.8) {
       deer ??= createCrossing(scene);
@@ -84,7 +110,7 @@ export function createCourse(scene, { launch, gravity }) {
       if (distance > crossingAt+6) {
         deer.remove();
         crossing = false;
-        crossingAt = nextCrossing(crossingAt);
+        crossingAt = separateDeer(nextCrossing(crossingAt), treeAt);
       }
     }
     if (nextRow-distance < 38) {
@@ -93,13 +119,26 @@ export function createCourse(scene, { launch, gravity }) {
     }
     let buzz = 0;
     for (let i = objects.length-1; i >= 0; i--) {
-      const { model, spot, kind } = objects[i];
+      const item = objects[i];
+      const { model, spot, kind, kick } = item;
       const pos = model.position;
+      if (kick) {
+        // Carry the mushroom forward during flight so the player sees it spin away.
+        const step = Math.min(dt,Math.max(0,.62-kick.time));
+        pos.z -= speed*step;
+        kick.time += dt;
+        const flight = mushroomFlight(kick.lane,kick.side,kick.time);
+        pos.x = flight.x;
+        pos.y = flight.y;
+        model.rotation.z = flight.angle;
+        spot.position.x = flight.center;
+      }
       spot.position.z = pos.z += speed*dt;
       if (pos.z > 5) {
         recycle(i);
         continue;
       }
+      if (kick) continue;
       if (kind === 'bees' && pos.z > -9) {
         const proximity = 1 - Math.hypot(pos.z, pos.x-x, pos.y-height-.8)/9;
         buzz = Math.max(buzz, proximity);
@@ -109,18 +148,30 @@ export function createCourse(scene, { launch, gravity }) {
       const bottom = kind === 'bees' || kind === 'carrot' ? pos.y-size : 0;
       if (height >= pos.y+size || height+1.3 <= bottom) continue;
       if (kind !== 'carrot') {
+        const action = slideImpact(kind, slide.active);
+        if (action === 'kick') {
+          audio.boing();
+          if (reducedMotion.matches) recycle(i);
+          else {
+            item.kick = { lane: pos.x, side: Math.sign(pos.x) || Math.sign(pos.x-x) || 1, time: 0 };
+            const s = distance-pos.z;
+            const angle = heading(s);
+            puffs.emit(center(s)+pos.x*Math.cos(angle),.28,pos.z-pos.x*Math.sin(angle));
+          }
+          continue;
+        }
         if (kind !== 'rock') {
           const side = Math.sign(pos.x-x) || (pos.x > 0 ? -1 : 1);
-          impact = { item: objects[i], x: pos.x, side };
+          impact = { item, x: pos.x, side };
         }
-        return { hit: true, buzz: 0 };
+        return { hit: true, buzz: 0, flip: action === 'flip' };
       }
       const s = distance-pos.z;
       const angle = heading(s);
       collect(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle));
       recycle(i);
     }
-    return { hit: false, buzz };
+    return { hit: false, buzz, hint: seconds > 0 && seconds <= 1.4 && !slide.active };
   }
 
   function react(time, elapsed) {
@@ -187,5 +238,5 @@ export function createCourse(scene, { launch, gravity }) {
     }
   }
 
-  return { reset, advance, animate };
+  return { reset, advance, animate, get shake() { return shake; } };
 }

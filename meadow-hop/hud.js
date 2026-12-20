@@ -26,9 +26,10 @@ export function bindHud(state, menu) {
   });
   state.watch('cue', text => {
     countdown.hidden = !text;
+    countdown.classList.toggle('slide', text === 'Slide!');
     if (!text) return;
     const digit = document.createElement('span');
-    digit.textContent = text;
+    digit.textContent = text === 'Slide!' ? '↓ Slide!' : text;
     if (text === 'Go!') digit.className = 'go';
     countdown.replaceChildren(digit);
   });

@@ -20,18 +20,27 @@ export function createPuffs(scene) {
   let count = 0;
 
   return {
-    emit(x, y, z, pickup = false) {
-      for (let i = 0; i < 7 && count < capacity; i++) {
+    skid(x,z,angle) {
+      // Short, low sprays from the planted forepaw and the leading heel.
+      const cos = Math.cos(angle), sin = Math.sin(angle);
+      for (const side of [-1,1]) {
+        const dx = side<0 ? -.28 : .83;
+        const dz = side<0 ? .48 : -.35;
+        this.emit(x+dx*cos+dz*sin,.065,z+dz*cos-dx*sin,false,side);
+      }
+    },
+    emit(x, y, z, pickup = false, skid = 0) {
+      for (let i = 0; i < (skid ? 2 : 7) && count < capacity; i++) {
         const angle = (i + Math.random()) * Math.PI * 2 / 7;
         const speed = .85 + Math.random() * .75;
         const particle = particles[count++];
-        particle.x = x + Math.cos(angle) * .1;
+        particle.x = x + Math.cos(angle)*.1;
         particle.y = y;
         particle.z = z + Math.sin(angle) * .1;
-        particle.vx = Math.cos(angle) * speed;
+        particle.vx = (skid ? skid*(i ? 1.7 : .55) : Math.cos(angle))*speed;
         particle.vy = pickup ? .9 + Math.random() : .5 + Math.random() * .6;
         particle.vz = Math.sin(angle) * speed;
-        particle.size = .065 + Math.random() * .055;
+        particle.size = skid ? .055+.05*Math.random() : .065 + Math.random() * .055;
         particle.life = particle.duration = .32 + Math.random() * .16;
         particle.color = pickup ? (i % 2 ? gold : cream) : dust;
       }

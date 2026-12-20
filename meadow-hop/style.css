@@ -395,3 +395,24 @@ button {
     & .controls { margin: .2rem 0 0 }
   }
 }
+
+#countdown.slide {
+  top: max(5.5rem, 18%);
+  & span {
+    display: block;
+    width: auto;
+    aspect-ratio: auto;
+    padding: .32em .72em;
+    border-radius: 2em;
+    font-size: clamp(1.2rem, 4.3vmin, 2rem);
+    white-space: nowrap;
+    animation: none;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: slide-hint .55s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes slide-hint {
+  to { transform: translateY(.35em) }
+}

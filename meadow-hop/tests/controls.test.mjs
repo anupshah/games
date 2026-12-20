@@ -7,14 +7,14 @@ function setup() {
   canvas.clientWidth = 500;
   canvas.setPointerCapture = () => {};
   const keyboard = new EventTarget();
-  let jumps = 0, starts = 0, playing = true;
+  let slides = 0, jumps = 0, starts = 0, playing = true;
   const controls = createControls({
     canvas, keyboard, trackEdge: 3.4, isPlaying: () => playing,
-    canStart: () => !playing, onJump: () => jumps++, onStart: () => starts++
+    canStart: () => !playing, onSlide: () => slides++, onJump: () => jumps++, onStart: () => starts++
   });
   const send = (target, type, props) => target.dispatchEvent(Object.assign(new Event(type), props));
   return {
-    controls, jumps: () => jumps, starts: () => starts, stop: () => { playing = false; },
+    controls, slides: () => slides, jumps: () => jumps, starts: () => starts, stop: () => { playing = false; },
     key: (code, type = 'keydown', repeat = false) => send(keyboard, type, { code, repeat }),
     pointer: (type, clientX, clientY) => send(canvas, 'pointer' + type,
       { clientX, clientY, pointerId: 1, isPrimary: true, button: 0 })
@@ -68,4 +68,18 @@ test('Space on a focused button retains native activation', () => {
   const space = Object.assign(new Event('keydown', { cancelable: true }), { code: 'Space' });
   keyboard.dispatchEvent(space);
   assert.equal(space.defaultPrevented, false);
+});
+
+test('slide once per press or downward swipe, only in play', () => {
+  const { key, slides, pointer, stop, jumps } = setup();
+  key('ArrowDown');
+  key('ArrowDown', 'keydown', true);
+  assert.equal(slides(), 1);
+  pointer('down', 0, 0);
+  pointer('move', 2, 32);
+  pointer('up', 2, 48);
+  stop();
+  key('ArrowDown');
+  assert.equal(slides(), 2);
+  assert.equal(jumps(), 0);
 });

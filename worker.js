@@ -1,7 +1,7 @@
 // worker.js - Service Worker for Mini Games PWA
 // Caches all static assets for offline use and updates cache on new deploy
 
-const CACHE_NAME = 'mini-games-v41';
+const CACHE_NAME = 'mini-games-v42';
 
 // Dynamically determine base path from service worker location to support
 // localhost vs GitHub Pages deployment without hardcoding paths
@@ -23,6 +23,8 @@ const ASSETS = [
   basePath + 'meadow-hop/main.js',
   basePath + 'meadow-hop/controls.js',
   basePath + 'meadow-hop/course.js',
+  basePath + 'meadow-hop/tree.js',
+  basePath + 'meadow-hop/slide.js',
   basePath + 'meadow-hop/crossing.js',
   basePath + 'meadow-hop/deer-motion.js',
   basePath + 'meadow-hop/hud.js',

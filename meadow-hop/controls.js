@@ -1,8 +1,8 @@
-const controlKeys = new Set(['ArrowLeft', 'ArrowRight', 'Space', 'ArrowUp']);
+const controlKeys = new Set(['ArrowLeft', 'ArrowRight', 'Space', 'ArrowUp', 'ArrowDown']);
 const clamp = (value, min, max) => Math.min(max, Math.max(min, value));
 
 export function createControls({
-  canvas, keyboard = window, trackEdge, isPlaying, canStart, onJump, onStart, isBlocked = () => false
+  canvas, keyboard = window, trackEdge, isPlaying, canStart, onJump, onSlide, onStart, isBlocked = () => false
 }) {
   const keys = new Set();
   let target = 0;
@@ -19,6 +19,7 @@ export function createControls({
       return;
     }
     if (code === 'Space' || code === 'ArrowUp') onJump();
+    else if (code === 'ArrowDown') onSlide();
     else keys.add(code);
   });
   keyboard.addEventListener('keyup', event => keys.delete(event.code));
@@ -42,6 +43,7 @@ export function createControls({
     } else if (Math.abs(dy) >= 24 && Math.abs(dy) >= Math.abs(dx)) {
       gesture.mode = 'vertical';
       if (dy < 0) onJump();
+      else onSlide();
     }
   }
 
