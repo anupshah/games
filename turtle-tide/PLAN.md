@@ -7,6 +7,9 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 ## Phase checklist
 
 - [ ] [1. Prototype the water, swimming route and turtle](#phase-1-prototype-the-water-swimming-route-and-turtle)
+- [ ] [1.1. Make the reef easier to see](#phase-11-make-the-reef-easier-to-see)
+- [ ] [1.2. Explore both sides of a pinnacle](#phase-12-explore-both-sides-of-a-pinnacle)
+- [ ] [1.3. Refine the turtle and its swimming](#phase-13-refine-the-turtle-and-its-swimming)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
 - [ ] [4. Give the water a push](#phase-4-give-the-water-a-push)
@@ -14,6 +17,8 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [6. Polish and integrate](#phase-6-polish-and-integrate)
 
 By default, start with the first unchecked phase. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [progress log](#progress-log) for evidence, decisions and unfinished work. All timings are initial playtest values.
+
+**Refinement order** — Run 1.1, 1.2 and 1.3 in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -47,7 +52,7 @@ Give the water the most realistic treatment. Keep animal silhouettes and movemen
 
 ## Technical choices
 
-Keep Meadow Hop's pinned Three.js 0.180.0 and WebGLRenderer. The existing worker already knows both core module URLs. The main visual challenge is looking *up* through moving water. Use a custom [ShaderMaterial](https://threejs.org/docs/pages/ShaderMaterial.html) for the underside. The [r180 Water helper](https://github.com/mrdoob/three.js/blob/r180/examples/jsm/objects/Water.js) spends a render pass on planar reflection. Here a procedural sky and underwater colour approximation let us spend that budget on moving light and silhouettes. Test on a phone before investing in more effects.
+Keep Meadow Hop's pinned Three.js 0.180.0 and WebGLRenderer. The existing worker already knows both core module URLs. The main visual challenge is looking *up* through moving water. Use a custom [ShaderMaterial](https://threejs.org/docs/pages/ShaderMaterial.html) for the underside. The [r180 Water helper](https://github.com/mrdoob/three.js/blob/r180/examples/jsm/objects/Water.js) spends a render pass on planar reflection. The refined study refracts a procedural sky and uses a small reflection pass near the surface on high quality. Low quality keeps the sky, ripples and reflected water colours without that pass. Check the trade-off on a phone before investing in more effects.
 
 - Use `turtle-tide.html` at the root and `turtle-tide/` for CSS, native JS modules and tests. Use a pinned import map, procedural geometry and Web Audio. Keep the site build-free. Leave Meadow Hop independent.
 - Follow [Meadow Hop's state pattern](../meadow-hop/state.js). Let `main.js` coordinate the loop. Publish phase, score, displayed air, urgent cue, snag status, end reason, session seconds and audio preferences through a local `GameState`. Apply a whole update before notifying watchers. Bind the HUD once.
@@ -64,6 +69,9 @@ Select the lead model when opening each session. These are recommendations. The 
 | Phase | Suggested lead | Parallel work worth considering |
 | --- | --- | --- |
 | 1 · Water and route | GPT-6.3 Astra, high | Work solo. Tune the camera, water, route cues and turtle together in one preview. |
+| 1.1 · Reef visibility | GPT-6.3 Astra, medium | Work solo. Use matched views to isolate the lighting and material changes. |
+| 1.2 · Wider swimming | GPT-6.3 Astra, high | Work solo. Tune the steering, camera and rock clearance together. |
+| 1.3 · Turtle appearance and movement | GPT-6.3 Astra, medium | Work solo. Tune the existing model and stroke cycle against the agreed route. Reserve high for an anatomical redesign or physics-driven swimming. |
 | 2 · Complete dive | GPT-6.3 Astra, high | Once the state interface is agreed, Sol can implement air, session timing and their tests while the lead handles swimming, HUD and integration. |
 | 3 · Wildlife and hazards | GPT-6.3 Astra, high | Once animal dimensions and movement paths are defined, Sol can test collision and route reachability against those specifications while the lead animates animals and builds encounters. |
 | 4 · Currents | GPT-6.3 Astra, high | Work solo. Tune the warning, drift and camera response together. |
@@ -91,9 +99,12 @@ Implement only Phase 1 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the progress log and phase handoff instructions. Inspect
 the current code and complete the full Phase 1 checklist and acceptance checks.
 
-Work solo. Build the playable water and swimming study with the approved stylised
-turtle, gently curving route, guiding currents and sandy shelf drop-off. Keep scoring
-and encounters for later phases.
+Work solo. Resume the existing water and swimming study from the Phase 1 log.
+Focus on the unchecked tasks. Review the face and rear swimming pose on a physical
+phone, measure sustained frame times with ?stats and ask a first-time player to
+predict each turn before the camera moves. Use the blind approaches in the Phase 1
+reference views. Review any saved player feedback. Record unavailable checks explicitly.
+Keep scoring and encounters for later phases.
 
 Compare hands-free and diving passes over the shelf, bends with and without particles,
 and the shimmering surface and sunbeams from below. Record frame times and repeatable
@@ -115,20 +126,149 @@ versioning, merge, push and deployment for later.
 
 #### Phase 1 tasks
 
-- [ ] Build a playable visual study with a simple turtle, forward motion, steering, a sandy bottom, reef landmarks and a temporary depth readout. Include a repeatable upward-looking view for inspection. No scoring yet.
-- [ ] Prototype a broad, invisible swimming corridor with gentle left and right bends. Follow the course heading automatically and ease the camera towards a point ahead on the curve. Keep the horizon level. With controls released, preserve the player's sideways offset and depth through each bend. Leave the full ascent open.
-- [ ] Prototype guiding currents with loose, intermittent streams of fine particles flowing forward around the next bend at several depths. They exert no force. Reinforce the heading with distant landmarks, sunlit gaps and reef contours. Avoid bright lines, hard edges and evenly spaced tracks.
+- [x] Build a playable visual study with a simple turtle, forward motion, steering, a sandy bottom, reef landmarks and a temporary depth readout. Include a repeatable upward-looking view for inspection. No scoring yet.
+- [x] Prototype a broad, invisible swimming corridor with gentle left and right bends. Follow the course heading automatically and ease the camera towards a point ahead on the curve. Keep the horizon level. With controls released, preserve the player's sideways offset and depth through each bend. Leave the full ascent open.
+- [x] Prototype guiding currents with loose, intermittent streams of fine particles flowing forward around the next bend at several depths. They exert no force. Reinforce the heading with distant landmarks, sunlit gaps and reef contours. Avoid bright lines, hard edges and evenly spaced tracks.
 - [ ] Test an open-water bend and a reef bend without fish trails. Check whether a new player can anticipate each turn before the camera turns, even from the outer edge or deep water. Compare with particles switched off to judge how much guidance they add.
-- [ ] Prototype the approved stylised turtle with a short stroke, glide and bank cycle. Review the ready pose and rear gameplay view on a phone. Tune eye size, shell contrast and flipper movement so it feels friendly up close and swims convincingly at play size. Record the result before Phase 2.
-- [ ] Prototype the opening above, then one later reef passage and return to blue. Cross the shelf once hands-free and once while diving. Check that the bottom fades naturally, the turtle never clips the sand and the shallow water stays sunlit over the drop-off. Keep the sky visible overhead for breathing.
-- [ ] Combine broad displaced swells with finer ripples travelling in different directions. Use the local surface normal and viewing angle to show a refracted patch of bright sky overhead (Snell's window), transitioning into reflected underwater colours at shallow viewing angles. Break the sun into shifting glints. Anchor patterns in world space so they don't follow the camera.
-- [ ] Fade warm light with depth and contrast with distance. Project moving patches of focused light (caustics) across sand and shell, strongest in the shallows. Use the same sun direction and moving wave pattern for glints, beams and caustics. Keep enough fill light for a dark fin against the deepest background.
-- [ ] Make multiple shimmering sunbeams a core feature. Let ripples focus sunlight into shifting clusters of narrow bright streaks within broader, soft shafts. Vary their widths and brightness smoothly as they split and merge. Leave darker water between them. Fade with depth and let occasional suspended specks catch the light.
-- [ ] Prototype by sampling a moving surface light pattern along the underwater part of each viewing ray, projecting samples toward the sun. Stop at the nearest solid object so distant light stays behind the turtle. Try a low-resolution pass with depth-aware upsampling if needed. Keep the beams anchored in the scene as the camera turns.
-- [ ] Ease the camera upward on ascent while keeping it submerged below wave troughs. Let the nose reach air without the camera crossing the surface. Use the same broad wave height for breathing and drawing, with tolerance for small ripples.
-- [ ] Cap pixel ratio, reuse scenery and measure frame times. On slower devices reduce particle count, beam samples and ripple detail while retaining several distinct shafts. Preserve the shimmering surface and gameplay sight distance.
+- [x] Prototype the approved stylised turtle with a short stroke, glide and bank cycle. Review the ready pose and rear gameplay view on a phone. Tune eye size, shell contrast and flipper movement so it feels friendly up close and swims convincingly at play size. Record the result before Phase 2.
+- [x] Prototype the opening above, then one later reef passage and return to blue. Cross the shelf once hands-free and once while diving. Check that the bottom fades naturally, the turtle never clips the sand and the shallow water stays sunlit over the drop-off. Keep the sky visible overhead for breathing.
+- [x] Combine broad displaced swells with finer ripples travelling in different directions. Use the local surface normal and viewing angle to show a refracted patch of bright sky overhead (Snell's window), transitioning into reflected underwater colours at shallow viewing angles. Break the sun into shifting glints. Anchor patterns in world space so they don't follow the camera.
+- [x] Fade warm light with depth and contrast with distance. Project moving patches of focused light (caustics) across sand and shell, strongest in the shallows. Use the same sun direction and moving wave pattern for glints, beams and caustics. Keep enough fill light for a dark fin against the deepest background.
+- [x] Make multiple shimmering sunbeams a core feature. Let ripples focus sunlight into shifting clusters of narrow bright streaks within broader, soft shafts. Vary their widths and brightness smoothly as they split and merge. Leave darker water between them. Fade with depth and let occasional suspended specks catch the light.
+- [x] Prototype by sampling a moving surface light pattern along the underwater part of each viewing ray, projecting samples toward the sun. Stop at the nearest solid object so distant light stays behind the turtle. Try a low-resolution pass with depth-aware upsampling if needed. Keep the beams anchored in the scene as the camera turns.
+- [x] Ease the camera upward on ascent while keeping it submerged below wave troughs. Let the nose reach air without the camera crossing the surface. Use the same broad wave height for breathing and drawing, with tolerance for small ripples.
+- [x] Cap pixel ratio, reuse scenery and measure frame times. On slower devices reduce particle count, beam samples and ripple detail while retaining several distinct shafts. Preserve the shimmering surface and gameplay sight distance.
 
 **Pass when** a dive, upward turn and surfacing look convincing in motion without flicker, clipping or disorienting roll. Swim across multiple moving beams, then hold still and watch the ripples change them. Check that the shell and approaching silhouettes stay readable without banding or flashing. Compare shallow, deep and upward views in portrait and short landscape. Record device and frame times, aiming for 60 fps and a sustained 30 fps on a representative phone. Flag untested devices. Review this look before building the full course.
+
+### Phase 1.1. Make the reef easier to see
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** Use a fresh top-level session.
+
+```text
+Implement only Phase 1.1 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
+turtle-tide/PLAN.md, including the Phase 1 reference views, progress log and phase
+handoff instructions. Inspect the current shaders, reef and camera. Work solo.
+
+Make the nearby pillars and coral easier for children to notice on approach.
+Compare the existing look with a clearer version in motion. Keep distant haze,
+surface shimmer, sunbeams and the turtle's contrast. Leave navigation, scoring
+and encounters alone.
+
+Run node --test turtle-tide/tests/*.test.mjs. Preview portrait and short landscape,
+compare frame times and share repeatable before-and-after views. Report untested
+devices and checks.
+
+Tick only verified Phase 1.1 tasks in turtle-tide/PLAN.md. Tick checklist item 1.1
+only when its tasks and Pass when checks pass. Append a dated progress entry even
+if incomplete, recording evidence, decisions, open checks and the next step.
+Update affected prompts. Commit only this step locally with short single-line
+messages. Stop before 1.2. Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 1.1 tasks
+
+- [ ] Save matching before and after views at `?at=4&still`, `?at=29&depth=6&still` and `?at=29&depth=10&x=4.4&still`. Watch the moving approaches too. Include a pass through a shaft of sunlight.
+- [ ] Separate the effects of distance haze, light scattering and the colours of the rocks and coral. Try one adjustment at a time. Keep distant pillars fading into blue. Preserve the depth change over the shelf.
+- [ ] Give a child something easy to spot on a ledge, such as the outline of a branching coral against a darker rock. Check that the turtle and the opening ahead still stand out. Avoid using the gold planned for fish.
+- [ ] Compare both quality levels in the reference layouts. Check the upward view, moving shell light, shelf and bend cues. Record timings and any repeatable change in frame pacing.
+
+**Pass when** the shapes and colours of a nearby coral cluster can be distinguished before the turtle passes it in both layouts. The distant reef still recedes, the opening stays legible and the extra detail remains stable in motion. Share the comparison for player feedback.
+
+### Phase 1.2. Explore both sides of a pinnacle
+
+**GPT-6.3 Astra · high** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** Use a fresh top-level session.
+
+```text
+Implement only Phase 1.2 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
+turtle-tide/PLAN.md, especially the Phase 1 and 1.1 results, reference views and
+handoff instructions. Inspect how steering, reef placement and camera heading
+work together. Work solo.
+
+Prototype one wider passage with a genuine choice of swimming either side of a
+standalone reef pillar. Keep forward swimming, simple controls, a safe hands-free
+path and a clear ascent. Rejoin open water naturally. Compare against the old
+passage. Defer turning back, scoring, hazards and procedural course generation.
+
+Add movement and clearance tests. Run node --test turtle-tide/tests/*.test.mjs.
+Try keyboard and touch in portrait and short landscape. Share a repeatable
+approach, both routes, timings, remaining issues and untested devices.
+
+Tick only verified Phase 1.2 tasks in turtle-tide/PLAN.md. Tick checklist item 1.2
+only when its tasks and Pass when checks pass. Append a dated progress entry even
+if incomplete. Record player feedback, what to retain, open checks and the next
+step. Update affected prompts. Commit only this step locally using short single-line
+messages. Stop before 1.3. Leave worker versioning, merge, push and deployment
+for later.
+```
+
+#### Phase 1.2 tasks
+
+- [ ] Compare the original ±4.4 m steering range with a wider opening in one later stretch. Leave the opening shelf and an unmodified bend available for comparison. Decouple the landmark position from the steering limit so widening the swim brings it within reach.
+- [ ] Place one off-centre pinnacle early enough to see both options. Give each side a distinct view and space to steer continuously at every depth. Leave the default glide clear. Test whether gently following the player's chosen heading helps the camera show the passage.
+- [ ] Keep the turtle and camera clear of rock, including on late approaches straight at it. Try gentle deflection along the nearer side. Avoid snapping onto a path, pulling the player back to centre or forcing a dive. Preserve released offset and depth wherever there is open water.
+- [ ] Verify both sides, both outer edges, changes of mind and hands-free travel. Test shallow and maximum-depth starts, full ascent within four seconds, camera clearance, release and return to blue. Check that the new guidance never implies an impassable opening.
+- [ ] Record a common starting view and steering instructions for both routes. Compare the sense of freedom with the original passage. Carry the accepted steering and clearance rules into later prompts.
+
+**Pass when** from the same approach a player can deliberately take either side using the usual controls, see the difference and continue into open blue. Neither path traps the player, hides the turtle behind rock or blocks air. A hands-free swim also passes safely. Keep a full reversal as a separate design question because it changes how the camera, scenery, pickups and encounters work on a return visit.
+
+### Phase 1.3. Refine the turtle and its swimming
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** Use a fresh top-level session.
+
+```text
+Implement only Phase 1.3 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
+turtle-tide/PLAN.md, including the progress log, reference views, Phase 1.3 motion
+table and phase handoff. Work solo. Inspect turtle.js and how the swim, camera,
+surface and flipper tips currently share movement and timing.
+
+Keep the turtle's silhouette, proportions and friendly face. Subtly enrich its
+markings. Focus on a convincing reach, power stroke, recovery and relaxed glide.
+Blend the six Phase 1.3 behaviours, including immediate steering during a glide.
+Preserve the water, camera, steering response, swim speeds and breathing geometry.
+Leave air rules, physical currents, litter and encounters for their own phases.
+
+Run node --test turtle-tide/tests/*.test.mjs and add relevant motion tests. Share
+matching before-and-after views and a motion clip, including a mid-glide turn,
+dive, ascent and surface hold. Check portrait and short landscape. Prepare the
+combined phone and new-player review using the Phase 1 reference views and the
+accepted route. Record device, frame times, player feedback and open checks.
+
+In turtle-tide/PLAN.md tick verified Phase 1.3 tasks and tick item 1.3 only once
+its tasks and Pass when checks pass. Update the original Phase 1 checks only with
+evidence. Append a dated progress entry even if incomplete. Update affected prompts.
+Commit only this step locally with short single-line messages. Stop before Phase 2.
+Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 1.3 tasks
+
+- [ ] Compare with the start of this session and the water baseline at `7a186de`. Capture the ready pose, rear view over sunlit sand, deep swim and surfacing. Keep the current proportions, silhouette, soft expression and eye highlights.
+- [ ] Add faint growth rings within each scute, irregular olive and amber mottling, slightly softer seams and a subtle satin sheen that follows the curved shell through sunlight. Keep the plates readable in shade.
+- [ ] Add larger irregular scales, lighter trailing edges and gentle colour variation to the front flippers. Use smaller markings and clearer edges on the rear pair. Refine the brow and eye markings and give the underside faint cream plate divisions. Check for shimmer at phone size.
+- [ ] Coordinate four stages of a gentle stroke. Reach forward and slightly up, sweep down and back with a slight twist, rotate and recover forward with less resistance, then glide with relaxed extended flippers. Let the tips trail the shoulders and the body respond subtly. Keep the flipper deformation, shell motion and pose on the same rhythm.
+- [ ] Implement the first six rows of the motion table. Blend inputs continuously. Turning during a glide should adjust the flippers immediately without restarting the cycle. Keep visual changes independent of the movement rules.
+- [ ] Check turns in both directions during power and glide, diagonal dive and ascent, release, sustained breathing and the first stroke after submerging. Verify the animated nostrils clear the local swell and flippers clear sand and rocks. Compare pacing at both quality levels.
+
+| Situation | Motion to aim for | Implement in |
+| --- | --- | --- |
+| Ready | Slow strokes, subtle floating and a curious head turn. | 1.3 |
+| Cruising | Synchronised foreflippers with a relaxed glide between strokes. | 1.3 |
+| Turning | Head leads the bank. The front flippers adjust up and down asymmetrically and the rear pair steer. Mirror the response on the opposite turn. | 1.3 |
+| Diving | Nose dips, front flippers angle down and the body follows. | 1.3 |
+| Ascending | Stronger strokes, upward pitch and a gradual head lift. | 1.3 |
+| Breathing | Reduce the stroke to gentle stabilising movements and keep the nostrils raised. | 1.3 |
+| Resisting a physical current | Stronger, more frequent corrective strokes while countering the push. | 4 |
+| Snagged by litter | Slightly restrict the affected flipper without distress or loss of upward control. | 5 |
+| Recovering | Blend back into the normal rhythm after the push or release. | 4 and 5 |
+
+**Pass when** the ready pose stays friendly, shell and flipper details read at play size without distracting sparkle, and each stroke has a visible glide. Steering mid-stroke or mid-glide responds without a pose jump. The six behaviours flow into one another without changing the route, ascent time, waterline contact or camera. Record any outstanding physical phone and first-time player checks under Phase 1.
 
 ### Phase 2. Make one complete dive playable
 
@@ -142,8 +282,12 @@ turtle-tide/PLAN.md, including the progress log and phase handoff instructions. 
 the current code and complete the full Phase 2 checklist and acceptance checks.
 
 Build a complete playable dive with turtle animation, golden fish, air and breathing,
-HUD, session timing, pause, replay and best score. Preserve the Phase 1 water and
-steering.
+HUD, session timing, pause, replay and best score. Preserve the water, steering and
+turtle refinements agreed through Phase 1.3. Keep fish trails and breathing routes
+reachable on either side of any retained pinnacle. Use the tested swim limits,
+breathing pose and nostril position when implementing air refills.
+Compare the new HUD and fish against the Phase 1 reference views with guidance on and off.
+Keep the inspection controls separate from normal pause and session rules.
 
 Once the state interface is clear, you may delegate air and session logic and their
 tests to one GPT-6.2 Sol child agent. Keep the simulation loop, controls, HUD and visual
@@ -168,9 +312,9 @@ versioning, merge, push and deployment for later.
 
 #### Phase 2 tasks
 
-- [ ] Finish turtle animation, responsive steering, camera framing, fish trails, score and best score. Clear held inputs on blur, pause and lost pointer capture. Make the first fish trail guide a dive and safe return.
+- [ ] Integrate the Phase 1.3 poses with breathing and play transitions. Finish responsive steering, camera framing, fish trails, score and best score. Clear held inputs on blur, pause and lost pointer capture. Make the first fish trail guide a dive and safe return.
 - [ ] Start with 30 seconds of air and a maximum ascent of 4 seconds. Refill in about 1 second with the nose above water. Smooth the transition so bobbing doesn't interrupt a breath. Show a persistent air gauge with seconds, a surface marker and an upward arrow at 10 seconds. Make the last 6 seconds urgent with text, shape and sound.
-- [ ] Animate a [quick exhale and inhale at the surface](https://www.nhm.ac.uk/discover/sea-turtles-serene-marine-marvels.html). Lift the snout, show a tiny ripple at the nostrils and time the breath sound and gauge refill to that motion. Hold breath underwater. Let a few bubbles caught around the shell and flippers trail away on the next dive.
+- [ ] Animate a [quick exhale and inhale at the surface](https://www.nhm.ac.uk/discover/sea-turtles-serene-marine-marvels.html). Use the existing snout lift and contact ripple. Time the breath sound and gauge refill to that motion. Hold breath underwater. Let a few bubbles caught around the shell and flippers trail away on the next dive.
 - [ ] Pool small translucent bubbles with bright rims. Give each a brief push from the swimmer, then let it drift with the current, wobble upward and vanish at the surface. Vary size and spacing. Keep bubbles distinct from golden pickups and avoid covering the camera.
 - [ ] Add countdown, pause, resume, replay, session break and oxygen depletion. Pause on backgrounding. Keep the air gauge visually distinct from the session clock.
 
@@ -189,7 +333,8 @@ the current code and complete the full Phase 3 checklist and acceptance checks.
 
 Build the reef wildlife and the four collision hazards. Keep scenery distinct from
 pickups and threats. Reserve whales for deep open ocean. Implement seeded course
-generation with reachable breathing routes.
+generation with reachable breathing routes. Use the Phase 1.2 clearance rules
+for any retained split passage and test each side independently.
 
 After defining movement paths and collision shapes, you may delegate independent
 collision and reachability tests to one GPT-6.2 Sol child agent. Keep encounter logic,
@@ -216,7 +361,7 @@ versioning, merge, push and deployment for later.
 
 ##### Reef life and scenery
 
-- [ ] Bring back the reef from phase 1 at irregular intervals, with stretches of quiet open water between visits. Vary shelf height, channel width, coral clusters and the side the reef approaches from. Keep solid scenery outside the reachable swim corridor. Allow an unobstructed ascent throughout.
+- [ ] Bring back the reef from phase 1 at irregular intervals, with stretches of quiet open water between visits. Vary shelf height, channel width, coral clusters and the side the reef approaches from. Keep solid scenery clear of every playable passage, including both sides of any retained pinnacle. Allow an unobstructed ascent throughout.
 - [ ] Let schools of striped blue, turquoise and orange reef fish turn together, split around outcrops and regroup. Keep them off the pickup trail. Reserve solid gold, a glint and a chime for collectibles. Check the distinction at phone size without sound.
 - [ ] Give stingrays a slow rippling motion along their broad fins as they skim sand, with trailing tails and soft shadows. Occasionally reveal an octopus in the middle distance, its mantle gently pulsing and eight arms reaching over rock before it slips into a crevice. Use natural proportions and movement. Check that the silhouette reads at gameplay distance.
 - [ ] Rarely show a scuba diver or a buddy pair beyond the reef, with masks, tanks, alternating fin kicks and intermittent clusters of regulator bubbles. Stage one sighting at a time so players have time to notice it.
@@ -254,7 +399,8 @@ Work solo. Add waves, physical currents and overtaking dolphin wakes. Preserve t
 gentle guiding currents. Make sideways pushes visibly distinct, predictable and
 counterable. Update route checks to account for drift.
 
-Test both edges, surfacing in waves, reduced motion and maximum-speed encounters.
+Use the Phase 1.3 motion table for corrective strokes and recovery. Test both
+edges, surfacing in waves, reduced motion and maximum-speed encounters.
 Demonstrate that a wake cannot force a collision or prevent a breath.
 
 Run relevant tests and preview in portrait and short landscape. Report untested devices
@@ -275,9 +421,10 @@ versioning, merge, push and deployment for later.
 
 - [ ] Distinguish physical currents from Phase 1's gentle forward flow. Show a denser, turbulent band of bubbles crossing the route and plants bending sideways before the push begins. Test that players can tell which flow requires steering. Start with a gentle, short push that steering can overcome. Broad waves add slight near-surface bobbing without taking away a breath.
 - [ ] Let a dolphin pod overtake outside the playable corridor. Show it alongside before its foamy wake crosses the path. Only visible crossing dolphins can hit the turtle. Never hit the player from behind.
+- [ ] Blend in stronger, more frequent corrective strokes when resisting a physical current. Ease back into the normal rhythm without resetting the stroke. Check that passive guiding streams leave the stroke alone.
 - [ ] Include drift in route checks. Cap displacement, keep upward control and leave recovery space. Reduce camera motion independently of physics.
 
-**Pass when** the player can predict and counter a push, including near either edge. A wake alone cannot force a collision or deny air.
+**Pass when** the player can predict and counter a push, including near either edge, and the stroke returns smoothly to cruising. A wake alone cannot force a collision or deny air.
 
 ### Phase 5. Make litter a recoverable emergency
 
@@ -298,7 +445,8 @@ Work solo unless the bag animation warrants separate work. After defining attach
 points, you may delegate procedural litter models and snag animation to one GPT-6.3
 Astra child agent. Keep escape rules, HUD, simulation and tests with the lead.
 
-Verify simultaneous contacts, one penalty per item, a clear ascent, pause during a snag,
+Use the Phase 1.3 motion table for the snagged flipper and recovery. Verify
+simultaneous contacts, one penalty per item, a clear ascent, pause during a snag,
 release, depletion and replay.
 
 Run relevant tests and preview in portrait and short landscape. Report untested devices
@@ -318,10 +466,11 @@ versioning, merge, push and deployment for later.
 #### Phase 5 tasks
 
 - [ ] Give cups and shoes distinct, dull silhouettes. Charge 2 seconds of air once on contact, then tumble the item away. Trial a striped pen with a clear cap as a choking hazard only if recognisable at phone size. Have the turtle spit it out with a brief cough and a 3-second penalty. Omit it if it looks like a fish or a speck.
+- [ ] Limit the snagged flipper’s sweep slightly. Keep the animation calm and upward control intact. Blend back into the current swimming rhythm on release, including when surfacing mid-stroke.
 - [ ] Give a translucent bag obvious handles and a crumpled outline distinct from a jellyfish. On contact, snag a flipper, double air drain and show a steady red border, bag icon and “Swim up to get free!” Keep steering responsive. At the surface the bag slips off and breathing resumes. No rapid tapping or flashing.
 - [ ] Allow only one penalty per object. Avoid overlapping emergencies. Suppress new hazards and wakes during escape and reserve a clear ascent when placing bags. Introduce the first bag with ample air. Only zero air or a dangerous animal ends a run.
 
-**Pass when** children can tell what to avoid without relying on colour, escape with a single sustained gesture and understand why air changed. Test simultaneous contacts, pause during a snag, release, depletion and replay.
+**Pass when** children can tell what to avoid without relying on colour, escape with a single sustained gesture and understand why air changed. Check that the affected flipper returns smoothly to its normal sweep. Test simultaneous contacts, pause during a snag, release, depletion and replay.
 
 ### Phase 6. Polish and integrate
 
@@ -376,6 +525,69 @@ for a separate request.
 3. Read `CACHE_NAME` from the updated main branch. For a deployment changing cached files, set the final value to **main’s version plus one**. Replace any stale feature-branch bump, even if Git reports no conflict. For example, if main advanced from v43 to v45, ship v46. Verify the final diff against main contains a single version change.
 4. Rerun the regression suites and offline upgrade checks after rebasing. Once approved for release, fast-forward main to the rebased tip with `git merge --ff-only codex/turtle-tide` from an up-to-date main. Preserve individual commits without squashing or creating a merge commit. If main advances again, repeat the rebase, version check and verification before publishing.
 
+## Phase 1 reference views
+
+Serve the repository root over HTTP and open [Turtle Tide](../turtle-tide.html). The study imports the same pinned Three.js 0.180.0 module and core as Meadow Hop. A fresh load needs CDN access. Offline entry and worker integration remain in Phase 6.
+
+Choose **Swim** and steer with the arrows or drag from any point on the canvas. Hold the displacement to keep steering. Release to keep depth and sideways offset. Tap the wave arrow or press **U** to look up. **P** toggles guidance, **H** holds position while light and flippers move, and **F** freezes or resumes the whole view.
+
+Append these queries to `turtle-tide.html`. Use 390 × 844 and 844 × 390 CSS pixels. `at` starts directly in the chase view at a course time in seconds, `x` is offset in metres and `depth` is metres below the surface. The seeded scenery and starting wave time repeat on reload. Add `&still` for a fixed frame or `&hold` for moving light at a fixed position. Set `&time=20` to change the wave and stroke time independently of the course.
+
+| Comparison | Query or action |
+| --- | --- |
+| Face and rear shell | `?still` and `?at=4&still` |
+| Shelf | `?at=0` hands-free through 13 s, then repeat holding Down from 3 s through 13 s. Compare near 7, 9 and 12 s. |
+| Right bend in blue, outside left | `?at=13&x=-4.4&depth=10` |
+| Left bend at the reef, outside right | `?at=29&x=4.4&depth=10` |
+| Shafts, glints and the sky window | `?at=16&depth=6&hold` and `?at=16&depth=6&hold&up` |
+| Deep ascent and later return to blue | `?at=18&depth=11` then hold Up for 4 s. Try `?at=42&depth=6` through 46 s. |
+
+For a first-time player, start three seconds earlier with `?at=10&until=13&x=-4.4&depth=10` and `?at=26&until=29&x=4.4&depth=10`. The study holds position before the camera turns and keeps the water moving. Ask “Which way next?” and accept “unsure”. Keep the scene names and answers hidden. Repeat each bend with `&particles=0` to remove only the guiding streams. Vary which bend and condition come first. Treat the first sighting of each bend separately from its repeat.
+
+For the refined waterline use `?at=17&depth=0&hold`. Compare with `?at=3&depth=0&hold` over sand and `?at=16&depth=6&hold&up` looking at the sun.
+
+For timing, add `&stats` or start at `?stats`. Each 180-frame block shows the quality used, fps, mean and 95th percentile interval in milliseconds. Resize and tab visibility changes reset the sample. Force `&quality=high` or `&quality=low` for comparisons. Leave quality unset to test automatic reduction.
+
 ## Progress log
 
 Add dated notes here after each phase with decisions, evidence and the next open task.
+
+### 2026-12-20 · Phase 1 swimming study · review pending
+
+- Built the study in `00f6c90` on `codex/turtle-tide`. The 120 Hz simulation advances at 3.4 m/s with ±4.4 m steering and a maximum 11 m dive. The camera eases toward a 6 m lookahead with no roll. Keep the [reference views](#phase-1-reference-views) for later visual comparisons. Scoring, encounters, full game state and session rules remain outside this phase.
+- Ran `node --test turtle-tide/tests/*.test.mjs` (7/7) and syntax checks. Tested keyboard diagonals, emulated one-finger drag, release, holding Up, inspection and viewport resizing in desktop browser previews. Chrome 159 and Playwright WebKit 27.2 on an Apple M4 Mac rendered portrait and short landscape, including simulated DPR 3. No physical mobile browser has been tested.
+- Hands-free stayed at 1.65 m (1.7 m displayed) as the sunlit shelf dropped from view. Holding Down eased to a depth of 4.44 m over the opening sand, followed the slope and reached 11 m in blue. The shell stayed bright on the shallow pass and lost warmth on the deep pass. The later reef cleared back to blue. In sampled sweeps at both edges the camera stayed at least 13 cm underwater. Sampling the swell at the animated snout improved the smallest measured nostril clearance from about 1 cm to 3.7 cm. No visible sand clips, roll, sustained banding or flashing in the reviewed passes.
+- The first portrait framing hid the opening reef. Widening the view and giving the rocks coral ledges made the channel visible. At 10 m on the outside of each bend, particles made the rightward gap clearer in open water. The reef wall already suggested the left turn with guidance off. Keep sparse streams for the next playtest. These are developer observations. First-time anticipation remains unverified.
+- Tuned the rounded eyes, plate seams, banking and trailing flipper tips in both desktop layouts. The surface and sand share the moving ripple field with the shell. Stopping each light ray at the nearest surface and reducing scatter near the camera kept the shell plates legible when crossing bright shafts. Swimming across shafts and holding position showed bright groups shifting against darker gaps. Looking up showed travelling glints and the transition to reflected blue.
+- Measured headless Chrome 159 on Metal, DPR 1, using animation-frame intervals after load. These samples measure desktop frame pacing. GPU execution time and phone performance remain unmeasured.
+
+| View | Frames | Mean | p95 | FPS |
+| --- | ---: | ---: | ---: | ---: |
+| Portrait, opening through shelf, high | 810 | 16.67 ms | 16.7 ms | 60 |
+| Short landscape, reef from 24 s at 7 m, high | 660 | 16.67 ms | 16.7 ms | 60 |
+| Short landscape, held upward at 16 s and 6 m, high | 180 | 16.67 ms | 16.8 ms | 60 |
+| Short landscape, reef from 29 s at 6 m, low | 240 | 16.67 ms | 16.7 ms | 60 |
+
+Simulated slow frame intervals triggered the fallback. At 390 CSS pixels wide and DPR 3 the canvas fell from 643 to 390 pixels wide. Low quality halves particles and shaft samples (28 to 14), drops one ripple layer and preserves the view distance. Several shafts and surface shimmer remained visible.
+
+**Next step** — Keep Phase 1 open. Review the ready and swimming poses, touch handling and sustained performance on a representative phone in both orientations. Record the model, browser, frame intervals and whether it sustains 30 fps. Have a new player call each turn before the camera turns, with and without particles. Revisit cue density and the look with that feedback before moving to Phase 2.
+
+### 2026-12-20 · Phase 1 surface refinement and playtest preparation
+
+- The first surface looked flat at breathing depth. Added finer wind ripples, a refracted sky with moving clouds, glints, a filtered transition to total internal reflection and ripples around the surfacing nose. Lowered the camera ceiling to 0.57 m below mean sea level. Sampling both steering limits gave at least 0.39 m clearance under the local swell and 3.7 cm clearance above it at the nostrils while breathing.
+- The first reflection was sharp enough to suggest a second turtle. Softened it with mipmaps and faded it toward the edges. The extra pass draws opaque scenery at up to 448 pixels on its longest side, fading out by 5 m camera depth. It approximates the surface as a plane, with distortion from the local wave slope. Low quality omits reflected silhouettes. Compare with `00f6c90` at the reference positions above.
+- Repeated the swim, dive, ascent, stationary shimmer and rotation checks on the M4 Mac in Chrome 159 and checked the water in desktop WebKit 27.2. Chrome at DPR 1 averaged 16.67 ms per frame in each run. The 95th percentile was 16.8 ms for portrait opening (810 frames), short landscape surface from 17 s (300) and upward hold (180), and 16.7 ms for the reef (660) and low quality (240). Simulated slow frames still selected low quality.
+- All eight Node tests passed, including the new check that the two blind approaches end before camera yaw changes. A temporary Wi-Fi review page outside the game presents the four approaches without answer cues, runs the phone swim with frame sampling and saves voluntary feedback locally. A synthetic dry run exercised the form and both orientations. The Mac loaded the LAN link. Neither check counts as a new player or a physical phone.
+- **Still open** — Review real feedback, phone model and browser, the face and rear swim, touch, sustained timings in both orientations and first guesses on both turns. Keep Phase 1 open until these checks pass.
+
+### 2026-12-20 · Phase 1 phone feedback and design questions
+
+- The player tried the study on a phone and reported in chat that it felt as good as desktop. The same feedback applies to both displays. The reef pillars and coral are appealing but look murky, and the steering limits make the ocean feel constrained. The test was qualitative. Phone frame intervals and first-time bend predictions remain open.
+- Plan the next experiments as separate sessions. Start with visibility on the original approach (1.1) so a change of viewing distance cannot mask a lighting problem. Then compare the original swim with a route around either side of one pinnacle (1.2). Full turnarounds remain undecided.
+- The player supplied the turtle refinement discussion in chat. Give it a dedicated solo session (1.3) after the steering experiment so turn animation can be judged on the accepted route. Keep the subtle surface markings and six immediate behaviours together. Carry current resistance, snagging and recovery into Phases 4 and 5. Review the combined water, turtle and navigation on a phone before Phase 2.
+
+### 2026-12-20 · Phase 1 checklist review
+
+- Counted the player's positive physical-phone report alongside the recorded ready and rear views and the eye, shell and flipper tuning as the qualitative review of the original turtle prototype. The finer markings and motion planned for 1.3 are a separate refinement.
+- All eight automated tests passed again. The approach test confirms that the camera holds its heading until the player can answer. Only a new player's predictions can establish whether both turns are readable with and without guiding particles.
+- **11 of 12 original tasks verified.** Leave Phase 1 open for those predictions and measured phone frame intervals. Collect both during the combined playtest after 1.3. Proceed with 1.1 in the meantime.

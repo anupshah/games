@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="./icon.svg">
+  <title>Turtle Tide</title>
+  <meta name="theme-color" content="#045675">
+  <link rel="stylesheet" href="./turtle-tide/style.css">
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
+  <main>
+    <h1>Turtle Tide</h1>
+    <div class="start">
+      <button id="play" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <p id="controls">Drag or use the arrow keys to steer</p>
+    </div>
+  </main>
+  <aside hidden>
+    <output id="depth" aria-label="Depth" aria-live="off"></output>
+    <button id="look" aria-label="Look up" aria-pressed="false" title="Look up (U)">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/></svg>
+    </button>
+  </aside>
+  <script type="module">
+    import('./turtle-tide/main.js').catch(error => {
+      console.error(error);
+      document.querySelector('#controls').textContent = 'Check your connection and WebGL support, then try again.';
+      const button = document.querySelector('#play');
+      button.textContent = 'Retry';
+      button.disabled = false;
+      button.onclick = () => location.reload();
+    });
+  </script>
+</body>
+</html>

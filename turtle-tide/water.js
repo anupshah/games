@@ -1,0 +1,389 @@
+import * as THREE from 'three';
+import { waves } from './swim.js';
+
+// A seamless height field. Store its slopes too, so fine ripples don't need
+// extra geometry. All wavelengths divide the same 24 m patch of ocean.
+function ripples() {
+  const n = 256;
+  const height = new Float32Array(n*n);
+  let seed = 17;
+  const mix = (a,b,t) => a + (b-a)*t*t*(3-2*t);
+  for (const cells of [4, 8, 16, 32, 64]) {
+    const lattice = Float32Array.from({ length: cells*cells }, () =>
+      (seed = seed * 16807 % 2147483647) / 2147483647 - .5);
+    const at = (x,y) => lattice[x % cells + (y % cells)*cells];
+    for (let i = 0; i < n*n; i++) {
+      const u = i%n * cells/n, v = Math.floor(i/n) * cells/n;
+      const x = Math.floor(u), y = Math.floor(v);
+      height[i] += mix(mix(at(x,y), at(x+1,y), u-x),
+        mix(at(x,y+1), at(x+1,y+1), u-x), v-y) * (4/cells)**.75;
+    }
+  }
+  const pixels = new Uint8ClampedArray(n*n*4);
+  for (let i = 0; i < n*n; i++) {
+    const row = i - i%n;
+    pixels[4*i] = 128 + 1360*(height[row+(i+1)%n] - height[row+(i+n-1)%n]);
+    pixels[4*i+1] = 128 + 1360*(height[(i+n)%(n*n)] - height[(i+n*n-n)%(n*n)]);
+    pixels[4*i+2] = 128 + 145*height[i];
+    pixels[4*i+3] = 255;
+  }
+  const texture = new THREE.DataTexture(new Uint8Array(pixels.buffer), n, n);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.generateMipmaps = true;
+  texture.minFilter = THREE.LinearMipmapLinearFilter;
+  texture.magFilter = THREE.LinearFilter;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+const common = `
+  uniform sampler2D ripple;
+  uniform float time;
+  const vec3 sun = vec3(-.32, 1., -.46);
+  vec2 slope(vec2 p) {
+    vec2 uv = p/24.;
+    return texture2D(ripple, uv*2. + time*vec2(.018,.013)).rg
+      + texture2D(ripple, uv.yx*3. + time*vec2(-.027,.012)).gr - 1.;
+  }
+`;
+
+// Project a single animated light field onto every surface and into the
+// water column. R = fine caustics, G = clusters of focused sunlight.
+function lightField(uniforms) {
+  const target = new THREE.WebGLRenderTarget(512, 512, {
+    depthBuffer: false, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter,
+    wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping
+  });
+  const quad = new THREE.Mesh(new THREE.PlaneGeometry(2,2), new THREE.ShaderMaterial({
+    uniforms,
+    vertexShader: `varying vec2 vUv;
+      void main() { vUv = uv; gl_Position = vec4(position, 1.); }`,
+    fragmentShader: common + `
+      varying vec2 vUv;
+      vec2 seed(vec2 p) {
+        p = mod(p, 19.);
+        return .5 + .36*sin(vec2(dot(p,vec2(11.4,91.7)),dot(p,vec2(32.3,18.6))) + time*.76);
+      }
+      float network(vec2 p) {
+        vec2 near = vec2(4.);
+        for(int j=-1;j<=1;j++) for(int i=-1;i<=1;i++) {
+          vec2 cell = vec2(float(i),float(j));
+          vec2 delta = cell + seed(floor(p)+cell) - fract(p);
+          float d = dot(delta,delta);
+          near = vec2(min(d,near.x),min(max(d,near.x),near.y));
+        }
+        return exp(-9.*(near.y-near.x));
+      }
+      void main() {
+        vec2 s = slope(vUv * 24.);
+        vec2 uv = vUv + s*.015;
+        float caustic = network(uv*19.)*(.6+.4*s.x);
+        // Elongated folds let adjacent rays share pools of light instead
+        // of averaging the whole field to an even haze.
+        float warp = texture2D(ripple, vUv + time*vec2(.011,.002)).b;
+        vec2 band = vec2(vUv.x + .038*warp, vUv.y);
+        float focus = texture2D(ripple,band + time*vec2(-.008,.003)).b;
+        float strand = texture2D(ripple,band*vec2(4.,1.)+time*vec2(.043,.009)).b;
+        float broad = smoothstep(.36,.77,focus);
+        float narrow = smoothstep(.42,.74,strand);
+        float core = texture2D(ripple,band*vec2(10.,1.) - time*vec2(.064,.001)).b;
+        narrow *= .38 + .92*smoothstep(.41,.62,core);
+        gl_FragColor = vec4(caustic, broad*(.10 + .83*narrow + .07*caustic), 0., 1.);
+      }`
+  }));
+  const camera = new THREE.Camera();
+  uniforms.lightMap = { value: target.texture };
+  return renderer => {
+    renderer.setRenderTarget(target);
+    renderer.render(quad, camera);
+    renderer.setRenderTarget(null);
+  };
+}
+
+const ocean = common + `
+  uniform sampler2D lightMap;
+  uniform vec3 turtle;
+  uniform vec3 forwardRay;
+  uniform bool economy;
+  varying vec3 world;
+  vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
+  float caustic(vec3 p) {
+    return texture2D(lightMap, projection(p)).r * exp(min(0.,p.y)*.17);
+  }
+  vec3 blue(vec3 ray) {
+    float day = exp(min(0., cameraPosition.y)*.068);
+    float up = smoothstep(-.8, .55, ray.y);
+    float gap = pow(max(0., dot(ray,forwardRay)), 18.);
+    vec3 water = mix(vec3(.012,.115,.265), vec3(.005,.58,.77), up);
+    return water * mix(vec3(.22,.34,.65),vec3(1.),day)
+      + vec3(.0,.17,.15)*gap*day + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
+  }
+
+  // March only to this fragment. Opaque geometry writes depth, so even a
+  // close flipper cuts the integration short. Use wider footprints far away.
+  vec3 immerse(vec3 colour) {
+    vec3 dir = world-cameraPosition;
+    float dist = length(dir);
+    vec3 ray = dir/dist;
+    float reach = min(30., dist);
+    vec2 start = projection(cameraPosition);
+    vec2 travel = projection(ray)*reach;
+    float count = economy ? 14. : 28.;
+    float stepSize = reach/count;
+    float lod = log2(max(1.,length(travel*vec2(175.,41.))/count));
+    float light = 0.;
+    for (int i=0; i<28; i++) {
+      if (float(i)>=count) break;
+      float f = (float(i)+.5)/count;
+      float y = cameraPosition.y + ray.y*f*reach;
+      float shaft = textureLod(lightMap,start+f*travel,lod + f*.47).g;
+      light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
+    }
+    float scatter = .34 - .18*max(ray.y,0.);
+    vec3 shafts = light * scatter * stepSize * vec3(.58,.92,.91);
+    float visibility = exp(-.034*dist-.00144*dist*dist);
+    vec3 result = mix(blue(ray), colour, visibility);
+    result += (1.-exp(-shafts)) * (1.-result) * smoothstep(0.,6.,dist);
+    // Subtle spatial dithering for the long blue gradients.
+    float grain = fract(52.982*fract(dot(gl_FragCoord.xy, vec2(.06711,.005838))));
+    return result + (grain-.5)/255.;
+  }
+`;
+
+const broad = waves.map(([amp,a,b,rate]) => `
+  {
+    vec2 k = vec2(${a},${b});
+    float phase = dot(k,world.xz) + ${rate} * time;
+    world.y += ${amp} * sin(phase);
+    gradient += ${amp} * k * cos(phase);
+  }`).join('');
+
+function surface(uniforms) {
+  const geometry = new THREE.PlaneGeometry(96,96,320,320);
+  geometry.rotateX(-Math.PI/2);
+  return new THREE.Mesh(geometry, new THREE.ShaderMaterial({
+    uniforms, side: THREE.DoubleSide,
+    vertexShader: `
+      uniform float time;
+      varying vec3 world;
+      varying vec2 gradient;
+      void main() {
+        world = (modelMatrix*vec4(position,1.)).xyz;
+        gradient = vec2(0.);
+        ${broad}
+        gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader: ocean + `
+      uniform sampler2D mirror;
+      uniform mat4 mirrorView;
+      uniform float mirrorStrength;
+      uniform vec3 contact;
+      varying vec2 gradient;
+
+      // Wind ripples run across the slower swells. Filter the short waves
+      // as they approach a pixel, especially when looking along the surface.
+      vec2 rippling(vec2 p) {
+        vec2 coarse = slope(p);
+        vec2 q = p + .055*coarse;
+        q += .18*texture2D(ripple,p*.065+time*vec2(.018,-.009)).bb;
+        vec2 wind = texture2D(ripple, q*vec2(.28,.63) + time*vec2(.035,-.11)).rg-.5;
+        vec2 detail = texture2D(ripple, q.yx*vec2(1.33,.62) + time*vec2(.17,.055)).gr-.5;
+        vec2 normal = .32*coarse + wind*vec2(.095,.21) + .14*detail;
+        if (!economy) {
+          vec2 capillary = texture2D(ripple,p*vec2(3.,5.)+time*vec2(.19,-.34)).rg-.5;
+          normal += .075*capillary;
+        }
+        // The tip of the snout interrupts the wave field at the waterline.
+        vec2 delta = p-contact.xy;
+        float radius = length(delta);
+        float ring = sin(52.*radius-time*10.)*.155*exp(-4.*radius);
+        vec2 across = vec2(-forwardRay.z,forwardRay.x);
+        vec2 wake = vec2(dot(delta,across), -dot(delta,forwardRay.xz));
+        float crest = abs(wake.x)-.32*wake.y;
+        float trail = .11*sin(48.*crest+time*4.)*exp(-8.*abs(crest)-max(0.,wake.y))
+          * smoothstep(0.,.24,wake.y);
+        vec2 wakeSlope = across*sign(wake.x) + .35*forwardRay.xz;
+        normal += (delta/max(radius,.01)*ring + wakeSlope*trail)*contact.z;
+        return normal;
+      }
+
+      vec3 daylight(vec3 view, float blur) {
+        // Directions outside the water. The sun refracts into the same
+        // underwater direction used to project the shafts and caustics.
+        vec3 solar = refract(normalize(sun),vec3(0.,-1.,0.),1.333);
+        vec2 uv = .49*view.xz/(.48+max(0.,view.y)) + vec2(.0017,.0008)*time;
+        float cloud = textureLod(ripple,uv,1.5).b + .43*textureLod(ripple,uv*2.48,2.).b;
+        cloud += .21*textureLod(ripple,uv*5.03,2.5).b;
+        float horizon = pow(1.-clamp(view.y,0.,1.),2.);
+        vec3 sky = mix(vec3(.30,.78,1.),vec3(.88,.99,1.),horizon);
+        sky = mix(sky,vec3(.94,1.,1.),smoothstep(.55,1.13,cloud)*.89);
+        float glare = max(0.,dot(view,solar));
+        float width = .0013 + blur*blur*.08;
+        float sparkle = exp((glare-1.)/width)*.0013/width;
+        return sky + vec3(1.,.86,.61)*(.32*pow(glare,13.)+.32*pow(glare,110.)+2.5*sparkle);
+      }
+
+      vec3 reflected(vec3 ray, vec3 n) {
+        vec3 bounce = reflect(ray,n);
+        float lit = smoothstep(-.64,.12,bounce.y);
+        vec3 under = mix(vec3(.005,.21,.36),vec3(.02,.56,.72),lit);
+        under += vec3(.55,.43,.28)*smoothstep(.04,.55,bounce.y);
+        under += vec3(.13,.41,.4)*smoothstep(.24,.72,-bounce.y);
+        if (mirrorStrength > 0.) {
+          // A planar reflection supplies the actual silhouettes. Bend the
+          // lookup around the local wave, fading smoothly at the frame edge.
+          vec3 level = ray*vec3(1.,-1.,1.);
+          vec4 projected = mirrorView*vec4(mix(level,bounce,.39),0.);
+          vec2 uv = .5+.5*projected.xy/max(.001,projected.w);
+          float edge = max(abs(uv.x-.5),abs(uv.y-.5));
+          vec4 sampleColour = textureLod(mirror,uv,1.5);
+          float weight = mirrorStrength*(1.-smoothstep(.42,.50,edge));
+          under = under*(1.-weight*sampleColour.a) + weight*sampleColour.rgb*vec3(.56,.87,1.);
+        }
+        return under;
+      }
+
+      void main() {
+        vec3 ray = normalize(world-cameraPosition);
+        vec2 slopes = gradient + rippling(world.xz);
+        vec3 n = normalize(vec3(-slopes.x,1.,-slopes.y));
+        float cosine = clamp(dot(ray,n),0.,1.);
+        // Snell's law, with a filtered transition at total internal reflection.
+        float k = 1.-1.333*1.333*(1.-cosine*cosine);
+        float blur = min(.18,length(fwidth(slopes)));
+        float band = .056 + 1.38*blur;
+        float transmission = smoothstep(-band,band,k);
+        vec3 air = normalize(1.333*(ray-n*cosine) + n*sqrt(max(k,.0001)));
+        float fresnel = .02+.98*pow(1.-sqrt(max(k,.015)),5.);
+        vec3 sky = daylight(air,blur);
+        vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
+        gl_FragColor = vec4(immerse(colour),1.);
+      }`
+  }));
+}
+
+// The reflection camera faces down from the opposite side of mean sea
+// level. Only draw nearby opaque scenery, at a fraction of display resolution.
+function reflections(scene, uniforms) {
+  const camera = new THREE.PerspectiveCamera();
+  const target = new THREE.WebGLRenderTarget(1,1, { generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+  uniforms.mirror = { value: target.texture };
+  uniforms.mirrorView = { value: new THREE.Matrix4() };
+  uniforms.mirrorStrength = { value: 0 };
+  uniforms.reflecting = { value: false };
+  return (renderer, view, economy) => {
+    const strength = THREE.MathUtils.smoothstep(view.position.y,-5,-1);
+    uniforms.mirrorStrength.value = economy ? 0 : .56*strength;
+    if (!uniforms.mirrorStrength.value) return;
+
+    const scale = 448/Math.max(1,view.aspect);
+    target.setSize(Math.round(view.aspect*scale),Math.round(scale));
+    camera.position.copy(view.position);
+    camera.position.y *= -1;
+    camera.rotation.set(-view.rotation.x,view.rotation.y,0,'YXZ');
+    camera.fov = view.fov+9;
+    camera.aspect = view.aspect;
+    camera.far = 32;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    uniforms.mirrorView.value.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse);
+    const alpha = renderer.getClearAlpha();
+    uniforms.reflecting.value = true;
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(target);
+    renderer.render(scene,camera);
+    renderer.setRenderTarget(null);
+    renderer.setClearAlpha(alpha);
+    uniforms.reflecting.value = false;
+  };
+}
+
+// Colours are authored directly in display space throughout the study.
+export function water(scene) {
+  const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false } };
+  const illuminate = lightField(uniforms);
+  const reflectScene = reflections(scene,uniforms);
+  uniforms.contact = { value: new THREE.Vector3() };
+  const roof = surface(uniforms);
+  roof.renderOrder = 3;
+  const sea = new THREE.Mesh(new THREE.SphereGeometry(65,32,16), new THREE.ShaderMaterial({
+    uniforms, side: THREE.BackSide,
+    vertexShader: `varying vec3 world;
+      void main() {
+        world = cameraPosition + position;
+        gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+      }`,
+    fragmentShader: ocean + `void main() { gl_FragColor = vec4(immerse(vec3(0.)),1.); }`
+  }));
+  sea.frustumCulled = false;
+  sea.renderOrder = 4;
+  // Layer 1 is only visible to the chase camera.
+  roof.layers.set(1);
+  sea.layers.set(1);
+  scene.add(roof, sea);
+
+  function solid(paint, extra = {}, displacement = '') {
+    return new THREE.ShaderMaterial({
+      uniforms: { ...uniforms, ...extra },
+      vertexShader: `
+        uniform float time;
+        varying vec3 world, norm, local;
+        varying vec3 tint;
+        void main() {
+          vec3 p = position;
+          ${displacement}
+          local = position;
+          mat4 transform = modelMatrix;
+          tint = vec3(1.);
+          #ifdef USE_INSTANCING
+            transform *= instanceMatrix;
+            tint = instanceColor;
+          #endif
+          world = (transform*vec4(p,1.)).xyz;
+          mat3 m = mat3(transform);
+          norm = normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
+          gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
+        }`,
+      fragmentShader: ocean + `
+        varying vec3 norm, local;
+        varying vec3 tint;
+        uniform bool reflecting;
+        uniform sampler2D pattern;
+        uniform vec3 pigment;
+        vec3 lit(vec3 albedo) {
+          vec3 n = normalize(norm);
+          float diffuse = max(0.,dot(n,normalize(sun)));
+          float shallow = exp(min(0.,world.y)*.111);
+          vec3 fill = vec3(.42,.59,.65) + .13*n.y;
+          vec3 direct = vec3(.71,.58,.39)*shallow*diffuse;
+          vec3 glow = vec3(.91,1.,.81)*caustic(world)*diffuse;
+          vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
+          return albedo * (fill+direct+glow) + rim + glow*.23;
+        }
+        void main() {
+          vec3 colour;
+          ${paint}
+          if (reflecting) {
+            float fade = 1.-smoothstep(5.,28.,distance(world,cameraPosition));
+            gl_FragColor = vec4(colour*fade,fade);
+          } else {
+            gl_FragColor = vec4(immerse(colour),1.);
+          }
+        }`
+    });
+  }
+
+  function update(renderer, camera, player, swim, heading, time, economy) {
+    uniforms.economy.value = economy;
+    uniforms.time.value = time;
+    uniforms.turtle.value.copy(player.body.position);
+    const touch = 1-THREE.MathUtils.smoothstep(swim.depth,0,.16);
+    uniforms.contact.value.set(player.nose.x,player.nose.z,touch);
+    uniforms.forwardRay.value.set(Math.sin(heading),.08,-Math.cos(heading)).normalize();
+    roof.position.set(Math.round(camera.position.x/.3)*.3,0,Math.round(camera.position.z/.3)*.3);
+    illuminate(renderer);
+    reflectScene(renderer,camera,economy);
+  }
+  return { solid, update, uniforms };
+}
