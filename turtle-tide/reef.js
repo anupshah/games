@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
+import { maxDepth, guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
 
 function beach(scene, solid) {
@@ -23,7 +23,8 @@ function beach(scene, solid) {
   return ({x,z}) => {
     bottom.visible = z > -115;
     if (!bottom.visible) return;
-    const cx = 12*Math.round(x/12), cz = Math.max(0,12*Math.round(z/12));
+    // Keep the deep end of the grid well below the deepest return view.
+    const cx = 12*Math.round(x/12), cz = Math.max(-24,12*Math.round(z/12));
     if (cx === lastX && cz === lastZ) return;
     lastX = cx;
     lastZ = cz;
@@ -71,9 +72,9 @@ function cliffs(scene, solid, opening) {
   for (let i=0; i<vertex.count; i++) {
     const x = vertex.getX(i), y = vertex.getY(i), z = vertex.getZ(i);
     const ledge = .94 + .09*Math.cos(y*14+x*4-z) + .064*Math.sin(5*z+7*x+y);
-    // From below the shelf lip the old flat rock bottoms were visible.
-    // Extend only the buried half, keeping the tops and coral intact.
-    const base = opening && y < 0 ? y*5 : y;
+    // Bury shelf bases in sand and carry the outer walls beyond visibility.
+    // Keep every top, ledge and horizontal collision bound intact.
+    const base = y < 0 ? y*(opening ? 5 : 10) : y;
     vertex.setXYZ(i,x*ledge,base-.085*(x*x+z*z),z*ledge);
   }
   cliff.computeVertexNormals();
@@ -94,17 +95,20 @@ function cliffs(scene, solid, opening) {
 function particles(scene, uniforms) {
   const random = randomSource(1538);
   const geometry = new THREE.BufferGeometry();
-  const count = 3200;
+  // Repeat the original four depth bands down the water column.
+  const layerSize = 3200, spacing = 4*2.89;
+  const count = layerSize * (1 + Math.ceil(maxDepth/spacing));
   const positions = new THREE.BufferAttribute(new Float32Array(count*3),3);
   const style = new THREE.BufferAttribute(new Float32Array(count*2),2);
   geometry.setAttribute('position',positions);
   geometry.setAttribute('style',style);
   const seeds = Array.from({length:count}, (_,i) => {
     const guide = i%4 !== 0;
-    return { guide, d: random()*76, band: Math.floor(random()*4),
+    return { guide, depth: Math.floor(i/layerSize)*spacing, d: random()*76, band: Math.floor(random()*4),
       x: guide ? (random()+random()-1)*1.45 : random()*76, y: guide ? random()-.5 : -random()*14,
       size: .018+random()**3*.052, rate: guide ? 4.8+random()*1.8 : .12 };
   });
+  const sparse = seeds.filter((_,i) => i%layerSize < layerSize/2);
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
     uniforms: { ...uniforms, scale: {value: 1} },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -134,11 +138,11 @@ function particles(scene, uniforms) {
   // faces. Only the loose guiding streams belong to the suggested route.
   const wrap = v => v-76*Math.round(v/76);
   return (body,time,height,guides,economy) => {
-    const n = economy ? count/2 : count;
+    const active = economy ? sparse : seeds;
     points.material.uniforms.scale.value = height;
-    geometry.setDrawRange(0,n);
-    for (let i=0; i<n; i++) {
-      const s = seeds[i];
+    geometry.setDrawRange(0,active.length);
+    for (let i=0; i<active.length; i++) {
+      const s = active[i];
       const d = wrap(s.d + time*s.rate + body.z) - body.z;
       const a = d*.32+s.band*3.7-time*.56;
       const drift = .36*Math.sin(a*.69);
@@ -146,7 +150,7 @@ function particles(scene, uniforms) {
       const x = s.guide
         ? center(d)+guideOffset(d,offset+1.54*Math.sin(d*.091+s.band*2.4-time*.22),i%8 < 4)
         : body.x+wrap(offset-body.x);
-      const y = s.y + (s.guide ? -1.55-s.band*2.89+.52*Math.sin(a*.54) : drift);
+      const y = s.y - s.depth + (s.guide ? -1.55-s.band*2.89+.52*Math.sin(a*.54) : drift);
       const glow = s.guide ? (guides ? .56*smooth(-.62,.85,Math.cos(a)) : 0) : .39;
       positions.setXYZ(i,x,y,-d);
       style.setXY(i,s.size,glow);

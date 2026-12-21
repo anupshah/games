@@ -5,7 +5,7 @@ export const speed = 3.4;
 export const turnRate = Math.PI/3;
 export const reefPeriod = 216;
 export const cameraReach = 3.44;
-export const maxDepth = 11;
+export const maxDepth = 30;
 export const step = 1 / 120;
 export const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
 export function smooth(a, b, x) {
@@ -26,7 +26,10 @@ export function swell(x, z, time) {
 }
 export function depthLimit(distance) {
   // Leave room above the shallowest sand under the trailing flippers.
-  return Math.min(maxDepth, sandDepth(distance - 1) - .76);
+  const floor = sandDepth(distance - 1) - .76;
+  // Round the join so a returning swimmer eases onto the steep slope.
+  const blend = Math.max(0, 1 - Math.abs(maxDepth-floor)/4);
+  return Math.min(maxDepth, floor) - blend*blend;
 }
 
 // The opening occurs once. Reuse the nearest copy of the later reef in
@@ -153,11 +156,15 @@ export function advance(body, horizontal, vertical, dt) {
   const limit = depthLimit(-body.z);
   const room = limit - body.depth;
   const dive = vertical > 0 ? Math.min(1, Math.max(0,room) / .52) : 1;
-  const change = vertical * dive * 3.15 * dt;
+  // Keep fine control near the surface. Turning never dilutes a full climb.
+  const rate = vertical < 0
+    ? 3.15 + 5.85*smooth(0,4,body.depth)
+    : 3.15 + 1.45*smooth(4,10,body.depth);
+  const change = vertical * dive * rate * dt;
   // Settle the last millimetre instead of approaching the limit forever.
   const depth = change > 0 && room < .001 ? limit : clamp(body.depth + change, 0, limit);
   const lift = smooth(.8, 0, depth);
-  const incline = (body.depth - depth) / dt * .135;
+  const incline = clamp((body.depth - depth) / dt * .135,-.5,.56);
   body.pitch += ((incline * (1 - lift) + lift * .27) - body.pitch) * (1 - Math.exp(-8*dt));
   body.depth = depth;
 }

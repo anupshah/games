@@ -156,7 +156,10 @@ function place() {
   }
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
-  camera.rotation.x = Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting + (.046+.075*narrow)*tilt;
+  // Looking up during a steep dive brings the nose close to the bottom edge.
+  const dive = smooth(0,-.4,swim.pitch);
+  camera.rotation.x = Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting
+    + (.046+.075*narrow-.11*dive)*tilt;
 }
 
 function draw() {

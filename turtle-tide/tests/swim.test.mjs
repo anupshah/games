@@ -25,7 +25,7 @@ test('the shallows give way to blue without pulling the swimmer down', () => {
 test('diving eases to a stop above sand, follows the shelf and reaches the depth cap', () => {
   const body = swimmer();
   let first, second;
-  for (let i=0; i<14/step; i++) {
+  for (let i=0; i<17/step; i++) {
     const before = body.depth;
     advance(body,0,1,step);
     assert.ok(body.depth >= before && body.depth <= depthLimit(-body.z));
@@ -74,15 +74,15 @@ test('small corrections and full circles keep forward speed and the chase yaw co
 
 test('returning from deep water follows the shelf back up even while trying to dive', () => {
   for (const input of [0,1]) {
-    const body = swimmer(50,90,maxDepth,Math.PI);
+    const body = swimmer(60,90,maxDepth,Math.PI);
     for (let i=0; i<30/step; i++) {
       const before = body.depth;
       advance(body,0,input,step);
-      assert.ok(before >= body.depth && before-body.depth < 3.15*step);
+      assert.ok(before >= body.depth && before-body.depth < (body.depth > 11 ? 5.6 : 3.15)*step);
       assert.ok(body.depth <= depthLimit(-body.z));
     }
     assert.equal(body.depth,depthLimit(0));
-    assert.ok(body.z>50);
+    assert.ok(body.z>40);
   }
 });
 
@@ -140,5 +140,54 @@ test('the guide bends ahead without turning the camera on blind approaches', () 
     assert.ok((heading(-body.z,22)-initial)*side < 0);
     run(body,2);
     assert.equal(body.yaw,initial);
+  }
+});
+
+test('a full dive from air settles at 30 m and the last four metres of ascent ease off', () => {
+  const body = swimmer(18*speed,0,0);
+  assert.equal(swimmer(18*speed,0,40).depth,30);
+  run(body,7.5,0,1);
+  assert.ok(body.depth>29.9 && body.depth<30);
+  run(body,.3,0,1);
+  assert.equal(body.depth,30);
+  let ticks = 0, previous = 9;
+  while (body.depth && ticks < 4/step) {
+    const before = body.depth;
+    advance(body,0,-1,step);
+    const rate = (before-body.depth)/step;
+    assert.ok(rate>0 && rate<=previous+1e-9);
+    if (before>=4) assert.ok(Math.abs(rate-9)<1e-9);
+    if (before<.3) assert.ok(rate<3.3);
+    previous = rate;
+    ticks++;
+  }
+  assert.equal(body.depth,0);
+  assert.ok(ticks*step<=3.64);
+});
+
+test('reverse a dive, release mid-climb and resume while turning away from the shelf', () => {
+  for (const side of [-1,1]) {
+    const body = swimmer(90,80,20,Math.PI);
+    run(body,2,0,1);
+    assert.ok(body.pitch<0 && body.depth>29);
+    run(body,1,side,-1);
+    assert.ok(body.pitch>0 && body.depth<21);
+    const held = body.depth;
+    run(body,2,side);
+    assert.equal(body.depth,held);
+    run(body,3,-side,-1);
+    assert.equal(body.depth,0);
+  }
+});
+
+test('a diagonal reversal reaches air within budget from either side of the pillar and shelf', () => {
+  for (const [distance,x,bearing] of [[133.71,1,-90],[133.71,7,90],[61.2,0,180],[55,100,180]]) {
+    for (const side of [-1,1]) {
+      const body = swimmer(distance,x,maxDepth,bearing*Math.PI/180);
+      assert.equal(body.depth,30);
+      run(body,1.75,side,-1);
+      run(body,1.89,-side,-1);
+      assert.equal(body.depth,0);
+    }
   }
 });

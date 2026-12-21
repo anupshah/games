@@ -116,7 +116,7 @@ const ocean = common + `
     float gap = pow(max(0., dot(ray,forwardRay)), 18.);
     vec3 water = mix(vec3(.012,.115,.265), vec3(.005,.58,.77), up);
     return water * mix(vec3(.22,.34,.65),vec3(1.),day)
-      + vec3(.0,.17,.15)*gap*day + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
+      + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
   }
 
   // March only to this fragment. Opaque geometry writes depth, so even a
@@ -364,6 +364,7 @@ export function water(scene) {
           float diffuse = max(0.,dot(n,normalize(sun)));
           float shallow = exp(min(0.,world.y)*.111);
           vec3 fill = vec3(.42,.59,.65) + .13*n.y;
+          fill += vec3(.0,.08,.17)*smoothstep(10.,30.,-world.y);
           vec3 direct = vec3(.71,.58,.39)*shallow*diffuse;
           vec3 glow = vec3(.91,1.,.81)*caustic(world)*diffuse;
           vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
