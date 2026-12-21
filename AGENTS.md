@@ -22,6 +22,12 @@ Before editing `meadow-hop.html` or anything under `meadow-hop/`, read `meadow-h
 - **Modern web standards**: Use modern CSS (nested selectors, `@layer`, custom properties, `dialog` element, etc.) and HTML5 best practices. No transpilation or polyfills.
 - **No frameworks**: Avoid React, Vue, etc. State management uses a lightweight reactive state class defined locally in each game file.
 
+## Wi-Fi previews
+
+- Give each preview its own unused LAN port and an isolated snapshot outside the working tree. Serve only the required game files, preserving their repository-relative paths. Never serve the live checkout or symlink back to it. Switching branches must leave existing previews working.
+- For a committed build, use `git archive` with the intended commit and game paths. To preview uncommitted work, copy the current files, including new assets. Keep the snapshot available for the lifetime of its server.
+- Verify the Wi-Fi URL in a fresh browser tab before sharing it. Record the port, snapshot location and revision or working state. For persistence or cache upgrade tests, update only that test's isolated snapshot and keep its origin stable.
+
 ## Deployment
 
 Push to `main` branch — GitHub Pages serves automatically. Bump `CACHE_NAME` in `worker.js` only once per deployment that changes cached files or dependencies, even if you make several changes before pushing.

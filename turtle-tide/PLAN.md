@@ -98,7 +98,7 @@ If using a child agent, give it the agreed interface, files, constraints and tes
 
 Keep each phase's decisions in this file so a fresh session can resume without the previous conversation. Mark only verified items complete. Record the date, changes, tests, preview views and devices, unverified checks and any decisions affecting later phases. For visual work include a reproducible scene or camera position so the next session can compare the result.
 
-After major changes, serve the game from the repository root on a fresh LAN port (limit access to game assets) and verify the change in a new integrated browser tab before sharing the link. The browser can retain older modules after a reload. Share the computer’s Wi-Fi IP and port so the player can open the game on a phone on the same network. Include a direct link to the changed stretch. Keep one origin for tests of persistence or cache upgrades.
+After major changes, serve an isolated snapshot on its own LAN port following [AGENTS.md](../AGENTS.md#wi-fi-previews) and verify the change in a new integrated browser tab before sharing the link. The browser can retain older modules after a reload. Share the computer’s Wi-Fi IP and port so the player can open the game on a phone on the same network. Include a direct link to the changed stretch. Keep one origin for tests of persistence or cache upgrades.
 
 ## Phases
 
@@ -770,7 +770,7 @@ for a separate request.
 
 ## Phase 1 reference views
 
-Serve the repository root over HTTP and open [Turtle Tide](../turtle-tide.html). The study imports the same pinned Three.js 0.180.0 module and core as Meadow Hop. A fresh load needs CDN access. Offline entry and worker integration remain in Phase 6.
+Serve the root of an isolated game snapshot over HTTP and open [Turtle Tide](../turtle-tide.html). The study imports the same pinned Three.js 0.180.0 module and core as Meadow Hop. A fresh load needs CDN access. Offline entry and worker integration remain in Phase 6.
 
 These controls and course times describe the study at `553cd6d`. Record separate starting positions, headings and inputs for free swimming in 1.2a.
 
@@ -1107,3 +1107,9 @@ The player said the formations still do not look like coral reefs. They want man
 | 844 × 390 low | 16.7 / 16.7 | 16.7 / 16.8 |
 
 **Handoff** — Desktop checks pass. Share the comparison for player feedback. The Phase 1 phone and first-time navigation checks remain open before Phase 2, including sustained pacing, shimmer at device resolution and recognising a reef unaided. No physical phone, tablet or mobile GPU measurements here. Leave fish, worker versioning and deployment for later.
+
+### 2026-12-21 · Phase 1.4b · Player feedback and rendering cost
+
+- The player generally liked the gardens and asked about slightly more realism, colour variety and phone performance. No visual changes in this review. Try less regular shapes and sizes, darker bases and lighter growing edges within each bank’s palette. Keep gold clear for pickups and leave moving colour accents to Phase 3 wildlife.
+- Chrome 159 on Mac, DPR 1, Three.js renderer counters summed across passes for one frame at each matched start. At `?at=29&depth=6`, 390 × 844 high rose from 1.19 million submitted triangles at `62ca2c0` to 8.63 million at `7b55ad8` (41 to 181 draw calls). Low rose from 0.73 to 4.57 million. Landscape at 844 × 390 reached 4.58 million on both qualities. Portrait high at `?at=4` reached 2.73 million and the 1.4a close rose approach reached 2.32 million. These counts measure submitted geometry, not GPU time. Include the original wall in sustained phone tests. Prioritise simpler distant colonies and tighter culling before adding more geometry.
+- Switching branches removed the files served by the original preview. Replaced it with an isolated snapshot of `7b55ad8` at `/private/tmp/tide-preview.vkQN69Qc` on port 64182. Verified all twelve local files. Follow the shared Wi-Fi preview instructions for future builds.
