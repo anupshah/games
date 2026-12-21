@@ -1,17 +1,12 @@
 import * as THREE from 'three';
-import { center, guideOffset, reefPeriod, sandDepth, smooth } from './swim.js';
-import { outcrops, randomSource } from './outcrops.js';
+import { guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
+import { center, outcrops, randomSource } from './outcrops.js';
 
 function beach(scene, solid) {
-  const sand = new THREE.PlaneGeometry(84,82,168,164);
+  // Slide the sample window by whole grid cells, keeping every dune
+  // and triangle fixed in world space on long sideways or return swims.
+  const sand = new THREE.PlaneGeometry(120,120,240,240);
   sand.rotateX(-Math.PI/2);
-  const p = sand.attributes.position;
-  for (let i=0; i<p.count; i++) {
-    const x = p.getX(i), z = p.getZ(i)-19;
-    const dunes = .1*Math.sin(x*1.3+z*.6) + .06*Math.cos(x*2-z);
-    p.setXYZ(i,x,-sandDepth(-z)+dunes,z);
-  }
-  sand.computeVertexNormals();
   const bottom = new THREE.Mesh(sand,solid(`
     float grain = texture2D(ripple,world.xz*.58).b;
     float drift = texture2D(ripple,world.xz*.055).b;
@@ -24,17 +19,35 @@ function beach(scene, solid) {
   `));
   bottom.renderOrder = 2;
   scene.add(bottom);
-  return bottom;
+  let lastX, lastZ;
+  return ({x,z}) => {
+    bottom.visible = z > -115;
+    if (!bottom.visible) return;
+    const cx = 12*Math.round(x/12), cz = Math.max(0,12*Math.round(z/12));
+    if (cx === lastX && cz === lastZ) return;
+    lastX = cx;
+    lastZ = cz;
+    bottom.position.set(cx,0,cz);
+    const p = sand.attributes.position;
+    for (let i=0; i<p.count; i++) {
+      const x = p.getX(i)+cx, z = p.getZ(i)+cz;
+      const dunes = .1*Math.sin(x*1.3+z*.6) + .06*Math.cos(x*2-z);
+      p.setY(i,-sandDepth(-z)+dunes);
+    }
+    p.needsUpdate = true;
+    sand.computeVertexNormals();
+    sand.computeBoundingSphere();
+  };
 }
 
 // Bake the outcrops once. The later reef repeats on the course's two-bend
 // period, with a second stretch of empty water between passages.
-function cliffs(scene, solid, opening, wide) {
+function cliffs(scene, solid, opening) {
   const group = new THREE.Group();
   const batches = {rock: [], coral: [], branch: []};
   const tipColour = new THREE.Color(0xfff4ef);
   const temp = new THREE.Object3D();
-  outcrops(opening,wide,({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
+  outcrops(opening,({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
     temp.position.set(x,y,z);
     temp.scale.set(w,h,l);
     temp.rotation.set(tilt,yaw,angle);
@@ -58,7 +71,10 @@ function cliffs(scene, solid, opening, wide) {
   for (let i=0; i<vertex.count; i++) {
     const x = vertex.getX(i), y = vertex.getY(i), z = vertex.getZ(i);
     const ledge = .94 + .09*Math.cos(y*14+x*4-z) + .064*Math.sin(5*z+7*x+y);
-    vertex.setXYZ(i,x*ledge, y-.085*(x*x+z*z),z*ledge);
+    // From below the shelf lip the old flat rock bottoms were visible.
+    // Extend only the buried half, keeping the tops and coral intact.
+    const base = opening && y < 0 ? y*5 : y;
+    vertex.setXYZ(i,x*ledge,base-.085*(x*x+z*z),z*ledge);
   }
   cliff.computeVertexNormals();
   for (const [batch,geometry] of [[batches.rock,cliff],
@@ -75,18 +91,18 @@ function cliffs(scene, solid, opening, wide) {
   return group;
 }
 
-function particles(scene, uniforms, wide) {
+function particles(scene, uniforms) {
   const random = randomSource(1538);
   const geometry = new THREE.BufferGeometry();
-  const count = 1600;
+  const count = 3200;
   const positions = new THREE.BufferAttribute(new Float32Array(count*3),3);
   const style = new THREE.BufferAttribute(new Float32Array(count*2),2);
   geometry.setAttribute('position',positions);
   geometry.setAttribute('style',style);
   const seeds = Array.from({length:count}, (_,i) => {
     const guide = i%4 !== 0;
-    return { guide, d: random()*38, band: Math.floor(random()*4),
-      x: (random()+random()-1)*(guide ? 1.45 : 18), y: guide ? random()-.5 : -random()*14,
+    return { guide, d: random()*76, band: Math.floor(random()*4),
+      x: guide ? (random()+random()-1)*1.45 : random()*76, y: guide ? random()-.5 : -random()*14,
       size: .018+random()**3*.052, rate: guide ? 4.8+random()*1.8 : .12 };
   });
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
@@ -100,7 +116,7 @@ function particles(scene, uniforms, wide) {
       void main() {
         vec4 view = viewMatrix*vec4(position,1.);
         float catchLight = texture2D(lightMap,(position.xz+vec2(.32,.46)*position.y)/24.).g;
-        alpha = style.y*(.67+catchLight*2.)*(1.-smoothstep(12.,30.,-view.z))*smoothstep(1.8,4.5,-view.z);
+        alpha = style.y*(.67+catchLight*2.)*(1.-smoothstep(12.,30.,length(view.xyz)))*smoothstep(1.8,4.5,-view.z);
         gl_Position = projectionMatrix*view;
         gl_PointSize = clamp(style.x*scale/max(.1,-view.z),2.1,6.);
       }`,
@@ -114,18 +130,22 @@ function particles(scene, uniforms, wide) {
   points.layers.set(1);
   points.frustumCulled = false;
   scene.add(points);
-  return (distance,time,height,guides,economy) => {
+  // Recycle motes outside the fade radius, whichever way the camera
+  // faces. Only the loose guiding streams belong to the suggested route.
+  const wrap = v => v-76*Math.round(v/76);
+  return (body,time,height,guides,economy) => {
     const n = economy ? count/2 : count;
     points.material.uniforms.scale.value = height;
     geometry.setDrawRange(0,n);
     for (let i=0; i<n; i++) {
       const s = seeds[i];
-      const d = distance - 6 + (s.d + time*s.rate - distance%38 + 38)%38;
+      const d = wrap(s.d + time*s.rate + body.z) - body.z;
       const a = d*.32+s.band*3.7-time*.56;
       const drift = .36*Math.sin(a*.69);
-      let offset = s.x + (s.guide ? 1.54*Math.sin(d*.091+s.band*2.4-time*.22) + drift : drift);
-      if (wide && s.guide) offset = guideOffset(d,offset,i%8 < 4);
-      const x = center(d)+offset;
+      const offset = s.x + drift;
+      const x = s.guide
+        ? center(d)+guideOffset(d,offset+1.54*Math.sin(d*.091+s.band*2.4-time*.22),i%8 < 4)
+        : body.x+wrap(offset-body.x);
       const y = s.y + (s.guide ? -1.55-s.band*2.89+.52*Math.sin(a*.54) : drift);
       const glow = s.guide ? (guides ? .56*smooth(-.62,.85,Math.cos(a)) : 0) : .39;
       positions.setXYZ(i,x,y,-d);
@@ -135,17 +155,17 @@ function particles(scene, uniforms, wide) {
   };
 }
 
-export function reef(scene, water, wide) {
+export function reef(scene, water) {
   const sand = beach(scene,water.solid);
-  const shallows = cliffs(scene,water.solid,true,wide);
-  const channel = cliffs(scene,water.solid,false,wide);
-  const dust = particles(scene,water.uniforms,wide);
-  return (distance, time, height, guides, economy) => {
-    sand.visible = distance < 70;
-    shallows.visible = distance < 52;
-    const cycle = Math.floor(distance/reefPeriod)*reefPeriod;
-    channel.position.z = -cycle;
-    channel.visible = distance-cycle > 8 && distance-cycle < 168;
-    dust(distance,time,height,guides,economy);
+  const shallows = cliffs(scene,water.solid,true);
+  const channel = cliffs(scene,water.solid,false);
+  const dust = particles(scene,water.uniforms);
+  return (body, time, height, guides, economy) => {
+    sand(body);
+    shallows.visible = Math.abs(body.z+23)<85 && Math.abs(body.x)<85;
+    const origin = reefOrigin(body.z);
+    channel.position.z = -origin;
+    channel.visible = Math.abs(body.z+origin+105)<114 && Math.abs(body.x-17)<103;
+    dust(body,time,height,guides,economy);
   };
 }

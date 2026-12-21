@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { center, heading } from '../outcrops.js';
 import {
-  advance, bodyHeight, cameraRise, center, depthLimit, drag, edge, heading,
+  advance, bodyHeight, cameraRise, depthLimit, drag, turnRate,
   maxDepth, sandDepth, speed, step, swell, swimmer, waves
 } from '../swim.js';
 
@@ -13,12 +14,12 @@ test('the shallows give way to blue without pulling the swimmer down', () => {
   const body = swimmer();
   const start = body.depth;
   run(body,5);
-  assert.equal(sandDepth(body.distance),5.2);
-  assert.ok(sandDepth(body.distance)-start > 3 && sandDepth(body.distance)-start < 4);
+  assert.equal(sandDepth(-body.z),5.2);
+  assert.ok(sandDepth(-body.z)-start > 3 && sandDepth(-body.z)-start < 4);
   run(body,7);
-  assert.ok(sandDepth(body.distance) > 16);
+  assert.ok(sandDepth(-body.z) > 16);
   assert.equal(body.depth,start);
-  assert.ok(Math.abs(body.distance-12*speed) < 1e-8);
+  assert.ok(Math.abs(-body.z-12*speed) < 1e-8);
 });
 
 test('diving eases to a stop above sand, follows the shelf and reaches the depth cap', () => {
@@ -27,8 +28,8 @@ test('diving eases to a stop above sand, follows the shelf and reaches the depth
   for (let i=0; i<14/step; i++) {
     const before = body.depth;
     advance(body,0,1,step);
-    assert.ok(body.depth >= before && body.depth <= depthLimit(body.distance));
-    assert.ok(sandDepth(body.distance-1)-body.depth > .75);
+    assert.ok(body.depth >= before && body.depth <= depthLimit(-body.z));
+    assert.ok(sandDepth(-body.z-1)-body.depth > .75);
     if (i===0) first = body.depth-before;
     if (i===120) second = body.depth-before;
     if (i===600) assert.ok(Math.abs(body.depth-4.44)<1e-6);
@@ -49,37 +50,60 @@ test('continuous left and right arcs join straight approaches and the repeating 
   }
 });
 
-test('the original passage preserves released offset and depth through bends, including both outer edges', () => {
-  for (const x of [-edge,-2,0,2,edge]) {
-    const body = swimmer(41,x,8,false);
-    let previous = body.yaw;
-    for (let i=0; i<90/step; i++) {
-      advance(body,0,0,step);
-      assert.equal(body.offset,x);
-      assert.equal(body.depth,8);
-      assert.ok(Math.abs(body.yaw-previous) < .002);
-      previous = body.yaw;
+test('small corrections and full circles keep forward speed and the chase yaw continuous', () => {
+  for (const side of [-1,1]) {
+    const body = swimmer(60,100,6);
+    run(body,.1,side);
+    assert.ok(Math.abs(body.heading-heading(60,6)-side*turnRate*.1)<1e-9);
+    const {x,z,heading:start} = body;
+    for (let i=0; i<12/step; i++) {
+      const {yaw,x,z} = body;
+      advance(body,side,0,step);
+      assert.ok(Math.abs(body.yaw-yaw) <= turnRate*step+1e-10);
+      assert.ok(Math.abs(body.heading-body.yaw)<.21);
+      assert.ok(Math.abs(Math.hypot(body.x-x,body.z-z)-speed*step)<1e-10);
     }
+    assert.ok(Math.abs(body.heading-start-side*4*Math.PI)<1e-9);
+    assert.ok(Math.hypot(body.x-x,body.z-z)<1e-8);
+    run(body,10);
+    assert.ok(Math.abs(body.yaw-body.heading)<1e-9);
+    assert.ok(Math.abs(body.x-x-34*Math.sin(start))<1e-8);
+    assert.ok(Math.abs(body.z-z+34*Math.cos(start))<1e-8);
+  }
+});
+
+test('returning from deep water follows the shelf back up even while trying to dive', () => {
+  for (const input of [0,1]) {
+    const body = swimmer(50,90,maxDepth,Math.PI);
+    for (let i=0; i<30/step; i++) {
+      const before = body.depth;
+      advance(body,0,input,step);
+      assert.ok(before >= body.depth && before-body.depth < 3.15*step);
+      assert.ok(body.depth <= depthLimit(-body.z));
+    }
+    assert.equal(body.depth,depthLimit(0));
+    assert.ok(body.z>50);
   }
 });
 
 test('relative drag supports proportional diagonals, dead zone and full reach', () => {
   assert.deepEqual(drag(3,0,50),[0,0]);
   assert.deepEqual(drag(-29,54,50),[-.5,1]);
-  const body = swimmer(80);
-  run(body,4,...drag(100,80,50));
-  assert.equal(body.depth,maxDepth);
-  assert.equal(body.offset,edge);
+  const body = swimmer(80,-100,2,0);
+  run(body,3,...drag(-29,54,50));
+  const held = body.depth;
+  assert.ok(held>10.9 && held<maxDepth);
+  assert.ok(Math.abs(body.heading+Math.PI/2)<1e-9);
   run(body,1);
   assert.ok(Math.abs(body.turn)<.002);
-  assert.equal(body.offset,edge);
-  assert.equal(body.depth,maxDepth);
+  assert.ok(Math.abs(body.heading+Math.PI/2)<1e-9);
+  assert.equal(body.depth,held);
 });
 
-test('holding up always surfaces within four seconds, even steering into the edge', () => {
+test('holding up always surfaces within four seconds, including diagonal turns', () => {
   for (const d of [0,20,30,45,90,105,130,210,330]) {
     for (const side of [-1,1]) {
-      const body = swimmer(d,edge*side,maxDepth);
+      const body = swimmer(d,4.4*side,maxDepth);
       run(body,4,side,-1);
       assert.equal(body.depth,0);
       assert.ok(body.pitch>.26);
@@ -99,23 +123,22 @@ test('surfacing tracks the local swell and leaves the chase and look-up cameras 
     for (const depth of [0,1.65,depthLimit(d)]) {
       const shell = bodyHeight(depth,t,nose);
       for (const rise of [-.8,1.4]) {
-        const camera = shell+cameraRise(d,shell,rise);
+        const camera = shell+cameraRise(-d,shell,rise);
         assert.ok(camera < trough-.1);
-        assert.ok(camera > -sandDepth(d-4)+.3);
+        assert.ok(camera > -sandDepth(d)+.3);
       }
     }
   }
 });
 
-test('blind approaches stop before the camera turns, with the next arc in sight', () => {
+test('the guide bends ahead without turning the camera on blind approaches', () => {
   for (const [start, side] of [[10, -1], [26, 1]]) {
-    const body = swimmer(start*speed,side*edge,10);
+    const body = swimmer(start*speed,side*4.4,10);
     const initial = body.yaw;
-    // Allow one extra step for rounding at the hold boundary.
-    run(body,3+step);
+    run(body,3);
     assert.ok(Math.abs(body.yaw-initial) < 1e-9);
-    assert.ok((heading(body.distance,22)-initial)*side < 0);
+    assert.ok((heading(-body.z,22)-initial)*side < 0);
     run(body,2);
-    assert.ok((body.yaw-initial)*side < -.04);
+    assert.equal(body.yaw,initial);
   }
 });

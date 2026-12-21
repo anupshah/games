@@ -152,7 +152,7 @@ export function turtle(scene, solid) {
     const turn = swim.turn;
     const lift = smooth(.9,0,swim.depth);
     body.rotation.set(swim.pitch + .034*Math.sin(phase-.6) + .045*greeting,
-      -swim.yaw - .22*turn + greeting*2.48, -.32*turn + .025*Math.sin(phase));
+      -swim.heading + greeting*2.48, -.32*turn + .025*Math.sin(phase));
     head.rotation.y = -.28*turn + greeting*(.43+.19*Math.sin(time*1.55));
     head.rotation.x = .08 + .27*lift + .054*Math.sin(phase-.9);
     head.rotation.z = greeting*.105*Math.sin(time*1.55);

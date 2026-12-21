@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import { water } from './water.js';
+import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
-import { advance, bodyHeight, cameraReach, cameraRise, center, clamp, drag, heading, smooth, speed, step, swimmer } from './swim.js';
+import { advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, smooth, speed, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const menu = document.querySelector('main');
@@ -17,20 +18,19 @@ camera.layers.enable(1);
 const scene = new THREE.Scene();
 const sea = water(scene);
 const params = new URLSearchParams(location.search);
-const wide = params.get('passage') !== 'old';
-const landscape = reef(scene,sea,wide);
+const landscape = reef(scene,sea);
 const player = turtle(scene,sea.solid);
 
 // Study controls. A fixed time locks both the pose and the ocean. Holding
 // position instead leaves the ripples, strokes and currents running.
-const seconds = clamp(Number(params.get('at')) || 0, 0, 600);
+const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
+const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
 const swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
-  params.has('depth') ? Number(params.get('depth')) || 0 : 1.65, wide);
+  params.has('depth') ? Number(params.get('depth')) || 0 : 1.65, bearing);
 let ready = !params.has('at');
 let held = params.has('hold');
-// Stop a bend trial before the camera gives away the turn. The water
-// continues to move while the player considers the approaching route.
-let stopAt = Number(params.get('until'))*speed || Infinity;
+// Stop a trial by elapsed swim time, even when travelling back up the shelf.
+let remaining = params.has('until') ? Math.round((Number(params.get('until'))-seconds)/step) : Infinity;
 let frozen = params.has('still');
 let time = clamp(Number(params.get('time') ?? seconds) || 0,0,3600);
 let guides = params.get('particles') !== '0';
@@ -135,29 +135,34 @@ document.addEventListener('visibilitychange',() => {
 });
 
 function place() {
-  const {distance, offset, yaw} = swim;
+  const {x, z, yaw} = swim;
   const body = player.body;
-  const x = center(distance) + offset;
-  body.position.set(x,0,-distance);
+  body.position.set(x,0,z);
   player.pose(swim,time,greeting);
   const y = bodyHeight(swim.depth,time,player.nose);
   body.position.y = y;
   const rear = 2.32+(cameraReach-2.32)*narrow;
   const back = rear - greeting*(.47+.31*narrow);
-  const angle = -.41 + .64*tilt;
-  const above = -Math.sin(angle)*back;
-  const rise = cameraRise(distance,y,above);
-  const trail = back*Math.cos(angle);
-  camera.position.set(x-Math.sin(yaw)*trail,y+rise,-distance+Math.cos(yaw)*trail);
+  const angle = -.41 + 1.18*tilt;
+  const reach = back*Math.cos(angle);
+  const trail = cameraTrail(swim,reach);
+  const cameraZ = z+Math.cos(yaw)*trail;
+  const rise = cameraRise(cameraZ,y,-Math.tan(angle)*trail);
+  // Maintain the shell's apparent size as the camera clears a ledge.
+  const zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back);
+  if (camera.zoom !== zoom) {
+    camera.zoom = zoom;
+    camera.updateProjectionMatrix();
+  }
+  camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
-  camera.rotation.x = Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting + (.60+.22*narrow)*tilt;
+  camera.rotation.x = Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting + (.046+.075*narrow)*tilt;
 }
 
 function draw() {
   place();
-  const {distance} = swim;
-  landscape(distance,time,canvas.height,guides,economy);
-  sea.update(renderer,camera,player,swim,heading(distance,22),time,economy);
+  landscape(swim,time,canvas.height,guides,economy);
+  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
   const label = (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
@@ -181,9 +186,9 @@ function frame(now) {
         while (remainder >= step) {
           advance(swim,horizontal,vertical,step);
           remainder -= step;
-          if (swim.distance >= stopAt) {
+          if (--remaining <= 0) {
             held = true;
-            stopAt = Infinity;
+            remaining = Infinity;
             remainder = 0;
             break;
           }

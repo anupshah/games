@@ -1,4 +1,16 @@
-import { center } from './swim.js';
+// Integrate a changing slope. Straight approaches give the eye time to see
+// the following arc before the chase camera starts turning.
+function ramp(x) {
+  return x <= 0 ? 0 : x >= 24 ? x - 12 : x * x / 48;
+}
+export function center(d) {
+  if (d < 75) return .46 * ramp(d - 51);
+  const p = (d - 75) % 108;
+  return .46 * (12 + p - 2 * ramp(p - 30) + 2 * ramp(p - 84));
+}
+export function heading(d, ahead = .5) {
+  return Math.atan((center(d + ahead) - center(d - .5)) / (ahead + .5));
+}
 
 // Keep the Phase 1.1 seed and grow every fan in its original position.
 // Translate a whole pillar, including its exposed fan, as a single unit.
@@ -7,13 +19,23 @@ export function randomSource(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
 }
 
-export function outcrops(opening, wide, emit) {
+export function outcrops(opening, emit = () => {}) {
   const random = randomSource(opening ? 175 : 514);
-  let shift = 0;
+  let shift = 0, pillar;
+  const footprints = [];
   const ledges = [];
   const colours = [0xff785e,0xff416a,0xb881ff,0xef59bc,0x4cf5bf];
   function add(kind, hex, x,y,z, w,h,l, angle = 0, tilt = 0, tip = false) {
-    emit({kind, hex, tip, x:x+shift, y, z, w, h, l, tilt, yaw:random()*.3, angle});
+    x += shift;
+    emit({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:random()*.3, angle});
+    // Bound a whole outcrop in plan view, including every tilted ledge
+    // and fork. The deformed cliff radius is at most .94*(.94+.09+.064).
+    const radius = kind === 'rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
+    pillar.radius = Math.max(pillar.radius, Math.hypot(x-pillar.x,z-pillar.z)+radius);
+  }
+  function base(x,z) {
+    pillar = { x:x+shift, z, radius:0 };
+    footprints.push(pillar);
   }
   function fan(x,y,z, size, hex) {
     // Separate the forks and lighten just the ends against shaded rock.
@@ -34,7 +56,9 @@ export function outcrops(opening, wide, emit) {
     for (let i=0; i<7; i++) {
       const d = 65+i*2.6;
       const top = -5 - 5*random();
-      add('rock',0x15455a,center(d)-12-random()*3,top-12,-d,3+random()*2,12,4);
+      const x = center(d)-12-random()*3;
+      base(x,-d);
+      add('rock',0x15455a,x,top-12,-d,3+random()*2,12,4);
     }
   }
   for (const side of [-1,1]) {
@@ -43,10 +67,11 @@ export function outcrops(opening, wide, emit) {
       const radius = 1.45 + random()*2.6;
       const x = center(d) + side*(originalEdge + 1.42 + radius*(opening ? 1.1 : 1.38) + random()*1.15);
       const top = opening ? -3.6+random()*2.6 : -8+random()*6.4;
-      if (wide && !opening && side === 1) {
+      if (!opening && side === 1) {
         // Isolate the tall pink-topped pillar at 133.71 m from the right wall.
         shift = i === 11 ? -3.6 : Math.min(11.8,Math.max(0,i-2)*3);
       }
+      base(x,-d);
       const h = opening ? 4 : 14;
       add('rock',0x397d77,x,top-h,-d,radius,h,radius*1.25);
       add('coral',0x448278,x,top-.33,-d,radius*.92,.42,radius*1.12);
@@ -69,7 +94,7 @@ export function outcrops(opening, wide, emit) {
         add('coral',0x589176,x+dx,y-.29,z,w,.35,w*1.14);
         const hue = colours[j%colours.length];
         const lip = x+dx-side*w*.78;
-        if (!inner || side*(lip-inner.x)<0) inner = {x:lip,y:y-.19,z,w,hue,shift};
+        if (!inner || side*(lip-inner.x)<0) inner = {x:lip,y:y-.19,z,w,hue,shift,pillar};
         if (j%3 === 0) fan(x+dx,y-.18,z,.64+random(),hue);
         else {
           for (let k=0; k<5; k++) {
@@ -84,10 +109,12 @@ export function outcrops(opening, wide, emit) {
   }
   // Grow on the exposed lip after placing the rocks so the seed still
   // gives exactly the same channel, even when the fans change.
-  for (const {x,y,z,w,hue,shift: move} of ledges) {
+  for (const {x,y,z,w,hue,shift: move, pillar: parent} of ledges) {
     shift = move;
+    pillar = parent;
     // Leave flipper room where a wide ledge reaches into the bend.
     const room = Math.abs(x-center(-z))-originalEdge-1.05;
     if (room > 0) fan(x,y,z,Math.min(opening ? 1.25 : 1.85,.9+w*.6,room),hue);
   }
+  return footprints;
 }

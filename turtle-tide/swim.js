@@ -1,6 +1,8 @@
-// Metres. Distance increases along -Z. Depth is independent of the seabed.
+import { center, heading, outcrops } from './outcrops.js';
+
+// World metres. Heading zero points along -Z, positive turns right.
 export const speed = 3.4;
-export const edge = 4.4;
+export const turnRate = Math.PI/3;
 export const reefPeriod = 216;
 export const cameraReach = 3.44;
 export const maxDepth = 11;
@@ -11,19 +13,6 @@ export function smooth(a, b, x) {
   return t * t * (3 - 2 * t);
 }
 
-// Integrate a changing slope. Straight approaches give the eye time to see
-// the following arc before the chase camera starts turning.
-function ramp(x) {
-  return x <= 0 ? 0 : x >= 24 ? x - 12 : x * x / 48;
-}
-export function center(d) {
-  if (d < 75) return .46 * ramp(d - 51);
-  const p = (d - 75) % 108;
-  return .46 * (12 + p - 2 * ramp(p - 30) + 2 * ramp(p - 84));
-}
-export function heading(d, ahead = .5) {
-  return Math.atan((center(d + ahead) - center(d - .5)) / (ahead + .5));
-}
 export function sandDepth(d) {
   return 5.2 + .031 * Math.max(0, d - 21) ** 2;
 }
@@ -39,45 +28,131 @@ export function depthLimit(distance) {
   // Leave room above the shallowest sand under the trailing flippers.
   return Math.min(maxDepth, sandDepth(distance - 1) - .76);
 }
-// The seeded reef returns every 216 m. Leave the extra room through blue
-// water, tapering only on approach to the next reef.
-function rightEdge(distance, d) {
-  const extra = distance >= reefPeriod && d < 94 ? smooth(94,66,d) : smooth(108,126,d);
-  return edge + 11.1*extra;
+
+// The opening occurs once. Reuse the nearest copy of the later reef in
+// both directions. The switch is halfway across the empty stretch of blue.
+export function reefOrigin(z) {
+  return Math.max(0,Math.round((-z-105)/reefPeriod)*reefPeriod);
 }
 
-// A rounded, full-depth buffer around the pillar, including the exposed
-// branches. Keep the trailing camera boom clear before allowing a crossover.
-const pillar = 5.6;
-function steer(distance, previous, desired, wide) {
-  if (!wide) return clamp(desired,-edge,edge);
-  const d = distance % reefPeriod;
-  const radius = 5.25*smooth(123,131.5,d)*smooth(147.5,139,d);
-  if (radius > 0) {
-    desired = previous <= pillar ? Math.min(desired,pillar-radius) : Math.max(desired,pillar+radius);
+// Bridge narrow notches between neighbours on the same wall. A
+// swimmer could nose into these but wouldn't have room to turn.
+function wall(opening) {
+  const rocks = outcrops(opening);
+  const bounds = [...rocks];
+  for (let i=0; i<rocks.length; i++) {
+    const a = rocks[i];
+    for (const b of rocks.slice(i+1)) {
+      if (Math.hypot(a.x-b.x,a.z-b.z) > a.radius+b.radius+1.8) continue;
+      bounds.push({x:(a.x+b.x)/2,z:(a.z+b.z)/2,radius:(a.radius+b.radius)/2});
+    }
   }
-  return clamp(desired,-edge,rightEdge(distance,d));
+  return bounds;
+}
+const shallows = wall(true);
+const channel = wall(false);
+const clearance = 1.25;
+// The empty stretch between the shelf and shoulder is wider than
+// either the turning circle or the boom.
+const obstacles = z => z > -50 ? shallows : channel;
+
+// Shorten the boom progressively before it crosses a face. Minimise
+// t + 4*max(0, gap(t) - padding) on the rear ray. The minimum is at
+// the first intersection, where the gap shrinks at 1/4 of travel,
+// or at an endpoint. Even a glancing turn eases the camera in.
+export function cameraTrail(body, reach) {
+  const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw);
+  let trail = reach;
+  const z = body.z+reefOrigin(body.z);
+  for (const rock of obstacles(body.z)) {
+    const dx = rock.x-body.x, dz = rock.z-z;
+    const along = dz*cos-dx*sin;
+    if (along <= 0 || along > reach+rock.radius+2) continue;
+    const across = Math.abs(dx*cos+dz*sin);
+    const t = clamp(along-across/Math.sqrt(15),0,reach);
+    const gap = Math.hypot(along-t,across)-rock.radius;
+    const safe = gap < .18
+      ? along-Math.sqrt((rock.radius+.18)**2-across**2)
+      : t+4*(gap-.18);
+    trail = Math.min(trail,safe);
+  }
+  return trail;
+}
+
+// Start deflecting only when the circle of a full turn away from
+// the face is about to touch it. Keep the chosen side through seams.
+function steer(body, input) {
+  const radius = speed/turnRate;
+  const sin = Math.sin(body.heading), cos = Math.cos(body.heading);
+  const z = body.z+reefOrigin(body.z);
+  let room = Infinity, nearest = .06, avoid = 0;
+  for (const rock of obstacles(body.z)) {
+    const dx = rock.x-body.x, dz = rock.z-z;
+    const forward = dx*sin-dz*cos;
+    const side = dx*cos+dz*sin;
+    const buffer = rock.radius+clearance;
+    if (forward <= 0 || forward > buffer+radius+.1 || Math.abs(side) > buffer+.1) continue;
+    const gapOnTurn = Math.hypot(forward,Math.abs(side)+radius)-(radius+buffer);
+    if (gapOnTurn < nearest) {
+      nearest = gapOnTurn;
+      avoid = side > 0 ? -1 : 1;
+    }
+    // In a tight corner or a close study start there may not be a
+    // full turning circle. Ease off forward speed, never vertical input.
+    const gap = Math.hypot(forward,side)-buffer;
+    room = Math.min(room,gap*buffer/forward);
+  }
+  body.avoid = avoid ? body.avoid || avoid : 0;
+  return {turn:body.avoid || input, pace:clamp(room/.12,0,1)};
 }
 
 // Divide the existing loose streams before the rock and merge them in blue.
 export function guideOffset(distance, offset, right) {
-  const d = distance % reefPeriod;
+  const d = distance - reefOrigin(-distance);
   const split = smooth(106,128,d)*smooth(164,140,d);
   return offset*(1-.55*split) + (right ? 13 : -1.6)*split;
 }
 
-export function swimmer(distance = 0, offset = 0, depth = 1.65, wide = true) {
+// Course time and offset only locate study starts. Once underway the guide
+// has no influence on the turtle or camera.
+export function swimmer(distance = 0, offset = 0, depth = 1.65, bearing = heading(distance,6)) {
   depth = clamp(depth, 0, depthLimit(distance));
-  return { distance, wide, offset: steer(distance,offset,offset,wide), depth,
-    turn: 0, pitch: .27*smooth(.8, 0, depth), yaw: heading(distance, 6) };
+  const start = center(distance)+offset;
+  // A bookmark can be inside a rock. Find the nearer open interval
+  // at this station once, without imposing a limit on subsequent travel.
+  const z = -distance+reefOrigin(-distance);
+  const spans = [];
+  for (const rock of obstacles(-distance)) {
+    const r = rock.radius+clearance;
+    if (Math.abs(z-rock.z) >= r) continue;
+    const width = Math.sqrt(r*r-(z-rock.z)**2);
+    spans.push([rock.x-width,rock.x+width]);
+  }
+  let left = start, right = start;
+  for (const [a,b] of spans.sort((u,v)=>u[0]-v[0])) {
+    if (a < right && right < b) right = b;
+  }
+  for (const [a,b] of spans.sort((u,v)=>v[1]-u[1])) {
+    if (a < left && left < b) left = a;
+  }
+  const x = start-left < right-start ? left : right;
+  return { x, z:-distance, depth, heading:bearing, yaw:bearing,
+    turn:0, avoid:0, pitch:.27*smooth(.8,0,depth) };
 }
 export function advance(body, horizontal, vertical, dt) {
-  body.distance += speed * dt;
-  const limit = depthLimit(body.distance);
+  const {turn,pace} = steer(body,horizontal);
+  const angle = turn*turnRate*dt;
+  const mid = body.heading+angle/2;
+  body.x += speed*pace*dt*Math.sin(mid);
+  body.z -= speed*pace*dt*Math.cos(mid);
+  body.heading += angle;
+  body.turn += (turn-body.turn)*(1-Math.exp(-7*dt));
+  // Keep both angles continuous through north, even on repeated loops.
+  body.yaw += (body.heading-body.yaw)*(1-Math.exp(-5*dt));
+
+  const limit = depthLimit(-body.z);
   const room = limit - body.depth;
-  const dive = vertical > 0 ? Math.min(1, room / .52) : 1;
-  const previous = body.offset;
-  body.offset = steer(body.distance,previous,previous + horizontal * 3.3 * dt,body.wide);
+  const dive = vertical > 0 ? Math.min(1, Math.max(0,room) / .52) : 1;
   const change = vertical * dive * 3.15 * dt;
   // Settle the last millimetre instead of approaching the limit forever.
   const depth = change > 0 && room < .001 ? limit : clamp(body.depth + change, 0, limit);
@@ -85,15 +160,6 @@ export function advance(body, horizontal, vertical, dt) {
   const incline = (body.depth - depth) / dt * .135;
   body.pitch += ((incline * (1 - lift) + lift * .27) - body.pitch) * (1 - Math.exp(-8*dt));
   body.depth = depth;
-  // Follow actual movement through the split, including glancing off a
-  // ledge. Holding against a limit shouldn't aim the camera into the rock.
-  const d = body.distance % reefPeriod;
-  const moving = clamp((body.offset-previous)/(3.3*dt),-1,1);
-  const follow = body.wide ? smooth(104,114,d)*smooth(164,150,d) : 0;
-  const turn = horizontal + (moving-horizontal)*follow;
-  body.turn += (turn - body.turn) * (1 - Math.exp(-7*dt));
-  const aim = heading(body.distance, 6) + .095*follow*moving;
-  body.yaw += (aim - body.yaw) * (1 - Math.exp(-4*dt));
 }
 
 export function drag(dx, dy, radius) {
@@ -110,7 +176,7 @@ export function bodyHeight(depth, time, nose) {
   return -depth + lift*breath + (1-lift)*bob;
 }
 
-export function cameraRise(distance, y, desired) {
-  // Allow for the full camera boom over the slope, and stay below troughs.
-  return clamp(desired, -sandDepth(distance-4)+.36-y, -.57-y);
+export function cameraRise(cameraZ, y, desired) {
+  // Leave room for dunes and the curvature of the slope along the boom.
+  return clamp(desired, -sandDepth(-cameraZ)+.4-y, -.57-y);
 }

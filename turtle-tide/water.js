@@ -183,6 +183,7 @@ function surface(uniforms) {
       uniform mat4 mirrorView;
       uniform float mirrorStrength;
       uniform vec3 contact;
+      uniform vec2 travel;
       varying vec2 gradient;
 
       // Wind ripples run across the slower swells. Filter the short waves
@@ -202,12 +203,12 @@ function surface(uniforms) {
         vec2 delta = p-contact.xy;
         float radius = length(delta);
         float ring = sin(52.*radius-time*10.)*.155*exp(-4.*radius);
-        vec2 across = vec2(-forwardRay.z,forwardRay.x);
-        vec2 wake = vec2(dot(delta,across), -dot(delta,forwardRay.xz));
+        vec2 across = vec2(-travel.y,travel.x);
+        vec2 wake = vec2(dot(delta,across), -dot(delta,travel));
         float crest = abs(wake.x)-.32*wake.y;
         float trail = .11*sin(48.*crest+time*4.)*exp(-8.*abs(crest)-max(0.,wake.y))
           * smoothstep(0.,.24,wake.y);
-        vec2 wakeSlope = across*sign(wake.x) + .35*forwardRay.xz;
+        vec2 wakeSlope = across*sign(wake.x) + .35*travel;
         normal += (delta/max(radius,.01)*ring + wakeSlope*trail)*contact.z;
         return normal;
       }
@@ -286,6 +287,7 @@ function reflections(scene, uniforms) {
     camera.position.copy(view.position);
     camera.position.y *= -1;
     camera.rotation.set(-view.rotation.x,view.rotation.y,0,'YXZ');
+    camera.zoom = view.zoom;
     camera.fov = view.fov+9;
     camera.aspect = view.aspect;
     camera.far = 32;
@@ -309,6 +311,7 @@ export function water(scene) {
     forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false } };
   const illuminate = lightField(uniforms);
   const reflectScene = reflections(scene,uniforms);
+  uniforms.travel = { value: new THREE.Vector2() };
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
   roof.renderOrder = 3;
@@ -384,6 +387,7 @@ export function water(scene) {
     uniforms.time.value = time;
     uniforms.turtle.value.copy(player.body.position);
     const touch = 1-THREE.MathUtils.smoothstep(swim.depth,0,.16);
+    uniforms.travel.value.set(Math.sin(swim.heading),-Math.cos(swim.heading));
     uniforms.contact.value.set(player.nose.x,player.nose.z,touch);
     uniforms.forwardRay.value.set(Math.sin(heading),.08,-Math.cos(heading)).normalize();
     roof.position.set(Math.round(camera.position.x/.3)*.3,0,Math.round(camera.position.z/.3)*.3);

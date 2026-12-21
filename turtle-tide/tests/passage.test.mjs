@@ -1,144 +1,135 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { outcrops } from '../outcrops.js';
+import { center, outcrops } from '../outcrops.js';
 import {
-  advance, cameraReach, center, edge, guideOffset, heading, maxDepth,
-  reefPeriod, speed, step, swimmer
+  advance, cameraReach, cameraTrail, guideOffset, maxDepth, reefOrigin,
+  reefPeriod, speed, step, swimmer, turnRate
 } from '../swim.js';
 
+const pieces = [];
+const shelf = outcrops(true,p => pieces.push(p));
+const reef = outcrops(false,p => pieces.push(p));
+const rocks = [...shelf,...reef];
+const pillar = reef.find(p => Math.abs(p.z+133.71)<.01);
+
 function swim(body, seconds, x = 0, y = 0) {
-  const start = body.distance;
-  for (let i=0; i<Math.round(seconds/step); i++) {
-    const {offset, yaw} = body;
-    advance(body,x,y,step);
-    assert.ok(Math.abs(body.offset-offset) <= 3.31*step);
-    assert.ok(Math.abs(body.yaw-yaw) < .008);
-    assert.ok(Math.abs(body.yaw-heading(body.distance,6)) < .14);
-  }
-  assert.ok(Math.abs(body.distance-start-speed*seconds) < 1e-8);
+  for (let i=0; i<Math.round(seconds/step); i++) advance(body,x,y,step);
 }
 
-test('the same approach reaches either gap, with full steering inside each and release into blue', () => {
-  for (const lap of [0,reefPeriod]) {
-    for (const depth of [0,1.65,maxDepth]) {
-      for (const [side,limit] of [[-1,-edge],[0,0],[1,15.5]]) {
-        const body = swimmer(lap+33*speed,0,depth);
-        swim(body,6,side);
-        assert.equal(body.offset,limit);
-        if (side) {
-          swim(body,.75,-side);
-          assert.ok(Math.abs(body.offset-(limit-side*3.3*.75)) < 1e-8);
-        }
-        const offset = body.offset;
-        swim(body,18);
-        assert.equal(body.offset,offset);
-        assert.equal(body.depth,depth);
-      }
-    }
-  }
-});
-
-test('a choice can change before the pillar and the two gaps reconnect behind it', () => {
-  const right = swimmer(33*speed);
-  swim(right,.5,-1);
-  swim(right,5.5,1);
-  assert.ok(right.offset > 11);
-  const left = swimmer(33*speed);
-  swim(left,2,1);
-  swim(left,4,-1);
-  assert.equal(left.offset,-edge);
-  swim(right,10,-1);
-  swim(left,10,1);
-  assert.equal(right.offset,-edge);
-  assert.equal(left.offset,15.5);
-  swim(left,14);
-  assert.equal(left.offset,15.5);
-  swim(left,29);
-  assert.equal(left.offset,edge);
-});
-
-test('late head-on approaches slide to the nearer side even against held input', () => {
+test('both quarter turns allow 51 m straight swims and an exact return to the original approach', () => {
   for (const side of [-1,1]) {
-    for (const input of [0,-side]) {
-      const body = swimmer(122.9,5.6+side*.15,6);
-      swim(body,3.5,input);
-      assert.ok(side < 0 ? body.offset < .4 : body.offset > 10.8);
-      assert.equal(body.depth,6);
-      const offset = body.offset;
-      swim(body,6);
-      assert.equal(body.offset,offset);
-    }
+    const body = swimmer(16*speed,0,6);
+    const origin = {...body};
+    swim(body,1.5,side);
+    const {x,z,heading} = body;
+    assert.ok(Math.abs(heading-origin.heading-side*Math.PI/2)<1e-9);
+    swim(body,15);
+    assert.equal(body.heading,heading);
+    assert.ok(Math.abs(Math.hypot(body.x-x,body.z-z)-51)<1e-8);
+    assert.ok(body.x*side>53);
+    swim(body,3,side);
+    swim(body,15);
+    swim(body,1.5,side);
+    assert.ok(Math.hypot(body.x-origin.x,body.z-origin.z)<1e-8);
+    assert.equal(body.depth,6);
+    swim(body,.25,1);
+    swim(body,18);
+    assert.equal(reefOrigin(body.z),0);
+    assert.ok(Math.hypot(body.x-pillar.x,body.z-pillar.z)<22);
   }
 });
 
-test('air remains reachable from both edges and beside the pillar during a reversal', () => {
-  for (const d of [115,122,128,134,140,148]) {
-    for (const offset of [-edge,0,5.5,5.7,15.5]) {
-      for (const side of [-1,0,1]) {
-        const body = swimmer(d,offset,maxDepth-.5);
-        swim(body,1.1,side,1);
-        assert.equal(body.depth,maxDepth);
-        swim(body,3.5,-side,-1);
-        assert.equal(body.depth,0);
-        swim(body,.5,-side,-1);
-        assert.ok(body.pitch > .26);
+test('the shelf is open sideways and behind the start, and the hands-free swim reaches blue', () => {
+  for (const side of [-1,1]) {
+    const body = swimmer();
+    swim(body,1.5,side);
+    swim(body,30);
+    assert.ok(body.x*side>105);
+    swim(body,1.5,side);
+    swim(body,30);
+    assert.ok(body.z>100);
+    assert.equal(body.depth,1.65);
+  }
+  const body = swimmer();
+  swim(body,20);
+  assert.equal(body.x,0);
+  swim(body,36);
+  assert.ok(body.z < -160);
+  assert.equal(body.depth,1.65);
+});
+
+test('circle the same pillar clockwise and anticlockwise, including in the repeated reef', () => {
+  for (const lap of [0,reefPeriod]) {
+    for (const side of [-1,1]) {
+      const body = swimmer(33*speed+lap,0,6);
+      const entry = side<0 ? .3 : .25;
+      swim(body,entry,side);
+      swim(body,6.1-entry);
+      assert.ok((body.x-pillar.x)*side > 5);
+      const bearing = () => Math.atan2(body.x-pillar.x,pillar.z-body.z-lap);
+      let loop = 0;
+      for (let i=0; i<10/step; i++) {
+        const before = bearing();
+        advance(body,-side,0,step);
+        const delta = bearing()-before;
+        loop += Math.atan2(Math.sin(delta),Math.cos(delta));
+        assert.equal(reefOrigin(body.z),lap);
+        const r = Math.hypot(body.x-pillar.x,body.z+lap-pillar.z);
+        assert.ok(r>pillar.radius+1.2 && r<6.1);
+        assert.equal(body.depth,6);
       }
+      assert.ok(-side*loop>2*Math.PI);
     }
   }
 });
 
-test('both guidance streams stay inside their passable openings', () => {
-  // Maximum seed scatter, sway and drift in reef.js.
+test('the camera and turtle clear full-height bounds on head-on, glancing and reversing passes', () => {
+  // Include the full boom and all shorter lengths used during look-up.
+  for (const rock of rocks) {
+    for (let i=0; i<16; i++) {
+      const angle = i*Math.PI/8;
+      const d = -rock.z-(rock.radius+5)*Math.cos(angle);
+      const x = rock.x-(rock.radius+5)*Math.sin(angle);
+      const body = swimmer(d,x-center(d),maxDepth,angle);
+      for (let j=0; j<6/step; j++) {
+        const {yaw,depth} = body;
+        const side = (i%3)-1;
+        advance(body,j<150 ? 0 : j<360 ? side : -side,j<240 ? 0 : -1,step);
+        assert.ok(Math.abs(body.yaw-yaw)<turnRate*step+1e-9);
+        if (j>=240 && depth) assert.ok(body.depth<depth);
+        if (j%6) continue;
+        const trail = cameraTrail(body,cameraReach);
+        assert.ok(trail>1 && trail<=cameraReach);
+        for (const r of rocks) {
+          const dx = r.x-body.x, dz = r.z-body.z;
+          if (Math.abs(dx)>11 || Math.abs(dz)>11) continue;
+          assert.ok(Math.hypot(dx,dz)-r.radius>1.2);
+          const sx = -Math.sin(body.yaw), sz = Math.cos(body.yaw);
+          const t = Math.max(0,Math.min(trail,dx*sx+dz*sz));
+          assert.ok(Math.hypot(dx-t*sx,dz-t*sz)-r.radius>.17);
+        }
+      }
+      assert.equal(body.depth,0);
+    }
+  }
+});
+
+test('the footprints include all seeded rocks, ledges and exposed fan tips at every depth', () => {
+  assert.equal(pieces.filter(p=>p.kind==='branch').length,4140);
+  for (const {kind,x,z,w,h,l} of pieces) {
+    const radius = kind==='rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
+    assert.ok(rocks.some(r => Math.hypot(x-r.x,z-r.z)+radius <= r.radius+1e-9));
+  }
+});
+
+test('both guiding streams fit their passable openings with maximum scatter and drift', () => {
   const spread = 1.45+1.54+.36;
-  for (let d=100; d<=165; d+=.05) {
+  for (let d=0; d<=reefPeriod; d+=.1) {
     for (const right of [false,true]) {
       for (const dx of [-spread,0,spread]) {
         const x = guideOffset(d,dx,right);
-        assert.equal(swimmer(d,x).offset,x);
+        assert.equal(swimmer(d,x).x,center(d)+x);
         if (d>=128 && d<=140) assert.ok(right ? x>11 : x<0);
-      }
-    }
-  }
-});
-
-function pieces(opening,wide) {
-  const result = [];
-  outcrops(opening,wide,piece => result.push(piece));
-  return result;
-}
-
-test('the split translates intact outcrops, preserving every seeded fan and the opening shelf', () => {
-  const shelf = pieces(true,true);
-  assert.deepEqual(shelf,pieces(true,false));
-  const original = pieces(false,false);
-  const wide = pieces(false,true);
-  assert.equal(wide.length,original.length);
-  assert.equal([...shelf,...wide].filter(p => p.kind==='branch').length,4140);
-  for (const [i,piece] of original.entries()) {
-    assert.deepEqual({...wide[i],x:piece.x},piece);
-  }
-});
-
-test('the swept turtle and camera clear the full footprint of rock, coral and branches', () => {
-  // Project every instance onto the horizontal plane, so the check holds at
-  // every depth. The cliff radius is at most .94 * (.94 + .09 + .064).
-  for (const {x,z,w,h,l,kind} of pieces(false,true)) {
-    const radius = kind==='rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
-    // At each station, project the obstacle onto the nearest legal offset.
-    // Include the whole sightline, from the shell to the longest portrait boom.
-    for (let d=-z-radius-1.2; d<=-z+radius+cameraReach+1.2; d+=.1) {
-      const yaw = heading(d,6);
-      for (let i=0; i<=12; i++) {
-        const back = cameraReach*i/12;
-        const dz = d+z-back*Math.cos(yaw);
-        if (Math.abs(dz)>radius+1.2) continue;
-        const target = x-center(d)+back*Math.sin(yaw);
-        // The returning approach is wider than the first until 94 m.
-        const dx = target-swimmer(d+reefPeriod,target).offset;
-        const gap = Math.hypot(dx,dz)-radius;
-        // Animated reach < .94 m. Pad the boom for yaw lag, steering
-        // and sample spacing, including the look-up transition.
-        assert.ok(gap > (i===0 ? 1.1 : .14*back+.4),kind+' at '+d);
       }
     }
   }
