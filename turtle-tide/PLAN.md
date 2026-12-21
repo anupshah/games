@@ -17,14 +17,19 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.4b. Grow fuller coral gardens](#phase-14b-grow-fuller-coral-gardens)
 - [x] [1.4c. Optimise and refine the coral gardens](#phase-14c-optimise-and-refine-the-coral-gardens)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
+- [ ] [2.1. Underwater sound design](#phase-21-underwater-sound-design)
+- [ ] [2.2. Original music](#phase-22-original-music)
+- [ ] [2.3. Gameplay presentation](#phase-23-gameplay-presentation)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
 - [ ] [4. Give the water a push](#phase-4-give-the-water-a-push)
 - [ ] [5. Make litter a recoverable emergency](#phase-5-make-litter-a-recoverable-emergency)
 - [ ] [6. Polish and integrate](#phase-6-polish-and-integrate)
 
-By default, start with the first unchecked phase. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [progress log](#progress-log) for evidence, decisions and unfinished work. All timings are initial playtest values.
+By default, start with the first unchecked phase unless the refinement order below specifies the next session. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [progress log](#progress-log) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
+
+**Next after the playable dive** — Run [2.1](#phase-21-underwater-sound-design), [2.2](#phase-22-original-music) and [2.3](#phase-23-gameplay-presentation) in that order before Phase 3. Start with 2.1 even while the original Phase 1 navigation and Phase 2 phone checks are open. Keep those checks visible. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -48,7 +53,7 @@ Keep seabed depth separate from the turtle's depth below the surface. Crossing t
 - Swim forward in the direction the turtle faces. Use Left/Right to turn and Up/Down to change depth, or use a relative one-finger drag. Allow diagonals. Release to hold the chosen heading and depth. Holding up always reaches air. Keep the turtle low in frame with space to see what's coming.
 - Collect small golden fish for points. Each fish picked up disappears with a glint while its neighbours scatter and regroup. [NOAA documents small fish in the olive ridley diet](https://media.fisheries.noaa.gov/dam-migration/bio_op_11-1-06_purse_seine.pdf#page=74). Keep all jellyfish dangerous so children can read the difference at a glance. Fish never refill air. Put richer trails deeper, leave breathing stretches mostly empty and send occasional visible traffic near the top so skimming isn't the whole game.
 - Aim for believable light and motion with gently stylised animals. Give the turtle a [heart-shaped olive shell](https://www.fisheries.noaa.gov/species/olive-ridley-turtle) with individually shaded plates, a pale rim, soft eyes, long sweeping foreflippers and small steering flippers. Let it bank into turns, glide between strokes and lift its nose to breathe. Show its face in the ready pose before the camera settles behind it.
-- Use sound sparingly. Muffled swishes, fish chimes, a breath at the surface and a low-air cue should all have visual equivalents. End with a gentle explanation and replay, without showing injury.
+- Let the ocean change with depth. Leave space in the music for muffled swishes, watery pickup chimes, breathing and the low-air cue. Give each gameplay cue a visual equivalent. End with a gentle explanation and replay, without showing injury.
 
 ## Art direction — stylised realism
 
@@ -87,6 +92,9 @@ Select the lead model when opening each session. These are recommendations. The 
 | 1.4b · Coral gardens | GPT-6.3 Astra, medium | Work solo. Refine colonies within existing footprints using matched close views. Keep layout and steering fixed. |
 | 1.4c · Reef performance and appearance | GPT-6.3 Astra, medium | Work solo. Profile the existing renderer and compare visual changes at fixed density and spacing. |
 | 2 · Complete dive | GPT-6.3 Astra, high | Once the state interface is agreed, Sol can implement air, session timing and their tests while the lead handles swimming, HUD and integration. |
+| 2.1 · Underwater sound design | GPT-6.2 Sol, medium | Work solo. Tune procedural effects, depth transitions and the overall balance together. |
+| 2.2 · Original music | GPT-6.3 Astra, medium | Work solo. Compose, arrange and audition the theme against the finished ocean sounds. |
+| 2.3 · Gameplay presentation | GPT-6.3 Astra, medium | Work solo. Judge motion, copy, countdown sounds and the first playable frame together. |
 | 3 · Wildlife and hazards | GPT-6.3 Astra, high | Once animal dimensions and movement paths are defined, Sol can test collision and route reachability against those specifications while the lead animates animals and builds encounters. |
 | 4 · Currents | GPT-6.3 Astra, high | Work solo. Tune the warning, drift and camera response together. |
 | 5 · Litter | GPT-6.2 Sol, medium | Work solo by default. If bag animation needs substantial work, Astra can build the procedural litter models and snag animation against agreed attachment points while Sol handles escape rules and tests. |
@@ -127,7 +135,9 @@ Use the 30 m swim and the 1.4c gardens at 46b68cd. Watch for changes in
 tip detail during turns and reflections at phone resolution. Compare forced
 high and low with the normal adaptive setting. Include the original wall at
 ?at=29&depth=6 in sustained phone tests. Check the shelf, pink pinnacle
-and rose approach with the player before starting Phase 2.
+and rose approach with the player. On the Phase 2 build add &fish=0 to
+the at bookmarks for a blind trial without golden fish. Use ?study&fish=0
+for a no-score swimming study, including the first Swim transition.
 Include a return to an offshore bank with guidance off using the 1.4a views. Ask which coral they
 noticed first, whether the turtle and opening stand out and how the return to
 air feels. Record sustained phone stats in each orientation.
@@ -551,11 +561,15 @@ Implement only Phase 2 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the progress log and phase handoff instructions. Inspect
 the current code and complete the full Phase 2 checklist and acceptance checks.
 
-Review the remaining Phase 1 phone and navigation checks first. Keep gold
+Resume the existing Phase 2 dive from the latest log. Review the remaining
+Phase 1 phone and navigation checks first. Test a physical phone in both
+orientations before settling the warnings. Use normal play with ?stats for
+the breath and replay trials. An at bookmark is an untimed inspection.
+Record phone model, browser, reaction delay and drag length. Keep gold
 distinct against the 1.4c gardens at the shelf, original wall and rose bank.
 Repeat the 1.4c log measurements after adding pickups, including the
 reflection pass and the second 180-frame block at x=53 for rose.
-Build a complete playable dive with turtle animation, golden fish, air and breathing,
+Verify the complete playable dive with turtle animation, golden fish, air and breathing,
 HUD, session timing, pause, replay and best score. Preserve the water, steering,
 turtle and reef refinements agreed through Phase 1.4c. Keep the clear hands-free path. Let players
 discover fish away from it, approach from any heading and return to the reef.
@@ -591,13 +605,180 @@ versioning, merge, push and deployment for later.
 
 #### Phase 2 tasks
 
-- [ ] Integrate the Phase 1.3 poses with breathing and play transitions. Finish responsive steering, camera framing, fish trails, score and best score. Clear held inputs on blur, pause and lost pointer capture. Make the first fish trail guide a dive and safe return. Test leaving it and coming back without resetting score, pickups or air.
-- [ ] Start with 30 seconds of air. Allow 3.64 s for the full 30 m ascent (436 steps at 120 Hz, rounded up) and use that budget to check that the deepest fish trail leaves time to react and surface. Adjust warning times if needed. Refill in about 1 second with the nose above water. Smooth the transition so bobbing doesn't interrupt a breath. Show a persistent air gauge with seconds, a surface marker and an upward arrow at 10 seconds. Make the last 6 seconds urgent with text, shape and sound.
-- [ ] Animate a [quick exhale and inhale at the surface](https://www.nhm.ac.uk/discover/sea-turtles-serene-marine-marvels.html). Use the existing snout lift and contact ripple. Time the breath sound and gauge refill to that motion. Hold breath underwater. Let a few bubbles caught around the shell and flippers trail away on the next dive.
-- [ ] Pool small translucent bubbles with bright rims. Give each a brief push from the swimmer, then let it drift with the current, wobble upward and vanish at the surface. Vary size and spacing. Keep bubbles distinct from golden pickups and avoid covering the camera.
-- [ ] Add countdown, pause, resume, replay, session break and oxygen depletion. Pause on backgrounding. Keep the air gauge visually distinct from the session clock.
+- [x] Integrate the Phase 1.3 poses with breathing and play transitions. Finish responsive steering, camera framing, fish trails, score and best score. Clear held inputs on blur, pause and lost pointer capture. Make the first fish trail guide a dive and safe return. Test leaving it and coming back without resetting score, pickups or air.
+- [ ] Start with 30 seconds of air. Allow 3.64 s for the full 30 m ascent (436 steps at 120 Hz, rounded up) and use that budget to check that the deepest fish trail leaves time to react and surface. Check reaction time and partial drags on a physical phone before finalising the warnings. Refill in about 1 second with the nose above water. Smooth the transition so bobbing doesn't interrupt a breath. Show a persistent air gauge with seconds, a surface marker and an upward arrow at 10 seconds. Make the last 6 seconds urgent with text, shape and sound.
+- [x] Animate a [quick exhale and inhale at the surface](https://www.nhm.ac.uk/discover/sea-turtles-serene-marine-marvels.html). Use the existing snout lift and contact ripple. Time the breath sound and gauge refill to that motion. Hold breath underwater. Let a few bubbles caught around the shell and flippers trail away on the next dive.
+- [x] Pool small translucent bubbles with bright rims. Give each a brief push from the swimmer, then let it drift with the current, wobble upward and vanish at the surface. Vary size and spacing. Keep bubbles distinct from golden pickups and avoid covering the camera.
+- [x] Add countdown, pause, resume, replay, session break and oxygen depletion. Pause on backgrounding. Keep the air gauge visually distinct from the session clock.
 
 **Pass when** a player can dive, collect, refill, run out of air and replay on keyboard and touch. Test partial refills, exact-zero transitions, suspended tabs and session persistence.
+
+### Phase 2.1. Underwater sound design
+
+**GPT-6.2 Sol · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** The session will read and update the Phase 2.1 tasks in this file.
+
+```text
+Implement only Phase 2.1 of Turtle Tide on codex/turtle-tide. Work solo.
+Read AGENTS.md and turtle-tide/PLAN.md, especially the phase handoff, latest
+progress log and Phase 2.1 tasks and acceptance checks. Inspect the current
+game before editing. Preserve the approved swim, water, reef, turtle, world
+pickup IDs, air rules, pause and session timing. Keep Study separate.
+
+Start from the playable Phase 2 dive. The player found the simple tones
+and filtered noise poor. Replace the placeholders with a convincing, gluggy
+underwater soundscape using native Web Audio. Inspect audio.js, main.js,
+air.js and the stroke and bubble timing. Keep the game build-free.
+
+Make the ocean audible between events. Bring in rolling surf near the top,
+soften it while diving and let occasional distant whale calls emerge in
+open water. Give flipper sweeps, escaping bubbles, golden fish, exhale,
+inhale and urgent air distinct sounds. Keep them gentle for children.
+Tune by listening through a whole dive and a rapid sequence of catches.
+Keep countdown timing and its existing event hook for 2.3. Leave composition,
+new menus and animal encounters for later. Keep room in the mix for 2.2.
+
+Use the Phase 2 play and inspection notes for a repeatable dive. Check a
+partial breath, diving again, a long surface glide and the 30 m warning.
+Compare sound on and off and ask the player for a phone listening check.
+Keep the provisional warning times until the phone evidence is available.
+
+Run node --test turtle-tide/tests/*.test.mjs and relevant browser checks.
+Use normal play for audio. Preview portrait and short landscape on an isolated
+LAN snapshot. Verify the Wi-Fi link in a fresh integrated tab. Share it with
+repeatable playtest steps, results and any untested devices or listening checks.
+
+Tick only verified items under Phase 2.1 tasks. Tick 2.1 in the Phase
+checklist only after every task and Pass when check passes. Leave other
+open checks visible. Append a dated Phase 2.1 progress entry with decisions,
+tests, preview, feedback, outstanding checks and the next step even if
+incomplete. Update affected prompts and handoffs as needed.
+
+Commit only this refinement locally with short single-line messages. Stop
+before Phase 2.2. Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 2.1 tasks
+
+- [ ] Build a quiet, evolving water ambience. Crossfade surf, underwater wash and deeper resonance from the swimmer's depth below the surface. Hold depth as the sand falls away and confirm the sound stays continuous. Vary the spacing and pitch of distant whale calls. Keep them distinct from a nearby animal or danger.
+- [ ] Follow the turtle's sweep and glide with soft swishes. Give the next dive a short, irregular cluster of rounded glugs matched to the visible bubbles. Keep breathing sounds at the surface. Match the existing 0.15 s exhale and remaining inhale to the one-second refill. Cut an interrupted breath short and avoid retriggering while bobbing.
+- [ ] Pair each awarded fish with a little liquid pop and a clear pitched sparkle. Vary consecutive catches gently and cap overlapping voices. Keep the urgent air cue audible through surf and pickups without startling the player. Preserve the arrow, text and gauge when muted.
+- [ ] Reuse the audio context and buffers. Unlock on a player gesture, honour the saved sound setting and handle unavailable audio gracefully. Fade or stop active and scheduled sounds on mute, pause, backgrounding, depletion and break. Check resume, replay, reload and several dives for doubled layers, stale cues, clicks or growing node counts.
+- [ ] Compare the old and new sounds at similar listening levels. Try the opening, a descent to 30 m, a warning, a partial breath and the surface on speakers and headphones where available. Record player feedback on depth, glugs, comfort and cue clarity. Separate listening results from automated timing and level checks.
+
+**Pass when** the player can hear the change from surf to deep water and back, recognise a catch, a breath and an urgent warning by ear, and enjoy a full dive without harsh beeps, obvious seams or distracting repetition. Rapid catches and an interrupted breath sound clean. Pause and replay leave a single ocean ambience, and muted play retains every essential cue. Record any unavailable listening review as open.
+
+### Phase 2.2. Original music
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** The session will read and update the Phase 2.2 tasks in this file.
+
+```text
+Implement only Phase 2.2 of Turtle Tide on codex/turtle-tide. Work solo.
+Read AGENTS.md and turtle-tide/PLAN.md, especially the phase handoff, latest
+progress log and Phase 2.2 tasks and acceptance checks. Inspect the current
+game before editing. Preserve the approved swim, water, reef, turtle, world
+pickup IDs, air rules, pause and session timing. Keep Study separate.
+
+Compose an original, gentle underwater theme for children. The player wants
+the melodic quality and care of Meadow Hop. Read meadow-hop/music.js and
+meadow-hop/audio.js for phrasing, arrangement and scheduling ideas. Leave
+Meadow Hop untouched. Give Turtle Tide its own melody, rhythm and sound.
+
+Write a memorable opening phrase, a reply, a contrasting passage and a
+varied return. Let the music breathe with the glide. Try soft plucked or
+bell-like notes, warm sustained harmony and a light pulse. Choose the
+combination that feels curious, calm and adventurous over the 2.1 ocean.
+Listen to at least two complete cycles and check how a short replay feels.
+Leave the countdown flourish and screen animation to 2.3.
+
+Use native Web Audio and the existing context. Add independent, persistent
+Music and Sound controls. Respect previously muted players. Test every
+combination, including music alone, and check audio on tab suspension and
+repeated resumes. Invite feedback on the melody and balance in normal play.
+
+Run node --test turtle-tide/tests/*.test.mjs and relevant browser checks.
+Use normal play for audio. Preview portrait and short landscape on an isolated
+LAN snapshot. Verify the Wi-Fi link in a fresh integrated tab. Share it with
+repeatable playtest steps, results and any untested devices or listening checks.
+
+Tick only verified items under Phase 2.2 tasks. Tick 2.2 in the Phase
+checklist only after every task and Pass when check passes. Leave other
+open checks visible. Append a dated Phase 2.2 progress entry with decisions,
+tests, preview, feedback, outstanding checks and the next step even if
+incomplete. Update affected prompts and handoffs as needed.
+
+Commit only this refinement locally with short single-line messages. Stop
+before Phase 2.3. Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 2.2 tasks
+
+- [ ] Compose a singable motif with a clear contour, rests, an answering phrase, harmonic movement and a contrasting section. Bring the motif back with a change of register, accompaniment or rhythm. Document the chosen tempo, metre, form and instruments for 2.3.
+- [ ] Arrange an original, softly articulated score. Let phrases thin out so the ocean and distant calls can be heard. Balance the melody against a string of pickups, a surface breath and urgent air. Keep the warning clear at ordinary listening volume.
+- [ ] Schedule from the audio clock with bounded lookahead. Check a seamless repeat, a short dive followed by replay and a longer swim over multiple cycles. Avoid a repeated opening fragment on every replay, drifting tempo, clicks and notes queued through a pause.
+- [ ] Route music and effects through separate gains. Sound controls the ocean and gameplay effects. Music controls the score. Preserve the existing sound preference, default music off for a previously muted player, and store subsequent choices independently. Test all four settings across reload, including unavailable storage and audio.
+- [ ] Verify gesture start, pause, resume, hidden tabs, depletion, replay and session break. Listen through two cycles with and without effects, including on phone speakers where available. Record the player's response to the tune, repetition and mix.
+
+**Pass when** the player can recognise the returning melody and finds it gentle and engaging across repeated dives. The transition between cycles sounds natural. Breaths and warnings remain clear with both layers enabled. Either layer can play alone, both can stay silent, and the chosen settings survive reload without overlapping music on resume.
+
+### Phase 2.3. Gameplay presentation
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** The session will read and update the Phase 2.3 tasks in this file.
+
+```text
+Implement only Phase 2.3 of Turtle Tide on codex/turtle-tide. Work solo.
+Read AGENTS.md and turtle-tide/PLAN.md, especially the phase handoff, latest
+progress log and Phase 2.3 tasks and acceptance checks. Inspect the current
+game before editing. Preserve the approved swim, water, reef, turtle, world
+pickup IDs, air rules, pause and session timing. Keep Study separate.
+
+Give the opening, countdown and replay a playful underwater character.
+Review the approved face and chase views, the 2.1 sound palette and the
+2.2 melody. Let the turtle greet the player. Explain the goal in a short
+line a child can understand. Keep Swim easy to spot and steering obvious.
+
+Animate 3, 2, 1, Swim! with buoyant, readable numerals, a few rising
+bubbles and a short musical answer that fits the theme. Synchronise the
+three beats with the existing free countdown and camera turn. Show Swim!
+on the first playable step. Let a held arrow or drag work immediately.
+Keep the countdown sounds useful with music off and the visuals clear
+with all audio off. Respect reduced motion.
+
+Polish pickup feedback, pause, out-of-air, session break and replay.
+Check compact screens and safe areas. Test repeated input, interrupted
+countdowns, blur, lost capture, backgrounding and replay. Compare the
+result in motion with the Phase 2 opening and ask what a new player
+understands before explaining it. Leave wildlife and hazards for Phase 3.
+
+Run node --test turtle-tide/tests/*.test.mjs and relevant browser checks.
+Use normal play for audio. Preview portrait and short landscape on an isolated
+LAN snapshot. Verify the Wi-Fi link in a fresh integrated tab. Share it with
+repeatable playtest steps, results and any untested devices or listening checks.
+
+Tick only verified items under Phase 2.3 tasks. Tick 2.3 in the Phase
+checklist only after every task and Pass when check passes. Leave other
+open checks visible. Append a dated Phase 2.3 progress entry with decisions,
+tests, preview, feedback, outstanding checks and the next step even if
+incomplete. Update affected prompts and handoffs as needed.
+
+Commit only this refinement locally with short single-line messages. Stop
+before Phase 3. Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 2.3 tasks
+
+- [ ] Frame the title, turtle face and **Swim** action together. Try a welcome such as “Catch golden fish. Swim up for air!” with a brief control hint. Keep both audio controls reachable. Check keyboard focus, accessible labels, touch targets, safe areas and rotation.
+- [ ] Give each numeral a distinct entrance and a calm settling motion. Time three watery notes and a resolving **Swim!** flourish to the animation. Use the Sound preference for countdown cues and coordinate with the music entrance. Offer a simple reduced-motion version. Confirm the countdown remains legible when muted.
+- [ ] Keep the three seconds free of air loss, session cost, movement and scoring. Preserve the face-to-chase transition. Check a held arrow and drag on the first playable step, rapid repeated starts, pause during countdown and tab suspension. Prevent duplicate starts, lingering cues or delayed sound.
+- [ ] Make the score respond to the pickup glint and chime once per award. Keep the turtle, approaching fish, air and warnings visible. Give pause, depletion, replay and the break clear, gentle messages and actions. Keep resume immediate and preserve the session across replay.
+- [ ] Compare ready, countdown, first catch, low air and end screens in motion at 390 × 844 and 844 × 390, including muted and reduced-motion runs. Check a new player's understanding of the goal, when to steer and how to take a breath. Record device, feedback and any open checks.
+
+**Pass when** a new player understands the goal and when to swim, can start and replay without coaching, and sees the turtle throughout the transition. The countdown feels playful and lands on control handoff. Muted and reduced-motion runs communicate the same information. No flourish hides urgent air, delays input, changes the score twice or resets the session.
 
 ### Phase 3. Add the four animal encounters
 
@@ -614,9 +795,13 @@ Build the reef wildlife and the four collision hazards. Keep scenery distinct fr
 pickups and threats. Reserve whales for deep open ocean. Generate seeded areas with
 recognisable landmarks on return. Use Phase 1.2a turning and clearance rules
 from all headings, including exposed fans, moving flippers and the camera boom.
+Preserve collected fish IDs across area eviction and return. Update the
+Phase 2 world anchors and their open-water checks with the new layout.
 Keep collision bounds and display instances on the same world origins when
 replacing the study’s 216 m repeats along Z and the offshore repeats on both axes.
 Allow a safe ascent and visible warnings when revisiting an area.
+Keep the 2.1 distant calls distinct from nearby whale encounters. Check new
+warnings against the music and ocean, then repeat with all audio muted.
 
 After defining movement paths and collision shapes, you may delegate independent
 collision and reachability tests to one GPT-6.2 Sol child agent. Keep encounter logic,
@@ -766,6 +951,8 @@ Implement only Phase 6 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the progress log and phase handoff instructions. Inspect
 the current code and complete the full Phase 6 checklist and acceptance checks.
 
+Review the 2.1 soundscape, 2.2 score and 2.3 presentation with all encounters
+enabled. Balance the final mix and verify both saved audio settings offline.
 Polish the game, check accessibility and performance, and integrate the launcher,
 gallery, README and offline cache. Include motion.js, outcrops.js and banks.js in the
 runtime asset list. Document turning and release. Compare long
@@ -797,7 +984,7 @@ for a separate request.
 
 #### Phase 6 tasks
 
-- [ ] Tune pace, cue priority, effects and Web Audio after playtesting. Check focus, accessible labels, reduced motion, muted play, safe areas, rotation, storage failures and repeated runs for leaks.
+- [ ] Tune pace, presentation and the final balance of ocean, music, pickups and hazard warnings after playtesting. Check all four audio settings offline. Check focus, accessible labels, reduced motion, muted play, safe areas, rotation, storage failures and repeated runs for leaks.
 - [ ] Add the launcher card, gallery screenshot and README including controls, Three.js pin and offline behaviour. Register the entry and every runtime module in `worker.js`. Reuse both pinned CDN entries. Bump `CACHE_NAME` once per deployment changing cached files.
 - [ ] Verify at both the site root and `/games/`. Install from the launcher on a fresh origin and open the game offline for the first time. Test a cache upgrade with the CDN blocked, confirm other games still work, then restore the CDN and check that one controlled online load restores offline play.
 
@@ -906,7 +1093,15 @@ Compare with `c3b3a71` at 390 × 844 and 844 × 390, forcing high and low. Use `
 | [From the split](../turtle-tide.html?at=33&depth=6&heading=90&particles=0) | Glide for 45 s at 90°, −90°, 45° and −45°. Repeat at 30 m. The original walls turn all four starts. Watch for a mint and violet crescent beyond the blue. |
 | [Across open water](../turtle-tide.html?at=46&depth=6&heading=90&particles=0) | Repeat all eight passes here. Both sideways swims stay straight. East passes rose on the left and violet on the right. West passes the same colour sequence in reverse. |
 | [Return without guidance](../turtle-tide.html?at=46&depth=6&heading=90&particles=0) | Glide 60 s, hold Right 1.5 s, then Left 4.5 s. Glide west. Around 100–106 s from loading the first rose bank passes on the right. The two turns put the swimmer on the same line. A single half turn shifts it sideways by 6.5 m. |
-| [Close approach](../turtle-tide.html?at=46&depth=6&x=53&heading=90&particles=0&stats) | Look left immediately. Repeat at 30 m and hold Up from the start. For timings use `x=48` at 6 m, no input and the second 180-frame block. |
+| [Close approach](../turtle-tide.html?at=46&depth=6&x=53&heading=90&particles=0&stats) | Look left immediately. Repeat at 30 m and hold Up from the start. For historical 1.4a timings use `x=48`. For 1.4c and Phase 2 use `x=53` at 6 m, no input and the second 180-frame block. |
+
+## Phase 2 play and inspection
+
+Open [normal play](../turtle-tide.html?stats) and choose **Swim**. The three-count is free. Steer with arrows or drag. Release to glide. **P**, **Esc** or the pause button stops play. Resume from the menu or keyboard. Swim up until the depth reads **Surface**. Stay there through the inhale to top up. A new dive resets pickups and air, while the tab keeps the remaining session. Sound and best score survive across tabs when local storage is available.
+
+For a warning trial, hold Down from the start through the drop, then release at 30 m. Wait for the arrow. Try a full upward drag, then on a separate dive use a shorter drag. At 390 × 844 or 844 × 390 the dead zone is 4 CSS pixels, half travel about 29 px and full about 55 px. Observe the first reaction before suggesting a distance. Record the time to contact and the reserve after a full breath. Also interrupt a breath by diving early.
+
+The [shelf](../turtle-tide.html?at=4), [wall](../turtle-tide.html?at=29&depth=6) and [rose](../turtle-tide.html?at=46&depth=6&x=53&heading=90&particles=0) start in **Study**. These views leave the session and saved score alone. Air stays full. Use the Phase 1.2a keys here. Append `&particles=0` to hide guidance, `&fish=0` to hide pickups, `&still` for a fixed pose, or `&stats` for frame intervals. For the earlier blind navigation trials, hide pickups before asking a new player to choose a direction.
 
 ## Progress log
 
@@ -1185,3 +1380,38 @@ The player asked to retain the current density and spacing while improving reali
 - **Routes** — Both pillar loops at 2 samples/s plus the final pose, reverse shelf for 11 s and retracted camera at x=1 at 4 samples/s, and the guidance-off return from 98–110 s at 3 samples/s matched baseline positions, depths and bearings. Rose returned on the right at 103 s, X 91.41 and Z −156.40. At 33 s and 30 m, Up with Right then Left at 1.75 s reached air in 3.633 s, within 3.64 s.
 - **Bounds** — All 59,549 seeded piece descriptions including 30,696 colonies matched `7b55ad8`. All 111 footprints and bank definitions matched `62ca2c0`. From the root, `node --test turtle-tide/tests/*.test.mjs` passed 30/30, including both mesh levels, colony counts and fan tips. Swept 5,520 offshore poses per layout with alternating chase and look-up. Maximum flipper reach including flex was 0.931 m, whole turtle under 0.940 m, closest piece bound 1.268 m, shortest boom 1.167 m and minimum projected clearance over 0.18 m. Turtle stayed in frame.
 - **Preview and handoff** — Verified the [reverse pinnacle](http://192.168.1.36:64183/turtle-tide.html?at=42&depth=6&heading=135) in a fresh integrated tab. Port 64183 serves the 12 game files archived from `46b68cd` at `/private/tmp/tide-46b68cd-64183`. Shared a local comparison player and QR code. Phase 1 still needs sustained physical phone pacing, device-resolution shimmer and detail transitions, and first-time navigation with and without cues. Known bearings do not establish unaided recognition. No mobile GPU, tablet or GPU-time measurements. Stop before Phase 2. Worker versioning and deployment remain deferred.
+
+### 2026-12-22 · Phase 2 · Playable dive, phone review pending
+
+- **Build** — The consolidated Phase 2 commit adds air and session rules and integrates play, controls, the air gauge, countdown, pause, depletion, break, replay, sound, best score, golden fish, glints and bubbles. The worktree rebase onto `35e215c` preserved the committed game files and pending changes. The 1.4c runtime reference is now `ca05adc` (previously `46b68cd`). Water, reef, steering rules, camera and cruise stroke are unchanged.
+- **Review first** — Earlier phone feedback approved free steering, look-up and the turtle finish. The player approved the 30 m ascent. Phase 1 still needs sustained physical phone stats, tip and reflection checks at device resolution, first-time direction predictions with and without guidance, and an unaided return. Compared the old blind views before adding pickups. Use `&fish=0` for a new player's blind trials.
+- **Pickups** — Trails use absolute world anchors, an explicit copy and a fish index. Regenerating nearby sectors consults the dive's collected IDs. The opening arcs out beside the shell, dips to 10.7 m and returns to 1.35 m. Deep trails reach about 29.4 m. A wide undulation initially made most of the rose ribbon hard to catch on the eastbound pass. Tightened the shallow bank ribbon and tapered missed fish near the lens. The first ribbon can be followed back up with time to spare. Fish never add air. The deeper turn leaves more than the 3.64 s ascent budget after a two-second reaction in the test swim.
+- **Breathing** — The posed nostril midpoint is compared with the local moving swell at 120 Hz. Entry needs contact, exit allows 4 cm of bobbing. The 0.15 s exhale holds the remaining reserve. The inhale fills from that reserve by 1 s. A new dive keeps the partial refill and releases a short trail of translucent rings. At the surface the measured clearance was 6.2 cm. From 30 m allow 436 ticks (3.64 s rounded up) before the refill. The 10 s arrow and 6 s urgent warning are provisional. A 29.35 px drag after about 1.1 s of reaction in landscape emulation reached contact after roughly 7.23 s of climbing. At half input the 6 s cue alone is too late. Full Up took about 3.61 s to first contact in the keyboard trial.
+- **Tests** — `node --test turtle-tide/tests/*.test.mjs` passed 55/55. Includes exact-zero loss, final-tick contact, interrupted refill, 16 pickup bearings, sector continuity, both bank axes, the repeated channel, the opening return and an out-and-back at rose. From `?at=46&x=53&heading=90&depth=6&particles=0` glide 6 s, Right 1.5 s, Left 4.5 s and glide 8 s. The return crossed the same line with 10 s left and no duplicate awards.
+- **Browser play** — Chrome 159.0.8154.113 on Apple M4. Used a controlled frame clock for whole dives with portrait keyboard and landscape emulated touch. Both collected, reached 30 m, took a partial breath, dived, refilled fully, ran out, replayed and kept their session time (9:03 keyboard, 8:59 touch at replay). Verified the 10-minute limit and one-minute break with clock advances. Tested capture loss, blur, pause, held-key release, sound preference, best score, same-tab reload and inspection isolation. A separate real-time Chrome tab emitted hidden, freeze, resume and visible. Air stayed at 27 s, score at 2 and session at 9:57 until explicit resume. Reloading a live dive returned to ready with the remaining session intact. The session survives reload, the current dive does not.
+- **Matched views** — Compared 390 × 844 and 844 × 390 at DPR 1 with particles on and off. The shell, shelf, wall, rose, deep water, blue and reef bends and upward sky kept their framing. Gold remained distinct against pink, mint and violet colonies and the shafts at the wall. Try `&time=6&still` at [shelf](../turtle-tide.html?at=4.2&x=-3&heading=42&depth=2.2&time=6&still), [wall](../turtle-tide.html?at=29&x=-3&heading=55&depth=6&time=6&still), [sunbeam](../turtle-tide.html?at=29&depth=6&time=6&still) and [rose](../turtle-tide.html?at=45&x=65&heading=33&depth=6&time=6&still). Inspected the ready, play, warning, urgent, breathing, dive, paused and out-of-air views. Bright bubble rims and gold glints stayed visually separate.
+- **Performance** — Repeated the 1.4c start poses and real-time hands-free second 180-frame block, forcing both qualities in headless Chrome. Rose used `x=53` and particles off throughout. Reset renderer counters once before the initial frame with automatic reset disabled. Totals include the two-triangle light map, optional mirror and chase render. Mirror figures below subtract the light map from the counts before the chase render. At 6 m the landscape camera was already outside the mirror fade. All 12 blocks averaged 60 fps. These are submitted triangles and calls, with frame intervals in ms.
+
+| Start | 1.4c triangles / calls | Phase 2 triangles / calls | Mirror alone | Mean / p95 |
+| --- | ---: | ---: | ---: | ---: |
+| Wall portrait high | 1,689,050 / 50 | 1,692,222 / 52 | 547,442 / 10 | 16.7 / 16.8 |
+| Wall portrait low | 1,142,958 / 39 | 1,144,544 / 40 | off | 16.7 / 16.7 |
+| Wall landscape high | 2,207,782 / 43 | 2,209,368 / 44 | off | 16.7 / 16.8 |
+| Wall landscape low | 2,035,938 / 43 | 2,037,524 / 44 | off | 16.7 / 16.8 |
+| Shelf portrait high | 1,586,046 / 78 | 1,589,462 / 80 | 547,860 / 35 | 16.7 / 16.8 |
+| Shelf portrait low | 1,031,622 / 40 | 1,033,330 / 41 | off | 16.7 / 16.7 |
+| Shelf landscape high | 1,841,642 / 53 | 1,845,058 / 55 | 573,952 / 10 | 16.7 / 16.8 |
+| Shelf landscape low | 1,176,034 / 44 | 1,177,742 / 45 | off | 16.7 / 16.8 |
+| Rose portrait high | 1,477,864 / 61 | 1,485,672 / 63 | 470,602 / 14 | 16.7 / 16.8 |
+| Rose portrait low | 1,004,070 / 44 | 1,007,974 / 45 | off | 16.7 / 16.8 |
+| Rose landscape high | 1,093,298 / 48 | 1,097,202 / 49 | off | 16.7 / 16.7 |
+| Rose landscape low | 1,065,582 / 44 | 1,069,486 / 45 | off | 16.7 / 16.8 |
+
+- **Preview** — Archived only the game runtime and icon from the pre-squash build `788cff1` into `/private/tmp/tide-788cff1-64227`. Verified [Swim](http://192.168.1.36:64227/turtle-tide.html) and the [rose still](http://192.168.1.36:64227/turtle-tide.html?at=45&x=65&heading=33&depth=6&time=6&still) in fresh integrated tabs. The snapshot matches the tested runtime files.
+- **Open checks and next step** — Four of five tasks verified. Keep Phase 2 open for actual phone reaction time and partial upward drags before settling warning times. Try [normal play with stats](http://192.168.1.36:64227/turtle-tide.html?stats) in both orientations. Record device, browser and reaction margin, including the sound-off case. Physical phone, tablet, mobile GPU performance, speaker audibility, other browsers and first-time navigation were unavailable. Collect the outstanding Phase 1 observations separately. Stop here. No Phase 3, worker changes, merge, push or deployment.
+
+### 2026-12-22 · Phase 2 follow-up · Sound, music and presentation planned
+
+The player found the Phase 2 tones thin and wanted more gluggy underwater sounds, surf near the top, occasional distant whales and a gentle, memorable tune with the melodic quality of Meadow Hop. They also asked for a clearer welcome and a more appealing countdown for children. The original Phase 2 checks covered functional cues and timing. The earlier Phase 6 brief left the creative work unspecified.
+
+Run three solo refinements before wildlife. Start [2.1](#phase-21-underwater-sound-design) in a fresh GPT-6.2 Sol medium session. Listen to the ocean and effects on their own first. Use GPT-6.3 Astra medium for [2.2](#phase-22-original-music) and [2.3](#phase-23-gameplay-presentation) separately. Phase 6 retains final balancing and integration. This entry records planning only. All three refinements and the outstanding phone and navigation checks remain open. The consolidated Phase 2 commit preserves the tested runtime and preview above.

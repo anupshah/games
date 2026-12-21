@@ -1,3 +1,4 @@
+import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
 import { motion, strokeSeconds } from './motion.js';
 
@@ -196,14 +197,17 @@ export function turtle(scene, solid) {
 
   const nose = new THREE.Vector3();
   let phase, lastTime;
-  function pose(swim, time, greeting) {
+  function pose(swim, time, greeting, breath = 0) {
     // Slow the greeting without jumping to a different stroke on Swim.
     const rate = (1-.4*greeting)/strokeSeconds;
     phase = lastTime === undefined ? time*rate : phase+(time-lastTime)*rate;
     lastTime = time;
     const p = motion(swim,phase,greeting,time);
     body.rotation.set(p.pitch,p.yaw,p.roll);
-    head.rotation.set(p.headPitch,p.headYaw,p.headRoll);
+    const exhale = breath < exhaleDuration ? Math.sin(Math.PI*breath/exhaleDuration) : 0;
+    const inhale = breath > exhaleDuration && breath < 1
+      ? Math.sin(Math.PI*(breath-exhaleDuration)/(1-exhaleDuration)) : 0;
+    head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {

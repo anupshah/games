@@ -1,0 +1,45 @@
+import { step } from './swim.js';
+
+const capacity = 30 / step;
+export const exhaleDuration = .15;
+const exhaleTicks = Math.round(exhaleDuration / step);
+const breathTicks = Math.round(1 / step);
+
+export class Air {
+  // Count air and breath timing in simulation steps so the warning and
+  // depletion boundaries are reached precisely after fixed-step updates.
+  #remaining = capacity;
+  #age = 0;
+  #breathStart = capacity;
+
+  get level() { return this.#remaining * step; }
+  get breathing() { return this.#age > 0; }
+  get age() { return this.#age * step; }
+
+  get warning() {
+    if (this.breathing) return '';
+    if (this.#remaining <= 6 / step) return 'urgent';
+    if (this.#remaining <= 10 / step) return 'up';
+    return '';
+  }
+
+  advance(clearance) {
+    if (this.#remaining === 0) return;
+
+    // Enter on actual surface contact. A small tolerance on exit lets a
+    // passing ripple or the turtle's head motion leave a breath intact.
+    if (clearance >= 0 || (this.breathing && clearance >= -.04)) {
+      if (!this.breathing) this.#breathStart = this.#remaining;
+      this.#age++;
+      if (this.#age >= breathTicks) {
+        this.#remaining = capacity;
+      } else if (this.#age > exhaleTicks) {
+        this.#remaining = this.#breathStart +
+          (capacity - this.#breathStart) * (this.#age - exhaleTicks) / (breathTicks - exhaleTicks);
+      }
+    } else {
+      this.#age = 0;
+      this.#remaining = Math.max(0, this.#remaining - 1);
+    }
+  }
+}

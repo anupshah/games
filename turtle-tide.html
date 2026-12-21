@@ -14,17 +14,36 @@
 <body>
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
+    <button id="sound" aria-pressed="true">Sound on</button>
     <h1>Turtle Tide</h1>
     <div class="start">
+      <p id="result" hidden></p>
       <button id="play" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-      <p id="controls">Drag or use the arrow keys to steer</p>
+      <p id="controls">Drag or use arrows to swim · Go up for air</p>
     </div>
   </main>
   <aside hidden>
-    <output id="depth" aria-label="Depth" aria-live="off"></output>
-    <button id="look" aria-label="Look up" aria-pressed="false" title="Look up (U)">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/></svg>
-    </button>
+    <div class="instruments">
+      <div id="reserve">
+        <div class="reading"><strong>Air <output id="air" aria-live="off">30s</output></strong>
+          <output id="depth" aria-label="Depth below surface" aria-live="off"></output>
+        </div>
+        <div class="gauge"><div id="fill"></div></div>
+      </div>
+      <div class="catch">
+        <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>
+        <output id="score" aria-label="Fish collected">0</output>
+      </div>
+      <time id="clock" aria-label="Session left">10:00</time>
+      <button id="pause" aria-label="Pause" title="Pause (Esc)">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
+      </button>
+      <button id="look" aria-label="Look up" aria-pressed="false" title="Look up (U)" hidden>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/></svg>
+      </button>
+    </div>
+    <div id="notice" role="status"></div>
+    <div id="cue" role="status"></div>
   </aside>
   <script type="module">
     import('./turtle-tide/main.js').catch(error => {

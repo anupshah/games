@@ -212,3 +212,10 @@ export function cameraRise(cameraZ, y, desired) {
   // Leave room for dunes and the curvature of the slope along the boom.
   return clamp(desired, -sandDepth(-cameraZ)+.4-y, -.57-y);
 }
+
+// Check a proposed world anchor once, including room to swim through it.
+// Never use the moving camera's nearby-rock cache to seed a school.
+export function openWater(point) {
+  return point.depth <= depthLimit(-point.z) &&
+    worldRocks(point, clearance + .55).length === 0;
+}

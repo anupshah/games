@@ -3,10 +3,16 @@ import { water } from './water.js';
 import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
-import { advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, smooth, speed, step, swimmer } from './swim.js';
+import { Air, exhaleDuration } from './air.js';
+import { createSession } from './session.js';
+import { GameState } from './state.js';
+import { sounds } from './audio.js';
+import { bindHUD } from './hud.js';
+import { Shoal } from './fish.js';
+import { effects } from './effects.js';
+import { swell, advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, smooth, speed, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
-const menu = document.querySelector('main');
 const hud = document.querySelector('aside');
 const play = document.querySelector('#play');
 const depth = document.querySelector('#depth');
@@ -25,9 +31,28 @@ const player = turtle(scene,sea.solid);
 // position instead leaves the ripples, strokes and currents running.
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
-const swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
+let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : 1.65, bearing);
-let ready = !params.has('at');
+const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
+const showFish = !study || params.get('fish')!=='0';
+const game = new GameState();
+const session = study ? null : createSession();
+const audio = sounds(game);
+const fx = effects(scene,sea.solid);
+let air = new Air();
+let shoal = new Shoal();
+let countdown = 0, afterBreak = false;
+function save(key,value) {
+  try { localStorage.setItem(key,String(value)); } catch { /* Optional preferences. */ }
+}
+if (!study) {
+  try {
+    game.update({best:Number(localStorage.getItem('turtleTideBest')) || 0,
+      sound:localStorage.getItem('turtleTideSound')!=='false'});
+  } catch { /* Keep in-memory scores when local storage is blocked. */ }
+}
+bindHUD(game,study);
+const ready = !params.has('at');
 let held = params.has('hold');
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
 let remaining = params.has('until') ? Math.round((Number(params.get('until'))-seconds)/step) : Infinity;
@@ -38,9 +63,10 @@ let economy = params.get('quality') === 'low';
 let looking = params.has('up');
 let tilt = Number(looking);
 let greeting = Number(ready);
-let narrow;
+let narrow, last, remainder = 0;
 const intervals = [];
 function resize() {
+  last = undefined;
   intervals.length = 0;
   camera.aspect = innerWidth/innerHeight;
   narrow = smooth(1.08,.43,camera.aspect);
@@ -61,37 +87,119 @@ function clear() {
   axes = [0,0];
   keys.clear();
 }
-function start() {
-  ready = false;
-  menu.hidden = true;
-  hud.hidden = false;
+function transition(phase,values={}) {
+  // A drag or key held through the countdown should steer on the first step.
+  if (phase!=='playing') clear();
+  last = undefined;
+  remainder = 0;
+  intervals.length = 0;
+  game.update({cue:'',...values,phase});
 }
+
+function clock() {
+  if (study || afterBreak || game.phase==='error') return;
+  const status = session.status();
+  if (!status.available) return transition('error');
+  const seconds = Math.ceil((status.expired ? status.breakRemaining : status.remaining)/1000);
+  if (status.expired) {
+    const phase = status.breakComplete ? 'rested' : 'break';
+    if (phase!==game.phase) {
+      audio.mute();
+      transition(phase,{seconds,reason:'session'});
+      return;
+    }
+  }
+  if (seconds!==game.seconds) game.update({seconds});
+}
+
+function enterPlay() {
+  if (!session.start(afterBreak)) {
+    afterBreak = false;
+    clock();
+    return;
+  }
+  afterBreak = false;
+  transition('playing');
+}
+
+function start() {
+  if (study) {
+    if (game.phase==='ready') transition('study');
+    return;
+  }
+  clock();
+  if (!['ready','paused','over','rested'].includes(game.phase)) return;
+  audio.unlock();
+  if (game.phase==='paused') return enterPlay();
+  afterBreak = game.phase==='rested';
+  swim = swimmer();
+  greeting = 1;
+  air = new Air();
+  shoal = new Shoal();
+  fx.reset();
+  transition('countdown',{score:0,air:30,breathing:false,warning:'',reason:'',
+    seconds:afterBreak ? 600 : game.seconds,cue:'3'});
+  countdown = 3;
+  audio.count();
+}
+
+function pause() {
+  if (study) return;
+  if (game.phase==='countdown') {
+    afterBreak = false;
+    greeting = 1;
+    transition('ready');
+    clock();
+  } else if (game.phase==='playing') {
+    if (session.pause()) transition('paused');
+    else clock();
+  }
+  audio.mute();
+}
+
 function inspect() {
   looking = !looking;
   look.setAttribute('aria-pressed',looking);
 }
 if (!ready) start();
+clock();
 look.setAttribute('aria-pressed',looking);
 look.onclick = inspect;
 play.onclick = start;
 play.disabled = false;
-window.addEventListener('keydown',event => {
+document.querySelector('#pause').onclick = pause;
+document.querySelector('#sound').onclick = ()=>{
+  game.update({sound:!game.sound});
+  save('turtleTideSound',game.sound);
+  if (game.sound) audio.unlock();
+  else audio.mute();
+};
+const swimming = ()=>game.phase==='playing' || game.phase==='study';
+window.addEventListener('keydown',event=>{
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();
-    if (ready) start();
-    keys.add(event.key);
+    if (game.phase==='ready' && !event.repeat) start();
+    if (swimming() || game.phase==='countdown') keys.add(event.key);
   } else if (!event.repeat) {
-    if (ready && ['Enter',' '].includes(event.key)) start();
-    if (event.code === 'KeyU' && !ready) inspect();
-    if (event.code === 'KeyP') guides = !guides;
-    if (event.code === 'KeyH') held = !held;
-    if (event.code === 'KeyF') frozen = !frozen;
+    if (['Enter',' '].includes(event.key) && !event.target.closest('button')) {
+      event.preventDefault();
+      if (!swimming()) start();
+    }
+    if (!study && ['Escape','KeyP'].includes(event.code)) {
+      if (game.phase==='paused') start();
+      else pause();
+    }
+    if (!study) return;
+    if (event.code==='KeyU') inspect();
+    if (event.code==='KeyP') guides = !guides;
+    if (event.code==='KeyH') held = !held;
+    if (event.code==='KeyF') frozen = !frozen;
   }
 });
-window.addEventListener('keyup',event => keys.delete(event.key));
-canvas.addEventListener('pointerdown',event => {
-  if (pointer || ready || event.button !== 0) return;
+window.addEventListener('keyup',event=>keys.delete(event.key));
+canvas.addEventListener('pointerdown',event=>{
+  if (pointer || (!swimming() && game.phase!=='countdown') || event.button!==0) return;
   pointer = event;
   canvas.setPointerCapture(event.pointerId);
 });
@@ -105,11 +213,18 @@ for (const name of ['pointerup','pointercancel','lostpointercapture']) {
     if (event.pointerId === pointer?.pointerId) clear();
   });
 }
-window.addEventListener('blur',clear);
-let last, remainder = 0;
+function suspend() {
+  clear();
+  pause();
+}
+window.addEventListener('blur',suspend);
+window.addEventListener('pagehide',suspend);
 // Optional phone benchmark. Keep frame intervals out of the normal HUD.
 const timings = params.has('stats') ? document.createElement('span') : null;
-if (timings) hud.insertBefore(timings,look);
+if (timings) {
+  timings.id = 'stats';
+  hud.append(timings);
+}
 function measure(interval) {
   const adaptive = !economy && !params.has('quality');
   if (!interval || (!adaptive && !timings)) return;
@@ -128,19 +243,25 @@ function measure(interval) {
   }
 }
 document.addEventListener('visibilitychange',() => {
-  clear();
+  if (document.hidden) suspend();
   last = undefined;
   remainder = 0;
   intervals.length = 0;
 });
 
-function place() {
-  const {x, z, yaw} = swim;
+function pose() {
+  const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting);
+  const bob = player.pose(swim,time,greeting,air.age);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   body.position.y = y;
+  return swim.depth<1 ? y+player.nose.y-swell(player.nose.x,player.nose.z,time) : -swim.depth;
+}
+
+function place() {
+  const {x,z,yaw} = swim;
+  const y = player.body.position.y;
   const rear = 2.32+(cameraReach-2.32)*narrow;
   const back = rear - greeting*(.47+.31*narrow);
   const angle = -.41 + 1.18*tilt;
@@ -163,40 +284,93 @@ function place() {
 }
 
 function draw() {
+  pose();
   place();
+  if (showFish) {
+    shoal.locate(swim);
+    fx.draw(shoal,swim,time);
+  }
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
-  const label = (Math.round(swim.depth*10)/10).toFixed(1)+' m';
+  const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
+}
+
+function catchFish(f,x,y,z) {
+  fx.catchFish(x,y,z);
+  if (study) return game.update({score:shoal.collected.size});
+  audio.fish();
+  const score = shoal.collected.size;
+  if (score>game.best) save('turtleTideBest',score);
+  game.update({score,best:Math.max(score,game.best)});
+}
+
+function simulate(horizontal,vertical) {
+  time += step;
+  advance(swim,horizontal,vertical,step);
+  if (study) {
+    fx.advance(swim,player.body.position,time,false);
+    if (showFish) shoal.advance(swim,time,catchFish);
+    if (--remaining<=0) {
+      held = true;
+      remaining = Infinity;
+    }
+    return;
+  }
+  const breathing = air.breathing;
+  air.advance(pose());
+  if (!air.level) {
+    if (session.pause()) transition('over',{air:0,reason:'air'});
+    else clock();
+    return;
+  }
+  const diving = breathing && !air.breathing;
+  if (diving) {
+    audio.endBreath();
+    audio.dive();
+  }
+  if (air.age===step) audio.exhale();
+  if (air.age===exhaleDuration) audio.inhale();
+  if (air.warning==='urgent' && (game.warning!=='urgent' || air.level===3)) audio.urgent();
+  game.update({air:Math.ceil(air.level*10)/10,warning:air.warning,
+    breathing:air.breathing && air.age<1});
+  shoal.advance(swim,time,catchFish);
+  fx.advance(swim,player.body.position,time,diving);
 }
 
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
-  const interval = last === undefined ? 0 : (now-last)/1000;
+  clock();
+  // Keep the last rendered pose while paused, including during a timed break.
+  if (last!==undefined && !swimming() && !['ready','countdown'].includes(game.phase)) return;
+  const interval = last===undefined ? 0 : (now-last)/1000;
   last = now;
   if (!frozen) {
     const dt = Math.min(.1,interval);
-    time += dt;
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
-    if (!ready) {
-      greeting = Math.max(0,greeting - dt*1.18);
-      if (!held) {
-        const horizontal = Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')) || axes[0];
-        const vertical = Number(keys.has('ArrowDown')) - Number(keys.has('ArrowUp')) || axes[1];
-        remainder += dt;
-        while (remainder >= step) {
-          advance(swim,horizontal,vertical,step);
-          remainder -= step;
-          if (--remaining <= 0) {
-            held = true;
-            remaining = Infinity;
-            remainder = 0;
-            break;
-          }
-        }
+    if (game.phase==='ready' || held) time += dt;
+    if (game.phase==='countdown') {
+      time += dt;
+      const previous = Math.ceil(countdown);
+      countdown = Math.max(0,countdown-dt);
+      greeting = Math.min(1,countdown*1.18);
+      if (!countdown) enterPlay();
+      else if (Math.ceil(countdown)!==previous) {
+        game.update({cue:String(Math.ceil(countdown))});
+        audio.count();
       }
+    } else if (swimming()) {
+      greeting = Math.max(0,greeting-dt*1.18);
+      const horizontal = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || axes[0];
+      const vertical = Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')) || axes[1];
+      remainder += dt;
+      while (!held && swimming() && remainder>=step) {
+        remainder -= step;
+        simulate(horizontal,vertical);
+      }
+      if (held) remainder = 0;
     }
   }
   draw();
