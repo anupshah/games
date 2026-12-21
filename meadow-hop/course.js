@@ -283,7 +283,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       model.position.y = base+.09*Math.sin(time*3+model.position.z*.4);
       if (kind === 'golden') {
         model.children[0].rotation.y = time*2;
-        model.userData.shine(0,.1,time,false,reducedMotion.matches);
+        model.userData.shine(0,.1,time,reducedMotion.matches);
       }
       if (kind === 'carrot' && !item.boosted) model.rotation.y = time*2 + model.position.z*.2;
     }

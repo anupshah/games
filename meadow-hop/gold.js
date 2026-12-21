@@ -9,15 +9,17 @@ function texture(draw) {
   return map;
 }
 
-const glow = texture(ctx => {
+const glowTexture = pale => texture(ctx => {
   const light = ctx.createRadialGradient(64,64,0,64,64,64);
   light.addColorStop(0,'#fffde4');
-  light.addColorStop(.42,'#fff37e');
-  light.addColorStop(.66,'#ffc400a0');
-  light.addColorStop(1,'#ffb00000');
+  light.addColorStop(.42,pale ? '#fffcd6' : '#fff37e');
+  light.addColorStop(.66,pale ? '#fff298a0' : '#ffc400a0');
+  light.addColorStop(1,pale ? '#ffed8800' : '#ffb00000');
   ctx.fillStyle = light;
   ctx.fillRect(0,0,128,128);
 });
+const glow = glowTexture(false);
+const softGlow = glowTexture(true);
 const star = texture(ctx => {
   ctx.fillStyle = '#fffbd1';
   ctx.strokeStyle = '#ffbf00';
@@ -42,14 +44,24 @@ function sprite(parent, map, size) {
 export function aura(parent, size) {
   const group = new THREE.Group();
   parent.add(group);
-  group.scale.setScalar(size);
   const light = sprite(group,glow,1);
   light.position.z = -.12;
   const sparks = Array.from({length:7}, () => sprite(group,star,.12));
-  return (x,y,time,urgent,reduced,intensity = 1) => {
+  let soft;
+  return (x, y, time, reduced, { urgent = false, intensity = 1, pale = 0, beat = 0 } = {}) => {
     group.position.set(x,y,0);
     const t = reduced ? 0 : time;
-    light.material.opacity = intensity*(.83 + (urgent ? .16 : .07)*Math.sin(t*(urgent ? 9 : 4)));
+    group.scale.setScalar(size*(1 + .2*beat));
+    const opacity = pale ? .77 + .21*beat : .83 + (urgent ? .16 : .07)*Math.sin(t*(urgent ? 9 : 4));
+    light.material.opacity = intensity*opacity*(1-pale);
+    if (pale && !soft) {
+      soft = sprite(group,softGlow,1);
+      soft.position.z = -.13;
+    }
+    if (soft) {
+      soft.visible = pale > 0;
+      soft.material.opacity = pale*opacity;
+    }
     sparks.forEach((spark,i) => {
       spark.material.opacity = intensity;
       const a = i*2.4 + t*.65;

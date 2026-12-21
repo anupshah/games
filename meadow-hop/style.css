@@ -546,12 +546,9 @@ button {
     height: 1.6em;
   }
   @media (prefers-reduced-motion: no-preference) {
-    animation: countdown-pop .36s ease-out;
-    & #boost-time { animation: gold-beat 1s ease-out infinite }
+    --beat: 0;
+    transform: scale(calc(1 + .13 * var(--beat)));
+    box-shadow: 0 4px var(--gold-border),
+      0 0 calc(20px + 12px * var(--beat)) calc(5px + 7px * var(--beat)) #ffe67b;
   }
-}
-@keyframes gold-beat {
-  0% { transform: scale(.8) }
-  15% { transform: scale(1.15) }
-  36%, 100% { transform: scale(1) }
 }

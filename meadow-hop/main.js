@@ -97,6 +97,7 @@ const trackEdge = 3.4;
 let x, target, height, velocity, distance;
 const slide = createSlide();
 const gold = new GoldenRun(new URLSearchParams(location.search).get('golden') === '1');
+const boostPanel = $('#boost');
 const glow = new THREE.Group();
 rider.add(glow);
 const shine = aura(glow, 3.45);
@@ -358,8 +359,14 @@ function animate(time, elapsed = 0) {
   }
   glow.visible = (game.windup || game.boost) > 0 && !fall;
   if (glow.visible) {
-    const intensity = game.windup ? 1-gold.windup*.2 : Math.min(1, gold.left/1.5);
-    shine(x, hop + 1 - .55*slide.blend, time, !game.windup && game.boost <= 5, reduced, intensity);
+    // One shared beat per digit, including after pausing mid-countdown.
+    const age = game.windup - gold.windup;
+    const beat = reduced ? 0 : Math.sin(Math.PI * Math.min(1, age/.65)) ** 2;
+    if (game.windup) boostPanel.style.setProperty('--beat', beat);
+    const intensity = game.windup ? 1 : Math.min(1, gold.left/1.5);
+    shine(x, hop + 1 - .55*slide.blend, time, reduced, {
+      urgent: !game.windup && game.boost <= 5, intensity, pale: gold.windup/3, beat
+    });
   }
   course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
