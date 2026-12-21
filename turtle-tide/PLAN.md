@@ -11,6 +11,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.2. Explore both sides of a pinnacle](#phase-12-explore-both-sides-of-a-pinnacle)
 - [x] [1.2a. Swim freely in any direction](#phase-12a-swim-freely-in-any-direction)
 - [x] [1.3. Refine the turtle and its swimming](#phase-13-refine-the-turtle-and-its-swimming)
+- [x] [1.3a. Refine the turtle’s surface](#phase-13a-refine-the-turtles-surface)
 - [ ] [1.4. Explore deeper water](#phase-14-explore-deeper-water)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
@@ -20,7 +21,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 
 By default, start with the first unchecked phase. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [progress log](#progress-log) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
-**Refinement order** — Run 1.1, 1.2, 1.2a, 1.3 and 1.4 in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
+**Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a and 1.4 in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -77,6 +78,7 @@ Select the lead model when opening each session. These are recommendations. The 
 | 1.2 · One split passage | GPT-6.3 Astra, high | Work solo. Tune the steering, camera and rock clearance together. |
 | 1.2a · Free swimming | GPT-6.3 Astra, high | Work solo. Tune world movement, camera, reef clearance and return visits together. |
 | 1.3 · Turtle appearance and movement | GPT-6.3 Astra, medium | Work solo. Tune the existing model and stroke cycle against the agreed route. Reserve high for an anatomical redesign or physics-driven swimming. |
+| 1.3a · Turtle surface | GPT-6.3 Astra, medium | Work solo. Compare subtle changes to the shell and skin at play size with the approved stroke. |
 | 1.4 · Deeper water | GPT-6.3 Astra, medium | Work solo. Judge depth lighting, swimming speed and the return to air together. |
 | 2 · Complete dive | GPT-6.3 Astra, high | Once the state interface is agreed, Sol can implement air, session timing and their tests while the lead handles swimming, HUD and integration. |
 | 3 · Wildlife and hazards | GPT-6.3 Astra, high | Once animal dimensions and movement paths are defined, Sol can test collision and route reachability against those specifications while the lead animates animals and builds encounters. |
@@ -305,13 +307,13 @@ Leave air rules, physical currents, litter and encounters for their own phases.
 Run node --test turtle-tide/tests/*.test.mjs and add relevant motion tests. Share
 matching before-and-after views and a motion clip, including a mid-glide turn,
 dive, ascent and surface hold. Check portrait and short landscape. Save the accepted
-route and poses as the 11 m baseline for 1.4. Record devices, frame times, player
+route and poses as the 11 m baseline for 1.3a and 1.4. Record devices, frame times, player
 feedback and open checks. Revisit the combined phone review after depth tuning.
 
 In turtle-tide/PLAN.md tick verified Phase 1.3 tasks and tick item 1.3 only once
 its tasks and Pass when checks pass. Update the original Phase 1 checks only with
 evidence. Append a dated progress entry even if incomplete. Update affected prompts.
-Commit only this step locally with short single-line messages. Stop before 1.4.
+Commit only this step locally with short single-line messages. Stop before 1.3a.
 Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -338,6 +340,47 @@ Leave worker versioning, merge, push and deployment for later.
 
 **Pass when** the ready pose stays friendly, shell and flipper details read at play size without distracting sparkle, and each stroke has a visible glide. Steering mid-stroke or mid-glide responds without a pose jump. The six behaviours flow into one another without changing the route, ascent time, waterline contact or camera. Record any outstanding physical phone and first-time player checks under Phase 1.
 
+### Phase 1.3a. Refine the turtle’s surface
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+**Copy only the text in the box below.** Use a fresh top-level session.
+
+```text
+Implement only Phase 1.3a of Turtle Tide on codex/turtle-tide. Read AGENTS.md
+and turtle-tide/PLAN.md, including art direction, phase handoff, Phase 1.3
+reference views and the latest player feedback. Work solo. Inspect turtle.js.
+
+Try a subtle increase in natural surface detail on the shell, head, neck and
+flippers. Keep the friendly expression and eyes exactly as they are. Preserve
+the geometry, silhouette, approved 2.5 s stroke at bebe114, swimming, water,
+lighting and camera. Leave depth tuning for 1.4.
+
+Compare with bebe114 at matched wave and stroke times. Share paired ready,
+sunlit chase, 11 m and look-up views and a short moving comparison. Check
+portrait and short landscape at both quality levels. Keep only details that
+help at play size. Retain the original finish if it reads better.
+
+Run node --test turtle-tide/tests/*.test.mjs. Record devices, frame times,
+player feedback and open checks. Verify a fresh LAN preview and share the
+Wi-Fi link for phone testing. Keep the combined phone review after 1.4.
+
+Tick verified Phase 1.3a tasks in turtle-tide/PLAN.md and tick item 1.3a only
+when its tasks and Pass when checks pass. Append a dated progress entry even
+if incomplete. Record the chosen finish for 1.4 and update affected prompts.
+Commit only this step locally with short single-line messages. Stop before 1.4.
+Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 1.3a tasks
+
+- [x] Capture the [Phase 1.3 reference views](#phase-13-reference-views) at `bebe114`. Match those poses, light and framing for the comparison.
+- [x] Try slight grain and irregular olive and amber tones within the shell plates. Suggest shallow relief along the seams through shading. Preserve the pale rim and readable plate boundaries in shade.
+- [x] Try soft scales on the head, a few shallow neck folds and clearer flipper markings with faint creases near the shoulders. Keep the brow, eyes and highlights intact. Avoid fine pores, deep wrinkles and heavy weathering.
+- [x] Compare stills and movement at 390 × 844 and 844 × 390 on high and low quality. Watch for shimmer under moving sunlight, texture sliding during flex and lost contrast at 11 m. Compare frame intervals with the same settings and record what to keep or revert.
+
+**Pass when** the selected finish keeps the face friendly up close and the shell and flippers easy to read in motion at phone size. Added detail should look natural without distracting sparkle or a repeatable performance loss. Keeping the original finish is a valid outcome if the comparison favours it. Carry the chosen appearance and unchanged `bebe114` motion into 1.4.
+
 ### Phase 1.4. Explore deeper water
 
 **GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
@@ -349,8 +392,12 @@ Implement only Phase 1.4 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the Phase 1 reference views, progress log and phase
 handoff. Work solo. Inspect the swim limits, lighting, camera, reef and turtle poses.
 
-Use the approved Phase 1.3 motion at bebe114 (2.5 s stroke) as the 11 m baseline. Compare
-dives to 30 and 40 m across the Phase 1.2a swim. Inspect motion.js and turtle.js.
+Keep the player-approved finish at a4c3015, including the shell grain,
+shaded seams, soft crown scales, clearer flipper
+markings and original neck. Use that finish with the approved 2.5 s stroke
+at bebe114 as the 11 m baseline. Compare dives to 30 and 40 m across the
+Phase 1.2a swim.
+Inspect motion.js and turtle.js. Keep the chosen textures fixed across depths.
 Match stroke times and remeasure flex, framing and nostril clearance on ascent.
 Keep the full ascent clear while turning and returning toward the shelf.
 Replay both 1.2a pillar loops and the reverse shelf view at each depth.
@@ -881,3 +928,18 @@ For the matched timing runs start at `?at=33&depth=6&stats`, force the listed qu
 ### 2026-12-21 · Phase 1.3 · Motion approved
 
 The player reviewed the gentler stroke and said “This looks much better.” Keep `bebe114` as the approved 11 m motion baseline for 1.4. Use the [revised pose and route timings](#phase-13-reference-views) for comparisons.
+
+### 2026-12-21 · Phase 1.3a planned · Turtle surface
+
+The player asked whether subtle grain, scales and folds could make the turtle feel more natural while keeping it appealing to children. Compare finishes in a short solo session before changing depth lighting. No textures changed in this planning step. Keep the approved motion at `bebe114` and revisit the combined phone review after 1.4.
+
+### 2026-12-21 · Phase 1.3a · Turtle surface comparison
+
+- **Finish for 1.4** — Keep the second trial. Shallow shadows inside the shell seams and faint olive and amber grain break up the flat centres without obscuring the plates at 11 m. The pale rim still separates the shell from the water. Stronger flipper markings read best during recovery and in the greeting. Halved the first trial’s crown contrast to keep attention on the unchanged eyes. Dropped the neck folds and shoulder creases because they added little at play size. Keep the original neck, brow, eye highlights, muzzle and smile.
+- **Comparison** — Matched the game canvas against `bebe114` at 390 × 844 and 844 × 390, forced high and low. Used the [Phase 1.3 stills](#phase-13-reference-views) including air and all four 11 m stroke times. For the 10 s comparison run 2.5 s each from ready, `?at=4`, `?at=18&depth=11&time=0.5` and `?at=16&depth=6&up` without input. Sampled at 30 fps in high landscape and 10 fps in the other three combinations. No distracting sparkle or sliding markings seen in the sampled sweeps. The underside stays simple against daylight. Geometry, flex, stroke, swimming, depth, water, lighting and camera are unchanged.
+- **Player feedback and open checks** — The player approved the 2.5 s stroke and asked to try natural detail. Verified the ready pose on the Mac in a fresh integrated browser tab via Wi-Fi port 63927. Keep the combined physical phone review in both orientations after 1.4, including sustained pacing, first coral noticed, opening visibility, blind bend predictions and finding the reef again. High DPR, other browsers, tablets and GPU time remain open.
+- **Tests and pacing** — All 19 tests passed with `node --test turtle-tide/tests/*.test.mjs`. Mac, headless Chrome 159 at DPR 1, full right from `?at=33&depth=6&stats`, keyboard on high and emulated touch on low. Measured separately from capture. Both finishes averaged 16.7 ms in every second 180-frame block after warm-up. Original → selected p95 in ms was 16.8 → 16.8 portrait high, 16.8 → 16.7 portrait low, 16.7 → 16.7 landscape high and 16.7 → 16.8 landscape low. No consistent slowdown at 60 Hz.
+
+### 2026-12-21 · Phase 1.3a · Finish approved
+
+The player checked the finish on mobile too and said “This looks good. Keep this finish”. Use `a4c3015` as the appearance reference for Phase 1.4. Keep the combined phone review after depth tuning to check visibility on descent and return, sustained frame pacing and the remaining Phase 1 playtest questions.

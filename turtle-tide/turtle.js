@@ -27,6 +27,10 @@ function carapace() {
     c.fill(path);
     c.save();
     c.clip(path);
+    // A soft shadow just inside the raised lip of each plate.
+    c.strokeStyle = 'rgba(47,61,23,.32)';
+    c.lineWidth = .08;
+    c.stroke(path);
     c.translate(x,y);
     for (const scale of [.78,.57,.38]) {
       c.save();
@@ -88,11 +92,12 @@ export function turtle(scene, solid) {
   }
   const paint = (hex, shader = 'colour = lit(pigment);') =>
     solid(shader, { pigment: { value: new THREE.Color(hex).convertLinearToSRGB() } });
-  const skin = paint('#78af78', `
+  const skin = (detail = '') => paint('#78af78', `
     vec2 uv = local.xz + vec2(.21,.76)*local.y;
     float freckle = texture2D(ripple,uv*.48).b;
     float spots = smoothstep(.48,.56,freckle)*smoothstep(-.46,.09,local.y);
     vec3 tone = mix(vec3(1.,.92,.64),pigment,smoothstep(-.35,-.18,local.y+.06*freckle));
+    ${detail}
     colour = lit(mix(tone,vec3(.205,.42,.28),spots*.77));
   `);
   const cream = paint('#ffeda9');
@@ -103,6 +108,9 @@ export function turtle(scene, solid) {
     float mottle = texture2D(ripple,uv*.91).b;
     plate = mix(plate,vec3(.94,.63,.22),.23*smoothstep(.49,.63,mottle));
     plate = mix(plate,vec3(.26,.36,.17),.24*(1.-smoothstep(.31,.48,mottle)));
+    // Sample the static, mipmapped field in shell coordinates. Fade before the rim.
+    float grain = texture2D(ripple,uv*4.3).b - .5;
+    plate += vec3(.22,.13,.025)*grain*(1.-smoothstep(.8,.94,length(uv-.5)*2.));
     vec3 halfLight = normalize(normalize(sun)+normalize(cameraPosition-world));
     float satin = pow(max(0.,dot(normalize(norm),halfLight)),14.);
     plate += .09*satin*exp(min(0.,world.y)*.11);
@@ -116,13 +124,19 @@ export function turtle(scene, solid) {
     colour = lit(pigment*(.88+.12*smoothstep(.01,.06,seam)));
   `);
   ellipsoid(body, belly,0,-.06,0,.345,.099,.468);
-  ellipsoid(body, skin,0,-.033,-.49,.149,.122,.26);
+  ellipsoid(body, skin(),0,-.033,-.49,.149,.122,.26);
   const head = new THREE.Group();
   head.position.set(0,.032,-.61);
   body.add(head);
-  ellipsoid(head,skin,0,.011,-.081,.194,.166,.221);
+  const crown = skin(`
+    vec2 cell = uv*2.6 + .26*texture2D(ripple,uv*.62).rg;
+    cell.x += .5*floor(cell.y);
+    float scale = 1.-smoothstep(.25,.53,length(fract(cell)-.5));
+    tone *= 1.+(.04-.14*scale)*smoothstep(.1,.55,local.y);
+  `);
+  ellipsoid(head,crown,0,.011,-.081,.194,.166,.221);
   ellipsoid(head,cream,0,-.065,-.194,.137,.066,.126);
-  ellipsoid(head,skin,0,-.015,-.19,.139,.084,.139);
+  ellipsoid(head,skin(),0,-.015,-.19,.139,.084,.139);
   const eye = paint('#14252a', 'colour = pigment + .042*norm.y;');
   const brow = paint('#87b775', `
     float arch = smoothstep(.16,.76,local.y);
@@ -170,7 +184,7 @@ export function turtle(scene, solid) {
         vec2 cell = uv*${rear ? '8.' : '6.'} + .32*texture2D(ripple,uv*.44).rg;
         cell.x += .5*floor(cell.y);
         float scale = 1.-smoothstep(.29,.5,length(fract(cell)-.5));
-        top = mix(top,vec3(.17,.36,.24),.46*scale);
+        top = mix(top,vec3(.14,.31,.21),.62*scale);
         top = mix(top,vec3(.88,.84,.5),smoothstep(.28,.82,edge));
         colour = lit(mix(vec3(.92,.85,.53),top,smoothstep(-.32,-.12,local.y)));
       `, { flex }, rear ? '' : 'p.y += p.x*p.x*flex;');
