@@ -1,3 +1,4 @@
+import { garden } from './gardens.js';
 // Integrate a changing slope. Straight approaches give the eye time to see
 // the following arc before the chase camera starts turning.
 function ramp(x) {
@@ -41,15 +42,18 @@ export function pieceRadius(kind,w,h,l) {
   return kind === 'rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
 }
 
-export function outcrops(opening, emit = () => {}) {
+export function outcrops(opening, emit) {
   const random = randomSource(opening ? 175 : 514);
   let shift = 0, pillar;
   const footprints = [];
   const ledges = [];
+  const gardens = [];
   const colours = [0xff785e,0xff416a,0xb881ff,0xef59bc,0x4cf5bf];
   function add(kind, hex, x,y,z, w,h,l, angle = 0, tilt = 0, tip = false) {
     x += shift;
-    emit({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:random()*.3, angle});
+    // Consume the original yaw sample even on the collision-only pass.
+    const yaw = random()*.3;
+    emit?.({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:kind==='branch' ? 0 : yaw, angle});
     const radius = pieceRadius(kind,w,h,l);
     pillar.radius = Math.max(pillar.radius, Math.hypot(x-pillar.x,z-pillar.z)+radius);
   }
@@ -81,6 +85,9 @@ export function outcrops(opening, emit = () => {}) {
       const h = opening ? 4 : 14;
       add('rock',0x397d77,x,top-h,-d,radius,h,radius*1.25);
       add('coral',0x448278,x,top-.33,-d,radius*.92,.42,radius*1.12);
+      const shelves = [{x:x+shift,y:top+.09,z:-d,w:radius*.92,l:radius*1.12,depth:.42,crest:true}];
+      const pink = !opening && side===1 && i===11;
+      gardens.push({pillar,shelves,pink});
       fan(random,add,x,top,-d,.83,0xff5971);
       for (let k=0; k<6; k++) {
         const angle = k*2.4;
@@ -98,6 +105,7 @@ export function outcrops(opening, emit = () => {}) {
         add('rock',j%2 ? 0x508572 : 0x326163,x+dx,y-h*.72,z,w,h*.72,w*1.2);
         // A squat ledge joins the cliff to each cluster of coral.
         add('coral',0x589176,x+dx,y-.29,z,w,.35,w*1.14);
+        shelves.push({x:x+dx+shift,y:y+.06,z,w,l:w*1.14,depth:.35});
         const hue = colours[j%colours.length];
         const lip = x+dx-side*w*.78;
         if (!inner || side*(lip-inner.x)<0) inner = {x:lip,y:y-.19,z,w,hue,shift,pillar};
@@ -122,5 +130,24 @@ export function outcrops(opening, emit = () => {}) {
     const room = Math.abs(x-center(-z))-originalEdge-1.05;
     if (room > 0) fan(random,add,x,y,z,Math.min(opening ? 1.25 : 1.85,.9+w*.6,room),hue);
   }
+  if (emit) gardens.forEach(({pillar,shelves,pink},i) => {
+    const random = randomSource(731+i*193);
+    // Continue the exposed buttresses down to diving depth. Each smaller
+    // terrace overlaps its parent shaft and fits inside its original radius.
+    if (!opening) {
+      for (const shelf of shelves.slice(1)) {
+        const angle = Math.atan2(shelf.z-pillar.z,shelf.x-pillar.x);
+        const x = shelf.x+.56*shelf.w*Math.cos(angle);
+        const z = shelf.z+.56*shelf.w*Math.sin(angle);
+        const w = .65*shelf.w;
+        for (let y=shelf.y-2-random()*5; y>-33; y-=5+random()*6) {
+          emit({kind:'coral',hex:0x356866,x,y,z,w,h:.44,l:w,tilt:0,yaw:0,angle:0});
+          shelves.push({x,y:y+.44,z,w,l:w,depth:.44});
+        }
+      }
+    }
+    const palette = pink ? [0xff416a,0xff5971,0xff9780] : colours;
+    garden(emit,random,pillar,shelves,palette,pink ? 0 : i%4);
+  });
   return footprints;
 }

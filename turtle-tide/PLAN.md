@@ -14,7 +14,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.3a. Refine the turtle’s surface](#phase-13a-refine-the-turtles-surface)
 - [x] [1.4. Explore deeper water](#phase-14-explore-deeper-water)
 - [x] [1.4a. Find reef beyond the original route](#phase-14a-find-reef-beyond-the-original-route)
-- [ ] [1.4b. Grow fuller coral gardens](#phase-14b-grow-fuller-coral-gardens)
+- [x] [1.4b. Grow fuller coral gardens](#phase-14b-grow-fuller-coral-gardens)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
 - [ ] [4. Give the water a push](#phase-4-give-the-water-a-push)
@@ -121,7 +121,8 @@ particles. Use the Phase 1 blind approaches as a baseline. The 1.2a camera
 follows the swimmer, so ask before they steer. On the free swim,
 ask them to leave the suggested route and find the reef again. Record what
 they spotted before telling them where to turn.
-Repeat after 1.4b with the 30 m swim and the final reef layout.
+Use the 30 m swim and the 1.4b gardens. Check the opening shelf, pink pinnacle
+and rose approach in the 1.4b log with the player before starting Phase 2.
 Include a return to an offshore bank with guidance off using the 1.4a views. Ask which coral they
 noticed first, whether the turtle and opening stand out and how the return to
 air feels. Record sustained phone stats in each orientation.
@@ -475,18 +476,14 @@ single-line messages. Stop before 1.4b. Leave worker versioning and deployment.
 **GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
 
 ```text
-Implement only Phase 1.4b of Turtle Tide on codex/turtle-tide. Work solo.
-Read AGENTS.md and turtle-tide/PLAN.md, including the handoff, 1.4a reference
-views, latest log and player feedback. Inspect banks.js, outcrops.js and reef.js.
-Make the shelf, original walls and offshore banks read as living coral reefs.
-Keep the spacing at 62ca2c0. Pack the crests and ledges with dense groups
-of different coral forms. Vary the mix and silhouette between reefs.
-Try very gentle movement at soft fan tips only if useful. Keep hard coral
-still. Judge the gardens without fish or motion first.
-Use the existing footprints and instancing. Preserve both pillar loops, the
-turtle, steering, camera and 30 m dive. Leave fish and wildlife for later.
-Compare the same views in motion at both layouts and qualities. Check deep
-returns, flippers, fan tips and the boom. Run node --test turtle-tide/tests/*.test.mjs
+Review only Phase 1.4b of Turtle Tide on codex/turtle-tide. Work solo.
+Read AGENTS.md, the handoff and the 1.4b log in turtle-tide/PLAN.md.
+Show the player the still and moving gardens. Ask which reefs they can
+recognise on return and whether the colonies look connected and varied.
+Keep the 62ca2c0 footprints, both loops, camera and 30 m swim. Keep wildlife
+for later. If adjusting gardens.js, reef.js, banks.js or outcrops.js, repeat
+the matched views, bounds, boom, ascent and pacing checks in the log.
+Run node --test turtle-tide/tests/*.test.mjs
 from the root. Share a fresh Wi-Fi preview, timings and open checks.
 Tick verified tasks only and check 1.4b only after its acceptance checks pass.
 Append a dated log, update affected prompts and commit only this step locally
@@ -496,10 +493,10 @@ and deployment for later.
 
 #### Phase 1.4b tasks
 
-- [ ] Compare the [opening and original ledges](#phase-11-comparison) with the [offshore banks](#phase-14a-reference-views) at matched light and stroke times. Keep the pink pinnacle and the different crests and palettes recognisable from both directions.
-- [ ] Cover broad patches of crest and ledge with tightly grouped branching thickets, overlapping plates, rounded heads, fingers and soft fans. Mix large colonies with smaller growth filling the gaps. Vary which forms dominate each reef. Break up straight walls and repeated rows with shaded crevices. Keep swim openings clear and reserve gold for pickups.
-- [ ] Decide whether subtle movement helps at play size. If trialled, anchor soft fans at the base and let nearby tips sway very gently together with small variations. Keep hard colonies fixed. Check the full movement against the existing bounds. Leave stronger current cues for Phase 4.
-- [ ] Fit additions inside the existing bounds. Check flipper and camera clearance, both original loops, a guidance-off return, the 30 m silhouette and ascent in 3.64 s. Compare moving views and frame pacing in both layouts and qualities.
+- [x] Compare the [opening and original ledges](#phase-11-comparison) with the [offshore banks](#phase-14a-reference-views) at matched light and stroke times. Keep the pink pinnacle and the different crests and palettes recognisable from both directions.
+- [x] Cover broad patches of crest and ledge with tightly grouped branching thickets, overlapping plates, rounded heads, fingers and soft fans. Mix large colonies with smaller growth filling the gaps. Vary which forms dominate each reef. Break up straight walls and repeated rows with shaded crevices. Keep swim openings clear and reserve gold for pickups.
+- [x] Decide whether subtle movement helps at play size. If trialled, anchor soft fans at the base and let nearby tips sway very gently together with small variations. Keep hard colonies fixed. Check the full movement against the existing bounds. Leave stronger current cues for Phase 4.
+- [x] Fit additions inside the existing bounds. Check flipper and camera clearance, both original loops, a guidance-off return, the 30 m silhouette and ascent in 3.64 s. Compare moving views and frame pacing in both layouts and qualities.
 
 **Pass when** the shelf, pillar passages and offshore reefs look densely covered in varied, connected colonies even in a still frame without fish. The turtle and the way through stay clear. Check for floating pieces, distracting shimmer or a consistent slowdown. Share the comparison for review and revisit the open Phase 1 checks before Phase 2.
 
@@ -514,6 +511,8 @@ Implement only Phase 2 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the progress log and phase handoff instructions. Inspect
 the current code and complete the full Phase 2 checklist and acceptance checks.
 
+Review the remaining Phase 1 phone and navigation checks first. Keep gold
+distinct against the 1.4b gardens in the shelf and rose bank views.
 Build a complete playable dive with turtle animation, golden fish, air and breathing,
 HUD, session timing, pause, replay and best score. Preserve the water, steering,
 turtle and reef refinements agreed through Phase 1.4b. Keep the clear hands-free path. Let players
@@ -1091,3 +1090,20 @@ The player approved the 30 m dive and the feel of the ascent at `c3b3a71`. This 
 The player approved the spacing at `62ca2c0` for now. Keep the open stretches and reassess their length once there is gameplay between reefs. The recorded guidance-off return and this layout feedback complete the original 1.4a checks. The return followed a known bearing. Test unaided recognition in the combined Phase 1 playtest with the finished landmarks.
 
 The player said the formations still do not look like coral reefs. They want many corals growing close together with much more variety. Start 1.4b at medium effort in a fresh session. Judge density and silhouettes first. Very gentle sway is optional for flexible tips. Small reef fish schools already belong to Phase 3. This review changes the plan only.
+
+### 2026-12-21 · Phase 1.4b · Coral gardens
+
+- **Look** — Planted instanced antlers, finger clusters, scalloped plates and lobed heads over the shelf, original walls and ten banks. A separate seed favours different shapes and patches of colour. Deep terraces follow the buttresses. Kept the pinnacle pink and gold available for pickups. Shaded the roots and kept both hard coral and fan tips still. The silhouettes read in stills without fish, and the moving light already picks out the tips. No sway trial.
+- **Comparison** — Against `62ca2c0` at 390 × 844 and 844 × 390, high and low, with `&particles=0`. Sample the first four seconds at one-second intervals from the three [1.1 starts](#phase-11-comparison), [split](../turtle-tide.html?at=33&depth=6), [reverse pinnacle](../turtle-tide.html?at=42&depth=6&heading=135), [rose](../turtle-tide.html?at=46&depth=6&x=53&heading=90&particles=0) and violet (x=-48, heading=-90). Repeat rose from 30 m with Up, the reverse shelf from 18 s at 30 m and the 1.4 retracted camera at x=1. At the shelf, landscape shows both gardens together. Portrait keeps more blue in the centre. The reverse approach frames the pink crown in both. No conspicuous detached growth, distracting flicker or obscured turtle in sampled passes.
+- **Routes** — Checked the generated circles directly against the baseline. All identical. Both [pillar loops](#phase-12a-reference-views) and the 55 s hands-free route matched sampled positions and headings in all four comparisons. The [unguided return](#phase-14a-reference-views) brought rose back on the right at 103 s, X = 91.41, Z = −156.40. Used keyboard on high and emulated touch on low. This is a known bearing.
+- **Clearance** — 28/28 passed with `node --test turtle-tide/tests/*.test.mjs`, including mesh bounds, colonies, fan tips and translated ascents. Chrome sweep of 5,520 offshore poses per layout, alternating chase and look-up, gave a maximum flipper reach of 0.931 m including flex, whole turtle under 0.940 m, nearest piece bound 1.268 m or more from the swimmer, shortest boom 1.167 m and minimum projected sightline clearance over 0.18 m. The turtle stayed in frame. Full Up from 30 m took at most 3.634 s, within 3.64 s.
+- **Pacing** — Mac headless Chrome 159, DPR 1. Second real-time 180-frame block on the 1.4a rose timing pass at x=48. All averaged 60 fps, with no consistent slowdown. Dense batches are culled by patch in the haze. Verified the game-only Wi-Fi preview in a fresh integrated browser tab on port 64182.
+
+| Layout and quality | 62ca2c0 mean / p95 ms | 1.4b mean / p95 ms |
+| --- | --- | --- |
+| 390 × 844 high | 16.7 / 16.8 | 16.7 / 16.7 |
+| 390 × 844 low | 16.7 / 16.7 | 16.7 / 16.8 |
+| 844 × 390 high | 16.7 / 16.8 | 16.7 / 16.7 |
+| 844 × 390 low | 16.7 / 16.7 | 16.7 / 16.8 |
+
+**Handoff** — Desktop checks pass. Share the comparison for player feedback. The Phase 1 phone and first-time navigation checks remain open before Phase 2, including sustained pacing, shimmer at device resolution and recognising a reef unaided. No physical phone, tablet or mobile GPU measurements here. Leave fish, worker versioning and deployment for later.

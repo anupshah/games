@@ -1,3 +1,4 @@
+import { colony, forms } from './gardens.js';
 import { banks, bankOrigin, bankRange, buildBank } from './banks.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
@@ -52,7 +53,10 @@ function cliffs(scene, solid, opening = false) {
     // fill even on the shaded side of a ledge.
     float living = step(.65,max(tint.r,tint.g));
     colour = lit(tint*(.44+.44*algae+.32*layers));
-    colour += living*tint*vec3(.68,.32,.39)*max(vec3(0.),1.-colour);
+    float light = smoothstep(-.14,.74,local.y);
+    colour += living*tint*vec3(.55,.25,.32)*max(vec3(0.),1.-colour);
+    colour *= mix(.58,1.15,light);
+    colour += living*smoothstep(.54,.87,local.y)*vec3(.24,.22,.18);
   `);
   material.defines.REEF = 1;
   const cliff = new THREE.CylinderGeometry(.76,.94,2,12,12);
@@ -67,9 +71,17 @@ function cliffs(scene, solid, opening = false) {
   }
   cliff.computeVertexNormals();
   const geometries = {rock:cliff, coral:new THREE.SphereGeometry(1,9,6), branch:new THREE.SphereGeometry(1,6,4)};
+  for (const kind of forms) {
+    const {points,indices} = colony(kind);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    geometries[kind] = geometry;
+  }
   return bank => {
     const group = new THREE.Group();
-    const batches = {rock: [], coral: [], branch: []};
+    const batches = new Map();
     const tipColour = new THREE.Color(0xfff4ef);
     const temp = new THREE.Object3D();
     const build = bank ? buildBank : outcrops;
@@ -80,15 +92,24 @@ function cliffs(scene, solid, opening = false) {
       temp.updateMatrix();
       const colour = new THREE.Color(hex);
       if (tip) colour.lerp(tipColour,.17);
-      batches[kind].push([temp.matrix.clone(),colour.convertLinearToSRGB()]);
+      // Cull dense colonies in local patches. Keep the large substrate
+      // and original fans batched across the whole formation.
+      const detail = forms.includes(kind);
+      const key = detail ? [kind,Math.round(x/20),Math.floor(y/16),Math.round(z/20)].join() : kind;
+      if (!batches.has(key)) batches.set(key,{kind,detail,batch:[]});
+      batches.get(key).batch.push([temp.matrix.clone(),colour.convertLinearToSRGB()]);
     });
-    for (const [kind,geometry] of Object.entries(geometries)) {
-      const batch = batches[kind];
+    for (const {kind,detail,batch} of batches.values()) {
+      const geometry = geometries[kind];
       const mesh = new THREE.InstancedMesh(geometry,material,batch.length);
       batch.forEach(([matrix,colour],i) => {
         mesh.setMatrixAt(i,matrix);
         mesh.setColorAt(i,colour);
       });
+      if (detail) {
+        mesh.computeBoundingSphere();
+        mesh.userData.patch = true;
+      }
       mesh.renderOrder = 1;
       group.add(mesh);
     }
@@ -170,6 +191,8 @@ export function reef(scene, water) {
   const deep = cliffs(scene,water.solid);
   const channel = deep();
   const offshore = banks.map(deep);
+  const formations = [shallows,channel,...offshore];
+  const local = new THREE.Vector3();
   const dust = particles(scene,water.uniforms);
   return (body, time, height, guides, economy) => {
     sand(body);
@@ -183,6 +206,14 @@ export function reef(scene, water) {
       group.position.set(x,0,z);
       group.visible = Math.hypot(body.x-x,body.z-z)<bankRange;
     });
+    for (const group of formations) {
+      if (!group.visible) continue;
+      local.set(body.x,-body.depth,body.z).sub(group.position);
+      for (const mesh of group.children) {
+        if (!mesh.userData.patch) continue;
+        mesh.visible = mesh.boundingSphere.distanceToPoint(local)<48;
+      }
+    }
     dust(body,time,height,guides,economy);
   };
 }

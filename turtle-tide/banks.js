@@ -1,3 +1,4 @@
+import { garden } from './gardens.js';
 import { fan, pieceRadius, randomSource } from './outcrops.js';
 
 // Each bank has its own crest profile (depths in metres), bend and palette.
@@ -29,15 +30,16 @@ export function bankOrigin({x,z}, body) {
   };
 }
 
-export function buildBank({seed,depths,bend,colours}, emit = () => {}) {
+export function buildBank({seed,depths,bend,colours}, emit) {
   const random = randomSource(seed);
   return depths.map((depth,i) => {
     const u = 2*i/(depths.length-1)-1;
     const x = (i-(depths.length-1)/2)*4.2;
     const z = bend*u*u+random()-.5;
     const rock = {x,z,radius:0};
+    const shelves = [];
     function add(kind,hex,x,y,z,w,h,l,angle=0,tilt=0,tip=false,yaw=0) {
-      emit({kind,hex,x,y,z,w,h,l,angle,tilt,tip,yaw});
+      emit?.({kind,hex,x,y,z,w,h,l,angle,tilt,tip,yaw});
       const r = pieceRadius(kind,w,h,l);
       rock.radius = Math.max(rock.radius,Math.hypot(x-rock.x,z-rock.z)+r);
     }
@@ -47,6 +49,7 @@ export function buildBank({seed,depths,bend,colours}, emit = () => {}) {
     const radius = 3.2+random()*.8;
     add('rock',0x34686b,x,-depth-14,z,radius,14,radius);
     add('coral',0x488474,x,-depth-.35,z,radius*.84,.51,radius*.84);
+    shelves.push({x,y:-depth+.16,z,w:radius*.84,l:radius*.84,depth:.51,crest:true});
     for (let j=0; j<16; j++) {
       const a = j*2.4, r = Math.sqrt(j/16)*radius*.76;
       const size = .36+random()*.45;
@@ -63,6 +66,7 @@ export function buildBank({seed,depths,bend,colours}, emit = () => {}) {
         // the long vertical rock faces below the crest.
         add('coral',j%2 ? 0x387570 : 0x316265,cx,y-1.3,cz-side*.64,w*1.28,1.36,w);
         add('coral',0x508978,cx,y-.33,cz,w,.44,w*.86);
+        shelves.push({x:cx,y:y+.11,z:cz,w,l:w*.86,depth:.44});
         const hue = colours[j%3];
         for (let k=0; k<7; k++) {
           const r = .38+random()*.45;
@@ -73,6 +77,7 @@ export function buildBank({seed,depths,bend,colours}, emit = () => {}) {
         if (j<5 || j===7) fan(random,add,cx,y-.18,cz+side*w*.61,1.1+random(),hue,(random()-.5)*2);
       }
     }
+    if (emit) garden(emit,randomSource(seed*31+i),rock,shelves,colours,seed%4);
     return rock;
   });
 }
