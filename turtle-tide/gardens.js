@@ -27,17 +27,33 @@ export function garden(emit, random, rock, shelves, colours, dominant) {
 
 // Each colony is one instance. Build its connected lobes from horizontal
 // rings, keeping every vertex within a unit sphere around the root.
-export function colony(kind) {
-  const points = [], indices = [];
+export function colony(kind, distant=false) {
+  const points = [], indices = [], shades = [];
   function lobe(sides, rings, ripple=0) {
+    // Keep every fork and tier. At distance spend fewer sides on the
+    // cross section and close the tip without a separate bevel ring.
+    if (distant) {
+      sides = Math.max(3, Math.round(sides*.65));
+      if (rings.length===4 && kind!=='plate') rings.splice(2,1);
+      if (kind==='antler') {
+        rings.splice(1,1);
+        // Wider tips compensate for the triangular cross section.
+        rings[1][3] *= 1.55;
+      }
+    }
     const start = points.length/3;
-    for (const [x,y,z,r] of rings) {
+    const phase = rings[0][0]*19+rings[0][2]*13;
+    const hue = .14*Math.sin(phase);
+    for (const [x,y,z,r,light] of rings) {
       const base = points.length/3;
       for (let i=0; i<sides; i++) {
         const a = i*2*Math.PI/sides;
-        const wave = ripple*Math.cos(5*a+x*14);
+        const wave = ripple*(.62*Math.cos(3*a+phase)+.38*Math.sin(5*a-phase));
         const radius = r*(1+wave);
-        points.push(x+radius*Math.cos(a),y+wave*r,z+radius*Math.sin(a));
+        points.push(x+radius*Math.cos(a),y+wave*r*.64,z+radius*Math.sin(a));
+        // Root shadow and pale growing margins follow the actual rings,
+        // even on the lower tiers and the shorter side branches.
+        shades.push(light*(1+hue),light*(1-.6*hue),light*(1-hue));
         if (base>start) {
           const j = base+i, k = base+(i+1)%sides;
           indices.push(j-sides,j,k,k,k-sides,j-sides);
@@ -51,31 +67,37 @@ export function colony(kind) {
   }
   if (kind==='plate') {
     // Scalloped tiers joined by a short stalk.
-    lobe(6,[[0,-.19,0,.18],[0,.38,0,.11]]);
+    lobe(6,[[0,-.19,0,.18,.48],[0,.36,0,.11,1]]);
     for (let i=0; i<3; i++) {
       const x = i===1 ? -.22 : .13, y = i*.135, r = .71-i*.105;
-      lobe(12,[[x,y-.11,0,.14],[x,y+.04,0,r],[x,y+.08,0,r*.98],[x,y+.05,0,.17]],.105);
+      const z = .09*Math.sin(i*4);
+      lobe(12,[[x,y-.11,z,.14,.48],[x,y+.025,z,r,.92],
+        [x,y+.066,z,r*.98,1.32],[x,y+.03,z,.17,.81]],.11);
     }
   } else {
     const head = kind==='head', fork = kind==='antler';
     for (let i=0; i<6; i++) {
       const a = i*2.4, r = i ? .32+.09*Math.sin(i*4) : 0;
       const x = Math.sin(a)*r, z = Math.cos(a)*r;
-      const h = i ? .54+.15*Math.sin(i*8) : .84;
+      const h = i ? .54+.17*Math.sin(i*8) : .84;
+      const width = 1+.16*Math.cos(5*i);
       if (head) {
-        lobe(6,[[x,-.15,z,.19],[x,h*.28,z,.29],[x,h*.58,z,.22],[x,h*.68,z,.1]]);
+        lobe(6,[[x,-.15,z,.19,.48],[x,h*.28,z,.29*width,.81],
+          [x*1.09,h*.58,z,.22*width,1.09],[x*1.11,h*.68,z,.1,1.24]],.075);
       } else {
-        const w = fork ? .069 : .115;
-        lobe(5,[[x*.41,-.16,z*.41,w*1.4],[x,h*.55,z,w],[x*1.26,h,z*1.26,w*.76],
-          [x*1.26,h+.055,z*1.26,w*.36]]);
+        const w = (fork ? .069 : .115)*width;
+        lobe(5,[[x*.41,-.16,z*.41,w*1.4,.46],[x,h*.55,z,w,.91],[x*1.26,h,z*1.26,w*.76,1.15],
+          [x*1.26,h+.055,z*1.26,w*.36,1.44]]);
         if (fork) {
           for (const s of [-1,1]) {
-            const u = x*1.16+s*.16*Math.cos(a), v = z*1.16-s*.16*Math.sin(a);
-            lobe(4,[[x,h*.49,z,w],[u,h*.78,v,.05],[u,h*.99,v,.032]]);
+            const spread = s*(.16+.046*Math.sin(i+s));
+            const u = x*1.16+spread*Math.cos(a), v = z*1.16-spread*Math.sin(a);
+            lobe(4,[[x,h*.49,z,w,.83],[u,h*.76,v,.05,1.06],
+              [u,h*(.97+.09*s*Math.cos(i)),v,.032,1.46]]);
           }
         }
       }
     }
   }
-  return {points,indices};
+  return {points,indices,shades};
 }

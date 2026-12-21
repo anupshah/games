@@ -347,6 +347,9 @@ export function water(scene) {
           #ifdef USE_INSTANCING
             transform *= instanceMatrix;
             tint = instanceColor;
+            #ifdef USE_COLOR
+              tint *= color;
+            #endif
           #endif
           world = (transform*vec4(p,1.)).xyz;
           mat3 m = mat3(transform);
