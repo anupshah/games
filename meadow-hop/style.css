@@ -489,3 +489,40 @@ button {
     & strong { margin-bottom: .1rem }
   }
 }
+
+#boost {
+  position: relative;
+  width: fit-content;
+  margin: .65rem auto 0;
+  pointer-events: none;
+  background: linear-gradient(#fff7b3, var(--gold));
+  color: var(--gold-text);
+  border: var(--panel-border);
+  border-radius: 2rem;
+  box-shadow: 0 3px var(--gold-border), 0 5px 14px #8b560040;
+  padding: .27em .72em;
+  line-height: 1.15;
+  font-size: clamp(1rem, 3.6vmin, 1.55rem);
+  font-variant-numeric: tabular-nums;
+  &::before { content: '✦ '; color: #a34a08 }
+  &:has(#boost-tip:not([hidden])) {
+    font-size: clamp(.8rem, 3.6vw, 1.1rem);
+    background: var(--panel);
+  }
+  &.urgent {
+    box-shadow: 0 3px var(--gold-border), 0 0 18px 5px #fff380;
+    @media (prefers-reduced-motion: no-preference) {
+      animation: golden-pulse .45s ease-in-out infinite alternate;
+    }
+  }
+}
+
+@keyframes golden-pulse { to { transform: scale(1.1) } }
+
+#boost:not([hidden]) ~ #countdown.hint {
+  position: relative;
+  inset: auto;
+  translate: none;
+  width: fit-content;
+  margin: .6rem auto 0;
+}

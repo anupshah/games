@@ -10,7 +10,7 @@ const laneWidth = 2.6;
 const carrotHeight = .68;
 const beeHeight = 2.65;
 
-export function createCourse(scene, { launch, gravity, audio, puffs, slide, reducedMotion }) {
+export function createCourse(scene, { launch, gravity, audio, puffs, slide, reducedMotion, gold }) {
   const objects = [];
   const pool = new Map();
   let nextRow, crossingAt, deer;
@@ -18,15 +18,40 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
   let crossing = false;
   let impact = null;
 
+  // Keep one collision target per bunch. Change visible fruit even on rows
+  // already in view when the boost starts or ends.
+  function arrange(item) {
+    const boosted = gold.left > 0;
+    if (item.boosted === boosted) return;
+    item.boosted = boosted;
+    const count = gold.pickupSize();
+    item.value = count;
+    const group = item.model;
+    while (group.children.length < count) group.add(entity('carrot'));
+    group.children.forEach((fruit,i) => {
+      fruit.visible = i < count;
+      if (!fruit.visible) return;
+      const side = i-(count-1)/2;
+      fruit.position.set(side*.32, -.035*side*side, 0);
+      fruit.rotation.z = boosted ? -side*.19 : .36;
+      fruit.scale.setScalar(boosted ? .74 : 1);
+    });
+    if (boosted) group.rotation.y = 0;
+  }
+
   function spawn(kind, lane, ahead, altitude = 0) {
     if (!pool.has(kind)) pool.set(kind, []);
     let item = pool.get(kind).pop();
     if (!item) {
-      const model = entity(kind);
+      const model = kind === 'carrot' ? new THREE.Group() : entity(kind);
       const spot = shadow(sizes[kind][0]);
       const frame = new THREE.Group();
       frame.add(model, spot);
       item = { kind, model, spot, frame };
+    }
+    if (kind === 'carrot') {
+      item.boosted = null;
+      arrange(item);
     }
     item.base = altitude;
     item.model.position.set(lane, altitude, -ahead);
@@ -46,6 +71,14 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
   }
 
   function row(ahead, speed) {
+    if (gold.offer()) {
+      spawn('golden', 0, ahead, .83);
+      return;
+    }
+    if (gold.frequent && nextRow === 32) {
+      for (let i = -2; i <= 2; i++) spawn('carrot', 0, ahead+i*3, carrotHeight);
+      return;
+    }
     const lane = (Math.floor(Math.random()*3)-1)*laneWidth;
     const kind = ['rock', 'mushroom', 'hedgehog', 'bees'][Math.floor(Math.random()*4)];
     spawn(kind, lane, ahead, kind === 'bees' ? beeHeight : 0);
@@ -73,10 +106,15 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       impact = null;
     }
     while (objects.length) recycle(0);
-    for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, carrotHeight);
+    if (gold.frequent) {
+      gold.offer();
+      spawn('golden', 0, 10, .83);
+    } else {
+      for (let i = 0; i < 4; i++) spawn('carrot', 0, 3+i*3.4, carrotHeight);
+    }
     spawn('mushroom', -laneWidth, 8);
     spawn('rock', laneWidth, 13);
-    spawn('hedgehog', 0, 19);
+    spawn('hedgehog', gold.frequent ? laneWidth : 0, 19);
     spawn('bees', -laneWidth, 24, beeHeight);
     nextRow = 32;
   }
@@ -115,7 +153,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
     }
     if (nextRow-distance < 38) {
       row(nextRow-distance, speed);
-      nextRow += 14 + Math.random()*4;
+      nextRow += Math.max(14, speed*1.12) + Math.random()*4;
     }
     let clear = !crossing && seconds > 1.6;
     let buzz = 0;
@@ -140,16 +178,19 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
         continue;
       }
       if (kick) continue;
-      if (kind !== 'carrot' && pos.z > -speed && pos.z < 1) clear = false;
+      const fruit = kind === 'carrot' || kind === 'golden';
+      if (kind === 'carrot') arrange(item);
+      if (!fruit && pos.z > -speed && pos.z < 1) clear = false;
       if (kind === 'bees' && pos.z > -9) {
         const proximity = 1 - Math.hypot(pos.z, pos.x-x, pos.y-height-.8)/9;
         buzz = Math.max(buzz, proximity);
       }
       const [radius, size] = sizes[kind];
-      if (Math.abs(pos.z) > radius+.32 || Math.abs(pos.x-x) > radius+.32) continue;
-      const bottom = kind === 'bees' || kind === 'carrot' ? pos.y-size : 0;
+      const reach = item.boosted ? .16*(item.value-1) : 0;
+      if (Math.abs(pos.z) > radius+.32 || Math.abs(pos.x-x) > radius+.32+reach) continue;
+      const bottom = kind === 'bees' || fruit ? pos.y-size : 0;
       if (height >= pos.y+size || height+1.3 <= bottom) continue;
-      if (kind !== 'carrot') {
+      if (!fruit) {
         const action = slideImpact(kind, slide.active);
         if (action === 'kick') {
           energy.mushroom();
@@ -171,7 +212,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       }
       const s = distance-pos.z;
       const angle = heading(s);
-      collect(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle));
+      collect(center(s) + pos.x*Math.cos(angle), pos.y, pos.z - pos.x*Math.sin(angle), kind === 'golden', item.value);
       recycle(i);
     }
     return { hit: false, buzz, clear, hint: seconds > 0 && seconds <= 1.4 && !slide.active };
@@ -237,7 +278,11 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       if (kind === 'bees') model.userData.buzz(time);
       if (!base) continue;
       model.position.y = base+.09*Math.sin(time*3+model.position.z*.4);
-      if (kind === 'carrot') model.rotation.y = time*2 + model.position.z*.2;
+      if (kind === 'golden') {
+        model.children[0].rotation.y = time*2;
+        model.userData.shine(0,.1,time,false,reducedMotion.matches);
+      }
+      if (kind === 'carrot' && !item.boosted) model.rotation.y = time*2 + model.position.z*.2;
     }
   }
 

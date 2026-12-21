@@ -1,3 +1,4 @@
+import { aura } from './gold.js';
 import { rabbitMotion } from './rabbit-motion.js';
 import * as THREE from 'three';
 
@@ -54,13 +55,21 @@ export function shadow(radius) {
 
 
 export const sizes = {
-  carrot: [.3, .36], rock: [.68, .56], mushroom: [.55, .9],
+  golden: [.46, .52], carrot: [.3, .36], rock: [.68, .56], mushroom: [.55, .9],
   hedgehog: [.59, .7], bees: [.96, .35]
 };
 
 export function entity(kind) {
   const group = new THREE.Group();
-  if (kind === 'carrot') {
+  if (kind === 'golden') {
+    const gold = entity('carrot');
+    gold.scale.setScalar(1.38);
+    gold.children[0].material = new THREE.MeshPhongMaterial({
+      color: 0xffc400, emissive: 0x744100, specular: 0xfff7ac, shininess: 18
+    });
+    group.add(gold);
+    group.userData.shine = aura(group,2.35);
+  } else if (kind === 'carrot') {
     part(group, 0xff7912, 0,0,0, 1,1,1, root);
     const accent = details(group,small,14);
     // Shallow root creases wrap around the spinning carrot.

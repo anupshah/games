@@ -57,3 +57,19 @@ test('deer recovery gates both replay actions until the animation finishes', t =
   assert.ok(!play.disabled && !newRun.disabled);
   assert.equal(document.activeElement,play);
 });
+
+test('gold tip gives way to a countdown that hides during pause and on expiry', t => {
+  const {state, querySelector} = setup(t);
+  state.update({phase:'playing', boost:30});
+  assert.equal(querySelector('#boost').hidden, false);
+  assert.equal(querySelector('#boost-tip').hidden, false);
+  state.update({boost:27});
+  assert.equal(querySelector('#boost-tip').hidden, true);
+  assert.equal(querySelector('#boost-time').textContent, 'Gold · 27s');
+  state.update({phase:'paused'});
+  assert.equal(querySelector('#boost').hidden, true);
+  state.update({phase:'playing'});
+  assert.equal(querySelector('#boost').hidden, false);
+  state.update({boost:0});
+  assert.equal(querySelector('#boost').hidden, true);
+});

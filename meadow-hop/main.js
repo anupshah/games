@@ -1,5 +1,6 @@
 import { createSlide } from './slide.js';
-import { GameState, RunEnergy } from './state.js';
+import { GameState, RunEnergy, GoldenRun } from './state.js';
+import { aura, rewards } from './gold.js';
 import { bindHud } from './hud.js';
 import { createControls } from './controls.js';
 import { createSession } from './session.js';
@@ -95,18 +96,25 @@ const jumpPeak = launch ** 2 / (2 * gravity);
 const trackEdge = 3.4;
 let x, target, height, velocity, distance;
 const slide = createSlide();
-const course = createCourse(scene, { launch, gravity, slide, audio, puffs, reducedMotion });
+const gold = new GoldenRun(new URLSearchParams(location.search).get('golden') === '1');
+const glow = new THREE.Group();
+rider.add(glow);
+const shine = aura(glow, 3.45);
+const labels = rewards(rider);
+const course = createCourse(scene, { launch, gravity, slide, audio, puffs, reducedMotion, gold });
 let skidDelay = 0;
 
 function prepare() {
   slide.reset();
   skidDelay = 0;
+  gold.reset();
+  labels.clear();
   course.reset();
   puffs.clear();
   energy = new RunEnergy();
   baseSpeed = speed = startSpeed;
   x = target = height = velocity = distance = 0;
-  game.update({ score: 0, energy: energy.level, sick: false, highScore: false });
+  game.update({ score: 0, boost: 0, energy: energy.level, sick: false, highScore: false });
 }
 
 function start() {
@@ -171,6 +179,7 @@ function finish(expired, deerHit = false, action = 'hit') {
     audio.collision();
   }
   pausedRun = expired && (game.phase === 'playing' || game.phase === 'paused');
+  labels.clear();
   changePhase(expired ? 'break' : 'over');
 }
 
@@ -261,9 +270,12 @@ function advance(dt) {
     height = Math.max(0, height + velocity*dt - gravity*dt*dt/2);
     velocity = height ? velocity-gravity*dt : 0;
   }
+  gold.advance(dt);
+  labels.update(dt);
+  if (game.boost !== Math.ceil(gold.left)) game.update({ boost: Math.ceil(gold.left) });
   energy.advance(dt);
   baseSpeed = Math.min(maxSpeed, baseSpeed + acceleration*dt);
-  speed = baseSpeed * (1-energy.slowdown);
+  speed = baseSpeed * gold.pace * (1-energy.slowdown);
   distance += speed*dt;
   if (wasAirborne && height === 0) {
     const angle = heading(distance);
@@ -338,13 +350,20 @@ function animate(time, elapsed = 0) {
     const contact = shade.getWorldPosition(new THREE.Vector3());
     puffs.landing(contact.x,contact.z,rider.rotation.y);
   }
+  glow.visible = game.boost > 0 && !fall;
+  if (glow.visible) shine(x, hop + 1 - .55*slide.blend, time, game.boost <= 5, reduced);
   course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
 
-function collect(x, y, z) {
+function collect(px, y, z, golden, value = 1) {
+  if (golden) {
+    gold.collect();
+    game.update({ boost: gold.left });
+    audio.twinkle();
+  } else if (value > 1 && !reducedMotion.matches) labels.show(value,x,height);
   energy.carrot();
-  game.update({ score: game.score + 1 });
-  puffs.emit(x, y, z, true);
+  game.update({ score: game.score + value });
+  puffs.emit(px, y, z, true);
   audio.carrot();
 }
 

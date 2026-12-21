@@ -21,6 +21,24 @@ export function bindHud(state, menu) {
     });
   }
 
+  const boost = $('#boost');
+  const tip = $('#boost-tip');
+  const timer = $('#boost-time');
+  function showBoost() {
+    const seconds = state.boost;
+    boost.hidden = !seconds || state.phase !== 'playing';
+    tip.hidden = seconds <= 27;
+    timer.hidden = !tip.hidden;
+    timer.textContent = 'Gold · ' + seconds + 's';
+    boost.classList.toggle('urgent', seconds <= 5);
+  }
+  state.watch('boost', seconds => {
+    showBoost();
+    if (seconds === 30) announcer.textContent = 'Golden carrot! Run faster and collect bunches for 30 seconds.';
+    if (seconds === 5) announcer.textContent = 'Five seconds of gold left!';
+    if (!seconds && state.phase === 'playing') announcer.textContent = 'Golden carrot boost finished.';
+  });
+  state.watch('phase', showBoost);
   state.watch('score', score => { $('#score').textContent = score; });
   const energy = $('#energy');
   state.watch('energy', value => {

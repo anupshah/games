@@ -42,6 +42,27 @@ const score = [
   ['G', '67 - - - . .']
 ].map(([name, line]) => [chords[name], line.split(' ')]);
 
+// A galloping reel. The second phrase climbs into the high register
+// before the descending turnaround leads back to E minor.
+const chase = [
+  ['Em', '76 - 71 76 79 83'],
+  ['C',  '84 - 83 79 - 76'],
+  ['G',  '74 79 83 86 - 83'],
+  ['D',  '81 - 78 74 76 78'],
+  ['Em', '79 - 76 71 76 79'],
+  ['C',  '84 - 79 76 79 84'],
+  ['Am', '81 79 76 72 76 81'],
+  ['D',  '78 - - 74 78 81'],
+  ['G',  '83 - 79 86 - 83'],
+  ['D',  '81 78 74 81 - 78'],
+  ['Em', '79 83 86 88 - 86'],
+  ['C',  '84 - - 83 79 76'],
+  ['Am', '81 - 76 84 - 81'],
+  ['Em', '83 79 76 71 76 79'],
+  ['C',  '84 83 79 76 74 72'],
+  ['D',  '74 - 69 74 78 81']
+].map(([name, line]) => [chords[name], line.split(' ')]);
+
 const rate = 24000;
 const tau = 2 * Math.PI;
 const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -147,15 +168,21 @@ export function createMusic(context, output) {
   }
 
   let step = 0, next = 0;
-  function schedule(speedFraction) {
+  let chasing = false;
+  function schedule(speedFraction, boosted = false) {
+    if (boosted !== chasing) {
+      chasing = boosted;
+      step = 0;
+    }
+    const tune = boosted ? chase : score;
     if (next > context.currentTime + .12) return;
     // Three eighth notes per beat in 6/8. Change timing without shifting pitch.
-    const bpm = 104 + 20 * speedFraction;
+    const bpm = boosted ? 144 : 104 + 20 * speedFraction;
     const eighth = 60 / (bpm * 3);
     const when = Math.max(next, context.currentTime);
     const bar = Math.floor(step / 6);
     const i = step % 6;
-    const [chord, line] = score[bar];
+    const [chord, line] = tune[bar];
     const section = Math.floor(bar / 8);
     const strong = i % 3 === 0;
     const note = Number(line[i]);
@@ -163,8 +190,8 @@ export function createMusic(context, output) {
       let count = 1;
       while (line[i + count] === '-') count++;
       const length = count * eighth - .04;
-      if (section !== 1) play(pipe, center, when, note - 76, strong ? .072 : .059, length);
-      if (section === 1 || section === 3 || count >= 3) {
+      if (boosted || section !== 1) play(pipe, center, when, note - 76, strong ? .072 : .059, length);
+      if (boosted || section === 1 || section === 3 || count >= 3) {
         // Paired, slightly detuned strings on the mandolin.
         pick(note, right, when, .19, length);
         pick(note, right, when + .009, .13, length, .07);
@@ -174,7 +201,10 @@ export function createMusic(context, output) {
       pick(chord[0] + (i && bar % 4 !== 3 ? 7 : 0), center, when, .36, .46);
       if (section !== 2) play(drum, center, when, 0, i ? .037 : .056, .23);
     }
-    if (section === 1 || section === 3) {
+    if (boosted) {
+      pick(chord[[1,3,4,2,4,3][i]], left, when, .19, .16);
+      if (i === 2 || i === 5) play(drum, center, when, 7, .034, .12);
+    } else if (section === 1 || section === 3) {
       if (i === 1 || i === 4) {
         chord.slice(1).forEach((key, j) => pick(key, left, when + .012 * j, .075, .21));
       }
@@ -184,7 +214,7 @@ export function createMusic(context, output) {
     if (section !== 2 && (bar >= 4 || strong)) {
       play(shaker, right, when, i % 2, strong ? .019 : .009, .12);
     }
-    step = (step + 1) % (score.length * 6);
+    step = (step + 1) % (tune.length * 6);
     next = when + eighth;
   }
   return { schedule, resume() { next = context.currentTime; } };

@@ -7,10 +7,11 @@ export const restCue = '🥕 Collect carrots for more energy!';
 export class GameState {
   #values = {
     phase: 'ready', recovering: false, score: 0, energy: startingEnergy, sick: false, seconds: 600, cue: '', highScore: false,
-    musicEnabled: true, sfxEnabled: true
+    boost: 0, musicEnabled: true, sfxEnabled: true
   };
   #watchers = new Map();
 
+  get boost() { return this.#values.boost; }
   get seconds() { return this.#values.seconds; }
   get recovering() { return this.#values.recovering; }
   get phase() { return this.#values.phase; }
@@ -102,5 +103,42 @@ export class RunEnergy {
     if (slide) return 'Slide!';
     if (this.restLeft) return restCue;
     return this.reminder ? '🥕 More carrots!' : '';
+  }
+}
+
+export class GoldenRun {
+  constructor(frequent = false) {
+    this.frequent = frequent;
+    this.reset();
+  }
+
+  reset() {
+    this.left = 0;
+    this.wait = this.frequent ? 0 : 4 + Math.random()*4;
+  }
+
+  advance(dt) {
+    if (this.left) {
+      this.left = this.left-dt < 1e-9 ? 0 : this.left-dt;
+    } else this.wait = Math.max(0, this.wait-dt);
+  }
+
+  offer() {
+    if (this.left || this.wait) return false;
+    this.wait = this.frequent ? 6 : 24 + Math.random()*16;
+    return true;
+  }
+
+  collect() {
+    this.left = 30;
+    this.wait = this.frequent ? 2 : 24 + Math.random()*16;
+  }
+
+  pickupSize() {
+    return this.left ? [2,3,5][Math.floor(Math.random()*3)] : 1;
+  }
+
+  get pace() {
+    return 1 + .5*Math.min(1, 30-this.left, this.left);
   }
 }

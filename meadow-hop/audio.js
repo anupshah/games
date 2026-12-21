@@ -269,7 +269,7 @@ export function createAudio(state, musicButton, sfxButton, musicToggle, sfxToggl
         score.resume();
       }
     }
-    if (playing) score.schedule(speedFraction);
+    if (playing) score.schedule(speedFraction, state.boost > 0);
   }
 
   function createSwarm() {
