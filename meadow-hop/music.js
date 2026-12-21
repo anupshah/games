@@ -63,6 +63,15 @@ const chase = [
   ['D',  '74 - 69 74 78 81']
 ].map(([name, line]) => [chords[name], line.split(' ')]);
 
+// Five bars settle from the chase into G major, ready for the verse.
+const ending = [
+  ['C',  '84 - 83 79 76 72'],
+  ['Am', '81 - 79 76 - 72'],
+  ['D',  '78 81 78 74 - 69'],
+  ['G',  '71 - 74 79 - -'],
+  ['G',  '67 - - - - .']
+].map(([name, line]) => [chords[name], line.split(' ')]);
+
 const rate = 24000;
 const tau = 2 * Math.PI;
 const hz = note => 440 * 2 ** ((note - 69) / 12);
@@ -168,16 +177,19 @@ export function createMusic(context, output) {
   }
 
   let step = 0, next = 0;
-  let chasing = false;
-  function schedule(speedFraction, boosted = false) {
-    if (boosted !== chasing) {
-      chasing = boosted;
+  let tune = score;
+  function schedule(speedFraction, seconds = 0) {
+    const boosted = seconds > 0;
+    const phrase = !boosted ? score : seconds <= 5 ? ending : chase;
+    if (phrase !== tune) {
+      tune = phrase;
       step = 0;
     }
-    const tune = boosted ? chase : score;
+    const finishing = tune === ending;
+    if (finishing && step === ending.length*6) return;
     if (next > context.currentTime + .12) return;
     // Three eighth notes per beat in 6/8. Change timing without shifting pitch.
-    const bpm = boosted ? 144 : 104 + 20 * speedFraction;
+    const bpm = finishing ? 144 - 1.6*step : boosted ? 144 : 104 + 20 * speedFraction;
     const eighth = 60 / (bpm * 3);
     const when = Math.max(next, context.currentTime);
     const bar = Math.floor(step / 6);
@@ -197,13 +209,21 @@ export function createMusic(context, output) {
         pick(note, right, when + .009, .13, length, .07);
       }
     }
+    if (finishing && bar === 4) {
+      if (i === 0) {
+        chord.forEach((key,j) => pick(key, left, when + .022*j, .18, .84));
+        play(drum, center, when, -3, .04, .28);
+      }
+      step = ending.length*6;
+      return;
+    }
     if (strong) {
       pick(chord[0] + (i && bar % 4 !== 3 ? 7 : 0), center, when, .36, .46);
       if (section !== 2) play(drum, center, when, 0, i ? .037 : .056, .23);
     }
     if (boosted) {
       pick(chord[[1,3,4,2,4,3][i]], left, when, .19, .16);
-      if (i === 2 || i === 5) play(drum, center, when, 7, .034, .12);
+      if (!finishing && (i === 2 || i === 5)) play(drum, center, when, 7, .034, .12);
     } else if (section === 1 || section === 3) {
       if (i === 1 || i === 4) {
         chord.slice(1).forEach((key, j) => pick(key, left, when + .012 * j, .075, .21));
@@ -211,7 +231,7 @@ export function createMusic(context, output) {
     } else {
       pick(chord[[1, 3, 2, 4, 3, 2][i]], left, when + .01, .16, .49);
     }
-    if (section !== 2 && (bar >= 4 || strong)) {
+    if (!finishing && section !== 2 && (bar >= 4 || strong)) {
       play(shaker, right, when, i % 2, strong ? .019 : .009, .12);
     }
     step = (step + 1) % (tune.length * 6);

@@ -46,11 +46,12 @@ export function aura(parent, size) {
   const light = sprite(group,glow,1);
   light.position.z = -.12;
   const sparks = Array.from({length:7}, () => sprite(group,star,.12));
-  return (x,y,time,urgent,reduced) => {
+  return (x,y,time,urgent,reduced,intensity = 1) => {
     group.position.set(x,y,0);
     const t = reduced ? 0 : time;
-    light.material.opacity = .83 + (urgent ? .16 : .07)*Math.sin(t*(urgent ? 9 : 4));
+    light.material.opacity = intensity*(.83 + (urgent ? .16 : .07)*Math.sin(t*(urgent ? 9 : 4)));
     sparks.forEach((spark,i) => {
+      spark.material.opacity = intensity;
       const a = i*2.4 + t*.65;
       const r = .34 + .055*Math.sin(t*2+i);
       spark.position.set(r*Math.cos(a),r*Math.sin(a),.07);

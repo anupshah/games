@@ -7,10 +7,11 @@ export const restCue = '🥕 Collect carrots for more energy!';
 export class GameState {
   #values = {
     phase: 'ready', recovering: false, score: 0, energy: startingEnergy, sick: false, seconds: 600, cue: '', highScore: false,
-    boost: 0, musicEnabled: true, sfxEnabled: true
+    boost: 0, windup: 0, musicEnabled: true, sfxEnabled: true
   };
   #watchers = new Map();
 
+  get windup() { return this.#values.windup; }
   get boost() { return this.#values.boost; }
   get seconds() { return this.#values.seconds; }
   get recovering() { return this.#values.recovering; }
@@ -113,24 +114,32 @@ export class GoldenRun {
   }
 
   reset() {
+    this.windup = 0;
     this.left = 0;
     this.wait = this.frequent ? 0 : 4 + Math.random()*4;
   }
 
   advance(dt) {
+    if (this.windup) {
+      this.windup -= dt;
+      if (this.windup > 1e-9) return;
+      dt = Math.max(0, -this.windup);
+      this.windup = 0;
+      this.left = 30;
+    }
     if (this.left) {
       this.left = this.left-dt < 1e-9 ? 0 : this.left-dt;
     } else this.wait = Math.max(0, this.wait-dt);
   }
 
   offer() {
-    if (this.left || this.wait) return false;
+    if (this.windup || this.left || this.wait) return false;
     this.wait = this.frequent ? 6 : 24 + Math.random()*16;
     return true;
   }
 
   collect() {
-    this.left = 30;
+    this.windup = 3;
     this.wait = this.frequent ? 2 : 24 + Math.random()*16;
   }
 
@@ -139,6 +148,8 @@ export class GoldenRun {
   }
 
   get pace() {
-    return 1 + .5*Math.min(1, 30-this.left, this.left);
+    // Ease into the sprint, then coast down with the musical ending.
+    const t = Math.min(1, 30-this.left, this.left/5);
+    return 1 + t*t*(3-2*t);
   }
 }

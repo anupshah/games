@@ -114,7 +114,7 @@ function prepare() {
   energy = new RunEnergy();
   baseSpeed = speed = startSpeed;
   x = target = height = velocity = distance = 0;
-  game.update({ score: 0, boost: 0, energy: energy.level, sick: false, highScore: false });
+  game.update({ score: 0, boost: 0, windup: 0, energy: energy.level, sick: false, highScore: false });
 }
 
 function start() {
@@ -272,7 +272,13 @@ function advance(dt) {
   }
   gold.advance(dt);
   labels.update(dt);
-  if (game.boost !== Math.ceil(gold.left)) game.update({ boost: Math.ceil(gold.left) });
+  const windup = Math.ceil(gold.windup);
+  const boost = Math.ceil(gold.left);
+  if (windup !== game.windup || boost !== game.boost) {
+    if (windup) audio.countdown();
+    else if (boost === 30) audio.go();
+    game.update({ windup, boost });
+  }
   energy.advance(dt);
   baseSpeed = Math.min(maxSpeed, baseSpeed + acceleration*dt);
   speed = baseSpeed * gold.pace * (1-energy.slowdown);
@@ -350,15 +356,18 @@ function animate(time, elapsed = 0) {
     const contact = shade.getWorldPosition(new THREE.Vector3());
     puffs.landing(contact.x,contact.z,rider.rotation.y);
   }
-  glow.visible = game.boost > 0 && !fall;
-  if (glow.visible) shine(x, hop + 1 - .55*slide.blend, time, game.boost <= 5, reduced);
+  glow.visible = (game.windup || game.boost) > 0 && !fall;
+  if (glow.visible) {
+    const intensity = game.windup ? 1-gold.windup*.2 : Math.min(1, gold.left/1.5);
+    shine(x, hop + 1 - .55*slide.blend, time, !game.windup && game.boost <= 5, reduced, intensity);
+  }
   course.animate(distance, time, reduced ? Infinity : fall?.time);
 }
 
 function collect(px, y, z, golden, value = 1) {
   if (golden) {
     gold.collect();
-    game.update({ boost: gold.left });
+    game.update({ windup: gold.windup });
     audio.twinkle();
   } else if (value > 1 && !reducedMotion.matches) labels.show(value,x,height);
   energy.carrot();
@@ -395,7 +404,13 @@ renderer.setAnimationLoop(now => {
     fall.time += dt;
     if (game.recovering && fall.time >= recoveryTime) game.update({ recovering: false });
   }
-  if (game.phase === 'playing') advance(dt);
+  if (game.phase === 'playing') {
+    // At double speed a long frame can cross a whole carrot between checks.
+    if (speed*dt > 1) {
+      advance(dt/2);
+      if (game.phase === 'playing') advance(dt/2);
+    } else advance(dt);
+  }
   audio.music(game.phase === 'playing', (baseSpeed - startSpeed) / (maxSpeed - startSpeed));
   if (goUntil && now >= goUntil) {
     goUntil = 0;

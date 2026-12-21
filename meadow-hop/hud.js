@@ -26,15 +26,18 @@ export function bindHud(state, menu) {
   const timer = $('#boost-time');
   function showBoost() {
     const seconds = state.boost;
-    boost.hidden = !seconds || state.phase !== 'playing';
-    tip.hidden = seconds <= 27;
-    timer.hidden = !tip.hidden;
-    timer.textContent = 'Gold · ' + seconds + 's';
-    boost.classList.toggle('urgent', seconds <= 5);
+    boost.hidden = !(seconds || state.windup) || state.phase !== 'playing';
+    tip.hidden = !state.windup;
+    timer.textContent = state.windup ? String(state.windup) : 'Gold · ' + seconds + 's';
+    boost.classList.toggle('urgent', seconds > 0 && seconds <= 5);
   }
+  state.watch('windup', count => {
+    showBoost();
+    if (count === 3) announcer.textContent = 'Golden carrot! Double speed starts in three seconds. Grab carrot bunches!';
+  });
   state.watch('boost', seconds => {
     showBoost();
-    if (seconds === 30) announcer.textContent = 'Golden carrot! Run faster and collect bunches for 30 seconds.';
+    if (seconds === 30) announcer.textContent = 'Double speed! Collect bunches for 30 seconds.';
     if (seconds === 5) announcer.textContent = 'Five seconds of gold left!';
     if (!seconds && state.phase === 'playing') announcer.textContent = 'Golden carrot boost finished.';
   });

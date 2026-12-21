@@ -505,10 +505,6 @@ button {
   font-size: clamp(1rem, 3.6vmin, 1.55rem);
   font-variant-numeric: tabular-nums;
   &::before { content: '✦ '; color: #a34a08 }
-  &:has(#boost-tip:not([hidden])) {
-    font-size: clamp(.8rem, 3.6vw, 1.1rem);
-    background: var(--panel);
-  }
   &.urgent {
     box-shadow: 0 3px var(--gold-border), 0 0 18px 5px #fff380;
     @media (prefers-reduced-motion: no-preference) {
@@ -525,4 +521,37 @@ button {
   translate: none;
   width: fit-content;
   margin: .6rem auto 0;
+}
+
+#boost:has(#boost-tip:not([hidden])) {
+  display: flex;
+  align-items: center;
+  gap: .65em;
+  padding: .3em .4em .3em 1em;
+  border-radius: 1.5em;
+  background: linear-gradient(105deg, #fff9d3, #ffca37);
+  box-shadow: 0 4px var(--gold-border), 0 0 20px 5px #ffe67b;
+  font-size: clamp(.84rem, 3.6vmin, 1.15rem);
+  &::before { display: none }
+  & strong { display: block; font-size: 1.38em }
+  & #boost-time {
+    display: grid;
+    place-items: center;
+    background: var(--gold-text);
+    color: var(--cream);
+    border: var(--white-border);
+    border-radius: 50%;
+    font-size: 2em;
+    width: 1.6em;
+    height: 1.6em;
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    animation: countdown-pop .36s ease-out;
+    & #boost-time { animation: gold-beat 1s ease-out infinite }
+  }
+}
+@keyframes gold-beat {
+  0% { transform: scale(.8) }
+  15% { transform: scale(1.15) }
+  36%, 100% { transform: scale(1) }
 }

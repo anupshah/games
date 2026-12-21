@@ -71,11 +71,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
   }
 
   function row(ahead, speed) {
-    if (gold.offer()) {
-      spawn('golden', 0, ahead, .83);
-      return;
-    }
-    if (gold.frequent && nextRow === 32) {
+    if (gold.frequent && nextRow === 48) {
       for (let i = -2; i <= 2; i++) spawn('carrot', 0, ahead+i*3, carrotHeight);
       return;
     }
@@ -116,7 +112,7 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
     spawn('rock', laneWidth, 13);
     spawn('hedgehog', gold.frequent ? laneWidth : 0, 19);
     spawn('bees', -laneWidth, 24, beeHeight);
-    nextRow = 32;
+    nextRow = gold.frequent ? 48 : 32;
   }
 
   function advance(distance, speed, dt, x, height, collect, energy) {
@@ -152,8 +148,15 @@ export function createCourse(scene, { launch, gravity, audio, puffs, slide, redu
       }
     }
     if (nextRow-distance < 38) {
-      row(nextRow-distance, speed);
-      nextRow += Math.max(14, speed*1.12) + Math.random()*4;
+      // Leave a clear runway for the countdown, away from mandatory moves.
+      const room = (at, seconds) => at < nextRow || at-nextRow > speed*seconds;
+      if (room(treeAt, 7) && room(crossingAt, 5) && gold.offer()) {
+        spawn('golden', 0, nextRow-distance, .83);
+        nextRow += speed*4.5;
+      } else {
+        row(nextRow-distance, speed);
+        nextRow += Math.max(14, speed*1.12) + Math.random()*4;
+      }
     }
     let clear = !crossing && seconds > 1.6;
     let buzz = 0;
