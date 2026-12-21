@@ -1,9 +1,10 @@
+import { banks, bankOrigin, buildBank, reefPeriod } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
 export const speed = 3.4;
 export const turnRate = Math.PI/3;
-export const reefPeriod = 216;
+export { reefPeriod };
 export const cameraReach = 3.44;
 export const maxDepth = 30;
 export const step = 1 / 120;
@@ -40,8 +41,7 @@ export function reefOrigin(z) {
 
 // Bridge narrow notches between neighbours on the same wall. A
 // swimmer could nose into these but wouldn't have room to turn.
-function wall(opening) {
-  const rocks = outcrops(opening);
+function wall(rocks) {
   const bounds = [...rocks];
   for (let i=0; i<rocks.length; i++) {
     const a = rocks[i];
@@ -52,12 +52,40 @@ function wall(opening) {
   }
   return bounds;
 }
-const shallows = wall(true);
-const channel = wall(false);
+const shallows = wall(outcrops(true));
+const channel = wall(outcrops(false));
+const offshore = banks.map(bank => wall(buildBank(bank)));
 const clearance = 1.25;
-// The empty stretch between the shelf and shoulder is wider than
-// either the turning circle or the boom.
-const obstacles = z => z > -50 ? shallows : channel;
+
+// Bookmarks need the entire chain of overlapping spans. During a swim
+// only collect rocks near the turning circle and boom.
+function worldRocks(body, range = Infinity) {
+  const bounds = [];
+  function include(rocks, ox, oz) {
+    for (const rock of rocks) {
+      const rx = ox+rock.x, rz = oz+rock.z;
+      if (Math.hypot(rx-body.x,rz-body.z) < rock.radius+range) bounds.push({x:rx,z:rz,radius:rock.radius});
+    }
+  }
+  include(shallows,0,0);
+  include(channel,0,-reefOrigin(body.z));
+  banks.forEach((bank,i) => {
+    const origin = bankOrigin(bank,body);
+    include(offshore[i],origin.x,origin.z);
+  });
+  return bounds;
+}
+
+// Refresh after 8 m, leaving another 10 m for the turn, boom and padding.
+let nearby, lastX = Infinity, lastZ = Infinity;
+function obstacles(body) {
+  if (Math.hypot(body.x-lastX,body.z-lastZ)>=8) {
+    lastX = body.x;
+    lastZ = body.z;
+    nearby = worldRocks(body,18);
+  }
+  return nearby;
+}
 
 // Shorten the boom progressively before it crosses a face. Minimise
 // t + 4*max(0, gap(t) - padding) on the rear ray. The minimum is at
@@ -66,9 +94,8 @@ const obstacles = z => z > -50 ? shallows : channel;
 export function cameraTrail(body, reach) {
   const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw);
   let trail = reach;
-  const z = body.z+reefOrigin(body.z);
-  for (const rock of obstacles(body.z)) {
-    const dx = rock.x-body.x, dz = rock.z-z;
+  for (const rock of obstacles(body)) {
+    const dx = rock.x-body.x, dz = rock.z-body.z;
     const along = dz*cos-dx*sin;
     if (along <= 0 || along > reach+rock.radius+2) continue;
     const across = Math.abs(dx*cos+dz*sin);
@@ -87,10 +114,9 @@ export function cameraTrail(body, reach) {
 function steer(body, input) {
   const radius = speed/turnRate;
   const sin = Math.sin(body.heading), cos = Math.cos(body.heading);
-  const z = body.z+reefOrigin(body.z);
   let room = Infinity, nearest = .06, avoid = 0;
-  for (const rock of obstacles(body.z)) {
-    const dx = rock.x-body.x, dz = rock.z-z;
+  for (const rock of obstacles(body)) {
+    const dx = rock.x-body.x, dz = rock.z-body.z;
     const forward = dx*sin-dz*cos;
     const side = dx*cos+dz*sin;
     const buffer = rock.radius+clearance;
@@ -123,9 +149,9 @@ export function swimmer(distance = 0, offset = 0, depth = 1.65, bearing = headin
   const start = center(distance)+offset;
   // A bookmark can be inside a rock. Find the nearer open interval
   // at this station once, without imposing a limit on subsequent travel.
-  const z = -distance+reefOrigin(-distance);
+  const z = -distance;
   const spans = [];
-  for (const rock of obstacles(-distance)) {
+  for (const rock of worldRocks({x:start,z})) {
     const r = rock.radius+clearance;
     if (Math.abs(z-rock.z) >= r) continue;
     const width = Math.sqrt(r*r-(z-rock.z)**2);

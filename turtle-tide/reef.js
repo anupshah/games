@@ -1,3 +1,4 @@
+import { banks, bankOrigin, bankRange, buildBank } from './banks.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
@@ -41,22 +42,9 @@ function beach(scene, solid) {
   };
 }
 
-// Bake the outcrops once. The later reef repeats on the course's two-bend
-// period, with a second stretch of empty water between passages.
-function cliffs(scene, solid, opening) {
-  const group = new THREE.Group();
-  const batches = {rock: [], coral: [], branch: []};
-  const tipColour = new THREE.Color(0xfff4ef);
-  const temp = new THREE.Object3D();
-  outcrops(opening,({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
-    temp.position.set(x,y,z);
-    temp.scale.set(w,h,l);
-    temp.rotation.set(tilt,yaw,angle);
-    temp.updateMatrix();
-    const colour = new THREE.Color(hex);
-    if (tip) colour.lerp(tipColour,.17);
-    batches[kind].push([temp.matrix.clone(),colour.convertLinearToSRGB()]);
-  });
+// Share the geometry and material across all deep formations. Only
+// the opening needs a shorter cliff mesh beneath the sand.
+function cliffs(scene, solid, opening = false) {
   const material = solid(`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b;
     float layers = texture2D(ripple, world.zy*vec2(.2,.57)+world.x*.16).b;
@@ -78,18 +66,35 @@ function cliffs(scene, solid, opening) {
     vertex.setXYZ(i,x*ledge,base-.085*(x*x+z*z),z*ledge);
   }
   cliff.computeVertexNormals();
-  for (const [batch,geometry] of [[batches.rock,cliff],
-      [batches.coral,new THREE.SphereGeometry(1,9,6)], [batches.branch,new THREE.SphereGeometry(1,6,4)]]) {
-    const mesh = new THREE.InstancedMesh(geometry,material,batch.length);
-    batch.forEach(([matrix,colour],i) => {
-      mesh.setMatrixAt(i,matrix);
-      mesh.setColorAt(i,colour);
+  const geometries = {rock:cliff, coral:new THREE.SphereGeometry(1,9,6), branch:new THREE.SphereGeometry(1,6,4)};
+  return bank => {
+    const group = new THREE.Group();
+    const batches = {rock: [], coral: [], branch: []};
+    const tipColour = new THREE.Color(0xfff4ef);
+    const temp = new THREE.Object3D();
+    const build = bank ? buildBank : outcrops;
+    build(bank ?? opening,({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
+      temp.position.set(x,y,z);
+      temp.scale.set(w,h,l);
+      temp.rotation.set(tilt,yaw,angle);
+      temp.updateMatrix();
+      const colour = new THREE.Color(hex);
+      if (tip) colour.lerp(tipColour,.17);
+      batches[kind].push([temp.matrix.clone(),colour.convertLinearToSRGB()]);
     });
-    mesh.renderOrder = 1;
-    group.add(mesh);
-  }
-  scene.add(group);
-  return group;
+    for (const [kind,geometry] of Object.entries(geometries)) {
+      const batch = batches[kind];
+      const mesh = new THREE.InstancedMesh(geometry,material,batch.length);
+      batch.forEach(([matrix,colour],i) => {
+        mesh.setMatrixAt(i,matrix);
+        mesh.setColorAt(i,colour);
+      });
+      mesh.renderOrder = 1;
+      group.add(mesh);
+    }
+    scene.add(group);
+    return group;
+  };
 }
 
 function particles(scene, uniforms) {
@@ -161,8 +166,10 @@ function particles(scene, uniforms) {
 
 export function reef(scene, water) {
   const sand = beach(scene,water.solid);
-  const shallows = cliffs(scene,water.solid,true);
-  const channel = cliffs(scene,water.solid,false);
+  const shallows = cliffs(scene,water.solid,true)();
+  const deep = cliffs(scene,water.solid);
+  const channel = deep();
+  const offshore = banks.map(deep);
   const dust = particles(scene,water.uniforms);
   return (body, time, height, guides, economy) => {
     sand(body);
@@ -170,6 +177,12 @@ export function reef(scene, water) {
     const origin = reefOrigin(body.z);
     channel.position.z = -origin;
     channel.visible = Math.abs(body.z+origin+105)<114 && Math.abs(body.x-17)<103;
+    banks.forEach((bank,i) => {
+      const {x,z} = bankOrigin(bank,body);
+      const group = offshore[i];
+      group.position.set(x,0,z);
+      group.visible = Math.hypot(body.x-x,body.z-z)<bankRange;
+    });
     dust(body,time,height,guides,economy);
   };
 }

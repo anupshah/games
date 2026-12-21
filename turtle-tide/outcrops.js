@@ -19,6 +19,28 @@ export function randomSource(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
 }
 
+export function fan(random, add, x,y,z, size, hex, yaw = 0) {
+  // Separate the forks and lighten just the ends against shaded rock.
+  function grow(x,y,z, angle, length, n) {
+    const span = -Math.sin(angle)*length;
+    const dx = span*Math.cos(yaw), dy = Math.cos(angle)*length, dz = -span*Math.sin(yaw);
+    const r = .043*size*(1+n*.33);
+    add('branch',hex,x+dx*.5,y+dy*.5,z+dz*.5,r,length*.63,r,angle,0,n === 0,yaw);
+    if (n > 0) {
+      for (const s of [-1,1]) {
+        grow(x+dx,y+dy,z+dz+random()*.036*size,angle*.71+s*(.40+random()*.51),length*.80,n-1);
+      }
+    }
+  }
+  grow(x,y,z,(random()-.5)*.72,.38*size,3);
+}
+
+// Bound tilted ledges and branches in plan view. The deformed cliff
+// radius is at most .94*(.94+.09+.064).
+export function pieceRadius(kind,w,h,l) {
+  return kind === 'rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
+}
+
 export function outcrops(opening, emit = () => {}) {
   const random = randomSource(opening ? 175 : 514);
   let shift = 0, pillar;
@@ -28,28 +50,12 @@ export function outcrops(opening, emit = () => {}) {
   function add(kind, hex, x,y,z, w,h,l, angle = 0, tilt = 0, tip = false) {
     x += shift;
     emit({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:random()*.3, angle});
-    // Bound a whole outcrop in plan view, including every tilted ledge
-    // and fork. The deformed cliff radius is at most .94*(.94+.09+.064).
-    const radius = kind === 'rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
+    const radius = pieceRadius(kind,w,h,l);
     pillar.radius = Math.max(pillar.radius, Math.hypot(x-pillar.x,z-pillar.z)+radius);
   }
   function base(x,z) {
     pillar = { x:x+shift, z, radius:0 };
     footprints.push(pillar);
-  }
-  function fan(x,y,z, size, hex) {
-    // Separate the forks and lighten just the ends against shaded rock.
-    function grow(x,y,z, angle, length, n) {
-      const dx = -Math.sin(angle)*length, dy = Math.cos(angle)*length;
-      const r = .043*size*(1+n*.33);
-      add('branch',hex,x+dx*.5,y+dy*.5,z,r,length*.63,r,angle,0,n === 0);
-      if (n > 0) {
-        for (const s of [-1,1]) {
-          grow(x+dx,y+dy,z+random()*.036*size,angle*.71+s*(.40+random()*.51),length*.80,n-1);
-        }
-      }
-    }
-    grow(x,y,z,(random()-.5)*.72,.38*size,3);
   }
   if (!opening) {
     // A distant shoulder outside the right bend, leaving a lit gap to its right.
@@ -75,7 +81,7 @@ export function outcrops(opening, emit = () => {}) {
       const h = opening ? 4 : 14;
       add('rock',0x397d77,x,top-h,-d,radius,h,radius*1.25);
       add('coral',0x448278,x,top-.33,-d,radius*.92,.42,radius*1.12);
-      fan(x,top,-d,.83,0xff5971);
+      fan(random,add,x,top,-d,.83,0xff5971);
       for (let k=0; k<6; k++) {
         const angle = k*2.4;
         const r = .31+random()*.37;
@@ -95,7 +101,7 @@ export function outcrops(opening, emit = () => {}) {
         const hue = colours[j%colours.length];
         const lip = x+dx-side*w*.78;
         if (!inner || side*(lip-inner.x)<0) inner = {x:lip,y:y-.19,z,w,hue,shift,pillar};
-        if (j%3 === 0) fan(x+dx,y-.18,z,.64+random(),hue);
+        if (j%3 === 0) fan(random,add,x+dx,y-.18,z,.64+random(),hue);
         else {
           for (let k=0; k<5; k++) {
             const r = (.17+random()*.42)*Math.min(1,w);
@@ -114,7 +120,7 @@ export function outcrops(opening, emit = () => {}) {
     pillar = parent;
     // Leave flipper room where a wide ledge reaches into the bend.
     const room = Math.abs(x-center(-z))-originalEdge-1.05;
-    if (room > 0) fan(x,y,z,Math.min(opening ? 1.25 : 1.85,.9+w*.6,room),hue);
+    if (room > 0) fan(random,add,x,y,z,Math.min(opening ? 1.25 : 1.85,.9+w*.6,room),hue);
   }
   return footprints;
 }
