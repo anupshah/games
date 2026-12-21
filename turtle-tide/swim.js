@@ -169,9 +169,8 @@ export function drag(dx, dy, radius) {
 
 // At the surface, keep the nostrils a little above the local swell even
 // when a bank, stroke or head turn changes their distance from the shell.
-export function bodyHeight(depth, time, nose) {
+export function bodyHeight(depth, time, nose, bob = 0) {
   const lift = smooth(1, 0, depth);
-  const bob = .026*Math.sin(time*3.35);
   const breath = lift ? swell(nose.x, nose.z, time) + .062 - nose.y : 0;
   return -depth + lift*breath + (1-lift)*bob;
 }

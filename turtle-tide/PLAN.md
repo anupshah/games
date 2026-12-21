@@ -10,7 +10,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.1. Make the reef easier to see](#phase-11-make-the-reef-easier-to-see)
 - [x] [1.2. Explore both sides of a pinnacle](#phase-12-explore-both-sides-of-a-pinnacle)
 - [x] [1.2a. Swim freely in any direction](#phase-12a-swim-freely-in-any-direction)
-- [ ] [1.3. Refine the turtle and its swimming](#phase-13-refine-the-turtle-and-its-swimming)
+- [x] [1.3. Refine the turtle and its swimming](#phase-13-refine-the-turtle-and-its-swimming)
 - [ ] [1.4. Explore deeper water](#phase-14-explore-deeper-water)
 - [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
@@ -92,7 +92,7 @@ If using a child agent, give it the agreed interface, files, constraints and tes
 
 Keep each phase's decisions in this file so a fresh session can resume without the previous conversation. Mark only verified items complete. Record the date, changes, tests, preview views and devices, unverified checks and any decisions affecting later phases. For visual work include a reproducible scene or camera position so the next session can compare the result.
 
-After major changes, serve the repository root on a fresh local port and verify the change in a new integrated browser tab before sharing the link. The browser can retain older modules after a reload. Include a direct link to the changed stretch. Keep one origin for tests of persistence or cache upgrades.
+After major changes, serve the game from the repository root on a fresh LAN port (limit access to game assets) and verify the change in a new integrated browser tab before sharing the link. The browser can retain older modules after a reload. Share the computer’s Wi-Fi IP and port so the player can open the game on a phone on the same network. Include a direct link to the changed stretch. Keep one origin for tests of persistence or cache upgrades.
 
 ## Phases
 
@@ -317,12 +317,12 @@ Leave worker versioning, merge, push and deployment for later.
 
 #### Phase 1.3 tasks
 
-- [ ] Compare with the start of this session and the water baseline at `7a186de`. Capture the ready pose, rear view over sunlit sand, deep swim and surfacing. Keep the current proportions, silhouette, soft expression and eye highlights.
-- [ ] Add faint growth rings within each scute, irregular olive and amber mottling, slightly softer seams and a subtle satin sheen that follows the curved shell through sunlight. Keep the plates readable in shade.
-- [ ] Add larger irregular scales, lighter trailing edges and gentle colour variation to the front flippers. Use smaller markings and clearer edges on the rear pair. Refine the brow and eye markings and give the underside faint cream plate divisions. Check for shimmer at phone size.
-- [ ] Coordinate four stages of a gentle stroke. Reach forward and slightly up, sweep down and back with a slight twist, rotate and recover forward with less resistance, then glide with relaxed extended flippers. Let the tips trail the shoulders and the body respond subtly. Keep the flipper deformation, shell motion and pose on the same rhythm.
-- [ ] Implement the first six rows of the motion table. Blend inputs continuously. Turning during a glide should adjust the flippers immediately without restarting the cycle. Keep visual changes independent of the movement rules.
-- [ ] Check turns in both directions during power and glide, diagonal dive and ascent, release, sustained breathing and the first stroke after submerging. Verify the animated nostrils clear the local swell and flippers clear sand and rocks. Compare pacing at both quality levels.
+- [x] Compare with the start of this session and the water baseline at `7a186de`. Capture the ready pose, rear view over sunlit sand, deep swim and surfacing. Keep the current proportions, silhouette, soft expression and eye highlights.
+- [x] Add faint growth rings within each scute, irregular olive and amber mottling, slightly softer seams and a subtle satin sheen that follows the curved shell through sunlight. Keep the plates readable in shade.
+- [x] Add larger irregular scales, lighter trailing edges and gentle colour variation to the front flippers. Use smaller markings and clearer edges on the rear pair. Refine the brow and eye markings and give the underside faint cream plate divisions. Check for shimmer at phone size.
+- [x] Coordinate four stages of a gentle stroke. Reach forward and slightly up, sweep down and back with a slight twist, rotate and recover forward with less resistance, then glide with relaxed extended flippers. Let the tips trail the shoulders and the body respond subtly. Keep the flipper deformation, shell motion and pose on the same rhythm.
+- [x] Implement the first six rows of the motion table. Blend inputs continuously. Turning during a glide should adjust the flippers immediately without restarting the cycle. Keep visual changes independent of the movement rules.
+- [x] Check turns in both directions during power and glide, diagonal dive and ascent, release, sustained breathing and the first stroke after submerging. Verify the animated nostrils clear the local swell and flippers clear sand and rocks. Compare pacing at both quality levels.
 
 | Situation | Motion to aim for | Implement in |
 | --- | --- | --- |
@@ -349,7 +349,9 @@ Implement only Phase 1.4 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the Phase 1 reference views, progress log and phase
 handoff. Work solo. Inspect the swim limits, lighting, camera, reef and turtle poses.
 
-Compare the 11 m baseline with dives to 30 and 40 m across the Phase 1.2a swim.
+Use the approved Phase 1.3 motion at bebe114 (2.5 s stroke) as the 11 m baseline. Compare
+dives to 30 and 40 m across the Phase 1.2a swim. Inspect motion.js and turtle.js.
+Match stroke times and remeasure flex, framing and nostril clearance on ascent.
 Keep the full ascent clear while turning and returning toward the shelf.
 Replay both 1.2a pillar loops and the reverse shelf view at each depth.
 Check the retracting camera and look up past the pillar and fans from both sides.
@@ -602,7 +604,8 @@ turtle-tide/PLAN.md, including the progress log and phase handoff instructions. 
 the current code and complete the full Phase 6 checklist and acceptance checks.
 
 Polish the game, check accessibility and performance, and integrate the launcher,
-gallery, README and offline cache. Document turning and release. Compare long
+gallery, README and offline cache. Include motion.js and outcrops.js in the
+runtime asset list. Document turning and release. Compare long
 swims away from the opening and return visits against the Phase 1 visual and
 frame-time baseline.
 
@@ -707,6 +710,17 @@ Use 390 × 844 and 844 × 390 CSS pixels. Left and Right turn, Up and Down chang
 | [Reverse approach](../turtle-tide.html?at=42&depth=6&heading=135) | Look back at the pink fan from beyond the pillar. Repeat from `?at=66&depth=6&heading=180` and swim back for about 21 s to bring the original reef into view across the scenery reuse boundary. |
 | [Return over the lip](../turtle-tide.html?at=14&depth=11&heading=180) | Glide up the slope for 7 s. Repeat holding Down, then in look-up view. |
 | [Air](../turtle-tide.html?at=33&depth=11&up) | Hold Up with either turn for 3.5 s. Reverse the turn halfway through. Compare the rising nose and the wake in chase view. |
+
+### Phase 1.3 reference views
+
+Use the gentler 2.5 s stroke for the **11 m baseline**. Compare with the first 2 s version at `ef64bd9`. Keep the [1.2a route and inputs](#phase-12a-reference-views) at 3.4 m/s, 60°/s maximum turn and 3.15 m/s ascent. Replay the broad turns in blue, both pillar loops, reverse shelf and diagonal reversal to air in both layouts. The shell follows `swim.heading`, the camera follows `swim.yaw`. The animated nose sets the contact height and wake.
+
+| Comparison | Repeatable view |
+| --- | --- |
+| Matched stills | Compare `7a186de`, `c074e81` and `ef64bd9` in 390 × 844 and 844 × 390. Use `?still`, `?at=4&still`, `?at=18&depth=11&still`, `?at=17&depth=0&still` and `?at=16&depth=6&up&still`. The old water study points above the turtle in the last view. |
+| Stroke at depth | [11 m glide](../turtle-tide.html?at=18&depth=11&time=2.1&still). Set `time` to 0.50 for reach, 1.03 for power, 1.50 for recovery and 2.10 for glide. Repeat with `&up`. Direct chase starts repeat every 2.5 s. The greeting builds speed continuously on Swim. |
+| 13.5 s clip | [Start in blue](../turtle-tide.html?at=16&depth=3&time=0.5). Glide to 1.6 s, Right to 2.2, Right + Down to 2.7, Down to 4.8, release until 5.8, Left + Up to 7.0, Up to 11.4, then Down to 13.5. This dive eases to 10.88 m. Use the separate Air trial from 11 m to measure full ascent. |
+| Contact | [At air](../turtle-tide.html?at=17&depth=0&hold). Watch several cycles, resume with H and dive during a glide. Compare the first full sweep with a level cruise. |
 
 ## Progress log
 
@@ -847,3 +861,23 @@ For the matched timing runs start at `?at=33&depth=6&stats`, force the listed qu
 
 - The player tested the free swim on a physical phone in portrait and landscape and reported that turning, reversing and looking up all felt good. This verifies the last camera check. All five tasks and the Phase 1.2a acceptance checks passed.
 - Keep `c074e81` as the playable baseline for Phase 1.3 in a fresh session. The original Phase 1 checks for sustained phone frame intervals and first-time navigation remain open.
+
+### 2026-12-21 · Phase 1.3 · Turtle motion and markings
+
+- **Decision** — Keep the phone-approved free swim from `c074e81` and the [11 m poses](#phase-13-reference-views) from `ef64bd9`. The starting revision differed from the approved build only in this plan. The new stroke gives the tips a 0.15 s lag, feathers the paddles forward and leaves a quiet glide. Steering still acts on the first swim step. The head leads the bank, the rear flippers steer and release holds heading. Pitch blends diving and stronger rising strokes into gentle movement at air. The bob now follows the stroke. Camera settings, movement, water and breathing geometry are unchanged.
+- **Appearance** — Compared the five matched views above and captured motion at 30 fps in both layouts. Kept the outline, soft face and eye highlights. Growth lines, olive and amber patches and broad highlights follow the shell. The pale edges are clearer than individual scales at chase size. Plate boundaries stayed visible at depth. No distracting shimmer or pose jump seen in the sampled turns, glide, dive, ascent, surface hold or first submerged stroke.
+- **Routes** — Both pillar loops brought the same fans back into view. The rightward blue excursion returned to (0.11, −54.40) after 36 s. Returning up the shelf from 11 m reached 4.54 m after 7 s, including Down in look-up. Up from 11 m took 3.50 s with diagonal steering and reversal. All 18 tests passed with `node --test turtle-tide/tests/*.test.mjs`, including stroke continuity, tip lag, turns in power and glide, release and surface transitions.
+- **Geometry** — An early banked sweep left only 4 cm over the dune bound. Countered the bank at the shoulders and softened effort near sand. Sampled 2,640 poses per layout across 10 starts, three steering inputs, reversals and ascent, alternating chase and look-up every 11 simulation steps. Projected every mesh vertex after applying the shader’s squared-span flex. Maximum horizontal flipper reach rounded up to 0.956 m. Subtracting reach from minimum centre distances left over 37 cm to rock, 54 cm to ledges and 30 cm to exposed branch bounds. Minimum vertex clearance over sand including 16 cm for dunes was 22 cm. Both nostril centres stayed at least 3.8 cm above the local swell at zero depth. Camera clearance below the swell exceeded 39 cm. Full silhouette stayed inside the frame (absolute projected coordinates below 0.75 horizontally and 0.89 vertically on a ±1 scale).
+- **Pacing** — Mac, headless Chrome 159, DPR 1. Repeated the 1.2a full-right benchmark at `?at=33&depth=6&stats` with forced high (keyboard) and low (emulated touch). Second 180-frame blocks averaged 16.7 ms in both layouts on both revisions. All p95 intervals were 16.7 ms except 1.3 low landscape at 16.8 ms. Captures used fixed intervals separately. Verified the Wi-Fi preview in a fresh integrated browser tab on the Mac.
+- **Player feedback and open checks** — The player approved the earlier steering on a phone in both orientations and requested LAN previews each session. No new player judgement of 1.3 yet. These are desktop developer checks. After 1.4, revisit the combined phone review in both orientations, sustained frame intervals, first coral noticed and blind bend predictions with and without guidance, including finding the reef again. High DPR, other browsers, tablets and GPU time remain untested here. Original Phase 1 status unchanged. Start 1.4 separately.
+
+### 2026-12-21 · Phase 1.3 · Gentler stroke after player review
+
+- The player felt the flippers flapped too aggressively at `ef64bd9`. The old lift and sweep reversed together and the blade rotated 38° in 0.22 s. Staggered the reversals, reduced vertical travel by 35% and stretched the cruise cycle from 2 to 2.5 s. The tips finish sweeping back as the shoulders rise. The blade now rolls through recovery over 0.60 s. Keep immediate steering and the existing swim speeds.
+- [Wild green turtle tracking](https://www.nature.com/articles/s41598-022-21459-y) describes a curved sweep with an overlapping lift and slow recovery. A [propulsion study](https://www.nature.com/articles/s41598-023-37904-5) also supports a low-effort recovery glide. These related-species studies guide the motion. The cadence is a visual choice for this game. No precise adult olive ridley timing verified.
+- Updated the [reference poses and clip](#phase-13-reference-views). At 1.6 s the new turn starts in glide. Matched the route, dive, ascent, breathing and next stroke against the first version. All 19 tests passed including a cruise angular speed check. Repeated the same 2,640 poses per layout. Maximum flipper reach including flex was 0.931 m rounded up, leaving at least 30 cm over dunes, 39 cm to rock and 33 cm to branch bounds. Full silhouette in frame, nostrils at least 3.8 cm above swell and ascent still 3.50 s.
+- Mac Chrome 159 at DPR 1, same 180-frame benchmark after warm-up. Both qualities averaged 16.7 ms with p95 16.8 ms portrait and 16.7 ms landscape. Verified the fresh LAN preview on Mac. Keep the combined phone and first-time checks open after depth tuning.
+
+### 2026-12-21 · Phase 1.3 · Motion approved
+
+The player reviewed the gentler stroke and said “This looks much better.” Keep `bebe114` as the approved 11 m motion baseline for 1.4. Use the [revised pose and route timings](#phase-13-reference-views) for comparisons.

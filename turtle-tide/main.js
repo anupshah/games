@@ -138,8 +138,8 @@ function place() {
   const {x, z, yaw} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  player.pose(swim,time,greeting);
-  const y = bodyHeight(swim.depth,time,player.nose);
+  const bob = player.pose(swim,time,greeting);
+  const y = bodyHeight(swim.depth,time,player.nose,bob);
   body.position.y = y;
   const rear = 2.32+(cameraReach-2.32)*narrow;
   const back = rear - greeting*(.47+.31*narrow);

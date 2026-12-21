@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { smooth } from './swim.js';
+import { motion, strokeSeconds } from './motion.js';
 
 // Paint the vertebral, side and marginal scutes in plan view. A pale growth
 // line inside each seam keeps the pattern legible when the shell is small.
@@ -20,15 +20,28 @@ function carapace() {
     g.addColorStop(0, ['#99a849','#afad51','#8e9b41','#adb352'][index++ % 4]);
     g.addColorStop(.63,'#74853b');
     g.addColorStop(1,'#435f39');
-    c.beginPath();
-    for (const [u,v] of points) c.lineTo(u,v);
-    c.closePath();
+    const path = new Path2D();
+    for (const [u,v] of points) path.lineTo(u,v);
+    path.closePath();
     c.fillStyle = g;
-    c.fill();
-    for (const [width,col] of [[.045,'#c3bc64'],[.026,'#374f31']]) {
+    c.fill(path);
+    c.save();
+    c.clip(path);
+    c.translate(x,y);
+    for (const scale of [.78,.57,.38]) {
+      c.save();
+      c.scale(scale,scale);
+      c.translate(-x,-y);
+      c.strokeStyle = 'rgba(245,217,123,.25)';
+      c.lineWidth = .012/scale;
+      c.stroke(path);
+      c.restore();
+    }
+    c.restore();
+    for (const [width,col] of [[.045,'#babe68'],[.023,'#465d36']]) {
       c.lineWidth = width;
       c.strokeStyle = col;
-      c.stroke();
+      c.stroke(path);
     }
   }
   const ring = (a,r) => [r*Math.sin(a),-r*Math.cos(a)];
@@ -87,12 +100,22 @@ export function turtle(scene, solid) {
   const shell = solid(`
     vec2 uv = vec2(local.x/(1.-.23*local.z),local.z)*.495+.5;
     vec3 plate = texture2D(pattern,uv).rgb;
+    float mottle = texture2D(ripple,uv*.91).b;
+    plate = mix(plate,vec3(.94,.63,.22),.23*smoothstep(.49,.63,mottle));
+    plate = mix(plate,vec3(.26,.36,.17),.24*(1.-smoothstep(.31,.48,mottle)));
+    vec3 halfLight = normalize(normalize(sun)+normalize(cameraPosition-world));
+    float satin = pow(max(0.,dot(normalize(norm),halfLight)),14.);
+    plate += .09*satin*exp(min(0.,world.y)*.11);
     colour = lit(mix(vec3(.97,.88,.58),plate,smoothstep(.03,.22,local.y)));
   `, { pattern: { value: carapace() } });
   const dome = deform(new THREE.SphereGeometry(1,80,48), (x,y,z) =>
     [x*(1-.23*z), y < 0 ? y*.48 : y*(1-.16*z), z]);
   ellipsoid(body, shell,0,0,0,.394,.239,.55,dome);
-  ellipsoid(body, cream,0,-.06,0,.345,.099,.468);
+  const belly = paint('#ffeda9', `
+    float seam = min(abs(local.x),abs(fract(local.z*2.4+.25*abs(local.x))-.5));
+    colour = lit(pigment*(.88+.12*smoothstep(.01,.06,seam)));
+  `);
+  ellipsoid(body, belly,0,-.06,0,.345,.099,.468);
   ellipsoid(body, skin,0,-.033,-.49,.149,.122,.26);
   const head = new THREE.Group();
   head.position.set(0,.032,-.61);
@@ -101,6 +124,10 @@ export function turtle(scene, solid) {
   ellipsoid(head,cream,0,-.065,-.194,.137,.066,.126);
   ellipsoid(head,skin,0,-.015,-.19,.139,.084,.139);
   const eye = paint('#14252a', 'colour = pigment + .042*norm.y;');
+  const brow = paint('#87b775', `
+    float arch = smoothstep(.16,.76,local.y);
+    colour = lit(mix(pigment*.68,vec3(.67,.77,.47),arch));
+  `);
   const iris = paint('#e8ab50');
   const sparkle = paint('#fffef2','colour = pigment;');
   const mouth = new THREE.CatmullRomCurve3(Array.from({length:13},(_,i) => {
@@ -110,12 +137,13 @@ export function turtle(scene, solid) {
   head.add(new THREE.Mesh(new THREE.TubeGeometry(mouth,24,.005,6),dark));
 
   const fins = [];
+  const flex = { value: 0 };
   for (const side of [-1,1]) {
     const socket = new THREE.Group();
     socket.position.set(.133*side,.045,-.187);
     socket.rotation.y = -.7*side;
     head.add(socket);
-    ellipsoid(socket,skin,0,.004,0,.079,.085,.041);
+    ellipsoid(socket,brow,0,.004,0,.079,.085,.041);
     ellipsoid(socket,dark,0,0,-.014,.064,.069,.035);
     ellipsoid(socket,iris,0,0,-.024,.057,.061,.034);
     ellipsoid(socket,eye,0,.003,-.031,.05,.054,.033);
@@ -134,41 +162,45 @@ export function turtle(scene, solid) {
         return [t, y*(1-.61*t), z*(1-.65*t) + (rear ? 1.15*t*t : 2.32*t*t-.58*t)];
       });
       const material = solid(`
-        vec2 uv = vec2(local.x,local.z*.27);
+        float t = local.x;
+        float edge = (local.z - (${rear ? '1.15*t*t' : '2.32*t*t-.58*t'}))/(1.-.65*t);
+        vec2 uv = vec2(t,edge*.27);
         float mottling = texture2D(ripple,uv*.48).b;
         vec3 top = mix(vec3(.22,.45,.31),vec3(.55,.74,.45),smoothstep(.37,.58,mottling));
+        vec2 cell = uv*${rear ? '8.' : '6.'} + .32*texture2D(ripple,uv*.44).rg;
+        cell.x += .5*floor(cell.y);
+        float scale = 1.-smoothstep(.29,.5,length(fract(cell)-.5));
+        top = mix(top,vec3(.17,.36,.24),.46*scale);
+        top = mix(top,vec3(.88,.84,.5),smoothstep(.28,.82,edge));
         colour = lit(mix(vec3(.92,.85,.53),top,smoothstep(-.32,-.12,local.y)));
-      `, {}, rear ? '' : 'p.y += p.x*p.x*1.38*sin(time*3.35 - 2.8*p.x);');
+      `, { flex }, rear ? '' : 'p.y += p.x*p.x*flex;');
+      if (!rear) material.vertexShader = 'uniform float flex;\n' + material.vertexShader;
       ellipsoid(fin,material,0,0,0,side*(rear ? .23 : .59),rear ? .043 : .065,rear ? .154 : .186,geometry);
       fins.push({fin,side,rear});
     }
   }
 
   const nose = new THREE.Vector3();
+  let phase, lastTime;
   function pose(swim, time, greeting) {
-    const phase = time*3.35;
-    const beat = .5-.5*Math.cos(phase);
-    const sweep = smooth(.08,.95,beat);
-    const turn = swim.turn;
-    const lift = smooth(.9,0,swim.depth);
-    body.rotation.set(swim.pitch + .034*Math.sin(phase-.6) + .045*greeting,
-      -swim.heading + greeting*2.48, -.32*turn + .025*Math.sin(phase));
-    head.rotation.y = -.28*turn + greeting*(.43+.19*Math.sin(time*1.55));
-    head.rotation.x = .08 + .27*lift + .054*Math.sin(phase-.9);
-    head.rotation.z = greeting*.105*Math.sin(time*1.55);
+    // Slow the greeting without jumping to a different stroke on Swim.
+    const rate = (1-.4*greeting)/strokeSeconds;
+    phase = lastTime === undefined ? time*rate : phase+(time-lastTime)*rate;
+    lastTime = time;
+    const p = motion(swim,phase,greeting,time);
+    body.rotation.set(p.pitch,p.yaw,p.roll);
+    head.rotation.set(p.headPitch,p.headYaw,p.headRoll);
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
+    flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {
       if (rear) {
-        fin.rotation.y = -side*.46 + .23*turn;
-        fin.rotation.x = -.13 + .12*Math.sin(phase-1.2) - swim.pitch;
+        fin.rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
       } else {
-        fin.rotation.order = 'YZX';
-        fin.rotation.y = side*(-.58*sweep + .28 - .08*side*turn);
-        fin.rotation.z = side*(.38*Math.sin(phase+.46)*(1-.75*sweep) - .16*sweep)
-          + turn*.13;
-        fin.rotation.x = -.2 + .3*Math.sin(phase);
+        fin.rotation.set(p.twist, side*p.sweep - .12*p.steer,
+          side*p.elevation + .14*p.steer, 'YZX');
       }
     }
+    return p.bob;
   }
   return { body, pose, nose };
 }
