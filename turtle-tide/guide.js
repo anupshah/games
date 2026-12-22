@@ -20,16 +20,35 @@ function catchable(body,f) {
 // Points the way to one fish at a time for a player who is still learning, or
 // who hasn't caught one for a while.
 export class Guide {
-  way = ''; // 'up', 'down', 'left', 'right' or ''.
+  way = ''; // 'up', 'down', 'left', 'right', 'ahead' once the turtle is lined up, or ''.
+  words = ''; // To go with it.
   clear = false;
   target = null;
   idle = 0; // Time near fish since the last catch.
-  #look = 0; #wait = 0; #age = 0;
+  #look = 0; #wait = 0; #age = 0; #pointed = false; #read = 0;
 
   caught() { this.idle = 0; }
 
   // `clear` is false whenever something else needs the player's attention.
   advance(body,shoal,learning,clear,dt) {
+    this.#choose(body,shoal,learning,clear,dt);
+    this.#speak(learning,dt);
+  }
+
+  // The first arrow brings its own words, whatever was said before it.
+  #speak(learning,dt) {
+    if (!learning && this.idle<guiding.lost) this.#read = 0;
+    const arrow = this.way && this.way!=='ahead';
+    if (arrow && !this.#pointed) {
+      this.#pointed = true;
+      this.#read = 0;
+    }
+    this.words = !this.way || this.#read>=guiding.words ? ''
+      : this.#pointed ? 'Follow the arrow to a fish!' : 'Swim into the gold fish!';
+    if (this.words) this.#read += dt;
+  }
+
+  #choose(body,shoal,learning,clear,dt) {
     this.#age += dt;
     this.#wait -= dt;
     this.clear = clear;
@@ -68,13 +87,18 @@ export class Guide {
   #aim(body) {
     const {side,down} = from(body,this.target,body.heading+body.turn*turnRate*guiding.early);
     const below = down-body.push*guiding.early, miss = Math.hypot(side,below);
-    if (miss<(this.way ? guiding.lined : guiding.off)) return this.#point('');
+    const pointing = this.way && this.way!=='ahead';
+    if (miss<(pointing ? guiding.lined : guiding.off)) return this.#point('ahead');
     const across = side<0 ? 'left' : 'right', along = below<0 ? 'up' : 'down';
     // Keep to turning or to climbing until the other is clearly needed more.
     const flat = ['left','right'].includes(this.way);
-    const bias = !this.way ? 1 : flat ? 1.6 : 1/1.6;
+    const bias = !pointing ? 1 : flat ? 1.6 : 1/1.6;
     const way = Math.abs(side)*bias>Math.abs(below) ? across : along;
-    if (!this.way || this.#age>=guiding.hold) this.#point(way);
+    if (way===this.way || this.way && this.#age<(pointing ? guiding.hold : guiding.rest)) return;
+    // A reef can come between them after the fish was chosen.
+    if (clearLine(body,this.target)) return this.#point(way);
+    this.target = null;
+    this.#point('');
   }
 
   #point(way) {

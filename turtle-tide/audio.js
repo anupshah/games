@@ -269,16 +269,16 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
-  function score(depth, effort, pearl) {
+  function score(depth, effort, pearl, drift) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
       music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort,
-        pearl && game.phase === 'playing');
+        pearl && game.phase === 'playing', game.phase === 'playing' ? drift : 0);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, pearl) {
-    score(depth, effort, pearl);
+  function update(depth, stroke, dt, openWater, effort, pearl, drift) {
+    score(depth, effort, pearl, drift);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';

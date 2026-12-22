@@ -16,6 +16,8 @@
 
 If the player chooses 180 seconds of air, change these to match.
 
+**Explain the danger** - The player would like each kind of litter to have a "What is this?" box, as the animals have in [Phase 3k](phase-3k.md), which explains why it's dangerous.
+
 **Copy only the text in the box below.** The session will read and update the Phase 5 tasks in this file.
 
 ```text

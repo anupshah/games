@@ -9,7 +9,9 @@ export const slowest = 3.4; // Metres a second, at resting energy.
 export const fastest = 5; // At full energy.
 export const curve = 1; // Below 1, the first fish add the most speed. Above 1, the last ones do.
 export const settling = 1; // Seconds for most of a change in speed.
-export const plenty = 40; // The bar is green from here up, on its scale of 0 to 100.
+// The bar is green from here up, on its scale of 0 to 100. It's below the
+// starting energy, or the bar would throb from the first second of a dive.
+export const plenty = 35;
 export const short = 25; // Amber from here, and soft red below it.
 
 export function pace(level) {

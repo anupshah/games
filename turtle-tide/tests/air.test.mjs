@@ -16,14 +16,13 @@ function near(actual, expected) {
   assert.ok(Math.abs(actual - expected) < 1e-9, `${actual} !== ${expected}`);
 }
 
-test('air starts at 90 seconds and drains at the fixed swim rate', () => {
+test('air starts full and drains at the fixed swim rate', () => {
   const air = new Air();
-  assert.equal(capacity, 90);
   assert.equal(air.level, capacity);
   assert.equal(air.breathing, false);
   assert.equal(air.age, 0);
   assert.equal(air.warning, '');
-  tick(air, 9599);
+  tick(air, Math.round((capacity-10)/step)-1);
   near(air.level, 10 + step);
   assert.equal(air.warning, '');
   air.advance(-2);
@@ -77,11 +76,11 @@ test('small dips do not restart a breath, but a real submersion preserves a part
   assert.equal(air.age, .15);
   assert.equal(air.level, 10);
   for (let i = 0; i < 51; i++) air.advance(i % 2 ? .001 : -.025);
-  assert.equal(air.level, 50);
+  near(air.level, (capacity+10)/2);
   air.advance(-.1);
   assert.equal(air.breathing, false);
   assert.equal(air.age, 0);
-  near(air.level, 50 - step);
+  near(air.level, (capacity+10)/2 - step);
   air.advance(-.01);
   assert.equal(air.breathing, false);
   const previous = air.level;

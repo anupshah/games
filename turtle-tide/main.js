@@ -14,6 +14,7 @@ import { preferences } from './preferences.js';
 import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
 import { arrow } from './arrow.js';
+import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { groups, lasts, Pearl } from './pearl.js';
@@ -37,6 +38,8 @@ camera.layers.enable(1);
 const scene = new THREE.Scene();
 const sea = water(scene);
 const params = new URLSearchParams(location.search);
+// `energy` starts every real dive with this much, on the bar's scale.
+const begins = params.has('energy') ? clamp(Number(params.get('energy'))/100 || 0,resting,1) : starting;
 const landscape = reef(scene,sea);
 const player = turtle(scene,sea.solid);
 
@@ -87,7 +90,7 @@ let encounters = company();
 // fish it brings is that size.
 const treat = ()=>new Pearl(encounters.seed,params.has('pearl'),Number(params.get('pearl')));
 let pearl = treat();
-let guide = new Guide(), praise = false;
+let guide = new Guide(), hints = new Hints(), praise = false;
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
@@ -193,11 +196,13 @@ function start() {
   greeting = 1;
   air = new Air();
   energy = new Energy();
+  energy.level = begins;
   effort = new Effort();
   shoal = new Shoal();
   encounters = company();
   pearl = treat();
   guide = new Guide();
+  hints = new Hints();
   praise = false;
   reefLife.reset();
   parting = 0;
@@ -206,7 +211,7 @@ function start() {
   entering = false;
   inhaling = 0;
   log.begin();
-  transition('countdown',{score:0,place:0,air:capacity,energy:starting,pearl:0,breathing:false,warning:'',reason:'',
+  transition('countdown',{score:0,place:0,air:capacity,energy:begins,pearl:0,breathing:false,warning:'',reason:'',hint:'',hinting:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -310,6 +315,7 @@ window.addEventListener('pagehide',suspend);
 const timings = params.has('stats') ? document.createElement('span') : null;
 if (timings) {
   timings.id = 'stats';
+  timings.className = 'pill';
   hud.append(timings);
 }
 function measure(interval) {
@@ -466,13 +472,17 @@ function teach() {
   }
   const {targets} = pearl;
   guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && cheer<=0,step);
-  tire(energy.level,clear && !guide.way && !reefLife.busy,step);
+  // The arrow and its words wait while the turtle looks back.
+  tire(energy.level,clear && !reefLife.busy,step);
+  hints.say('guide',effort.look ? '' : guide.words);
+  hints.advance(step,entering || !!air.warning || air.breathing || cheer>0);
+  game.update({hint:hints.text,hinting:hints.from});
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
-  effort.advance(level,dt,{turn:swim.turn,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,
-    clear:clear && !gentle.matches && swim.depth>1.3});
+  effort.advance(level,dt,{turn:swim.turn,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,urgent:!!air.warning,
+    clear:clear && !gentle.matches && swim.depth>1.3, pointing:!!guide.way && guide.way!=='ahead'});
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }
 
@@ -595,7 +605,7 @@ function frame(now) {
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,pearl.left>0);
+  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,pearl.left>0,effort.drift);
   measure(interval);
 }
 requestAnimationFrame(frame);

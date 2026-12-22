@@ -1,0 +1,114 @@
+# Player review after Phase 3d
+
+Received on 2026-12-22, after playing the Phase 3d build (`2a8e3bf`). The player's words are copied exactly, typos included. Check new phases against this text, not against a summary of it.
+
+## The review
+
+> Pearl:
+>
+> * Should be some text to explain its'a pearl (the glow around it is unclear, and pearl - while nice idea - doesn't usually just float (so maybe something other than pearl). But text should help with gameplay/onoarding - say things like Get it for a boost of fish and speed. When obtained, music should change (below) and on screen countdown should show so you know how long all that lasts
+> * Go much faster - now its a game/race against time/urgency/fun - see how we did it in Meadow Hop
+> * Music should be energetic - maybe new track - Blue Planet or some other famous documentary had drammatic music when huge pods of dolphins, killer whales, tuna, sharks all descended on huge tower of fish that banded together and they started to feast on it - that drammatic music is the kind of effect here maybe
+>
+>
+> I happened to see a jelly fish - kinda cool (its tentacles could perhaps move more - and body - like doing breaststroke of the legs going up, and body doing similar motion like real jelly fish moving through the ocean? But there should be some warning or danger as you approach it (again, like onboarding) else not clear what to do - to try and eat (some turtles each some kinds of jelly fish) or avoid. Maybe tentacles could have shimmer of white light going down, and up them like electricity - different tentacles (not all) at different times or something?
+>
+> Looking back
+>
+> * pink blush could be smoother blended in
+> * mouth open in gasping look, and
+> * eyes in anguished fact
+> * music could start to get off key also
+> * I didn't see energy bar throbbing at orange and getting more at red
+>
+>
+> Other
+>
+> * The game time remaining is smaller than other items in that row - all those items have a pill like shape so I assume a resuable pill or whatever you are calling it with reused CSS maintained just once for them all that will give them the same size?
+> * I saw some stingray, they seem great
+> * I think other creates need to be more frequent - vibrancy of life - schools of very colourful fish around the coral - lots, some scrambling at speed, like a real reef - maybe a reef shark also, but lots and lots of little fish variety - turtle cannot catch those (they speed away if you approach). Maybe one or two crabs also
+> * Reefs - there aren't any real reefs like I was imagining - lots and lots of reefs perhaps along parts of the sand, or shallows - just so much colour and vibrancy and shimmer due to sunlight hitting it. There's lots of those pillars with bits of coral which are great, but a proper reef is needed now and again
+>
+>
+> Catching fish is easier
+>
+> Shark - great
+>
+> * Similar point as with jelly fish - some warning (some turtles can bit back at sharks, for example)
+> * Maybe approaching danger switches music - like the famous JAWS theme tune (though of course you can't use that exactly
+>
+>
+> Arrow guide - I didn't see them that often - they probably need some text with it; it wasn't clear
+>
+> Your questions:
+>
+> * Top 10 is fine (once game is released, those older scores aren't relevant)
+> * Air - 90 seems fine for now (make it easy to change in case we change our minds in future)
+> * My reviews: all my above notes
+> * New sounds are great for now
+>
+>
+> Many of my suggestions need new plans - some may be tweaks to active phases. Plan as needed and work on them all (current context is 87% - so ensure this feedback isn't lost)
+
+## What this settles
+
+- The top 10 stays as it is.
+- Air stays at 90 seconds, set by `capacity` in `air.js`. It must stay easy to change.
+- The sounds and music in the 3d build are approved. New music is only for the boost, danger and tiredness.
+- The stingrays, the shark, the coral pillars and the easier catching are approved.
+- The energy bar should throb at amber and more strongly at red. This replaces the "no throbbing" choice in Phase 3a.
+- The boost should be much faster. This replaces the 5 m/s limit in Phase 3d.
+- The tired turtle should gasp with an open mouth. This replaces the "no panting" choice in Phase 3c.
+
+## Asked before this review, not answered in it
+
+The coordinator suggested four small changes. The review only touches the second.
+
+1. Energy bar turns green at 35 instead of 40, because a dive starts at 40.
+2. Arrow guide lasts for 20 fish instead of 10. The player says the arrow was rarely seen and needs text.
+3. Swap the up and down keys, so they match the arrow on screen.
+4. Tired look back starts at 33 energy instead of 25.
+
+The coordinator is making the second change in Phase 3e, and also the first, because a throbbing amber bar would otherwise start a second into every dive. The player has since answered the third and fourth: the keys stay as they are, and the fourth is in Phase 3e.
+
+## Said after the review (2026-12-22)
+
+- The rainbow fish replaces the pearl: "Yes, rainbow fish".
+- On dangerous animals during a race: "Occassional one is okay - adds to sense of adventure - but some kind of "Watch out" can be warranted".
+- On a voice: "with more of the text things like watch out, steer left, etc etc - are those worth having that child diver's voice we have tried before - it may be too much (separate plan if we want it, anyway - plan itself could help decide if we want or not? Or we decide here first)".
+- On the keys: "Current keys (up to dive down, and down key to surface upwards) actually feels natural to me." Don't suggest swapping them again.
+- On the look back: "Tired turtle looking back sooner - yes please. Maybe more frequently also? In real game a child isn't going to do that too often, so frequency being bit more is probably not too annoying".
+
+**The voice is decided after Phase 3g.** The player agreed to play it with words and music first, so no phase adds a voice yet. Ask again when 3g is ready to play. The case for a voice is that it helps children who can't read yet. The case against is that it could repeat too often, and it needs a real child's recording, because the one tried in Phase 2.1 is a Mac voice.
+
+## Where each point is planned
+
+| Point | Phase |
+| --- | --- |
+| Session time pill, energy bar throb, arrow text, tired face, off-key music, easy air setting | [3e](phase-3e.md) |
+| The treat's text, countdown, speed and music | [3f](phase-3f.md) |
+| Jellyfish movement and light, warnings, danger music | [3g](phase-3g.md) |
+| Proper reefs with colour and shimmer | [3h](phase-3h.md) |
+| Schools of colourful fish, crabs, perhaps a reef shark | [3i](phase-3i.md) |
+
+## Rules for the run
+
+- One session at a time, in the order above, in this checkout on `codex/turtle-tide`. Don't start Phase 4.
+- The phase sessions leave their changes uncommitted. The coordinator reads the diff, runs the tests, plays it, then makes one local commit per phase: one line, `Phase <number>: <summary>`, with no body and no trailer.
+- Never push, merge, rebase, deploy or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
+- Leave `turtle-tide/listening` and `progress-log/phase-2.1-sounds` alone. Keep everything in `turtle-tide/sounds`, the low oxygen warning, the opening breath and dive, the water and Golden trail as they are.
+- Don't download or install anything, or use the player's accounts.
+- Each build gets a new folder in `/tmp` and a new port from 64520 up. Test on localhost, and check the Wi-Fi address with curl only. Leave other servers running.
+- Tick only what was really checked. Anything that needs the player, a child, a phone or ears goes under Waiting for the player.
+
+## New idea: learning about the animals, and coming back to a dive (2026-12-22)
+
+Sent while Phase 3e was being checked. The player's words, copied exactly:
+
+> Another idea:
+>
+> * Education
+>    * When we show some animals we could have a pointer appear to it (like a line to a box - that line moves a bit like those futuristic HUDs, with the animal). The box is something like - What is this? A quick explainer with a link to learn more that links to Wikipedia (warns it opens in new tab and game will pause for you to come back
+>    * Maybe the panel opens further before linking for more - so panel slides open, shows image(s) of creature (from Wikimedia commons and other free to use sources?) with super simple summary for children
+>    * This could apply to those dangers in later phases (what you call litter) - those explanations could explain more about the dangers
+> * When game is paused, I presume all state is in local storage to resume even the next day or similar - or is that hard to do (I can imagine game state is easy to save, but not sure how you get back to the scene you were at, unless there's a trick there that can be used)

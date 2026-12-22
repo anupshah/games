@@ -15,8 +15,8 @@
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
-      <button id="music" aria-pressed="true">Music on</button>
-      <button id="sound" aria-pressed="true">Sound on</button>
+      <button id="music" class="pill" aria-pressed="true">Music on</button>
+      <button id="sound" class="pill" aria-pressed="true">Sound on</button>
     </div>
     <header>
       <h1 id="title">Turtle Tide</h1>
@@ -26,11 +26,11 @@
       </ul>
     </header>
     <div class="start">
-      <p id="result" hidden></p>
-      <p id="nearly" hidden></p>
+      <p id="result" class="pill" hidden></p>
+      <p id="nearly" class="pill" hidden></p>
       <div class="choices">
         <button id="play" aria-describedby="title result nearly info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-        <button id="finish" hidden>Finish</button>
+        <button id="finish" class="pill" hidden>Finish</button>
       </div>
       <p id="info" hidden></p>
       <div id="controls">
@@ -42,33 +42,34 @@
   <aside hidden>
     <div class="instruments">
       <div class="meters">
-        <div id="reserve" class="bar">
+        <div id="reserve" class="pill bar">
           <div class="reading"><strong>Oxygen <output id="air" aria-live="off"></output></strong>
             <output id="depth" aria-label="Depth below surface" aria-live="off"></output>
           </div>
           <div class="gauge"><div id="fill"></div></div>
         </div>
-        <div id="energy" class="bar" role="meter" aria-label="Energy" aria-valuenow="0">
+        <div id="energy" class="pill bar" role="meter" aria-label="Energy" aria-valuenow="0">
           <div class="reading"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg> Energy <output id="power" aria-live="off"></output></strong></div>
           <div class="gauge"><div id="charge"></div></div>
         </div>
       </div>
-      <div class="catch">
+      <div class="pill catch">
         <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>
         <output id="score" aria-label="Fish collected">0</output>
       </div>
-      <time id="clock" aria-label="Session left">10:00</time>
-      <button id="pause" aria-label="Pause" title="Pause (Esc)">
+      <time id="clock" class="pill" aria-label="Session left">10:00</time>
+      <button id="pause" class="pill" aria-label="Pause" title="Pause (Esc)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
       </button>
-      <button id="look" aria-label="Look up" aria-pressed="false" title="Look up (U)" hidden>
+      <button id="look" class="pill" aria-label="Look up" aria-pressed="false" title="Look up (U)" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/></svg>
       </button>
     </div>
-    <div id="notice" role="status"></div>
+    <div id="notice" class="pill" role="status"></div>
+    <div id="hint" class="pill" role="status"></div>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>
-    <svg id="guide" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path d="M24 12 37 32Q24 26 11 32Z"/></svg>
+    <svg id="guide" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22"/><path class="point" d="M24 12 37 32Q24 26 11 32Z"/><path class="fish" d="M15 24Q27 11 41 24Q27 37 15 24L6 32Q9 24 6 16Z"/></svg>
   </aside>
   <script type="module">
     import('./turtle-tide/main.js').catch(error => {

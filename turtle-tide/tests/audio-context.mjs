@@ -31,8 +31,15 @@ export class Context {
     const node = {
       gain: new Param(), frequency: new Param(), detune: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(),
       connected: false, source, setPeriodicWave() {},
-      connect: target => { node.connected = true; return target; },
-      disconnect: () => { node.connected = false; },
+      connect: target => {
+        node.connected = true;
+        if (target instanceof Param) (node.targets ??= new Set()).add(target);
+        return target;
+      },
+      disconnect: target => {
+        if (target) node.targets?.delete(target);
+        else node.connected = false;
+      },
       start: (when, offset) => { node.started = when ?? this.currentTime; node.offset = offset; },
       stop: when => { node.ends = when ?? this.currentTime; }
     };
@@ -44,6 +51,7 @@ export class Context {
   createBiquadFilter() { return this.node(); }
   createBufferSource() { return this.node(true); }
   createDelay() { return this.node(); }
+  createConstantSource() { return Object.assign(this.node(), {offset: new Param(), start() {}}); }
   createConvolver() { return this.node(); }
   createPeriodicWave() { return {}; }
   createOscillator() { return this.node(true); }

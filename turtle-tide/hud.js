@@ -114,6 +114,8 @@ export function bindHUD(game,study) {
     hud.dataset.warning = value;
     notice.textContent = {up:'↑ Swim up for air',urgent:'↑↑ Go up now!', '':''}[value];
   });
+  game.watch('hint',text=>{ element('hint').textContent = text; });
+  game.watch('hinting',from=>{ element('hint').dataset.from = from; });
   game.watch('breathing',breathing=>{
     if (breathing) notice.textContent = 'Taking a breath';
     else if (!game.warning) notice.textContent = '';

@@ -7,6 +7,7 @@ import { Encounters, pacing } from '../encounters.js';
 import { Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
+import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { coming, lasts, Pearl } from '../pearl.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
@@ -228,11 +229,11 @@ function lesson(t) {
 }
 const practised = () => Number(localStorage.getItem('turtleTidePractice'));
 
-test('the tenth fish ends the lesson once, across dives, and it stays learnt after a reload', async t => {
-  const seen = lesson(t), game = await load('', {turtleTidePractice: '7'});
+test('the last fish ends the lesson once, across dives, and it stays learnt after a reload', async t => {
+  const seen = lesson(t), game = await load('', {turtleTidePractice: String(guiding.enough-3)});
   game.get('cue').append = beat => seen.cues.push(beat.dataset.cue);
   begin(game);
-  while (practised() < 9 && game.phase() === 'playing') game.frame();
+  while (practised() < guiding.enough-1 && game.phase() === 'playing') game.frame();
   game.get('pause').onclick();
   game.get('finish').onclick();
   assert.ok(!seen.cues.includes('You’ve got it!'));
@@ -241,22 +242,21 @@ test('the tenth fish ends the lesson once, across dives, and it stays learnt aft
   seen.ways.length = 0;
   game.run(guiding.praise+4);
   assert.equal(seen.cues.filter(cue => cue === 'You’ve got it!').length, 1);
-  assert.ok(seen.ways.every(way => !way));
-  assert.equal(practised(), guiding.enough);
-  const again = await load('', {turtleTidePractice: '10'});
+  assert.ok(seen.ways.every(way => !way) && practised() === guiding.enough);
+  const again = await load('', {turtleTidePractice: String(guiding.enough)});
   begin(again);
   seen.ways.length = 0;
   again.run(10);
   assert.ok(seen.ways.every(way => !way));
   // The address for trying it again starts from nothing.
-  await load('?guide', {turtleTidePractice: '10', turtleTideBest: '30'});
+  await load('?guide', {turtleTidePractice: String(guiding.enough), turtleTideBest: '30'});
   assert.equal(practised(), 0);
 });
 
 test('the lesson works for the visit when storage is blocked', async t => {
   const seen = lesson(t), game = await load('', null);
   game.get('cue').append = beat => seen.cues.push(beat.dataset.cue);
-  for (let dive = 0; dive < 4; dive++) {
+  for (let dive = 0; dive < 8; dive++) {
     begin(game);
     game.run(9);
     game.get('pause').onclick();
@@ -287,6 +287,40 @@ test('the arrow waits for the first dive and hides for low oxygen, a breath and 
   const breath = seen.clear.length;
   game.run(.3);
   assert.ok(seen.clear.slice(breath-3).every(clear => !clear));
+});
+
+test('the words come with the arrow in an ordinary first dive, and never with a warning, a breath or a cue', async t => {
+  const {update} = GameState.prototype, seen = [];
+  let game;
+  GameState.prototype.update = function(changes) {
+    update.call(this, changes);
+    if (changes.hint !== undefined && this.phase === 'playing') seen.push([changes.hint, this.warning, this.breathing, game.get('cue').current]);
+  };
+  t.after(() => { GameState.prototype.update = update; });
+  game = await load('?seed=5');
+  begin(game);
+  game.run(1);
+  assert.ok(seen.length && seen.every(([hint]) => !hint));
+  game.run(11);
+  const said = new Set(seen.map(([hint]) => hint));
+  assert.ok(said.has('Follow the arrow to a fish!'), [...said].join());
+  game.press('ArrowRight');
+  while (game.phase() === 'playing' && game.air() > 5) game.frame();
+  assert.ok(seen.some(([, warning]) => warning));
+  assert.ok(seen.every(([hint, warning, breathing]) => !hint || !warning && !breathing));
+  // A pause keeps the line, and a new dive starts without one.
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  begin(game);
+  assert.equal(game.get('hint').textContent, '');
+});
+
+test('a dive can start with any amount of energy, for trying a tired turtle', async t => {
+  const seen = watch(t), game = await load('?energy=22');
+  begin(game);
+  game.run(.1);
+  assert.ok(Math.abs(seen.energy.level-.22) < .01);
+  assert.equal(game.energy(), 22);
 });
 
 test('the first dive is the same however the keys are eased', async t => {
@@ -417,7 +451,7 @@ const lookBack = (game, seen) => {
 };
 
 test('a dive without fish ends up tired and looks back, but never during the warning', async t => {
-  const seen = moods(t), feed = Energy.prototype.feed, game = await load('?seed=5', {turtleTidePractice: '10'});
+  const seen = moods(t), feed = Energy.prototype.feed, game = await load('?seed=5&energy=30', {turtleTidePractice: String(guiding.enough)});
   t.after(() => { Energy.prototype.feed = feed; });
   Energy.prototype.feed = () => {};
   const {cheer} = Effort.prototype;
@@ -444,7 +478,7 @@ test('a dive without fish ends up tired and looks back, but never during the war
 });
 
 test('a pause holds a look back, and Keep swimming carries on with it', async t => {
-  const seen = moods(t), game = await load('?seed=5', {turtleTidePractice: '10'});
+  const seen = moods(t), game = await load('?seed=5', {turtleTidePractice: String(guiding.enough)});
   begin(game);
   seen.tired = true;
   game.press('ArrowRight');
@@ -460,7 +494,7 @@ test('a pause holds a look back, and Keep swimming carries on with it', async t 
   assert.equal(live.look, 0);
 });
 
-test('an animal, an arrow or a fish ends a look back, and the arrow waits for it', async t => {
+test('an animal ends a look back, and the arrow waits for it without stopping it', async t => {
   const seen = moods(t), near = company(t, 'shark', 26), arrows = [];
   near.place = false;
   globalThis.pointed = way => arrows.push([way, seen.live?.look ?? 0]);
@@ -478,6 +512,26 @@ test('an animal, an arrow or a fish ends a look back, and the arrow waits for it
   for (let i = 0; i < 600 && game.phase() === 'playing' && game.air() > 12; i++) game.frame();
   assert.ok(arrows.some(([way]) => way) && arrows.some(([,look]) => look));
   assert.ok(arrows.every(([way,look]) => !way || !look));
+});
+
+test('a tired turtle looks back in the middle of the lesson, and the arrow and its words wait', async t => {
+  const seen = moods(t), {advance} = Guide.prototype, drawn = [];
+  Guide.prototype.advance = function() {
+    this.way = 'down';
+    this.words = 'Follow';
+    this.clear = true;
+  };
+  globalThis.pointed = way => drawn.push([way, seen.live?.look ?? 0]);
+  t.after(() => { Guide.prototype.advance = advance; delete globalThis.pointed; });
+  const game = await load('?seed=5');
+  begin(game);
+  seen.tired = true;
+  lookBack(game, seen);
+  game.run(.3);
+  assert.equal(game.get('hint').textContent, '');
+  assert.ok(drawn.filter(([, look]) => look).every(([way]) => !way));
+  game.run(5);
+  assert.equal(game.get('hint').textContent, 'Follow');
 });
 
 test('with reduced motion a tired turtle keeps its pose and never looks back', async t => {
@@ -513,7 +567,7 @@ test('the turtle swims, catches and tires exactly the same whatever its effort',
     }
     swims.push(trace);
   }
-  assert.ok(swims[0].length > 80*120 && swims[0].at(-1)[4] >= 3);
+  assert.ok(swims[0].length > (capacity-10)*120 && swims[0].at(-1)[4] >= 3);
   assert.deepEqual(swims[0], swims[1]);
 });
 

@@ -79,6 +79,8 @@ function deform(geometry, shape) {
   return geometry;
 }
 
+const gasping = 6.2; // How fast its mouth opens and closes, in radians a second: about a breath a second.
+
 export function turtle(scene, solid) {
   const body = new THREE.Group();
   body.rotation.order = 'YXZ';
@@ -129,14 +131,16 @@ export function turtle(scene, solid) {
   const head = new THREE.Group();
   head.position.set(0,.032,-.61);
   body.add(head);
-  // Pink cheeks below the eyes, across both the crown and the muzzle.
+  // Pink cheeks below the eyes, across the crown, the muzzle and the chin. They
+  // fade out slowly on every side, so the blush has no edge.
   const flush = { value: 0 };
   const vec = numbers => `vec3(${numbers.map(n => n.toFixed(3))})`;
   const cheeks = (middle, size) => `
     vec3 spot = local*${vec(size)}+${vec(middle)};
-    float cheek = flush*(1.-smoothstep(.022,.062,length(vec3(abs(spot.x),spot.yz)-vec3(.126,-.022,-.24))));
-    tone = mix(tone,vec3(1.5,.5,.6),.85*cheek);
-    spots *= 1.-cheek;
+    vec3 off = (vec3(abs(spot.x),spot.yz)-vec3(.13,-.022,-.235))/vec3(.056,.044,.062);
+    float cheek = flush*exp(-dot(off,off));
+    tone = mix(tone,vec3(1.36,.6,.66),.78*cheek);
+    spots *= 1.-.7*cheek;
   `;
   const crown = skin(`
     vec2 cell = uv*2.6 + .26*texture2D(ripple,uv*.62).rg;
@@ -146,25 +150,44 @@ export function turtle(scene, solid) {
     ${cheeks([0,.011,-.081],[.194,.166,.221])}
   `, { flush });
   ellipsoid(head,crown,0,.011,-.081,.194,.166,.221);
-  ellipsoid(head,cream,0,-.065,-.194,.137,.066,.126);
   const muzzle = skin(cheeks([0,-.015,-.19],[.139,.084,.139]), { flush });
   ellipsoid(head,muzzle,0,-.015,-.19,.139,.084,.139);
-  for (const material of [crown,muzzle]) material.fragmentShader = 'uniform float flush;\n' + material.fragmentShader;
+  // The chin turns about the back of the jaw, and opens on a dark mouth.
+  const jaw = new THREE.Group();
+  jaw.position.set(0,-.05,-.09);
+  head.add(jaw);
+  const chin = paint('#ffeda9',`
+    vec3 tone = pigment;
+    float spots = 0.;
+    ${cheeks([0,-.065,-.194],[.137,.066,.126])}
+    colour = lit(tone);
+  `,{ flush });
+  ellipsoid(jaw,chin,0,-.015,-.104,.137,.066,.126);
+  for (const material of [crown,muzzle,chin]) material.fragmentShader = 'uniform float flush;\n' + material.fragmentShader;
   const eye = paint('#14252a', 'colour = pigment + .042*norm.y;');
   const brow = paint('#87b775', `
     float arch = smoothstep(.16,.76,local.y);
     colour = lit(mix(pigment*.68,vec3(.67,.77,.47),arch));
   `);
+  const ridge = paint('#4d7d4d');
   const iris = paint('#e8ab50');
   const sparkle = paint('#fffef2','colour = pigment;');
   const mouth = new THREE.CatmullRomCurve3(Array.from({length:13},(_,i) => {
     const a = (i-6)*.21;
     return new THREE.Vector3(.122*Math.sin(a),-.056+.018*a*a,-.194-.124*Math.cos(a));
   }));
-  head.add(new THREE.Mesh(new THREE.TubeGeometry(mouth,24,.005,6),dark));
+  const lip = new THREE.Mesh(new THREE.TubeGeometry(mouth,24,.005,6).translate(0,.056,0),dark);
+  lip.position.y = -.056;
+  head.add(lip);
+  const gape = new THREE.Group();
+  gape.position.set(0,-.086,-.252);
+  head.add(gape);
+  ellipsoid(gape,dark,0,0,.004,.078,.069,.09);
+  ellipsoid(gape,paint('#5a1f2b','colour = pigment*(.75-.35*local.y);'),0,-.001,0,.068,.06,.093);
+  ellipsoid(gape,paint('#d9717c','colour = lit(pigment);'),0,-.032,-.028,.042,.019,.057);
 
   // Each lid is a cap that rolls down over the eye, with a dark edge.
-  const lids = [];
+  const lids = [], frowns = [];
   const cap = new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
   const rim = new THREE.TorusGeometry(1,.07,6,32);
   const fins = [];
@@ -182,12 +205,14 @@ export function turtle(scene, solid) {
     ellipsoid(socket,sparkle,.015,-.009,-.063,.006,.006,.004);
     const lid = new THREE.Group();
     lid.position.set(0,.003,.002);
-    lid.scale.set(.069,.071,.074);
-    lid.rotation.z = .25*side; // Level, as a lid that slopes down outwards looks sad.
+    lid.scale.set(.069,.071,.08);
     ellipsoid(lid,brow,0,0,0,1,1,1,cap);
     ellipsoid(lid,dark,0,0,0,1,1,1,rim).rotation.x = Math.PI/2;
     socket.add(lid);
-    lids.push(lid);
+    lids.push({lid,side});
+    // A ridge above the eye. Its inner end lifts when the turtle is worn out.
+    const frown = ellipsoid(socket,ridge,0,0,0,1,1,1);
+    frowns.push({frown,side});
     ellipsoid(head,dark,.043*side,.013,-.313,.009,.007,.009);
 
     for (const rear of [false,true]) {
@@ -239,11 +264,25 @@ export function turtle(scene, solid) {
     head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
     head.position.x = p.headOut;
     head.position.y = .032+p.headLift;
-    flush.value = mood?.look ?? 0;
-    for (const lid of lids) {
+    const worn = mood?.look ?? 0, gasp = worn*(.8+.2*Math.sin(time*gasping));
+    flush.value = worn;
+    for (const {lid,side} of lids) {
       lid.visible = mood?.lids>.01;
       lid.rotation.x = 1-1.9*(mood?.lids ?? 0);
+      // Level at first, then lower at the outside, which looks upset.
+      lid.rotation.z = side*(.25-1.05*worn);
     }
+    for (const {frown,side} of frowns) {
+      frown.visible = worn>.01;
+      frown.position.set(-.012*side,.05+.028*worn,-.02);
+      frown.scale.set(.05,.009*worn+.001,.022);
+      frown.rotation.z = -.42*side*worn;
+    }
+    jaw.rotation.x = -.5*gasp;
+    lip.scale.set(1-.3*worn,1-1.9*worn,1-.03*worn);
+    gape.visible = gasp>.02;
+    gape.scale.set(.6+.4*gasp,Math.max(.01,gasp),.75+.25*gasp);
+    gape.position.y = -.062-.042*gasp;
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {

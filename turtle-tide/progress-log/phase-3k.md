@@ -1,0 +1,49 @@
+# Phase 3k. What is this?
+
+[Overview and handoff](../PLAN.md) · [The player's words](review-after-3d.md#new-idea-learning-about-the-animals-and-coming-back-to-a-dive-2026-12-22) · [Progress log](#progress-log)
+
+## Plan
+
+**Goal** - A curious child can point at an animal and learn a little about it.
+
+**Opus 5.6 · high** · Work solo. Wait for the player's go-ahead before starting.
+
+**What the player asked for** (2026-12-22)
+
+- **A pointer** - When some animals appear, a line runs from the animal to a small box that asks "What is this?". The line moves with the animal, like a futuristic head-up display.
+- **A panel** - The box slides open to show a picture or two of the real animal and a very simple summary for children.
+- **Learn more** - A link to Wikipedia, which says that it opens in a new tab and that the game will be paused for when they come back.
+- **Dangers too** - The litter in Phase 5 gets the same boxes, and those explain more about the danger it causes.
+
+**Choices made by the coordinator** (the player can change them)
+
+- **Opening it pauses the dive** - Oxygen, animals and the session timer all stop. Closing it counts 3, 2, 1.
+- **Never in the way** - No box during low oxygen, a race, or while a dangerous animal is close enough to need dodging. Show one at a time, for animals that are easy to see.
+- **Not too often** - Each kind offers its box the first few times. After that a child can find it again in a list of animals they've met, from the pause and start screens.
+- **Start with** - The turtle, jellyfish, shark, dolphin, whale, stingray and gold fish. Each entry is data in one file, so Phase 5 can add litter without new code.
+- **Two or three short sentences each** - Check every fact against a reliable source, and record it. Be truthful about danger without being frightening.
+- **Pictures** - Use only ones whose licence allows it, such as Wikimedia Commons pictures in the public domain or under CC BY. Keep small copies in the project so they work offline, and show the credit. Record the source, author and licence of each.
+- **After Phase 3j** - A phone may close the game while a child reads Wikipedia. Saving the dive first means they can still come back to it.
+
+**Needs the player** - Downloading the pictures needs their approval, so a session prepares the list and stops there for a yes.
+
+## Phase 3k tasks
+
+- [ ] Add the box, and the line that follows the animal without jitter at both phone sizes.
+- [ ] Add the panel, with its pictures, words, credit and link.
+- [ ] Pause and return safely, including after the page was closed.
+- [ ] List the proposed pictures with their licences for the player to approve before downloading any.
+- [ ] Write and check the facts, and record where each came from.
+- [ ] Add the list of animals met.
+- [ ] Check keyboard, screen reader, reduced motion and offline, where the link should say that it needs the internet.
+- [ ] Player review, ideally with a child.
+
+**Pass when** a child can open a box in the middle of a dive, learn one thing, and carry on without losing the dive.
+
+## Waiting for the player
+
+Fill this in at the end, with exact addresses and steps to try.
+
+## Progress log
+
+No progress recorded yet.

@@ -29,7 +29,15 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3b. Easier fish and a first guide](progress-log/phase-3b.md#phase-3b-easier-fish-and-a-first-guide)
 - [ ] [3c. Music, flippers and a tired turtle](progress-log/phase-3c.md#phase-3c-music-flippers-and-a-tired-turtle)
 - [ ] [3d. A glowing pearl](progress-log/phase-3d.md#phase-3d-a-glowing-pearl)
-- [ ] [4. Give the water a push](progress-log/phase-4.md#phase-4-give-the-water-a-push)
+- [ ] [3e. Clearer bars, hints and a tired turtle](progress-log/phase-3e.md#phase-3e-clearer-bars-hints-and-a-tired-turtle)
+- [ ] [3f. A race for fish](progress-log/phase-3f.md#phase-3f-a-race-for-fish)
+- [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
+- [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
+- [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
+- [ ] [3j. Come back to a dive](progress-log/phase-3j.md#phase-3j-come-back-to-a-dive)
+- [ ] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
+- [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows)
+- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
 - [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate)
 
@@ -40,6 +48,10 @@ By default, start with the first unchecked phase unless the refinement order bel
 **Next after the playable dive** — Run [2.1](progress-log/phase-2.1.md#phase-21-underwater-sound-design), [2.2](progress-log/phase-2.2.md#phase-22-original-music), [2.3](progress-log/phase-2.3.md#phase-23-gameplay-presentation), [2.3a](progress-log/phase-2.3a.md#phase-23a-finish-a-dive) and [2.4](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed) in that order before Phase 3. Phase 2 is accepted as complete by the player. The player has also accepted 2.1. Keep the original Phase 1 navigation checks and outstanding phone measurements visible as follow-up validation. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
 
 **Next after the animals** - Run [3a](progress-log/phase-3a.md#phase-3a-settings-and-matching-bars), [3b](progress-log/phase-3b.md#phase-3b-easier-fish-and-a-first-guide), [3c](progress-log/phase-3c.md#phase-3c-music-flippers-and-a-tired-turtle) and [3d](progress-log/phase-3d.md#phase-3d-a-glowing-pearl) in that order before Phase 4. The player agreed to these after playing 2.4.
+
+**Next after the player's review of 3d** - Run [3e](progress-log/phase-3e.md), [3f](progress-log/phase-3f.md), [3g](progress-log/phase-3g.md), [3h](progress-log/phase-3h.md) and [3i](progress-log/phase-3i.md) in that order before Phase 4. They come from [the player's review](progress-log/review-after-3d.md), which has the player's exact words and the rules for the run.
+
+**Ideas added on 2026-12-22** - [3j](progress-log/phase-3j.md) saves a dive so it can be continued another day. [3k](progress-log/phase-3k.md) explains the animals, and should follow 3j. Both wait for the player's go-ahead, and so does their place in the order.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -107,7 +119,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: the player tries [Phase 3](progress-log/phase-3.md#waiting-for-the-player), which is built but stays unticked until then. [3a](progress-log/phase-3a.md#waiting-for-the-player), [3b](progress-log/phase-3b.md#waiting-for-the-player), [3c](progress-log/phase-3c.md#waiting-for-the-player) and [3d](progress-log/phase-3d.md#waiting-for-the-player) are built too, and waiting for the player's checks. Phase 4 comes next and waits for the player's go-ahead. Phases 2.2, 2.2a, 2.3, 2.3a and 2.4 are also built and waiting for the player's checks. Each phase file lists what to try under Waiting for the player. The player has chosen Golden trail for the music and still needs to compare 90 and 180 seconds of air. Encounter values are all at the top of `encounters.js` and are explained under Changing it in the Phase 3 file. The player has accepted 2.1 and its sounds, so keep them as they are.
+Next: [Phase 3f](progress-log/phase-3f.md), then 3g to 3i. They come from [the player's review of 3d](progress-log/review-after-3d.md). [Phase 3e](progress-log/phase-3e.md) is built and waits for the player to try it. Phases 2.2 to 3d are built. The player has played them, and the review settles the top 10, 90 seconds of air, the sounds and music so far, the stingrays, the shark and the easier catching. Their boxes stay unticked while their other checks under Waiting for the player are open. Phase 4 is split into [4a](progress-log/phase-4a.md) and [4b](progress-log/phase-4b.md), and waits for the player's go-ahead. Encounter values are all at the top of `encounters.js` and are explained under Changing it in the Phase 3 file.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

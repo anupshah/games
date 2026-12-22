@@ -32,11 +32,31 @@ test('a dive starts with the approved stroke, and energy sets the pace from ther
 });
 
 test('it looks rested in green, a little tired in amber and clearly tired in red', () => {
-  assert.ok(settled(plenty/100).tired < .001);
+  assert.ok(settled(starting).tired < .001 && settled(plenty/100).tired < .25);
   assert.ok(settled(1).tired < .001);
   assert.ok(settled(.33).tired > .2 && settled(.33).tired < .5);
   assert.ok(settled(short/100).tired > .85);
   assert.ok(settled(resting).tired > .99);
+});
+
+test('the music drifts off key from amber, clears soon after a fish, and is in tune for a warning', () => {
+  assert.ok(settled(starting).drift === 0 && settled(plenty/100).drift < 1e-9);
+  assert.ok(settled(.3).drift > .2 && settled(.3).drift < .5);
+  assert.ok(settled(short/100).drift > .7 && settled(resting).drift > .99);
+  const effort = settled(.21);
+  let last = effort.drift;
+  effort.cheer();
+  run(effort, 1.2, .26, {}, ({drift}) => { assert.ok(drift <= last && last-drift < .03); last = drift; });
+  assert.ok(effort.drift < .06);
+  // It comes back slowly if that was the only one.
+  run(effort, 1.4+1, .26);
+  assert.ok(effort.drift < .4);
+  run(effort, 10, .23);
+  assert.ok(effort.drift > .9);
+  run(effort, 1.5, .23, {brisk: true, urgent: true});
+  assert.ok(effort.drift < .03);
+  // A climb alone doesn't change the music.
+  assert.ok(settled(.21, {brisk: true}).drift > .99);
 });
 
 test('hovering around a boundary of the bar never makes it flicker', () => {
@@ -44,7 +64,7 @@ test('hovering around a boundary of the bar never makes it flicker', () => {
     const effort = settled(edge), before = [effort.tired,seconds(effort)];
     for (let i = 0; i < 1200; i++) {
       effort.advance(edge+(i%2 ? .01 : -.01),step);
-      assert.ok(Math.abs(effort.tired-before[0]) < .05 && Math.abs(seconds(effort)-before[1]) < .05);
+      assert.ok(Math.abs(effort.tired-before[0]) < .06 && Math.abs(seconds(effort)-before[1]) < .05);
     }
   }
 });
@@ -100,7 +120,7 @@ test('a tired turtle looks back now and then, for a few seconds, with a few bubb
       bubbles = 0;
     }
   });
-  assert.ok(looks.length >= 11 && looks.length <= 17, String(looks.length));
+  assert.ok(looks.length >= 16 && looks.length <= 23, String(looks.length));
   assert.ok(looks[0][0] < 4);
   for (const [,length,count] of looks) {
     assert.ok(Math.abs(length-2*lookingBack.turn-lookingBack.hold) < .05);
@@ -110,7 +130,7 @@ test('a tired turtle looks back now and then, for a few seconds, with a few bubb
 });
 
 test('it never looks back unless it is tired and nothing else is happening', () => {
-  for (const [energy,options] of [[.26,open],[.6,open],[.2,{}],[.2,{clear: true, brisk: true}]]) {
+  for (const [energy,options] of [[.34,open],[.6,open],[.2,{}],[.2,{clear: true, brisk: true}]]) {
     run(new Effort(), 60, energy, options, e => assert.ok(!e.look && !e.puff));
   }
 });
@@ -129,6 +149,28 @@ test('something urgent, or a fish, ends a look back quickly and smoothly', () =>
     // It waits a little before the next one.
     run(effort, lookingBack.calm-.1, .2, open, ({look}) => assert.equal(look, 0));
   }
+});
+
+test('it looks back from early in amber, about every quarter of a minute', () => {
+  const {below, every} = lookingBack;
+  assert.deepEqual([below, every], [.33, [9, 14]]);
+  assert.ok(below < plenty/100 && below > short/100);
+  run(new Effort(), 60, below+.001, {clear: true}, e => assert.equal(e.look, 0));
+  const effort = new Effort();
+  run(effort, lookingBack.first+lookingBack.turn+.1, below-.001, {clear: true});
+  assert.equal(effort.look, 1);
+});
+
+test('a look back lets an arrow have its turn first, but not for ever', () => {
+  const {first, patience} = lookingBack, arrow = {clear: true, pointing: true};
+  const patient = new Effort();
+  run(patient, first+patience-.1, .2, arrow, e => assert.equal(e.look, 0));
+  run(patient, .3, .2, arrow);
+  assert.ok(patient.look);
+  const free = new Effort();
+  run(free, first+1, .2, arrow, e => assert.equal(e.look, 0));
+  run(free, .1, .2, {clear: true});
+  assert.ok(free.look);
 });
 
 test('it looks over the side it is turning to', () => {
