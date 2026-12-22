@@ -108,15 +108,34 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   position: absolute;
   z-index: 1;
   top: max(8px,env(safe-area-inset-top));
+  left: max(12px,env(safe-area-inset-left));
   right: max(12px,env(safe-area-inset-right));
   display: flex;
+  justify-content: flex-end;
   gap: 8px;
 }
-#music, #sound {
+#music, #sound, #tilt {
   min-width: 96px;
   min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
+}
+/* Away from the sound buttons, because it changes how to play. */
+#tilt {
+  margin-right: auto;
+  gap: .3em;
+  & b { font-weight: inherit; }
+  &[aria-pressed=true] { background: #fff7ce; color: #044973; text-shadow: none; }
+  @media (max-width: 379px) { & span { display: none; } }
+}
+#way { white-space: pre-line; }
+#untilted {
+  width: fit-content;
+  max-width: min(36ch, 100% - 24px);
+  margin: 0 auto .9em;
+  padding: .45em 1em;
+  font-size: clamp(16px, 2.3dvh, 19px);
+  text-wrap: balance;
 }
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
@@ -266,6 +285,22 @@ aside {
     scale: calc(1 + .16 * var(--alarm) + .1 * var(--throb));
   }
 }
+/* On a phone, which way to drag or tilt goes under the warning's own words. */
+#notice small {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  margin-top: .1em;
+  font-size: .8em;
+  & svg { width: 1.1em; stroke-width: 3.4; overflow: visible; }
+  & circle { fill: currentColor; }
+  &[data-way=tilt] svg { width: 1.8em; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #notice small[data-way=drag] svg { animation: pull 1.1s ease-in-out infinite; }
+}
+@keyframes pull { from { translate: 0 -.22em; } 60%, 100% { translate: 0 .22em; } }
 /* The guide is a bubble with a pointer in it, so it isn't mistaken for the
    arrow in the low oxygen warning. The pointer turns into a gold fish once the
    turtle is lined up with one. */
@@ -433,7 +468,8 @@ main[data-phase=met] {
   .instruments { font-size: 13px; & .pill:not(button) { padding-inline: 8px; } }
 }
 @media (max-height: 500px) {
-  .audio { flex-direction: column; }
+  .audio { flex-direction: column; left: auto; }
+  #tilt { margin: 0; & span { display: none; } }
   header { top: max(env(safe-area-inset-top), 3%); }
   h1 { font-size: 13dvh; }
   /* Leave room for the audio buttons on the right. */
@@ -441,7 +477,8 @@ main[data-phase=met] {
   .start { bottom: max(4%, env(safe-area-inset-bottom)); }
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
-  #controls { margin-top: .6em; }
+  #controls { margin-top: .6em; max-width: 80ch; }
+  #untilted { max-width: 80ch; margin-bottom: .5em; }
   #result {
     position: fixed;
     top: max(8px, env(safe-area-inset-top));

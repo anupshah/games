@@ -233,11 +233,6 @@ export function plunge(body, vertical) {
   return Math.max(vertical,Math.min(1,room*1.9));
 }
 
-export function drag(dx, dy, radius) {
-  const axis = delta => Math.sign(delta) * clamp((Math.abs(delta) - 4) / radius, 0, 1);
-  return [axis(dx), axis(dy)];
-}
-
 // At the surface, keep the nostrils a little above the local swell even
 // when a bank, stroke or head turn changes their distance from the shell.
 export function bodyHeight(depth, time, nose, bob = 0) {

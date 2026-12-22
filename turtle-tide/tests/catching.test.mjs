@@ -6,11 +6,12 @@ import * as energies from '../energy.js';
 import * as fishes from '../fish.js';
 import { Guide } from '../guide.js';
 import { preferences } from '../preferences.js';
+import { drag } from '../steering.js';
 import * as swims from '../swim.js';
 import { play } from './player.mjs';
 
 const { Air, capacity } = airs, { Energy } = energies, { Shoal } = fishes;
-const { advance, clearLine, depthLimit, drag, maxDepth, openWater, step, swimmer, verticalRate } = swims;
+const { advance, clearLine, depthLimit, maxDepth, openWater, step, swimmer, verticalRate } = swims;
 
 // How far the turtle moves up or down for a press of this length.
 function press(depth, vertical, seconds, warning = '', after = 1) {
@@ -54,7 +55,7 @@ test('holding builds up to the full rate within a second, and letting go stops a
 });
 
 test('a small drag is exact from the start and a part drag never passes its own rate', () => {
-  const body = swimmer(110, 80, 15), [, small] = drag(0, 12, 50);
+  const body = swimmer(110, 80, 15), [, small] = drag(0, -12, 55);
   assert.equal(ease(body, small, '', step), small);
   body.push = 0;
   for (let i = 0; i < 3/step; i++) assert.ok(ease(body, -.5, '', step) >= -.5);

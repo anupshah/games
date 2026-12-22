@@ -4,13 +4,16 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, asked:0, asking:false, sound:true, music:true
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, asked:0, asking:false, sound:true, music:true,
+    tilt:false, untilted:'', steering:'keys'
   };
   #watchers = new Map();
 
   get phase() { return this.#values.phase; }
   get sound() { return this.#values.sound; }
   get music() { return this.#values.music; }
+  get tilt() { return this.#values.tilt; }
+  get steering() { return this.#values.steering; }
   get breathing() { return this.#values.breathing; }
   get cue() { return this.#values.cue; }
   get score() { return this.#values.score; }

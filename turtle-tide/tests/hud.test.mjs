@@ -255,6 +255,12 @@ test('a hint shows its words and who they are from, apart from the warning', () 
   assert.match(get('notice').textContent, /Swim up/);
 });
 
+test('the page starts with the same words for dragging as the game uses', () => {
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  const {get} = page();
+  assert.equal(html.match(/<p id="way" class="touch">(.*?)<\/p>/)[1], get('way').textContent);
+});
+
 test('the bars, goals and end screen all say energy and oxygen, and the warning keeps its words', () => {
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   const goals = html.match(/<ul id="goals">.*?<\/ul>/s)[0], bars = html.match(/<div class="meters">.*?class="pill catch"/s)[0];

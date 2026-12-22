@@ -27,7 +27,9 @@ import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
 import { display, Encounters, spheres } from './encounters.js';
 import { passing } from './streams.js';
-import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
+import { sensor } from './sensor.js';
+import { Finger, hurry, reach, Tilt } from './steering.js';
+import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -106,6 +108,10 @@ if (values) {
   // Start the lessons again, for trying the guide and the turtle's words.
   if (params.has('guide')) game.update({practice:0,asked:0});
 }
+const finger = new Finger(), leaning = new Tilt();
+// How the player last steered without tilting, or probably will on this screen.
+let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
+const motion = study ? null : sensor(game,leaning);
 const warn = bindHUD(game,study);
 const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint'));
 const ready = !params.has('at');
@@ -141,11 +147,8 @@ resize();
 window.addEventListener('resize',resize);
 
 const keys = new Set();
-let pointer;
-let axes = [0,0];
 function clear() {
-  pointer = null;
-  axes = [0,0];
+  finger.clear();
   keys.clear();
 }
 function transition(phase,values={}) {
@@ -157,6 +160,10 @@ function transition(phase,values={}) {
   // Record a dive however it ends. A pause doesn't end it.
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
+  // However the phone is held as a dive starts or carries on counts as level.
+  if (phase==='playing') leaning.level();
+  // Say why tilting is off once, and never again behind a later screen.
+  if (['countdown','playing'].includes(phase)) values = {...values,untilted:''};
   game.update({cue:'',...values,phase});
 }
 
@@ -185,14 +192,24 @@ function enterPlay(values) {
   transition('playing',values);
 }
 
+let answering = false; // The phone is asking the player about tilting.
 function start() {
   if (study) {
     if (game.phase==='ready') transition('study');
     return;
   }
   clock();
-  if (!['ready','paused','finished','over','met','rested'].includes(game.phase)) return;
+  if (answering || !['ready','paused','finished','over','met','rested'].includes(game.phase)) return;
   audio.unlock();
+  if (motion.asks) {
+    // Start once they've answered, whatever the answer is.
+    answering = true;
+    motion.turnOn().then(()=>{
+      answering = false;
+      start();
+    });
+    return;
+  }
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
   if (afterBreak) audio.restartMusic();
@@ -259,6 +276,9 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
+const tiltButton = document.querySelector('#tilt');
+tiltButton.hidden = !motion?.possible;
+tiltButton.onclick = ()=>game.tilt ? motion.turnOff() : motion.turnOn();
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
@@ -274,7 +294,10 @@ window.addEventListener('keydown',event=>{
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();
     if (game.phase==='ready' && !event.repeat) start();
-    if (swimming() || game.phase==='countdown') keys.add(event.key);
+    if (swimming() || game.phase==='countdown') {
+      keys.add(event.key);
+      habit = 'keys';
+    }
   } else if (event.repeat) {
     // Holding Enter on Finish would press the next screen's button too.
     if (event.key==='Enter') event.preventDefault();
@@ -296,19 +319,26 @@ window.addEventListener('keydown',event=>{
 });
 window.addEventListener('keyup',event=>keys.delete(event.key));
 canvas.addEventListener('pointerdown',event=>{
-  if (pointer || (!swimming() && game.phase!=='countdown') || event.button!==0) return;
-  pointer = event;
+  if ((!swimming() && game.phase!=='countdown') || event.button!==0) return;
+  finger.press(event.pointerId,event.clientX,event.clientY);
+  habit = 'drag';
   canvas.setPointerCapture(event.pointerId);
 });
 canvas.addEventListener('pointermove',event => {
-  if (event.pointerId !== pointer?.pointerId) return;
-  axes = drag(event.clientX-pointer.clientX,event.clientY-pointer.clientY,
-    Math.min(64,innerWidth*.13,innerHeight*.13));
+  finger.move(event.pointerId,event.clientX,event.clientY,reach(innerWidth,innerHeight));
 });
 for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-  canvas.addEventListener(name,event => {
-    if (event.pointerId === pointer?.pointerId) clear();
-  });
+  canvas.addEventListener(name,event => finger.lift(event.pointerId));
+}
+// Keys come first, then a finger, then tilting.
+function steering() {
+  const how = keys.size ? 'keys' : finger.dragging ? 'drag' : game.tilt ? 'tilt' : habit;
+  if (how!==game.steering) game.update({steering:how});
+  let [across,down] = finger.dragging ? finger.axes : game.tilt ? leaning.axes : [0,0];
+  // Half a drag or tilt climbs at the full rate when air is low.
+  if (air.warning && down<0) down = Math.max(-1,hurry*down);
+  return [Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || across,
+    Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown')) || down];
 }
 function suspend() {
   clear();
@@ -615,6 +645,7 @@ function simulate(horizontal,vertical) {
 function frame(now) {
   requestAnimationFrame(frame);
   if (document.hidden) return;
+  motion?.advance(now);
   clock();
   // Keep the last rendered pose while paused, including during a timed break.
   if (last!==undefined && !swimming() && parting<=0 && !['ready','countdown'].includes(game.phase)) return;
@@ -646,9 +677,7 @@ function frame(now) {
     } else if (swimming()) {
       greeting = Math.max(0,greeting-dt*1.18);
       if (cheer>0 && (cheer -= dt)<=0) game.update({cue:''});
-      const horizontal = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || axes[0];
-      // Flight-style pitch on the keyboard; touch keeps direct vertical steering.
-      const vertical = Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown')) || axes[1];
+      const [horizontal,vertical] = steering();
       remainder += dt;
       while (!held && swimming() && remainder>=step) {
         remainder -= step;
