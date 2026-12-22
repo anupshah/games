@@ -1,13 +1,27 @@
 import * as tune from './tune.js';
+import { createInstruments } from './instruments.js';
 
-const hz = note => 440 * 2 ** ((note - 69) / 12);
 const lookahead = .25;
 const splash = 1.2; // A dive opens with a splash. The music waits for it to clear.
+// Seconds for the music to follow most of a change in depth. A full dive takes
+// about seven, and a small bob should pass unnoticed.
+const settling = 1.8;
+
+const smooth = (a, b, x) => {
+  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return t * t * (3 - 2 * t);
+};
+// How much of each layer to play at a depth in metres. Together they keep the
+// same loudness.
+export function blend(depth) {
+  const sink = smooth(5, 11, depth) * Math.PI / 2, dark = smooth(16, 23, depth) * Math.PI / 2;
+  return {shallows: Math.cos(sink), blue: Math.sin(sink) * Math.cos(dark), deep: Math.sin(dark)};
+}
 
 export function createMusic(context, output, theme = tune) {
   const eighth = 30 / theme.tempo;
   const score = theme.sections.flatMap(section => section.bars.map(([chord, lead, answer], i) => ({
-    section, chord: theme.chords[chord], entrance: section.entrance && !i, closing: i % 4 === 3,
+    chord: theme.chords[chord], entrance: section.entrance && !i, opens: !i, waiting: i % 4 === 2, closing: i % 4 === 3,
     lines: [[section.lead, lead.split(' ')], [section.answer, answer?.split(' ') ?? []]],
     pulse: section.pulse?.split(' ') ?? []
   })));
@@ -32,16 +46,19 @@ export function createMusic(context, output, theme = tune) {
     }
   }
   room.buffer = impulse;
-  function place(side) {
-    const pan = context.createStereoPanner();
-    pan.pan.value = side;
-    pan.connect(out);
-    pan.connect(room);
-    return pan;
+  function createLayer(play, share) {
+    const bus = context.createGain();
+    bus.gain.value = share;
+    bus.connect(out);
+    bus.connect(room);
+    const seat = side => {
+      const pan = context.createStereoPanner();
+      pan.pan.value = side;
+      pan.connect(bus);
+      return pan;
+    };
+    return {play, bus, share, due: true, left: seat(-.35), centre: seat(0), right: seat(.4)};
   }
-  const left = place(-.35), centre = place(0), right = place(.4);
-  const wave = (...levels) => context.createPeriodicWave(new Float32Array(levels.length + 1), new Float32Array([0, ...levels]));
-  const hum = wave(1, .2, .11, .03), warm = wave(1, .38, .16, .07, .03);
 
   function sound(seat, pitch, when, length, shape) {
     const source = context.createOscillator(), gain = context.createGain();
@@ -58,40 +75,111 @@ export function createMusic(context, output, theme = tune) {
     source.stop(when + length);
     return source;
   }
-  function strike(seat, note, when, level, partials) {
-    for (const [ratio, amount, length] of partials) sound(seat, hz(note) * ratio, when, length, gain => {
-      gain.setValueAtTime(0, when);
-      gain.linearRampToValueAtTime(level * amount, when + .006);
-      gain.exponentialRampToValueAtTime(level * amount * .001, when + length);
+  const {chord, bass, bell, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
+  const leads = {bell, wood, voice};
+  const long = metre * eighth;
+
+  function held(layer, bar, i, when) {
+    bar.chord.slice(1).forEach((note, n) =>
+      chord(n % 2 ? layer.left : layer.right, note, when, thin ? .055 : .03, long, n % 2 ? 4 : -4));
+  }
+  // The note starting on this eighth, with its length, for the tune and its answer.
+  function sung(bar, i, play) {
+    bar.lines.forEach(([instrument, line], answer) => {
+      const note = Number(line[i]);
+      if (!note) return;
+      let count = 1;
+      while (line[i + count] === '-') count++;
+      play(note, count, answer, instrument);
     });
   }
-  function swell(seat, note, when, level, attack, length, release, timbre, detune = 0) {
-    return sound(seat, hz(note), when, length + release, (gain, source) => {
-      source.setPeriodicWave(timbre);
-      source.detune.value = detune;
-      gain.setValueAtTime(0, when);
-      gain.linearRampToValueAtTime(level, when + attack);
-      gain.setValueAtTime(level, when + length);
-      gain.linearRampToValueAtTime(0, when + length + release);
-    });
+  // The pulse rests at the end of each phrase, so the ocean can be heard.
+  const plucks = (bar, i) => bar.closing && i >= metre / 2 ? 0 : Number(bar.pulse[i]) || 0;
+
+  // The same at every depth.
+  function plain(layer, bar, i, when) {
+    if (!i) held(layer, bar, i, when);
+    if (thin) return;
+    if (!i) bass(layer.centre, bar.chord[0], when, .1, long);
+    const pluck = plucks(bar, i);
+    if (pluck) wood(layer.left, bar.chord[pluck], when, .24);
+    sung(bar, i, (note, count, answer, instrument) =>
+      leads[instrument](answer ? layer.right : layer.centre, note, when, answer ? .5 : 1, count * eighth));
   }
-  const instruments = {
-    bell(seat, note, when, level) {
-      strike(seat, note, when, level, [[1, .37, 2.6], [2.003, .085, 1.5], [4.1, .04, .35]]);
-    },
-    wood(seat, note, when, level) {
-      strike(seat, note, when, level, [[1, .42, .75], [3.98, .08, .12]]);
-    },
-    voice(seat, note, when, level, length) {
-      const hold = Math.max(.12, length - .06);
-      const source = swell(seat, note, when, level * .21, Math.min(.11, hold / 2), hold, .22, hum);
-      // Long notes start plain, then waver.
-      if (length > .7) sound(source.detune, 4.6, when, length + .16, gain => {
-        gain.setValueAtTime(0, when + .3);
-        gain.linearRampToValueAtTime(9, when + .9);
-      });
+  // Bright water: the tune on bells and flute over a rippling harp.
+  function shallows(layer, bar, i, when) {
+    if (!i) {
+      bar.chord.slice(1).forEach((note, n) => chord(n % 2 ? layer.left : layer.right, note, when, .02, long, n % 2 ? 4 : -4));
+      bass(layer.centre, bar.chord[0], when, .1, long);
+      // Each section opens with a chord spread upwards.
+      if (bar.opens) bar.chord.slice(1).forEach((note, n) => harp(layer.left, note + 12, when + n * .07, .15));
     }
-  };
+    const pluck = plucks(bar, i);
+    if (pluck) {
+      harp(layer.left, bar.chord[pluck], when, .24);
+      harp(layer.right, bar.chord[pluck % 4 + 1] + 12, when + eighth / 2, .11);
+    }
+    sung(bar, i, (note, count, answer, instrument) =>
+      leads[instrument](answer ? layer.right : layer.centre, note, when, answer ? .5 : 1, count * eighth));
+  }
+  // Open water: strings take turns to swell under an oboe.
+  function blue(layer, bar, i, when) {
+    if (!i) {
+      bar.chord.slice(1).forEach((note, n) => {
+        const late = [0, .2, .1, .3][n] * long;
+        strings(n % 2 ? layer.right : layer.left, note, when + late, .085, long * 1.3 - late, .35 + n * .08);
+      });
+      drone(layer.centre, bar.chord[0], when, .1, long);
+    }
+    const pluck = plucks(bar, i);
+    if (pluck && i % 2 === 0) wood(layer.left, bar.chord[pluck], when, .18);
+    sung(bar, i, (note, count, answer) =>
+      (answer ? voice : oboe)(answer ? layer.right : layer.centre, note, when, answer ? .5 : 1, count * eighth));
+  }
+  // Deep water: low strings and a wordless choir, with pieces of the tune on
+  // glass. Nothing here is struck or repeated, so nothing sounds like a heartbeat.
+  function deep(layer, bar, i, when) {
+    if (!i) {
+      drone(layer.centre, bar.chord[0], when, .1, long);
+      drone(layer.centre, bar.chord[1], when, .05, long);
+      bar.chord.slice(2).forEach((note, n) => choir([layer.left, layer.right, layer.centre][n], note, when, .06, long));
+    }
+    sung(bar, i, (note, count, answer) => {
+      if (answer || (!bar.waiting && count > 1)) glass(answer ? layer.right : layer.centre, note, when, answer ? .5 : 1, count * eighth);
+    });
+  }
+  const layers = theme.deepens
+    ? {shallows: createLayer(shallows, 1), blue: createLayer(blue, 0), deep: createLayer(deep, 0), low: createLayer(held, 0)}
+    : {plain: createLayer(plain, 1)};
+  if (theme.deepens) {
+    // Two or three soft repeats, half a bar apart, for the deep only.
+    const echo = context.createDelay(2), again = context.createGain(), send = context.createGain();
+    echo.delayTime.value = long / 2;
+    again.gain.value = .42;
+    send.gain.value = .4;
+    layers.deep.bus.connect(send).connect(echo).connect(again).connect(echo);
+    echo.connect(room);
+    echo.connect(out);
+  }
+
+  let depth, followed;
+  function follow(target) {
+    if (!theme.deepens) return;
+    const now = context.currentTime;
+    depth = depth === undefined ? target : depth + (target - depth) * (1 - Math.exp((followed - now) / settling));
+    followed = now;
+    // The warning has only held chords under it, at every depth.
+    const shares = thin ? {low: 1} : blend(depth), ahead = thin ? shares : blend(target);
+    for (const [name, layer] of Object.entries(layers)) {
+      const share = shares[name] ?? 0;
+      // The volume trails the turtle, so its long notes can start before they're needed.
+      layer.due = Math.max(share, ahead[name] ?? 0) > .02;
+      if (Math.abs(share - layer.share) < .004 && !(share === 0 && layer.share)) continue;
+      layer.share = share;
+      layer.bus.gain.cancelScheduledValues(now);
+      layer.bus.gain.setTargetAtTime(share, now, thin ? .25 : .1);
+    }
+  }
 
   function level(value, speed, when = context.currentTime) {
     out.gain.cancelScheduledValues(context.currentTime);
@@ -104,28 +192,20 @@ export function createMusic(context, output, theme = tune) {
     heard = 0;
   }
   function write(when) {
-    const bar = score[Math.floor(step / metre)], i = step % metre, long = metre * eighth;
-    if (!i) bar.chord.slice(1).forEach((note, n) =>
-      swell(n % 2 ? left : right, note, when, thin ? .055 : .03, long * .45, long * .8, long * .55, warm, n % 2 ? 4 : -4));
-    // While air is low only the held chords are left.
-    if (thin) return;
-    if (!i) swell(centre, bar.chord[0], when, .1, .09, .25, long * .8, warm);
-    const pluck = Number(bar.pulse[i]);
-    // The pulse rests at the end of each phrase, so the ocean can be heard.
-    if (pluck && !(bar.closing && i >= metre / 2)) instruments.wood(left, bar.chord[pluck], when, .24);
-    bar.lines.forEach(([instrument, line], answer) => {
-      const note = Number(line[i]);
-      if (!note) return;
-      let count = 1;
-      while (line[i + count] === '-') count++;
-      instruments[instrument](answer ? right : centre, note, when, answer ? .5 : 1, count * eighth);
-    });
+    const bar = score[Math.floor(step / metre)], i = step % metre;
+    for (const layer of Object.values(layers)) {
+      // Skip layers that can't be heard, to save work on a phone.
+      if (!layer.due || (layer.play === held && i)) continue;
+      layer.play(layer, bar, i, when);
+    }
   }
   return {
     // Call on every frame while music should be heard. `volume` drops it behind
-    // a breath or a warning, and `hush` also stops the tune.
-    play(volume = 1, hush = false) {
+    // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
+    play(volume = 1, hush = false, metres = 0) {
       const now = context.currentTime;
+      if (hush) thin = true;
+      follow(metres);
       if (!running) {
         running = true;
         next = now + wait;
@@ -139,11 +219,11 @@ export function createMusic(context, output, theme = tune) {
       }
       if (next < now) next = now + .02;
       while (next < now + lookahead) {
-        if (hush) thin = true;
-        else if (thin && step % metre === 0) {
+        if (thin && !hush && step % metre === 0) {
           // A breath brings the tune back at the start of a section.
           thin = false;
           enter();
+          follow(metres);
         }
         write(next);
         step = (step + 1) % end;
@@ -166,12 +246,14 @@ export function createMusic(context, output, theme = tune) {
       else step = opened;
       heard = 0;
       thin = false;
+      depth = undefined;
       wait = splash;
     },
     restart() {
       this.stop();
       step = opened = heard = 0;
       thin = false;
+      depth = undefined;
       wait = splash;
     }
   };

@@ -90,7 +90,7 @@ Nobody has heard this music yet, including Claude. Its levels and timing were on
   - The opening an octave lower on the flute, with bells answering, 4 bars.
   - The reply back on bells at its first height, with the flute underneath, 4 bars.
   - Mostly ocean, with a few leftover notes, 8 bars.
-- **Instruments** - Soft bells and a plain flute take the tune. Plucked wooden notes keep a light pulse, with held chords and a soft bass below. All of them are made from Web Audio oscillators, so there are no music files.
+- **Instruments** - These depend on how deep the turtle is, as described in [Phase 2.2a](phase-2.2a.md). The first version, with bells, flute and plucked wood at every depth, is in `turtle-tide/themes/golden-trail-first.js`. All of them are made from Web Audio oscillators, so there are no music files.
 - **Key and pickups** - Golden fish ring on C. Every chord in all three tunes fits a C, so a catch won't clash.
 - **Countdown** - The music is silent for 3, 2, 1. It comes in 1.2 seconds after the dive starts, once most of the splash has passed. Any new countdown notes in 2.3 should lead to F.
 
@@ -102,7 +102,7 @@ The game plays whatever is in `turtle-tide/tune.js`. To use Little fins, swap th
 cd turtle-tide && mv tune.js spare.js && mv themes/little-fins.js tune.js && mv spare.js themes/little-fins.js
 ```
 
-For Big blue, use `big-blue.js` in place of `little-fins.js`. No code needs to change, and the comparison page still shows all three. Its "In the game now" label follows `tune.js`. Swap back the same way. File names inside `themes/` then no longer match the tunes in them, so rename them once the choice is final.
+For Big blue, use `big-blue.js` in place of `little-fins.js`. No code needs to change, and the comparison page still shows every tune. Little fins and Big blue sound the same at every depth. Its "In the game now" label follows `tune.js`. Swap back the same way. File names inside `themes/` then no longer match the tunes in them, so rename them once the choice is final.
 
 ## Progress log
 

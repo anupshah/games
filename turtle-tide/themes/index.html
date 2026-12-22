@@ -13,6 +13,12 @@
     <h1>Pick a tune for Turtle Tide</h1>
     <p>Play one at a time. The music, ocean and game sounds are at the same levels as in the game.</p>
     <ul id="tunes"></ul>
+    <section aria-labelledby="deep">
+      <h2 id="deep">Depth</h2>
+      <label>Turtle's depth <input type="range" id="depth" min="0" max="30" step="1" value="2"> <output id="metres" for="depth">2 m</output></label>
+      <button id="dive" disabled>Dive to 30 m and back</button>
+      <p class="hint">Only the new Golden trail changes its instruments. The ocean changes with depth under every tune. The dive takes about 20 seconds, at the turtle's own speed.</p>
+    </section>
     <section aria-labelledby="under">
       <h2 id="under">Sounds underneath</h2>
       <label><input type="checkbox" id="ocean" checked> Ocean and game sounds</label>
@@ -21,7 +27,7 @@
         <button id="low" disabled>Run low on air</button>
       </div>
       <p id="status" role="status">Play something first.</p>
-      <p class="hint">Low air lasts ten seconds and ends with a breath. The tune stops, soft chords stay underneath, and the tune comes back after the breath.</p>
+      <p class="hint">Low air lasts ten seconds and ends with a breath. The music stops, soft chords stay underneath, and the tune comes back after the breath.</p>
     </section>
   </main>
   <script type="module" src="./page.js"></script>
