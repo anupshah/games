@@ -26,6 +26,12 @@ h1 {
 }
 .start { position: absolute; bottom: max(env(safe-area-inset-bottom), 9%); width: 100%; }
 p { margin: 1.15em auto 0; font-size: clamp(14px, 2dvh, 18px); font-weight: 700; }
+#controls {
+  max-width: 54ch;
+  padding-inline: 16px;
+  white-space: pre-line;
+  line-height: 1.45;
+}
 button {
   cursor: pointer;
   border: 0;

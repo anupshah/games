@@ -364,7 +364,8 @@ function frame(now) {
     } else if (swimming()) {
       greeting = Math.max(0,greeting-dt*1.18);
       const horizontal = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || axes[0];
-      const vertical = Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')) || axes[1];
+      // Flight-style pitch on the keyboard; touch keeps direct vertical steering.
+      const vertical = Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown')) || axes[1];
       remainder += dt;
       while (!held && swimming() && remainder>=step) {
         remainder -= step;
