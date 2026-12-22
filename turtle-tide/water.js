@@ -141,10 +141,17 @@ const ocean = common + `
     }
     float scatter = .34 - .18*max(ray.y,0.);
     vec3 shafts = light * scatter * stepSize * vec3(.58,.92,.91);
+    #ifdef CREATURE
+      shafts *= .45;
+    #endif
     float haze = .034*dist+.00144*dist*dist;
     #ifdef REEF
       // Clear the approach without changing the blue beyond the next pillars.
       haze *= mix(.24,1.,smoothstep(21.,34.,dist));
+    #endif
+    #ifdef CREATURE
+      // Show a large animal's outline well before the turtle reaches it.
+      haze *= mix(.34,1.,smoothstep(26.,64.,dist));
     #endif
     float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);

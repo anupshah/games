@@ -229,6 +229,55 @@ test('fizz plays once on each rise to the surface', async () => {
   assert.equal(rises(1), 1);
 });
 
+test('animal sounds follow their side, stop for the low air warning and stay silent during it', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  audio.meet('shark', 0, 30);
+  audio.meet('jellyfish', 0, 30);
+  assert.equal(playing(), 0);
+  for (const kind of ['whale', 'dolphin']) {
+    audio.meet(kind, -1, 30);
+    assert.ok(playing());
+    assert.ok(context.nodes.some(n => n.pan.value === -.7));
+    context.advance(8);
+    assert.equal(context.active, 2);
+    audio.blow(kind, 1, 10);
+    assert.equal(playing(), 1);
+    assert.ok(context.nodes.some(n => n.pan.value === .7));
+    game.warning = 'low';
+    audio.urgent(10);
+    context.advance(.05);
+    assert.equal(playing(), 1); // The warning alone.
+    audio.meet(kind, 0, 10);
+    audio.blow(kind, 0, 10);
+    assert.equal(playing(), 1);
+    game.warning = '';
+    audio.calm();
+    context.advance(1);
+  }
+  audio.meet('whale', 0, 20);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(playing(), 0);
+  game.sound = false;
+  audio.unlock();
+  audio.meet('whale', 0, 20);
+  assert.equal(playing(), 0);
+});
+
+test('a whale nearby holds back the distant call', async () => {
+  const {audio, context} = await setup();
+  context.advance(1);
+  audio.meet('whale', 0, 20);
+  context.advance(8);
+  audio.update(15, 0, .1, true);
+  const sources = () => context.nodes.filter(n => n.source).length, before = sources();
+  for (let i = 0; i < 280; i++) audio.update(15, 0, .1, true);
+  assert.equal(sources(), before);
+  for (let i = 0; i < 40; i++) audio.update(15, 0, .1, true);
+  assert.ok(sources() > before);
+});
+
 test('sounds that fail to load stay silent and leave the rest working', async () => {
   const {audio, context} = await setup();
   globalThis.fetch = () => Promise.reject(Error('offline'));

@@ -14,6 +14,7 @@ export class GameState {
   get breathing() { return this.#values.breathing; }
   get score() { return this.#values.score; }
   get best() { return this.#values.best; }
+  get reason() { return this.#values.reason; }
   get place() { return this.#values.place; }
   get next() { return this.#values.next; }
   get warning() { return this.#values.warning; }

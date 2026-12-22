@@ -1,0 +1,120 @@
+import { banks, buildBank, reefPeriod } from './banks.js';
+import { center, outcrops, randomSource } from './outcrops.js';
+
+// The reefs around the start keep the places they have always had. Farther out,
+// each bank has one place in every period, moved, turned and sometimes left out.
+// It depends only on where it is, so every reef is still there on a return.
+const home = {x:190,z:-300};
+const drift = 27; // The most a bank moves along each axis.
+const missing = .12;
+const between = 17; // Clear water between two banks.
+const course = 34; // Keep this far from the suggested route.
+const deepest = 3.5; // The most a bank is lowered.
+const seed = 7;
+
+function chance(...parts) {
+  let n = seed;
+  for (const part of parts) n = Math.imul(n^part,16777619)^(n>>>13);
+  const random = randomSource(1+(n>>>1)%2147483646);
+  random();
+  return random;
+}
+
+// The reef from the opening returns along the route at uneven intervals. The
+// second kind has a wider channel, lower walls and its pillar on the left.
+export const channels = [
+  {seed:514, side:1, wide:0, lower:0},
+  {seed:9043, side:-1, wide:1.5, lower:1.2}
+];
+const visits = [{origin:0,kind:0}];
+function visit(n) {
+  while (visits.length<=n) {
+    const last = visits.at(-1), random = chance(visits.length,99);
+    // The route repeats every 108 m, so each reef still lines up with it.
+    const origin = last.origin+108*(visits.length===1 ? 3 : 2+Math.floor(random()*3));
+    visits.push({origin,kind:visits.length===1 || random()<.5 ? 1-last.kind : last.kind});
+  }
+  return visits[n];
+}
+const middle = 105;
+export function channelsNear(distance,range) {
+  const found = [];
+  for (let n=0; visit(n).origin+middle-range<distance; n++) {
+    if (visit(n).origin+middle+range>distance) found.push({...visit(n),n});
+  }
+  return found;
+}
+export function nearestChannel(distance,kind) {
+  let best;
+  for (let n=0; !best || visit(n).origin<=distance+1000; n++) {
+    const {origin} = visit(n);
+    if (kind!==undefined && visit(n).kind!==kind) continue;
+    if (!best || Math.abs(origin+middle-distance)<Math.abs(best.origin+middle-distance)) best = visit(n);
+  }
+  return best;
+}
+
+const footprints = banks.map(bank=>buildBank(bank));
+const radii = footprints.map(rocks=>Math.max(...rocks.map(r=>Math.hypot(r.x,r.z)+r.radius)));
+
+const proposals = new Map(), places = new Map();
+function remember(map,key,make) {
+  if (map.has(key)) return map.get(key);
+  if (map.size>4000) map.clear();
+  const value = make();
+  map.set(key,value);
+  return value;
+}
+// Where a bank would go if no others were in the way.
+function propose(k,i,j) {
+  return remember(proposals,k+'/'+i+'/'+j,()=>{
+    const bank = banks[k], x = bank.x+i*reefPeriod, z = bank.z+j*reefPeriod;
+    const place = {bank,k,i,j,x,z,yaw:0,lower:0,radius:radii[k]};
+    if (Math.abs(x)<=home.x && z>=home.z) return {...place,rank:2};
+    const random = chance(k,i,j), rank = random();
+    place.x += drift*(2*random()-1);
+    place.z = Math.min(-68,z+drift*(2*random()-1));
+    place.yaw = random()*2*Math.PI;
+    place.lower = random()*deepest;
+    if (random()<missing) return null;
+    if (Math.abs(place.x-center(-place.z))<course+place.radius) return null;
+    return {...place,rank};
+  });
+}
+export function placeOf(k,i,j) {
+  if (j>0) return null;
+  return remember(places,k+'/'+i+'/'+j,()=>{
+    const place = propose(k,i,j);
+    if (!place || place.rank===2) return place;
+    for (let q=0; q<banks.length; q++) for (let a=i-1; a<=i+1; a++) for (let b=Math.min(0,j-1); b<=Math.min(0,j+1); b++) {
+      const other = propose(q,a,b);
+      if (!other || other.rank<=place.rank) continue;
+      if (Math.hypot(other.x-place.x,other.z-place.z)<other.radius+place.radius+between) return null;
+    }
+    return place;
+  });
+}
+const cell = (k,{x,z})=>[Math.round((x-banks[k].x)/reefPeriod),Math.min(0,Math.round((z-banks[k].z)/reefPeriod))];
+
+export function placesNear(k,point,range) {
+  const [i,j] = cell(k,point), found = [];
+  for (let a=i-1; a<=i+1; a++) for (let b=j-1; b<=Math.min(0,j+1); b++) {
+    const place = placeOf(k,a,b);
+    if (place && Math.hypot(place.x-point.x,place.z-point.z)<range) found.push(place);
+  }
+  return found;
+}
+// Copies of one bank are at least 162 m apart, so only one is ever in sight.
+export function nearestPlace(k,point) {
+  let best = null, distance = Infinity;
+  for (const place of placesNear(k,point,Infinity)) {
+    const d = Math.hypot(place.x-point.x,place.z-point.z);
+    if (d<distance) [best,distance] = [place,d];
+  }
+  return best;
+}
+// From a bank's own axes to the world, matching a Three.js turn about Y.
+export function onBank({x,z,yaw},u,v) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  return [x+u*cos+v*sin,z-u*sin+v*cos];
+}

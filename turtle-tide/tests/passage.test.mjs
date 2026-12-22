@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { channels, channelsNear, nearestChannel } from '../areas.js';
 import { center, outcrops } from '../outcrops.js';
 import {
   advance, cameraReach, cameraTrail, guideOffset, maxDepth, reefOrigin,
-  reefPeriod, speed, step, swimmer, turnRate
+  speed, step, swimmer, turnRate
 } from '../swim.js';
 
 const pieces = [];
@@ -58,8 +59,9 @@ test('the shelf is open sideways and behind the start, and the hands-free swim r
   assert.equal(body.depth,1.65);
 });
 
-test('circle the same pillar clockwise and anticlockwise, including in the repeated reef', () => {
-  for (const lap of [0,reefPeriod]) {
+test('circle the same pillar clockwise and anticlockwise, including where the reef returns', () => {
+  const again = channelsNear(1500,1500).find(({origin,kind}) => origin && kind===0).origin;
+  for (const lap of [0,again]) {
     for (const side of [-1,1]) {
       const body = swimmer(33*speed+lap,0,6);
       const entry = side<0 ? .3 : .25;
@@ -124,12 +126,13 @@ test('the footprints include all seeded rocks, ledges and exposed fan tips at ev
 
 test('both guiding streams fit their passable openings with maximum scatter and drift', () => {
   const spread = 1.45+1.54+.36;
-  for (let d=0; d<=reefPeriod; d+=.1) {
+  const next = nearestChannel(0,1).origin;
+  for (const [start,side] of [[0,1],[next,channels[1].side]]) for (let d=start; d<=start+216; d+=.1) {
     for (const right of [false,true]) {
       for (const dx of [-spread,0,spread]) {
         const x = guideOffset(d,dx,right);
         assert.equal(swimmer(d,x).x,center(d)+x);
-        if (d>=128 && d<=140) assert.ok(right ? x>11 : x<0);
+        if (d-start>=128 && d-start<=140) assert.ok(right ? x*side>11 : x*side<0);
       }
     }
   }

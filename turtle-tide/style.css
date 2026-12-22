@@ -256,6 +256,12 @@ main[data-phase]:not([data-phase=ready]) {
   background: linear-gradient(#00274066,transparent 45%,#00274099);
   & h1 { font-size: min(11vw,9dvh); rotate: none; }
 }
+/* The end of a meeting fades in over the two of them drifting apart. */
+main[data-phase=met] {
+  & h1 { font-size: min(9.5vw,9dvh); }
+  @media (prefers-reduced-motion: no-preference) { animation: arrive .8s ease-out; }
+}
+@keyframes arrive { from { opacity: 0; } }
 /* Side by side, the bars leave a short screen's height for the water. */
 @media (min-width: 700px) {
   #depth::before { content: '≈ '; }
@@ -289,5 +295,5 @@ main[data-phase]:not([data-phase=ready]) {
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {
-  :is([data-phase=finished], [data-phase=over], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
+  :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
 }

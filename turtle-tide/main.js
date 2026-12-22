@@ -13,8 +13,11 @@ import { preferences } from './preferences.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { effects } from './effects.js';
+import { creatures } from './creatures.js';
+import { wildlife } from './wildlife.js';
+import { display, Encounters } from './encounters.js';
 import { passing } from './streams.js';
-import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -31,6 +34,19 @@ const params = new URLSearchParams(location.search);
 const landscape = reef(scene,sea);
 const player = turtle(scene,sea.solid);
 
+// `meet` shows an animal swimming in circles in front of a waiting turtle, and
+// `approach` swims towards it as in a dive, without the ending. `life` goes to
+// one of the other animals. They all have a place of their own to start from.
+const meet = params.get('meet'), approach = params.get('approach'), life = params.get('life');
+// Each has room around it there, whatever the seed.
+if (meet || approach) for (const [key,value] of [['at',meet ? 46 : 75],['x',0],['heading',meet ? 90 : 0],['depth',8]]) {
+  if (!params.has(key)) params.set(key,value);
+}
+const animals = creatures(scene,sea.solid);
+const reefLife = wildlife(scene,sea.solid,sea.uniforms,(x,y,z)=>fx.bubble(x,y,z));
+const spot = life && reefLife.spot(life);
+if (spot) for (const [key,value] of Object.entries(spot)) if (!params.has(key)) params.set(key,value);
+
 // Study controls. A fixed time locks both the pose and the ocean. Holding
 // position instead leaves the ripples, strokes and currents running.
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
@@ -46,6 +62,12 @@ const fx = effects(scene,sea.solid);
 let air = new Air();
 let energy = new Energy();
 let shoal = new Shoal();
+// A fixed seed repeats the same animals for the same swim. `try` brings one
+// kind of animal early in a real dive.
+const chosen = Number(params.get('seed'));
+const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || params.get('try'));
+let encounters = company();
+let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
 const {values,dives,save} = study ? {} : preferences();
@@ -53,7 +75,7 @@ const log = study ? null : diveLog(dives,save);
 if (values) game.update(values);
 const warn = bindHUD(game,study);
 const ready = !params.has('at');
-let held = params.has('hold');
+let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
 let remaining = params.has('until') ? Math.round((Number(params.get('until'))-seconds)/step) : Infinity;
 let frozen = params.has('still');
@@ -132,7 +154,7 @@ function start() {
     return;
   }
   clock();
-  if (!['ready','paused','finished','over','rested'].includes(game.phase)) return;
+  if (!['ready','paused','finished','over','met','rested'].includes(game.phase)) return;
   audio.unlock();
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
@@ -142,6 +164,9 @@ function start() {
   air = new Air();
   energy = new Energy();
   shoal = new Shoal();
+  encounters = company();
+  reefLife.reset();
+  parting = 0;
   fx.reset();
   noseIn = 6;
   entering = false;
@@ -176,6 +201,10 @@ function finish() {
 function inspect() {
   looking = !looking;
   look.setAttribute('aria-pressed',looking);
+}
+if (!study) {
+  animals.prepare();
+  renderer.compile(scene,camera);
 }
 if (!ready) start();
 clock();
@@ -318,6 +347,10 @@ function draw() {
     shoal.locate(swim);
     fx.draw(shoal,swim,time,!study);
   }
+  animals.draw(meet ? display(meet,swim,time) : encounters.current,swim,time);
+  // The older study views stay as they were, without the new animals.
+  if (!study || spot) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,
+    quiet:game.phase==='playing' && !encounters.current && !air.warning && !air.breathing});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
@@ -335,6 +368,24 @@ function catchFish(f,x,y,z) {
   game.update({score,best:Math.max(score,game.best)});
 }
 
+function noticed(event,m,kind) {
+  const dx = m.x-swim.x, dz = m.z-swim.z;
+  const side = (dx*Math.cos(swim.heading)+dz*Math.sin(swim.heading))/Math.max(1,Math.hypot(dx,dz));
+  if (event==='breath') fx.blow(m,kind);
+  audio[event==='breath' ? 'blow' : 'meet'](kind,side,m.distance);
+}
+
+// Let them drift apart behind the end screen, so nothing stops mid-touch.
+function part(dt) {
+  parting -= dt;
+  time += dt;
+  const pace = 1.7*smooth(0,1,parting)*dt;
+  swim.x += away[0]*pace;
+  swim.z += away[2]*pace;
+  swim.depth = clamp(swim.depth-away[1]*pace*.6,0,depthLimit(-swim.z));
+  encounters.coast(dt);
+}
+
 function simulate(horizontal,vertical) {
   time += step;
   const entry = entering ? plunge(swim,vertical) : undefined;
@@ -344,6 +395,10 @@ function simulate(horizontal,vertical) {
   if (study) {
     fx.advance(swim,player.body.position,time,false);
     if (showFish) shoal.advance(swim,time,catchFish);
+    if (approach) {
+      encounters.advance(swim,air,shoal.nearby,noticed);
+      fx.wake(encounters.current);
+    }
     if (--remaining<=0) {
       held = true;
       remaining = Infinity;
@@ -382,6 +437,15 @@ function simulate(horizontal,vertical) {
   game.update({energy:Math.round(energy.level*100)/100});
   fx.advance(swim,player.body.position,time,diving || plunging);
   plunging = false;
+  fx.wake(encounters.current);
+  encounters.hold = reefLife.busy;
+  encounters.tilt = tilt;
+  const touched = encounters.advance(swim,air,shoal.nearby,noticed);
+  if (!touched) return;
+  if (!session.pause()) return clock();
+  parting = 1.8;
+  away = encounters.away();
+  transition('met',{reason:touched});
 }
 
 function frame(now) {
@@ -389,14 +453,15 @@ function frame(now) {
   if (document.hidden) return;
   clock();
   // Keep the last rendered pose while paused, including during a timed break.
-  if (last!==undefined && !swimming() && !['ready','countdown'].includes(game.phase)) return;
+  if (last!==undefined && !swimming() && parting<=0 && !['ready','countdown'].includes(game.phase)) return;
   const interval = last===undefined ? 0 : (now-last)/1000;
   last = now;
   if (!frozen) {
     const dt = Math.min(.1,interval);
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
     if (game.phase==='ready' || held) time += dt;
-    if (game.phase==='countdown') {
+    if (game.phase==='met') part(dt);
+    else if (game.phase==='countdown') {
       time += dt;
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);

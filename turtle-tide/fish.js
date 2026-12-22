@@ -1,4 +1,5 @@
-import { banks, reefPeriod } from './banks.js';
+import { channelsNear, onBank, placesNear } from './areas.js';
+import { banks } from './banks.js';
 import { center, randomSource } from './outcrops.js';
 import { openWater, smooth } from './swim.js';
 
@@ -39,30 +40,24 @@ function neighbourhood(column,row) {
       ]);
     }
   }
-  for (let n=Math.max(0,Math.floor(-z/reefPeriod)-1); n<=Math.floor(-z/reefPeriod)+1; n++) {
-    const origin = n*reefPeriod;
-    if (Math.abs(x)<110) {
-      trail('wall/'+n,13,(i,t)=>{
-        const d = 89+i*2.7;
-        return [center(d)+1.4*Math.sin(i*.45),-origin-d,4.6+2.6*Math.sin(t*Math.PI)];
-      });
-      trail('deep/'+n,22,(i,t)=>{
-        const d = 143+i*2.25;
-        return [center(d)-1,-origin-d,6+23.5*Math.sin(t*Math.PI)];
-      });
-    }
-    for (const bank of banks) {
-      const copy = Math.round((x-bank.x)/reefPeriod);
-      const bx = bank.x+copy*reefPeriod, bz = bank.z-origin;
-      if (Math.hypot(x-bx,z-bz)>100) continue;
-      for (const side of [1,-1]) {
-        trail([bank.seed,copy,n,side].join('/'),side===1 ? 12 : 18,(i,t)=>[
-          bx+(t-.5)*38,bz+side*(8.8+.55*Math.sin(i*.57)),
-          side===1 ? 5.9+.72*Math.cos(i*.74) : 12+16*Math.sin(t*Math.PI)
-        ]);
-      }
-    }
+  if (Math.abs(x)<110) for (const {n,origin} of channelsNear(-z,175)) {
+    trail('wall/'+n,13,(i,t)=>{
+      const d = 89+i*2.7;
+      return [center(d)+1.4*Math.sin(i*.45),-origin-d,4.6+2.6*Math.sin(t*Math.PI)];
+    });
+    trail('deep/'+n,22,(i,t)=>{
+      const d = 143+i*2.25;
+      return [center(d)-1,-origin-d,6+23.5*Math.sin(t*Math.PI)];
+    });
   }
+  banks.forEach((bank,k)=>{
+    for (const place of placesNear(k,{x,z},100)) for (const side of [1,-1]) {
+      trail([bank.seed,place.i,0-place.j,side].join('/'),side===1 ? 12 : 18,(i,t)=>[
+        ...onBank(place,(t-.5)*38,side*(8.8+.55*Math.sin(i*.57))),
+        side===1 ? 5.9+.72*Math.cos(i*.74) : 12+16*Math.sin(t*Math.PI)
+      ]);
+    }
+  });
   return fish;
 }
 

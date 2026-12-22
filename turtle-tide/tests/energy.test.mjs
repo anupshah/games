@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Air, capacity } from '../air.js';
-import { banks, buildBank, reefPeriod } from '../banks.js';
+import { channels, nearestChannel, onBank, placeOf } from '../areas.js';
+import { banks, buildBank } from '../banks.js';
 import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { center, outcrops } from '../outcrops.js';
@@ -200,7 +201,15 @@ test('the turtle stays above the sand and eases up the shelf at full speed', () 
 
 test('the turtle and camera stay clear of every reef at both speeds and while speed changes', () => {
   const sites = [[...outcrops(true),...outcrops(false)],
-    ...banks.map(bank => buildBank(bank).map(r => ({x: bank.x+r.x, z: bank.z-reefPeriod+r.z, radius: r.radius})))];
+    outcrops(false, undefined, channels[1]).map(r => ({...r, z: r.z-nearestChannel(0, 1).origin})),
+    ...banks.map((bank, k) => {
+      let place;
+      for (let j = -2; !place; j--) place = placeOf(k, 1, j);
+      return buildBank(bank).map(r => {
+        const [x, z] = onBank(place, r.x, r.z);
+        return {x, z, radius: r.radius};
+      });
+    })];
   for (const rocks of sites) for (const pace of [slowest,fastest,0]) for (const rock of rocks) {
     for (let i = 0; i < 8; i++) {
       const angle = i*Math.PI/4+.2, out = rock.radius+7;

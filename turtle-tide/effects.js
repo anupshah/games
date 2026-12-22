@@ -58,7 +58,7 @@ export function effects(scene,solid) {
 
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:72},()=>({life:0}));
+  const pool = Array.from({length:110},()=>({life:0}));
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -95,8 +95,38 @@ export function effects(scene,solid) {
   let next = 0, trail = 0, breath = 0;
   function emit(x,y,z,vx,vy,vz,star) {
     const life = star ? .5 : 1.6+Math.random();
-    Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,
+    Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
       size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
+  }
+  function bubble(x,y,z) {
+    emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false);
+    pool[(next-1)%pool.length].size *= 1.5;
+  }
+  // A puff from the top of the head, then a ring that spreads out and turns
+  // on the waterline.
+  function blow({x,z,yaw},kind) {
+    const large = kind==='whale', sin = Math.sin(yaw), cos = Math.cos(yaw), ahead = large ? 3.6 : .66;
+    const px = x+sin*ahead, pz = z-cos*ahead, size = large ? 3 : 1.25;
+    for (let i=0; i<(large ? 28 : 13); i++) {
+      emit(px+(Math.random()-.5)*.2*size,-.75*Math.random()*size**.5-.1,pz+(Math.random()-.5)*.2*size,
+        (Math.random()-.5)*size*.5,1.4+Math.random()*size*.6,(Math.random()-.5)*size*.5,false);
+      pool[(next-1)%pool.length].size *= large ? 4.6 : 3;
+    }
+    for (let i=0; i<(large ? 24 : 10); i++) {
+      const a = i*2.4;
+      emit(px,0,pz,0,0,0,false);
+      Object.assign(pool[(next-1)%pool.length],{ring:{x:px,z:pz,a,r:.2*size,out:large ? 1.7 : .75,spin:large ? .9 : 1.7},life:large ? 3 : 1.7});
+      pool[(next-1)%pool.length].size *= large ? 4.6 : 2.8;
+    }
+  }
+  // Near the surface, where the water is full of air, animals leave a loose
+  // wake. Deeper down they leave none.
+  function wake(group) {
+    for (const m of group?.members ?? []) {
+      if (group.kind==='jellyfish' || m.depth>2.2 || m.distance>34 || Math.random()>step*(group.kind==='whale' ? 16 : 11)) continue;
+      const large = group.kind==='whale' ? 1.1 : .22, side = (Math.random()-.5)*2*large, back = large*(1+Math.random());
+      emit(m.x-Math.sin(m.yaw)*back+Math.cos(m.yaw)*side,-m.depth+.1,m.z+Math.cos(m.yaw)*back+Math.sin(m.yaw)*side,0,.1,0,false);
+    }
   }
   function catchFish(x,y,z) {
     for (let i=0; i<6; i++) {
@@ -124,6 +154,15 @@ export function effects(scene,solid) {
     for (const p of pool) {
       if (p.life<=0) continue;
       p.life -= step;
+      if (p.ring) {
+        const {ring} = p;
+        ring.r += ring.out*step*Math.min(1,p.life);
+        ring.a += ring.spin*step/(1+ring.r);
+        p.x = ring.x+ring.r*Math.cos(ring.a);
+        p.z = ring.z+ring.r*Math.sin(ring.a);
+        p.y = swell(p.x,p.z,time)-.03;
+        continue;
+      }
       const drift = p.star ? 0 : .17;
       p.x += (p.vx+drift*Math.sin(p.life*9))*step;
       p.y += (p.vy+drift*3)*step;
@@ -164,5 +203,5 @@ export function effects(scene,solid) {
     trail = breath = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,catchFish,reset};
+  return {draw,advance,breatheOut,catchFish,bubble,blow,wake,reset};
 }

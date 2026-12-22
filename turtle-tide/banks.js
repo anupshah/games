@@ -2,7 +2,7 @@ import { garden } from './gardens.js';
 import { fan, pieceRadius, randomSource } from './outcrops.js';
 
 // Each bank has its own crest profile (depths in metres), bend and palette.
-// Reuse it in both directions across the ocean, never back onto the shelf.
+// areas.js puts them across the ocean, never back onto the shelf.
 const rose = [0xff567d,0xff926e,0xe578db];
 const mint = [0x58efbc,0x78cfe1,0xcb86ff];
 const violet = [0xbd84ff,0xef65b8,0x76ecca];
@@ -23,13 +23,6 @@ export const reefPeriod = 216;
 // The widest bank fits within 24 m. Cull in full haze, before the
 // nearest copy can change at half a period.
 export const bankRange = 80;
-export function bankOrigin({x,z}, body) {
-  return {
-    x:x+reefPeriod*Math.round((body.x-x)/reefPeriod),
-    z:z+reefPeriod*Math.min(0,Math.round((body.z-z)/reefPeriod))
-  };
-}
-
 export function buildBank({seed,depths,bend,colours}, emit) {
   const random = randomSource(seed);
   return depths.map((depth,i) => {

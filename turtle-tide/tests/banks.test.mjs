@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { banks, bankOrigin, bankRange, buildBank } from '../banks.js';
+import { nearestPlace, onBank, placeOf } from '../areas.js';
+import { banks, bankRange, buildBank } from '../banks.js';
 import { center } from '../outcrops.js';
-import { advance, cameraReach, cameraTrail, maxDepth, reefPeriod, speed, step, swimmer } from '../swim.js';
+import { advance, cameraReach, cameraTrail, maxDepth, speed, step, swimmer } from '../swim.js';
 
 const reefs = banks.map(bank => ({bank, rocks:buildBank(bank)}));
 
@@ -18,9 +19,10 @@ test('wide swims reach coral after open water at both depths', () => {
       swim(body,.5);
       let gap = Infinity;
       for (const {bank,rocks} of reefs) {
-        const origin = bankOrigin(bank,body);
+        const place = nearestPlace(banks.indexOf(bank),body);
+        if (!place) continue;
         for (const rock of rocks) {
-          const dx = origin.x+rock.x-body.x, dz = origin.z+rock.z-body.z;
+          const [x,z] = onBank(place,rock.x,rock.z), dx = x-body.x, dz = z-body.z;
           gap = Math.min(gap,Math.hypot(dx,dz)-rock.radius);
         }
       }
@@ -34,20 +36,20 @@ test('wide swims reach coral after open water at both depths', () => {
 
 test('a wide turnaround restores the same reef after crossing the reuse boundary', () => {
   const body = swimmer(46*speed,0,6,Math.PI/2);
-  const rose = banks.find(bank => bank.x===84);
+  const rose = banks.findIndex(bank => bank.x===84);
   swim(body,20);
   const {x,z} = body;
-  const first = bankOrigin(rose,body);
+  const first = nearestPlace(rose,body);
   assert.ok(Math.hypot(x-first.x,z-first.z)<14);
   swim(body,40);
-  assert.equal(bankOrigin(rose,body).x,first.x+reefPeriod);
+  assert.notEqual(nearestPlace(rose,body),first);
   // A quarter turn followed by three quarters the other way
   // reverses direction on the same line, two turn radii farther out.
   swim(body,1.5,1);
   swim(body,4.5,-1);
   swim(body,(body.x-x)/speed);
   assert.ok(Math.hypot(body.x-x,body.z-z)<speed*step);
-  assert.deepEqual(bankOrigin(rose,body),first);
+  assert.deepEqual(nearestPlace(rose,body),first);
   assert.equal(body.depth,6);
 });
 
@@ -61,17 +63,20 @@ test('every offshore colony fits its footprint and disappears before reuse', () 
       assert.ok(rocks.some(rock => Math.hypot(x-rock.x,z-rock.z)+r <= rock.radius+1e-9));
       assert.ok(Math.hypot(x,z)+r < 24);
     }
-    const next = {x:bank.x-reefPeriod,z:bank.z-reefPeriod};
-    assert.deepEqual(bankOrigin(bank,next),next);
-    assert.deepEqual(bankOrigin(bank,bank),{x:bank.x,z:bank.z});
-    assert.ok(bankRange < reefPeriod/2 && bankRange-24 > 50+cameraReach);
+    const {x,z,yaw,lower} = nearestPlace(banks.indexOf(bank),bank);
+    assert.deepEqual({x,z,yaw,lower},{x:bank.x,z:bank.z,yaw:0,lower:0});
+    assert.ok(bankRange-24 > 50+cameraReach);
   }
 });
 
 test('turns, camera retraction and full ascent stay clear on both sides of reused reefs', () => {
   let shortest = cameraReach;
-  for (const {bank,rocks} of reefs) for (const side of [-1,1]) {
-    const ox = bank.x+side*reefPeriod, oz = bank.z-reefPeriod;
+  let visited = 0;
+  for (const {bank,rocks} of reefs) for (const side of [-1,1]) for (const row of [-1,-2]) {
+    const place = placeOf(banks.indexOf(bank),side,row);
+    if (!place) continue;
+    visited++;
+    const {x:ox,z:oz} = place;
     for (let i=0; i<16; i++) {
       const angle = i*Math.PI/8;
       const d = -oz-11*Math.cos(angle), x = ox-11*Math.sin(angle);
@@ -83,7 +88,7 @@ test('turns, camera retraction and full ascent stay clear on both sides of reuse
         shortest = Math.min(shortest,trail);
         const sx = -Math.sin(body.yaw), sz = Math.cos(body.yaw);
         for (const rock of rocks) {
-          const dx = ox+rock.x-body.x, dz = oz+rock.z-body.z;
+          const [rx,rz] = onBank(place,rock.x,rock.z), dx = rx-body.x, dz = rz-body.z;
           assert.ok(Math.hypot(dx,dz)-rock.radius>1.2);
           const t = Math.max(0,Math.min(trail,dx*sx+dz*sz));
           assert.ok(Math.hypot(dx-t*sx,dz-t*sz)-rock.radius>.17);
@@ -92,5 +97,6 @@ test('turns, camera retraction and full ascent stay clear on both sides of reuse
       assert.equal(body.depth,0);
     }
   }
+  assert.ok(visited>15);
   assert.ok(shortest>1 && shortest<cameraReach);
 });

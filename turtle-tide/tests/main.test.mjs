@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { capacity } from '../air.js';
+import { Encounters, pacing } from '../encounters.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { step } from '../swim.js';
@@ -11,7 +12,7 @@ import { step } from '../swim.js';
 const stubs = {
   three: `
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
-      setPixelRatio() {} setSize() {} render() {} }
+      setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
   './water.js': 'export const water = () => ({solid: null, update() {}});',
   './reef.js': 'export const reef = () => () => {};',
@@ -20,6 +21,8 @@ const stubs = {
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
   };`,
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
+  './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
   './audio.js': 'export const sounds = () => new Proxy({}, {get: () => () => {}});'
 };
 registerHooks({
@@ -183,4 +186,104 @@ test('study views swim at a fixed speed and show no energy', async t => {
   assert.ok(seen.speeds.length > 400 && seen.speeds.every(s => s === 3.4));
   assert.ok(Math.abs(seen.body.z+9*3.4+seen.speeds.length*step*3.4) < 1e-6);
   assert.ok(game.get('energy').hidden);
+});
+
+// Put one animal straight ahead of the turtle, well within view.
+function company(t, kind, ahead = 12) {
+  const seen = {clocks: [], groups: [], place: true, live: null};
+  const {advance} = Encounters.prototype;
+  Encounters.prototype.advance = function(body, ...rest) {
+    seen.live = this;
+    seen.clocks.push(this.clock);
+    if (seen.place && !this.current && this.clock > 2 && body.depth > 1) {
+      const yaw = body.heading, sin = Math.sin(yaw), cos = Math.cos(yaw), {depth} = body;
+      seen.place = false;
+      this.current = {kind, side: 1, yaw, sin, cos, seen: false, path: {top: Infinity, length: Infinity, at: () => depth},
+        x: body.x+sin*ahead, z: body.z-cos*ahead, members: [{travel: 0, along: 0, across: 0, lower: 0, phase: 0,
+          pace: 1, age: 0, seen: 0, visible: false, distance: Infinity, closing: true, offsets: null, touching: false}]};
+    }
+    return advance.call(this, body, ...rest);
+  };
+  t.after(() => { Encounters.prototype.advance = advance; });
+  return seen;
+}
+const recorded = () => JSON.parse(localStorage.getItem('turtleTideDives') ?? '[]').length;
+
+for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['dolphin', 'Oops, a dolphin!'],
+  ['shark', 'Oops, a shark!'], ['whale', 'Oops, a whale!']]) {
+  test(`touching a ${kind} ends the dive once, with its own words, and a replay starts afresh`, async t => {
+    const seen = company(t, kind), game = await load();
+    begin(game);
+    game.run(4);
+    assert.equal(game.phase(), 'playing');
+    for (let i = 0; i < 900 && game.phase() === 'playing'; i++) game.frame();
+    assert.equal(game.phase(), 'met');
+    assert.equal(game.get('h1').textContent, heading);
+    assert.match(game.get('info').textContent, /Next time/);
+    const kept = recorded(), steps = seen.clocks.length;
+    assert.equal(kept, game.get('score').value ? 1 : 0);
+    game.run(5);
+    assert.equal(game.phase(), 'met');
+    assert.equal(recorded(), kept);
+    assert.equal(seen.clocks.length, steps);
+    const old = seen.live;
+    begin(game);
+    game.run(1);
+    assert.equal(game.phase(), 'playing');
+    assert.notEqual(seen.live, old);
+    assert.ok(seen.live.clock < 1.1 && !seen.live.current);
+  });
+}
+
+test('animals wait for the countdown, a pause holds them still, and Finish still works beside one', async t => {
+  const seen = company(t, 'shark'), game = await load();
+  game.get('play').onclick();
+  game.run(2.5);
+  assert.equal(seen.clocks.length, 0);
+  begin(game);
+  for (let i = 0; i < 100 && !seen.live?.current; i++) game.frame();
+  game.run(.5);
+  game.get('pause').onclick();
+  const {live} = seen, [m] = live.current.members, {travel} = m, {clock} = live;
+  game.run(20);
+  assert.deepEqual([m.travel, live.clock], [travel, clock]);
+  begin(game);
+  game.run(.1);
+  assert.equal(seen.live, live);
+  assert.ok(m.travel > travel && m.travel < travel+.5);
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.equal(game.phase(), 'finished');
+  const kept = recorded();
+  game.run(10);
+  assert.equal(game.phase(), 'finished');
+  assert.equal(recorded(), kept);
+});
+
+test('a session break stops an animal as well, and the next dive is quiet again', async t => {
+  const seen = company(t, 'whale'), game = await load();
+  begin(game);
+  for (let i = 0; i < 100 && !seen.live?.current; i++) game.frame();
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  const steps = seen.clocks.length;
+  game.run(10);
+  assert.equal(game.phase(), 'break');
+  assert.equal(seen.clocks.length, steps);
+  game.skip(60_000);
+  game.frame();
+  begin(game);
+  game.run(pacing.quiet-2);
+  assert.equal(seen.live.current, null);
+});
+
+test('older study views have no animals, and the approach view never ends', async t => {
+  const seen = company(t, 'shark'), game = await load('?study&at=9');
+  game.run(5);
+  assert.equal(seen.clocks.length, 0);
+  const view = await load('?approach=shark&at=9');
+  view.run(12);
+  assert.ok(seen.clocks.length > 1200 && !seen.place);
+  assert.equal(view.phase(), 'study');
 });
