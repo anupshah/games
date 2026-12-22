@@ -63,6 +63,10 @@ export function createInstruments(context, sound) {
     bell(seat, note, when, level) {
       strike(seat, note, when, level, [[1, .37, 2.6], [2.003, .085, 1.5], [4.1, .04, .35]]);
     },
+    // Very short and high, for a pearl.
+    sparkle(seat, note, when, level) {
+      strike(seat, note, when, level, [[1, .4, .7], [2.76, .05, .2]]);
+    },
     wood(seat, note, when, level) {
       strike(seat, note, when, level, [[1, .42, .75], [3.98, .08, .12]]);
     },

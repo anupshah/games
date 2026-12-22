@@ -11,6 +11,7 @@ const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fiz
   'urgent', 'breath'];
 const effectsLevel = .55;
 const musicLevel = .42;
+const chimes = .9; // How loud a whole group of fish is, next to one fish.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 
 // Each transient owns its graph until onended. The three ocean loops run only
@@ -268,15 +269,16 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
-  function score(depth, effort) {
+  function score(depth, effort, pearl) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
-      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort);
+      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort,
+        pearl && game.phase === 'playing');
     }
   }
-  function update(depth, stroke, dt, openWater, effort) {
-    score(depth, effort);
+  function update(depth, stroke, dt, openWater, effort, pearl) {
+    score(depth, effort, pearl);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
@@ -324,7 +326,34 @@ export function sounds(game, theme) {
     },
     plunge() { if (playing()) play('plunge', 'plunge', 1); },
     dive() { if (playing()) play('plunge', 'dive', 1); },
-    fish() { if (playing()) play('fish', pick('fish', 3), 4); },
+    // A group plays one chime for each fish, quieter and `apart` seconds from the
+    // last, so it's a quick run rather than one loud note.
+    fish(count = 1, apart = 0) {
+      if (!playing()) return;
+      if (count === 1) return play('fish', pick('fish', 3), 4);
+      const v = voice('run', 2), now = context.currentTime;
+      v.gain.gain.value = 1 / effectsLevel;
+      for (let i = 0; i < count; i++) {
+        const clip = clips.get(`fish-${1 + i % 3}`);
+        if (!clip) continue;
+        const source = context.createBufferSource(), gain = context.createGain();
+        source.buffer = clip.buffer;
+        gain.gain.value = chimes / Math.sqrt(count) * (i === count - 1 ? 1.3 : 1);
+        source.connect(gain).connect(v.gain);
+        v.nodes.push(gain);
+        startSource(v, source, now + i * apart, clip.buffer.duration - clip.start, clip.start);
+      }
+    },
+    // A few high notes that rise as the bubble pops. They fit every chord.
+    pearl() {
+      if (!playing()) return;
+      const v = voice('pearl'), now = context.currentTime;
+      [84, 89, 91, 96, 101].forEach((note, i) => {
+        const pitch = 440 * 2 ** ((note - 69) / 12), when = now + i * .085;
+        tone(v, pitch, pitch, when, 1.1, .11, 'sine', .008);
+        tone(v, pitch * 2, pitch * 2, when, .5, .025, 'sine', .008);
+      });
+    },
     nose() { if (playing()) play('nose', pick('nose', 3), 1); },
     // `near` runs from 0 to 1 and `side` from -1 on the left to 1 on the right.
     stream(near, side) {

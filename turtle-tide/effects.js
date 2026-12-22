@@ -57,6 +57,7 @@ export function effects(scene,solid) {
   scene.add(school);
   const transform = new THREE.Object3D();
 
+  const glows = 12; // Soft discs behind the turtle and each group from a pearl.
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
   const pool = Array.from({length:110},()=>({life:0}));
@@ -79,7 +80,12 @@ export function effects(scene,solid) {
       varying float alpha, star;
       void main() {
         float r = length(v);
-        if (star>.5) {
+        if (star>1.5) {
+          // A pearly glow, or a mote of it.
+          float glow = 1.-smoothstep(0.,1.,r);
+          vec3 tint = mix(vec3(1.,.86,.95),vec3(.80,1.,.97),.5+.5*sin(3.*v.x+2.*v.y+star));
+          gl_FragColor = vec4(tint,alpha*glow*glow);
+        } else if (star>.5) {
           float crossLight = max(0.,1.-sqrt(abs(v.x))-sqrt(abs(v.y)));
           gl_FragColor = vec4(1.,.74+crossLight,.16+crossLight,alpha*min(1.,crossLight*5.));
         } else {
@@ -88,7 +94,7 @@ export function effects(scene,solid) {
           gl_FragColor = vec4(.78,.97,1.,alpha*(.06+.62*rim+shine)*(1.-smoothstep(.95,1.,r)));
         }
       }`
-  }),pool.length+180);
+  }),pool.length+180+glows);
   sparks.layers.set(1);
   sparks.frustumCulled = false;
   school.count = sparks.count = 0;
@@ -132,22 +138,46 @@ export function effects(scene,solid) {
   // Draw a caught fish into the turtle's mouth, then show a glint just above it,
   // where the shell doesn't hide it in a dive.
   const eaten = [];
-  function catchFish(x,y,z,f) { eaten.push({f,from:{x,y,z},x,y,z,age:0}); }
+  // `wait` holds one from a group back for its turn, beside the turtle.
+  function catchFish(x,y,z,f,wait=0) { eaten.push({f,from:{x,y,z},x,y,z,age:-wait}); }
   function swallow(swim,body) {
     const flat = .82*Math.cos(swim.pitch);
     const mouth = {x:body.x+Math.sin(swim.heading)*flat,y:body.y+.82*Math.sin(swim.pitch),z:body.z-Math.cos(swim.heading)*flat};
     for (const fish of eaten) {
       fish.age += step;
+      if (fish.age<0) {
+        fish.from.x += Math.sin(swim.heading)*swim.speed*step;
+        fish.from.z -= Math.cos(swim.heading)*swim.speed*step;
+      }
       const t = smooth(0,gulp,fish.age);
       for (const axis of ['x','y','z']) fish[axis] = fish.from[axis]+(mouth[axis]-fish.from[axis])*t;
     }
-    while (eaten[0]?.age>=gulp) glint(eaten.shift());
+    for (const fish of eaten.filter(fish=>fish.age>=gulp)) {
+      eaten.splice(eaten.indexOf(fish),1);
+      glint(fish);
+    }
   }
   function glint({x,y,z}) {
     for (let i=0; i<6; i++) {
       const a = i*Math.PI/3;
       emit(x,y+.3,z,Math.cos(a)*2,Math.sin(a)*2+1,Math.sin(a*2),true);
     }
+  }
+  // The bubble pops and leaves a ring of pearly motes.
+  function burst({x,y,z}) {
+    for (let i=0; i<20; i++) {
+      const a = i*Math.PI/10, out = 1.5+1.3*Math.random();
+      emit(x,y,z,Math.cos(a)*out,Math.sin(a)*out,(Math.random()-.5)*2,true);
+      Object.assign(pool[(next-1)%pool.length],{star:2+Math.random(),follow:.9,life:.9+.5*Math.random(),size:.05+.06*Math.random()});
+    }
+  }
+  // A few motes drift off the shell while the energy lasts.
+  function shimmer(swim,body) {
+    if (Math.random()>step*9) return;
+    const a = Math.random()*2*Math.PI, sin = Math.sin(swim.heading), cos = Math.cos(swim.heading);
+    const side = .5*Math.cos(a), along = .5*Math.sin(a);
+    emit(body.x+side*cos+along*sin,body.y+.16,body.z+side*sin-along*cos,0,.25,0,true);
+    Object.assign(pool[(next-1)%pool.length],{star:2+Math.random(),follow:.8,life:1.1,size:.03+.035*Math.random()});
   }
   // Match the recordings of a diver breathing out, which last about 2 s.
   function breatheOut() { breath = 1.7; }
@@ -196,11 +226,13 @@ export function effects(scene,solid) {
       if (p.y>=swell(p.x,p.z,time)) p.life = 0;
     }
   }
-  function draw(shoal,swim,time,streams) {
+  // `groups` are the fish from a pearl, and `glowing` lists soft discs to draw.
+  function draw(shoal,swim,time,streams,groups=[],glowing=[]) {
     school.count = 0;
-    for (const f of shoal.nearby) {
+    for (const f of [...shoal.nearby,...groups]) {
       if (Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth)>38) continue;
-      const {x,y,z,yaw} = position(f,time);
+      const {x,y,z,yaw,size=1} = position(f,time);
+      transform.scale.setScalar(size);
       transform.position.set(x,y,z);
       transform.rotation.set(0,yaw-Math.PI/2,.12*Math.sin(time*3+f.phase));
       transform.updateMatrix();
@@ -209,7 +241,7 @@ export function effects(scene,solid) {
     for (const {f,x,y,z,age} of eaten) {
       transform.position.set(x,y,z);
       transform.rotation.set(0,position(f,time).yaw-Math.PI/2,0);
-      transform.scale.setScalar(1-.55*age/gulp);
+      transform.scale.setScalar(1-.55*Math.max(0,age)/gulp);
       transform.updateMatrix();
       school.setMatrixAt(school.count++,transform.matrix);
     }
@@ -222,8 +254,13 @@ export function effects(scene,solid) {
       transform.matrix.setPosition(p.x,p.y,p.z);
       sparks.setMatrixAt(sparks.count++,transform.matrix);
     }
+    for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) {
+      transform.matrix.makeScale(size,alpha,2);
+      transform.matrix.setPosition(x,y,z);
+      sparks.setMatrixAt(sparks.count++,transform.matrix);
+    }
     if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
-      if (sparks.count>=pool.length+180) return;
+      if (sparks.count>=pool.length+180+glows) return;
       transform.matrix.makeScale(size,alpha,0);
       transform.matrix.setPosition(x,y,z);
       sparks.setMatrixAt(sparks.count++,transform.matrix);
@@ -235,5 +272,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,catchFish,bubble,blow,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,wake,reset};
 }

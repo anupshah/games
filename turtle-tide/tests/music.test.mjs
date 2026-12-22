@@ -261,6 +261,38 @@ test('a changing tempo plays the same notes in the same order, with none doubled
   assert.ok(varied.at(-1).started < steady.at(-1).started);
 });
 
+test('a pearl adds a quiet sparkle, reaches the fastest tempo sooner, and leaves the tune as it was', () => {
+  const plain = player(), pearl = player();
+  for (const {run} of [plain, pearl]) run(20, 1, false, 13, .25);
+  const sparkle = pearl.run(16, 1, false, 13, .25, true), without = plain.run(16, 1, false, 13, .25, false);
+  assert.ok(sparkle.length > without.length + 60);
+  const high = pitches(sparkle).filter(note => note >= 81 && note <= 94);
+  assert.ok(high.length > 60);
+  // It stops when the pearl does, and during the low air warning.
+  const count = notes => pitches(notes).filter(note => note >= 81).length;
+  pearl.run(1, 1, false, 13, 1, false);
+  plain.run(1, 1, false, 13, 1, false);
+  assert.ok(count(pearl.run(8, 1, false, 13, 1, false)) < 30);
+  const low = player();
+  low.run(6, 1, false, 13, 1, true);
+  low.run(1, .5, true, 13, 1, true);
+  assert.equal(count(low.run(8, .5, true, 13, 1, true)), 0);
+});
+
+test('a pearl changes the tempo only between bars, and reaches 92 within three', () => {
+  const {context, music} = player(), gaps = [];
+  // The bass starts every bar.
+  const bass = () => context.nodes.filter(n => n.source && n.frequency.value < 135 && n.frequency.value > 60).map(n => n.started);
+  const run = (seconds, pearl) => { for (let i = 0; i < seconds * 50; i++) { music.play(1, false, 0, .25, pearl); context.advance(.02); } };
+  run(20, false);
+  run(20, true);
+  const starts = [...new Set(bass().map(t => t.toFixed(4)))].map(Number).sort((a, b) => a - b);
+  for (let i = 1; i < starts.length; i++) gaps.push(180 / (starts[i] - starts[i-1]));
+  assert.ok(gaps.every((beats, i) => !i || Math.abs(beats - gaps[i-1]) < 3.01), gaps.map(g => g.toFixed(1)).join());
+  const from = gaps.findIndex(beats => beats > 86.1);
+  assert.ok(from > 0 && Math.abs(gaps[from + 2] - 92) < .01, gaps.map(g => g.toFixed(1)).join());
+});
+
 test('a note never outlasts the bar it was given, and the echo never changes', () => {
   const {context, music} = player();
   const echo = context.nodes.filter(n => n.delayTime.value);
