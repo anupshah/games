@@ -2,6 +2,7 @@ import { banks, bankOrigin, buildBank, reefPeriod } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
+// Study starts are placed at this speed, so it doesn't follow energy.
 export const speed = 3.4;
 export const turnRate = Math.PI/3;
 export { reefPeriod };
@@ -112,7 +113,7 @@ export function cameraTrail(body, reach) {
 // Start deflecting only when the circle of a full turn away from
 // the face is about to touch it. Keep the chosen side through seams.
 function steer(body, input) {
-  const radius = speed/turnRate;
+  const radius = body.speed/turnRate;
   const sin = Math.sin(body.heading), cos = Math.cos(body.heading);
   let room = Infinity, nearest = .06, avoid = 0;
   for (const rock of obstacles(body)) {
@@ -165,15 +166,15 @@ export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = 
     if (a < left && left < b) left = a;
   }
   const x = start-left < right-start ? left : right;
-  return { x, z:-distance, depth, heading:bearing, yaw:bearing,
+  return { x, z:-distance, depth, speed, heading:bearing, yaw:bearing,
     turn:0, avoid:0, pitch:.27*smooth(.8,0,depth) };
 }
 export function advance(body, horizontal, vertical, dt) {
   const {turn,pace} = steer(body,horizontal);
   const angle = turn*turnRate*dt;
   const mid = body.heading+angle/2;
-  body.x += speed*pace*dt*Math.sin(mid);
-  body.z -= speed*pace*dt*Math.cos(mid);
+  body.x += body.speed*pace*dt*Math.sin(mid);
+  body.z -= body.speed*pace*dt*Math.cos(mid);
   body.heading += angle;
   body.turn += (turn-body.turn)*(1-Math.exp(-7*dt));
   // Keep both angles continuous through north, even on repeated loops.

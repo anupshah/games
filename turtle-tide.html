@@ -21,8 +21,8 @@
     <header>
       <h1 id="title">Turtle Tide</h1>
       <ul id="goals">
-        <li><svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>Catch golden fish</li>
-        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg>Swim up for air</li>
+        <li><svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg><span>Fish give <b>energy</b> and speed</span></li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg><span>Swim up for <b>oxygen</b></span></li>
       </ul>
     </header>
     <div class="start">
@@ -41,11 +41,18 @@
   </main>
   <aside hidden>
     <div class="instruments">
-      <div id="reserve">
-        <div class="reading"><strong>Air <output id="air" aria-live="off"></output></strong>
-          <output id="depth" aria-label="Depth below surface" aria-live="off"></output>
+      <div class="meters">
+        <div id="reserve">
+          <div class="reading"><strong>Oxygen <output id="air" aria-live="off"></output></strong>
+            <output id="depth" aria-label="Depth below surface" aria-live="off"></output>
+          </div>
+          <div class="gauge"><div id="fill"></div></div>
         </div>
-        <div class="gauge"><div id="fill"></div></div>
+        <div id="energy" role="meter" aria-label="Energy" aria-valuenow="0">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>
+          <strong>Energy</strong>
+          <div class="gauge"><div id="charge"></div></div>
+        </div>
       </div>
       <div class="catch">
         <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>

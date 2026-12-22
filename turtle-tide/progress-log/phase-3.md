@@ -10,6 +10,8 @@
 
 **Air and endings** - A breath lasts 90 seconds (`capacity` in `air.js`), so players may stay deep for longer and meet more animals between breaths. Space encounters by time and distance, not by breaths. The 3.64 s climb from 30 m and the 10 and 6 second warnings are unchanged. A collision needs its own kind end screen. `transition()` in `main.js` records the dive in the top 10, as described in [Phase 2.3a](phase-2.3a.md#for-phase-24).
 
+**Swimming speed** - The turtle swims at 3.4 to 5 m/s depending on its energy. Check warnings and routes at both, using the numbers in [For Phase 3](phase-2.4.md#for-phase-3).
+
 **Copy only the text in the box below.** The session will read and update the Phase 3 tasks in this file.
 
 ```text

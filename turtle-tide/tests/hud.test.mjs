@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { capacity } from '../air.js';
+import { starting } from '../energy.js';
 import { bindHUD } from '../hud.js';
 import { GameState } from '../state.js';
 
@@ -149,6 +150,37 @@ test('the gauge is full at full air and drains to nothing', () => {
   assert.deepEqual(read(0), ['0s', 'scaleX(0)']);
 });
 
+test('the energy bar follows energy and leaves oxygen and the warning alone', () => {
+  const {game, get} = page(), oxygen = get('fill').style.transform;
+  assert.equal(get('charge').style.transform, `scaleX(${starting})`);
+  for (const [energy, shown] of [[.2, '20'], [.57, '57'], [1, '100']]) {
+    game.update({phase: 'playing', energy});
+    assert.equal(get('charge').style.transform, `scaleX(${energy})`);
+    assert.equal(get('energy').attributes['aria-valuenow'], shown);
+    assert.equal(get('fill').style.transform, oxygen);
+    assert.equal(get('notice').textContent, '');
+    assert.equal(get('aside').dataset.warning, '');
+  }
+});
+
+test('the bars, goals and end screen all say energy and oxygen, and the warning keeps its words', () => {
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  const goals = html.match(/<ul id="goals">.*?<\/ul>/s)[0], bars = html.match(/<div class="meters">.*?class="catch"/s)[0];
+  for (const text of [goals, bars]) {
+    assert.match(text, /energy/i);
+    assert.match(text, /oxygen/i);
+    assert.doesNotMatch(text.replace(/<[^>]*>/g, ''), /\bair\b/i);
+  }
+  const {game, get} = page();
+  for (const [warning, words] of [['up', '↑ Swim up for air'], ['urgent', '↑↑ Go up now!']]) {
+    game.update({phase: 'playing', warning});
+    assert.equal(get('notice').textContent, words);
+  }
+  game.update({phase: 'over', warning: ''});
+  assert.equal(get('h1').textContent, 'Out of oxygen');
+  assert.match(get('info').textContent, /your oxygen runs low/);
+});
+
 test('the pause screen offers Finish, and the next place only when it is close', () => {
   const {game, get} = page({best: 9}), nearly = get('nearly'), finish = get('finish');
   const pause = next => {
@@ -166,7 +198,7 @@ test('the pause screen offers Finish, and the next place only when it is close',
   assert.ok(nearly.hidden && finish.hidden);
 });
 
-test('finishing is warm, shows the place, and never mentions air', () => {
+test('finishing is warm, shows the place, and never mentions oxygen', () => {
   const {game, get} = page({best: 9});
   game.update({phase: 'countdown'});
   game.update({phase: 'playing', score: 6});
@@ -174,7 +206,7 @@ test('finishing is warm, shows the place, and never mentions air', () => {
   document.activeElement = get('finish');
   game.update({phase: 'finished', place: 4});
   assert.deepEqual(get('result').textContent.split(/\s+·\s+/), ['6 fish', '4th best dive', 'Best 9']);
-  assert.doesNotMatch(get('h1').textContent + get('info').textContent, /\bair\b/i);
+  assert.doesNotMatch(get('h1').textContent + get('info').textContent, /\b(air|oxygen|energy)\b/i);
   assert.equal(document.activeElement, get('play'));
 });
 
