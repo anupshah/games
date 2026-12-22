@@ -2,10 +2,12 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { capacity } from '../air.js';
+import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
-import { step } from '../swim.js';
+import { Guide } from '../guide.js';
+import { advance, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
 // tests can move and frames they ask for.
@@ -20,6 +22,7 @@ const stubs = {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
   };`,
+  './arrow.js': 'export const arrow = () => () => {};',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
@@ -36,7 +39,7 @@ registerHooks({
 });
 
 let games = 0;
-async function load(search = '') {
+async function load(search = '', saved = {}) {
   const elements = new Map(), frames = [], events = {};
   const element = () => {
     const attributes = {};
@@ -48,10 +51,11 @@ async function load(search = '') {
     };
   };
   const get = key => elements.get(key) ?? elements.set(key, element()).get(key);
-  const store = () => {
-    const data = new Map();
+  const store = (values = {}) => {
+    const data = new Map(Object.entries(values));
     return {getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,String(v)), removeItem: k => data.delete(k)};
   };
+  const refuse = () => { throw Error('blocked'); }, blocked = {getItem: refuse, setItem: refuse};
   let wall = 1_000_000, now = 0;
   Date.now = () => wall;
   const listen = (name, run) => (events[name] ??= []).push(run);
@@ -59,7 +63,7 @@ async function load(search = '') {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener() {}, hidden: false},
     matchMedia: () => ({matches: false}), location: {search}, innerWidth: 390, innerHeight: 844,
-    devicePixelRatio: 1, localStorage: store(), sessionStorage: store(),
+    devicePixelRatio: 1, localStorage: saved ? store(saved) : blocked, sessionStorage: store(),
     requestAnimationFrame: run => frames.push(run), addEventListener: listen
   });
   globalThis.window = globalThis;
@@ -207,6 +211,108 @@ function company(t, kind, ahead = 12) {
   t.after(() => { Encounters.prototype.advance = advance; });
   return seen;
 }
+// Note each arrow and each cue the player is shown.
+function lesson(t) {
+  const seen = {ways: [], clear: [], cues: []};
+  const {advance} = Guide.prototype;
+  Guide.prototype.advance = function(body, shoal, learning, clear, dt) {
+    advance.call(this, body, shoal, learning, clear, dt);
+    seen.ways.push(this.way);
+    seen.clear.push(clear);
+  };
+  t.after(() => { Guide.prototype.advance = advance; });
+  return seen;
+}
+const practised = () => Number(localStorage.getItem('turtleTidePractice'));
+
+test('the tenth fish ends the lesson once, across dives, and it stays learnt after a reload', async t => {
+  const seen = lesson(t), game = await load('', {turtleTidePractice: '7'});
+  game.get('cue').append = beat => seen.cues.push(beat.dataset.cue);
+  begin(game);
+  while (practised() < 9 && game.phase() === 'playing') game.frame();
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.ok(!seen.cues.includes('You’ve got it!'));
+  begin(game);
+  while (practised() < guiding.enough && game.phase() === 'playing') game.frame();
+  seen.ways.length = 0;
+  game.run(guiding.praise+4);
+  assert.equal(seen.cues.filter(cue => cue === 'You’ve got it!').length, 1);
+  assert.ok(seen.ways.every(way => !way));
+  assert.equal(practised(), guiding.enough);
+  const again = await load('', {turtleTidePractice: '10'});
+  begin(again);
+  seen.ways.length = 0;
+  again.run(10);
+  assert.ok(seen.ways.every(way => !way));
+  // The address for trying it again starts from nothing.
+  await load('?guide', {turtleTidePractice: '10', turtleTideBest: '30'});
+  assert.equal(practised(), 0);
+});
+
+test('the lesson works for the visit when storage is blocked', async t => {
+  const seen = lesson(t), game = await load('', null);
+  game.get('cue').append = beat => seen.cues.push(beat.dataset.cue);
+  for (let dive = 0; dive < 4; dive++) {
+    begin(game);
+    game.run(9);
+    game.get('pause').onclick();
+    game.get('finish').onclick();
+  }
+  assert.equal(seen.cues.filter(cue => cue === 'You’ve got it!').length, 1);
+});
+
+test('the arrow waits for the first dive and hides for low oxygen, a breath and an animal', async t => {
+  const seen = lesson(t), near = company(t, 'shark', 30), game = await load();
+  near.place = false;
+  begin(game);
+  assert.ok(!seen.ways.some(Boolean));
+  game.run(.5);
+  assert.ok(seen.clear.every(clear => !clear));
+  for (let i = 0; i < 400 && !seen.ways.at(-1); i++) game.frame();
+  near.place = true;
+  game.run(.1);
+  assert.ok(near.live.current && !seen.ways.at(-1));
+  near.live.current = null;
+  while (game.phase() === 'playing' && game.air() > 10) game.frame();
+  game.frame();
+  const from = seen.ways.length;
+  game.run(1);
+  assert.ok(seen.ways.slice(from).every(way => !way) && seen.clear.slice(from).every(clear => !clear));
+  game.press('ArrowDown');
+  while (game.phase() === 'playing' && game.air() <= 10) game.frame();
+  const breath = seen.clear.length;
+  game.run(.3);
+  assert.ok(seen.clear.slice(breath-3).every(clear => !clear));
+});
+
+test('the first dive is the same however the keys are eased', async t => {
+  for (const key of [null, 'ArrowUp', 'ArrowRight']) {
+    const depths = [], collect = Shoal.prototype.advance;
+    Shoal.prototype.advance = function(body, ...rest) {
+      depths.push(body.depth);
+      return collect.call(this, body, ...rest);
+    };
+    t.after(() => { Shoal.prototype.advance = collect; });
+    const game = await load();
+    game.get('play').onclick();
+    if (key) game.press(key);
+    begin(game);
+    game.run(1.5);
+    const body = swimmer(), vertical = Number(key === 'ArrowUp');
+    body.depth = 0;
+    for (const depth of depths) {
+      const entry = body.done ? undefined : plunge(body, vertical);
+      body.done = entry === undefined;
+      if (body.done) break;
+      advance(body, 0, entry, step);
+      assert.ok(Math.abs(depth-body.depth) < 1e-9);
+    }
+    assert.ok(body.done);
+    Shoal.prototype.advance = collect;
+  }
+});
+
 const recorded = () => JSON.parse(localStorage.getItem('turtleTideDives') ?? '[]').length;
 
 for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['dolphin', 'Oops, a dolphin!'],

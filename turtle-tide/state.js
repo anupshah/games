@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, air:capacity, energy:starting, warning:'', breathing:false,
-    seconds:600, cue:'', reason:'', place:0, next:null, snagged:false, sound:true, music:true
+    seconds:600, cue:'', reason:'', place:0, next:null, snagged:false, practice:0, sound:true, music:true
   };
   #watchers = new Map();
 
@@ -16,6 +16,7 @@ export class GameState {
   get best() { return this.#values.best; }
   get reason() { return this.#values.reason; }
   get place() { return this.#values.place; }
+  get practice() { return this.#values.practice; }
   get next() { return this.#values.next; }
   get warning() { return this.#values.warning; }
   get seconds() { return this.#values.seconds; }

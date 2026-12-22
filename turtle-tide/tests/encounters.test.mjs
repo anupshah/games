@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { capacity } from '../air.js';
 import { channelsNear } from '../areas.js';
+import { ease } from '../catching.js';
 import { animals, Encounters, inView, pacing, shell, spheres } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
 import { center, outcrops, randomSource } from '../outcrops.js';
@@ -19,7 +20,7 @@ function random(seed) {
   return next;
 }
 function turtle(x,z,depth,heading,speed=slowest) {
-  return {x,z,depth,heading,yaw:heading,speed,turn:0,avoid:0,pitch:0};
+  return {x,z,depth,heading,yaw:heading,speed,turn:0,avoid:0,push:0,pitch:0};
 }
 function copy(group) {
   return {...group, members:group.members.map(m=>({...m, offsets:m.offsets?.map(o=>[...o]) ?? null}))};
@@ -38,10 +39,11 @@ function contact(kind,m,before) {
     return Math.hypot(...from.map((v,k)=>v+t*move[k])) < animals[kind].body[i][2]+shell;
   });
 }
-// One step of a staged encounter. `hit` is any overlap, counted or not.
-function tick(e,body,horizontal=0,vertical=0) {
+// One step of a staged encounter. `hit` is any overlap, counted or not. A climb
+// isn't eased in while the low air warning is showing.
+function tick(e,body,horizontal=0,vertical=0,warning=false) {
   const group = e.current;
-  advance(body,horizontal,vertical,step);
+  advance(body,horizontal,ease(body,vertical,warning,step),step);
   if (!group) return {};
   const before = group.members.map(m=>m.offsets);
   const touched = e.advance(body,full);
@@ -113,7 +115,7 @@ function wander(seed,seconds,watch=()=>{},only) {
     }
     if (level<=12) breath = 1;
     body.speed += (aim-body.speed)*step;
-    advance(body,horizontal,breath ? -1 : vertical,step);
+    advance(body,horizontal,ease(body,breath ? -1 : vertical,level<=10,step),step);
     level -= step;
     if (breath && !body.depth) {
       level = Math.min(capacity,level+capacity*step);
@@ -497,7 +499,7 @@ function climb({body,group},level,reaction,{turn,wait,after},momentum) {
   for (let i=0; level>0; i++) {
     const time = i*step-reaction;
     const [h,v] = time<0 ? momentum : time<wait ? [turn,0] : [after,-1];
-    if (tick(e,own,h,v).hit) return 0;
+    if (tick(e,own,h,v,true).hit) return 0;
     level -= step;
     if (!own.depth) return Math.max(0,level);
   }
@@ -522,7 +524,7 @@ test('there is a way up after either low air warning with animals about', t=>{
       const v = Math.abs(target-body.depth)<.2 ? 0 : Math.sign(target-body.depth);
       const before = level;
       level -= step;
-      if (tick(e,body,h,v).touched) break;
+      if (tick(e,body,h,v,level<=10).touched) break;
       const warning = before>10 && level<=10 ? 10 : level<=6 ? 6 : 0;
       if (!warning || !e.current) continue;
       const state = {body:{...body}, group:copy(e.current)};

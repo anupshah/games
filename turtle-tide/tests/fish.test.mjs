@@ -131,14 +131,15 @@ test('discrete watchers see an entire transition exactly once',()=>{
 });
 
 test('the last opening fish stays gone on the way back from blue water',()=>{
-  const {body,air,move,caught} = dive(swimmer(51,0,1.65,0));
+  const {body,fish,air,move,caught} = dive(swimmer(51,0,1.65,0));
   move(4);
   assert.deepEqual(caught,['shelf/15']);
   move(1.5,1);
   move(4.5,-1);
   move(6);
   assert(body.z>-51 && Math.abs(body.x)<1e-7);
-  assert.deepEqual(caught,['shelf/15']);
+  assert.deepEqual(caught.filter(id=>id==='shelf/15'),['shelf/15']);
+  assert.equal(caught.length,fish.collected.size);
   assert.equal(air.level,capacity-16);
 });
 

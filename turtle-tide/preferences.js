@@ -1,3 +1,4 @@
+import { guiding } from './catching.js';
 import { add } from './dives.js';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -7,7 +8,7 @@ function list(text) {
 
 // Storage can be blocked, so every read and write is optional.
 export function preferences(storage = () => localStorage) {
-  const values = {best:0, sound:true, music:true};
+  const values = {best:0, practice:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
     try { storage().setItem(key,String(value)); } catch { /* Keep it for this visit. */ }
@@ -22,6 +23,10 @@ export function preferences(storage = () => localStorage) {
       save('turtleTideDives',JSON.stringify(dives));
     }
     values.best = dives[0] ?? 0;
+    // Someone who caught plenty before there was a guide doesn't need one.
+    const practice = storage().getItem('turtleTidePractice');
+    values.practice = practice===null ? (values.best>=guiding.enough ? guiding.enough : 0)
+      : caught(Number(practice)) ? Math.min(guiding.enough,Number(practice)) : 0;
     values.sound = storage().getItem('turtleTideSound')!=='false';
     const music = storage().getItem('turtleTideMusic');
     // A player who muted the game before it had music starts with music off.
@@ -32,7 +37,7 @@ export function preferences(storage = () => localStorage) {
   // Save a setting however it gets changed. Call this once `values` is in the
   // game's state.
   function remember(game) {
-    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic']]) {
+    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['practice','turtleTidePractice']]) {
       let first = true;
       game.watch(name,on=>{
         if (!first) save(key,on);

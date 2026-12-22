@@ -1,5 +1,6 @@
 import { channelsNear, onBank, placesNear } from './areas.js';
 import { banks } from './banks.js';
+import { reach } from './catching.js';
 import { center, randomSource } from './outcrops.js';
 import { openWater, smooth } from './swim.js';
 
@@ -79,9 +80,10 @@ export class Shoal {
     this.locate(swim);
     for (let i=this.nearby.length-1; i>=0; i--) {
       const f = this.nearby[i];
-      if (Math.abs(f.x-swim.x)>2 || Math.abs(f.z-swim.z)>2) continue;
+      // A startled fish can be up to .75 m from its place.
+      if (Math.abs(f.x-swim.x)>reach+.75 || Math.abs(f.z-swim.z)>reach+.75) continue;
       const {x,y,z} = position(f,time);
-      if (Math.hypot(x-swim.x,y+swim.depth,z-swim.z)>1.08) continue;
+      if (Math.hypot(x-swim.x,y+swim.depth,z-swim.z)>reach) continue;
       this.collected.add(f.id);
       this.nearby.splice(i,1);
       onCatch(f,x,y,z);

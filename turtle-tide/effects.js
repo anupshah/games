@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gulp } from './catching.js';
 import { position } from './fish.js';
 import { eachBubble } from './streams.js';
 import { smooth, step, swell } from './swim.js';
@@ -128,15 +129,30 @@ export function effects(scene,solid) {
       emit(m.x-Math.sin(m.yaw)*back+Math.cos(m.yaw)*side,-m.depth+.1,m.z+Math.cos(m.yaw)*back+Math.sin(m.yaw)*side,0,.1,0,false);
     }
   }
-  function catchFish(x,y,z) {
+  // Draw a caught fish into the turtle's mouth, then show a glint just above it,
+  // where the shell doesn't hide it in a dive.
+  const eaten = [];
+  function catchFish(x,y,z,f) { eaten.push({f,from:{x,y,z},x,y,z,age:0}); }
+  function swallow(swim,body) {
+    const flat = .82*Math.cos(swim.pitch);
+    const mouth = {x:body.x+Math.sin(swim.heading)*flat,y:body.y+.82*Math.sin(swim.pitch),z:body.z-Math.cos(swim.heading)*flat};
+    for (const fish of eaten) {
+      fish.age += step;
+      const t = smooth(0,gulp,fish.age);
+      for (const axis of ['x','y','z']) fish[axis] = fish.from[axis]+(mouth[axis]-fish.from[axis])*t;
+    }
+    while (eaten[0]?.age>=gulp) glint(eaten.shift());
+  }
+  function glint({x,y,z}) {
     for (let i=0; i<6; i++) {
       const a = i*Math.PI/3;
-      emit(x,y,z,Math.cos(a)*2,Math.sin(a)*2+1,Math.sin(a*2),true);
+      emit(x,y+.3,z,Math.cos(a)*2,Math.sin(a)*2+1,Math.sin(a*2),true);
     }
   }
   // Match the recordings of a diver breathing out, which last about 2 s.
   function breatheOut() { breath = 1.7; }
   function advance(swim,body,time,diving) {
+    swallow(swim,body);
     if (diving) trail = .55;
     if (trail>0 && Math.random()<step*19) {
       const side = (Math.random()<.5 ? -1 : 1)*(.24+Math.random()*.37);
@@ -183,6 +199,14 @@ export function effects(scene,solid) {
       transform.updateMatrix();
       school.setMatrixAt(school.count++,transform.matrix);
     }
+    for (const {f,x,y,z,age} of eaten) {
+      transform.position.set(x,y,z);
+      transform.rotation.set(0,position(f,time).yaw-Math.PI/2,0);
+      transform.scale.setScalar(1-.55*age/gulp);
+      transform.updateMatrix();
+      school.setMatrixAt(school.count++,transform.matrix);
+    }
+    transform.scale.setScalar(1);
     school.instanceMatrix.needsUpdate = true;
     sparks.count = 0;
     for (const p of pool) {
@@ -201,6 +225,7 @@ export function effects(scene,solid) {
   }
   function reset() {
     trail = breath = 0;
+    eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
   return {draw,advance,breatheOut,catchFish,bubble,blow,wake,reset};

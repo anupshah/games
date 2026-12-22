@@ -10,6 +10,9 @@ import { GameState } from './state.js';
 import { sounds } from './audio.js';
 import { diveLog } from './dives.js';
 import { preferences } from './preferences.js';
+import { ease, guiding } from './catching.js';
+import { Guide } from './guide.js';
+import { arrow } from './arrow.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { effects } from './effects.js';
@@ -17,7 +20,7 @@ import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
 import { display, Encounters } from './encounters.js';
 import { passing } from './streams.js';
-import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -67,6 +70,7 @@ let shoal = new Shoal();
 const chosen = Number(params.get('seed'));
 const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || params.get('try'));
 let encounters = company();
+let guide = new Guide(), praise = false;
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
@@ -75,8 +79,11 @@ const log = study ? null : diveLog(dives,save);
 if (values) {
   game.update(values);
   remember(game);
+  // Learn to catch fish again, for trying the guide.
+  if (params.has('guide')) game.update({practice:0});
 }
 const warn = bindHUD(game,study);
+const point = arrow(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -166,6 +173,8 @@ function start() {
   energy = new Energy();
   shoal = new Shoal();
   encounters = company();
+  guide = new Guide();
+  praise = false;
   reefLife.reset();
   parting = 0;
   fx.reset();
@@ -356,13 +365,18 @@ function draw() {
 }
 
 function catchFish(f,x,y,z) {
-  fx.catchFish(x,y,z);
+  fx.catchFish(x,y,z,f);
   if (study) return game.update({score:shoal.collected.size});
   energy.feed();
   audio.fish();
   const score = shoal.collected.size;
   if (score>game.best) save('turtleTideBest',score);
   game.update({score,best:Math.max(score,game.best)});
+  guide.caught();
+  if (game.practice<guiding.enough) {
+    game.update({practice:game.practice+1});
+    praise = game.practice===guiding.enough;
+  }
 }
 
 function noticed(event,m,kind) {
@@ -383,12 +397,28 @@ function part(dt) {
   encounters.coast(dt);
 }
 
+function teach() {
+  const beside = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal);
+  const clear = !entering && !air.warning && !air.breathing && !beside;
+  if (praise && clear && cheer<=0) {
+    praise = false;
+    cheer = guiding.praise;
+    game.update({cue:'You’ve got it!'});
+  } else if (cheer>0 && !clear && !entering) {
+    cheer = 0;
+    game.update({cue:''});
+  }
+  guide.advance(swim,shoal,game.practice<guiding.enough,clear && cheer<=0,step);
+}
+
 function simulate(horizontal,vertical) {
   time += step;
   const entry = entering ? plunge(swim,vertical) : undefined;
   entering = entry!==undefined;
   if (!study) swim.speed = energy.advance(step);
-  advance(swim,horizontal,entry ?? vertical,step);
+  // The first dive keeps its own pace, and a key held through it stays at full.
+  if (entering) swim.push = entry*verticalRate(swim.depth,entry);
+  advance(swim,horizontal,entry ?? ease(swim,vertical,air.warning,step),step);
   if (study) {
     fx.advance(swim,player.body.position,time,false);
     if (showFish) shoal.advance(swim,time,catchFish);
@@ -438,6 +468,7 @@ function simulate(horizontal,vertical) {
   encounters.hold = reefLife.busy;
   encounters.tilt = tilt;
   const touched = encounters.advance(swim,air,shoal.nearby,noticed);
+  teach();
   if (!touched) return;
   if (!session.pause()) return clock();
   parting = 1.8;
@@ -490,6 +521,7 @@ function frame(now) {
     }
   }
   draw();
+  point(guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? shoal.nearby : [],time,Math.min(.1,interval));
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);
