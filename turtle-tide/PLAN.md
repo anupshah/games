@@ -22,6 +22,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [2.2. Original music](progress-log/phase-2.2.md#phase-22-original-music)
 - [ ] [2.2a. Music that changes with depth](progress-log/phase-2.2a.md#phase-22a-music-that-changes-with-depth)
 - [ ] [2.3. Gameplay presentation](progress-log/phase-2.3.md#phase-23-gameplay-presentation)
+- [ ] [2.3a. Finish a dive](progress-log/phase-2.3a.md#phase-23a-finish-a-dive)
 - [ ] [2.4. Fish, energy and swimming speed](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed)
 - [ ] [3. Add the four animal encounters](progress-log/phase-3.md#phase-3-add-the-four-animal-encounters)
 - [ ] [4. Give the water a push](progress-log/phase-4.md#phase-4-give-the-water-a-push)
@@ -32,7 +33,7 @@ By default, start with the first unchecked phase unless the refinement order bel
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
-**Next after the playable dive** — Run [2.1](progress-log/phase-2.1.md#phase-21-underwater-sound-design), [2.2](progress-log/phase-2.2.md#phase-22-original-music), [2.3](progress-log/phase-2.3.md#phase-23-gameplay-presentation) and [2.4](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed) in that order before Phase 3. Phase 2 is accepted as complete by the player. The player has also accepted 2.1. Keep the original Phase 1 navigation checks and outstanding phone measurements visible as follow-up validation. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
+**Next after the playable dive** — Run [2.1](progress-log/phase-2.1.md#phase-21-underwater-sound-design), [2.2](progress-log/phase-2.2.md#phase-22-original-music), [2.3](progress-log/phase-2.3.md#phase-23-gameplay-presentation), [2.3a](progress-log/phase-2.3a.md#phase-23a-finish-a-dive) and [2.4](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed) in that order before Phase 3. Phase 2 is accepted as complete by the player. The player has also accepted 2.1. Keep the original Phase 1 navigation checks and outstanding phone measurements visible as follow-up validation. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -73,7 +74,7 @@ Keep Meadow Hop's pinned Three.js 0.180.0 and WebGLRenderer. The existing worker
 - Use `turtle-tide.html` at the root and `turtle-tide/` for CSS, native JS modules and tests. Use a pinned import map, procedural geometry and Web Audio, with short edited recordings in `turtle-tide/sounds/`. Keep the site build-free. Leave Meadow Hop independent.
 - Follow [Meadow Hop's state pattern](../meadow-hop/state.js). Let `main.js` coordinate the loop. Publish phase, score, displayed air, urgent cue, snag status, end reason, session seconds and audio preferences through a local `GameState`. Apply a whole update before notifying watchers. Bind the HUD once.
 - Keep precise air, movement, collision and current timers in testable simulation modules. Advance in bounded fixed steps during play only. Reset elapsed time on resume. Keep mesh transforms and shader time out of reactive state.
-- Mirror [session timing](../meadow-hop/session.js) with game-specific storage keys. Keep the 10-minute session across replay and same-tab reload, exclude paused time and enforce a 1-minute break. Store best score and sound preferences separately in localStorage.
+- Mirror [session timing](../meadow-hop/session.js) with game-specific storage keys. Keep the 10-minute session across replay and same-tab reload, exclude paused time and enforce a 1-minute break. Store the best score, the ten best dives and sound preferences separately in localStorage.
 - Run `node --test turtle-tide/tests/*.test.mjs` from the repo root once tests exist. Add tests alongside each phase. Use browser checks for visuals, input and frame pacing.
 
 ## Running a phase
@@ -100,7 +101,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: start Phase 2.4. Phases 2.2, 2.2a and 2.3 are built but stay unticked until the player has tried them. Each phase file lists what to try under Waiting for the player. The 2.3 file also says where to add energy to the start screen. The player has accepted 2.1 and its sounds, so keep them as they are. Finish 2.4 before wildlife.
+Next: start Phase 2.4. Phases 2.2, 2.2a, 2.3 and 2.3a are built but stay unticked until the player has finished their checks. Each phase file lists what to try under Waiting for the player. The player has chosen Golden trail for the music and still needs to compare 90 and 180 seconds of air. Before choosing energy values, read For Phase 2.4 in the 2.3a file, because a breath now lasts 90 seconds and fish can run out in a small area. The 2.3 file says where to add energy to the start screen. The player has accepted 2.1 and its sounds, so keep them as they are. Finish 2.4 before wildlife.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

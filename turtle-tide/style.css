@@ -83,9 +83,17 @@ button {
   padding: .48em 1.4em;
   &:hover { filter: brightness(1.06); }
 }
+#finish {
+  min-width: 132px;
+  min-height: 48px;
+  padding: .4em 1.3em;
+  font-size: clamp(18px, 2.6dvh, 24px);
+  font-weight: 850;
+}
+.choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
 svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
-#music, #sound, .instruments > *, #notice, #stats, #result {
+#music, #sound, #finish, .instruments > *, #notice, #stats, #result, #nearly {
   background: #002e49d9;
   border: 1px solid #c2faff63;
   border-radius: 24px;
@@ -107,6 +115,7 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   font-size: 14px;
 }
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
+#nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {
   pointer-events: none;
   padding: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
@@ -252,4 +261,8 @@ main[data-phase]:not([data-phase=ready]) {
     margin: 0;
   }
   #info { max-width: 80ch; font-size: 15px; }
+}
+/* The score with its place is too wide to sit beside the title. */
+@media (max-height: 500px) and (max-width: 760px) {
+  :is([data-phase=finished], [data-phase=over], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
 }

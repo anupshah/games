@@ -1,6 +1,8 @@
+import { capacity } from './air.js';
 import { alarm, throb } from './heartbeat.js';
 
 const element = id=>document.getElementById(id);
+const ordinal = n=>n+({1:'st',2:'nd',3:'rd'}[n] ?? 'th');
 const format = seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 
 export function bindHUD(game,study) {
@@ -9,6 +11,8 @@ export function bindHUD(game,study) {
   const title = document.querySelector('h1');
   const result = element('result');
   const play = element('play');
+  const finish = element('finish');
+  const nearly = element('nearly');
   const goals = element('goals');
   const controls = element('controls');
   const info = element('info');
@@ -19,7 +23,8 @@ export function bindHUD(game,study) {
   // Screens without a message show the goals and controls instead.
   const screens = {
     ready:['Turtle Tide','Swim'],
-    paused:['Paused','Resume'],
+    paused:['Paused','Keep swimming'],
+    finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
     over:['Out of air','Dive again','Good swim! When your air runs low, swim up and stay for one big breath.'],
     break:['Time for a break','',''],
     rested:['Ready to swim?','Swim'],
@@ -46,15 +51,21 @@ export function bindHUD(game,study) {
     title.textContent = heading;
     play.hidden = !action;
     play.firstChild.textContent = action+' ';
+    finish.hidden = phase!=='paused';
+    const {next} = game;
+    nearly.hidden = phase!=='paused' || !next;
+    nearly.textContent = nearly.hidden ? '' : next.more+' more fish for '+
+      (next.place===1 ? 'a new best!' : 'your '+ordinal(next.place)+' best dive!');
     goals.hidden = controls.hidden = message!==undefined;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
     result.textContent = phase==='error' ? '' : [
       game.score && game.score+' fish',
+      !['paused','rested'].includes(phase) && game.place>1 && ordinal(game.place)+' best dive',
       game.score>target && phase!=='paused' ? 'New best!' : game.best && 'Best '+game.best
     ].filter(Boolean).join('   ·   ');
     result.hidden = !result.textContent;
-    if (action && document.activeElement===document.body) play.focus({preventScroll:true});
+    if (action && [document.body,element('pause'),finish].includes(document.activeElement)) play.focus({preventScroll:true});
   });
   game.watch('score',value=>{
     const award = value>Number(score.value);
@@ -71,7 +82,7 @@ export function bindHUD(game,study) {
   });
   game.watch('air',value=>{
     element('air').value = Math.ceil(value)+'s';
-    element('fill').style.transform = 'scaleX('+value/30+')';
+    element('fill').style.transform = 'scaleX('+value/capacity+')';
   });
   game.watch('warning',value=>{
     hud.dataset.warning = value;

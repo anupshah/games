@@ -1,6 +1,7 @@
 import { step } from './swim.js';
 
-const capacity = 30 / step;
+export const capacity = 90; // Seconds.
+const full = capacity / step;
 export const exhaleDuration = .15;
 const exhaleTicks = Math.round(exhaleDuration / step);
 const breathTicks = Math.round(1 / step);
@@ -8,9 +9,9 @@ const breathTicks = Math.round(1 / step);
 export class Air {
   // Count air and breath timing in simulation steps so the warning and
   // depletion boundaries are reached precisely after fixed-step updates.
-  #remaining = capacity;
+  #remaining = full;
   #age = 0;
-  #breathStart = capacity;
+  #breathStart = full;
 
   get level() { return this.#remaining * step; }
   get breathing() { return this.#age > 0; }
@@ -32,10 +33,10 @@ export class Air {
       if (!this.breathing) this.#breathStart = this.#remaining;
       this.#age++;
       if (this.#age >= breathTicks) {
-        this.#remaining = capacity;
+        this.#remaining = full;
       } else if (this.#age > exhaleTicks) {
         this.#remaining = this.#breathStart +
-          (capacity - this.#breathStart) * (this.#age - exhaleTicks) / (breathTicks - exhaleTicks);
+          (full - this.#breathStart) * (this.#age - exhaleTicks) / (breathTicks - exhaleTicks);
       }
     } else {
       this.#age = 0;
