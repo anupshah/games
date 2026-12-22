@@ -1,5 +1,6 @@
 import { sounds } from '../audio.js';
 import * as tune from '../tune.js';
+import * as firstVersion from './golden-trail-first.js';
 import * as littleFins from './little-fins.js';
 import * as bigBlue from './big-blue.js';
 
@@ -7,11 +8,12 @@ const element = id => document.getElementById(id);
 const clock = seconds => `${Math.floor(seconds / 60)}:${String(Math.floor(seconds % 60)).padStart(2, '0')}`;
 const tunes = [
   {theme: tune, note: 'In the game now'},
+  {theme: firstVersion},
   {theme: littleFins},
   {theme: bigBlue},
   {theme: {name: 'No tune', about: 'Just the ocean and the game sounds, to compare.'}, silent: true}
 ];
-let current, last = performance.now(), left = 0, breath = 0;
+let current, last = performance.now(), left = 0, breath = 0, trip = 0;
 
 // Each tune has its own copy of the game's sound code, so the mix is the same.
 for (const item of tunes) {
@@ -40,13 +42,25 @@ function label(item) {
   item.button.setAttribute('aria-label', `${on ? 'Stop' : 'Play'} ${item.theme.name}`);
   item.row.classList.toggle('playing', on);
 }
+function sink(depth) {
+  element('depth').value = depth;
+  element('metres').value = `${Math.round(depth)} m`;
+}
+// The turtle takes about seven seconds to reach 30 m and three to come back up.
+function travel(dt) {
+  if (!trip) return;
+  trip = Math.max(0, trip - dt);
+  const spent = 24 - trip;
+  sink(spent < 7 ? 2 + 4 * spent : spent < 17 ? 30 : Math.max(2, 30 - 9 * (spent - 17)));
+}
 function show() {
   tunes.forEach(label);
   element('fish').disabled = element('low').disabled = !current || !element('ocean').checked;
+  element('dive').disabled = !current;
   element('status').textContent = !current ? 'Play something first.' : `Playing: ${current.theme.name}`;
 }
 function settle() {
-  left = breath = 0;
+  left = breath = trip = 0;
   if (current) Object.assign(current.game, {warning: '', breathing: false});
 }
 function stop() {
@@ -73,6 +87,11 @@ element('ocean').onchange = () => {
   }
   show();
 };
+element('depth').oninput = () => {
+  trip = 0;
+  sink(Number(element('depth').value));
+};
+element('dive').onclick = () => { trip = 24; };
 element('fish').onclick = () => current.audio.fish();
 element('low').onclick = () => { if (!left && !breath) left = 10; };
 document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); });
@@ -106,6 +125,7 @@ setInterval(() => {
   const now = performance.now(), dt = (now - last) / 1000;
   last = now;
   if (!current) return;
+  travel(dt);
   air(dt);
-  current.audio.update(breath ? .5 : 6, 0, dt, false);
+  current.audio.update(breath ? .5 : Number(element('depth').value), 0, dt, false);
 }, 40);

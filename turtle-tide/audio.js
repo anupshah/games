@@ -232,15 +232,15 @@ export function sounds(game, theme) {
     tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
     wash(v, 420, 260, now, length, .035, .8, 3);
   }
-  function score() {
+  function score(depth) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
-      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning);
+      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0);
     }
   }
   function update(depth, stroke, dt, openWater) {
-    score();
+    score(depth);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';

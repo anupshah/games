@@ -2,16 +2,18 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sounds } from '../audio.js';
-import { createMusic } from '../music.js';
+import { blend, createMusic } from '../music.js';
 import { preferences } from '../preferences.js';
 import * as current from '../tune.js';
+import * as firstVersion from '../themes/golden-trail-first.js';
 import * as littleFins from '../themes/little-fins.js';
 import * as bigBlue from '../themes/big-blue.js';
 import { Context } from './audio-context.mjs';
 
-const themes = [current, littleFins, bigBlue];
-// The files can be swapped to change the game's tune, so find this one by name.
-const tune = themes.find(theme => theme.name === 'Golden trail');
+// The files can be swapped to change the game's tune, so find each one by name.
+const all = [current, firstVersion, littleFins, bigBlue];
+const themes = ['Golden trail', 'Little fins', 'Big blue'].map(name => all.find(theme => theme.name === name));
+const [tune] = themes;
 const settle = () => new Promise(done => setTimeout(done));
 const bars = theme => theme.sections.flatMap(section => section.bars);
 const metre = theme => bars(theme)[0][1].split(' ').length;
@@ -33,7 +35,7 @@ function player(theme = tune) {
 }
 const pitches = notes => notes.map(n => Math.round(69 + 12 * Math.log2(n.frequency.value / 440)));
 
-for (const theme of themes) test(`${theme.name}: every bar is full, in range and fits its chord and the fish`, () => {
+for (const theme of all) test(`${theme.name}: every bar is full, in range and fits its chord and the fish`, () => {
   assert.ok(theme.sections[0].entrance);
   for (const [chord, ...lines] of bars(theme)) {
     const notes = theme.chords[chord];
@@ -147,6 +149,88 @@ test('low air leaves only the held chords, and a breath brings back the start of
   assert.equal(pitches([after[from]])[0], tune.chords[second[0]][0]);
 });
 
+test('the three depths keep the same loudness and change smoothly', () => {
+  let last = blend(0);
+  for (let depth = 0; depth <= 30; depth += .1) {
+    const now = blend(depth);
+    assert.ok(Math.abs(now.shallows ** 2 + now.blue ** 2 + now.deep ** 2 - 1) < 1e-9);
+    for (const name in now) assert.ok(Math.abs(now[name] - last[name]) < .05, `${name} ${depth}`);
+    last = now;
+  }
+  assert.equal(blend(3).shallows, 1);
+  assert.equal(blend(13).blue, 1);
+  assert.equal(blend(30).deep, 1);
+});
+
+// Every share the music has asked a layer's volume to move to since `from`.
+const shares = (context, from = 0) => context.nodes.flatMap(n => n.gain.events.slice(1))
+  .filter(e => e[0] === 'target' && e[2] >= from);
+
+test('every depth plays the opening of the tune, and changes the instruments', () => {
+  const opening = [72, 77, 84, 81], counts = [];
+  for (const depth of [2, 13, 28]) {
+    const {run} = player(), notes = run(1.2 + 2 * metre(tune) * 30 / tune.tempo - .3, 1, false, depth);
+    const heard = pitches(notes.filter(n => n.frequency.value > 20));
+    for (const note of opening) assert.ok(heard.includes(note), `${note} at ${depth}`);
+    counts.push(notes.length);
+  }
+  assert.equal(new Set(counts).size, 3);
+});
+
+test('a small bob barely changes the mix, and a full dive builds over a few seconds', () => {
+  const {context, music} = player();
+  const swim = (seconds, depth) => {
+    const from = context.currentTime;
+    for (let i = 0; i < seconds * 50; i++) {
+      music.play(1, false, depth(i / 50));
+      context.advance(.02);
+    }
+    return shares(context, from).filter(e => e[3] === .1);
+  };
+  swim(10, () => 8);
+  const {shallows} = blend(8), moves = swim(12, t => 8 + Math.sin(t * 2.1)).map(e => e[1]);
+  for (const share of moves) assert.ok(Math.abs(20 * Math.log10(share / shallows)) < 2.5, String(share));
+  swim(20, () => 2);
+  const start = context.currentTime, down = swim(16, t => Math.min(30, 2 + 4 * t));
+  const arrived = down.find(e => e[1] > .95 && e[2] > start + 4);
+  assert.ok(arrived[2] - start > 5.5 && arrived[2] - start < 9, String(arrived[2] - start));
+});
+
+test('low air at any depth leaves only held chords, and closes every other layer', () => {
+  for (const depth of [2, 8, 13, 20, 28]) {
+    const {context, run} = player(), bar = metre(tune) * 30 / tune.tempo;
+    run(1.2 + bar * 2.5, 1, false, depth);
+    const from = context.currentTime, low = run(bar * 4, .5, true, depth);
+    assert.equal(low.length % 4, 0);
+    assert.ok(low.length >= 12);
+    assert.ok(shares(context, from).some(e => e[1] === 0));
+    const chords = tune.sections[0].bars.map(([chord]) => tune.chords[chord].slice(1).join());
+    for (let i = 0; i < low.length; i += 4) assert.ok(chords.includes(pitches(low.slice(i, i + 4)).join()));
+  }
+});
+
+test('a pause at any depth clears every note, and few enough play at once for a phone', () => {
+  for (const depth of [2, 8, 13, 19.5, 28]) {
+    const {context, music, fixed, run} = player();
+    let most = 0;
+    for (let i = 0; i < 44; i++) {
+      run(2, 1, false, depth);
+      most = Math.max(most, context.nodes.filter(n => n.source && n.connected && n.started <= context.currentTime).length);
+    }
+    assert.ok(most <= 64, `${most} at ${depth}`);
+    music.stop();
+    context.advance(.1);
+    assert.equal(context.active, fixed);
+  }
+});
+
+test('the other tunes sound the same at every depth', () => {
+  for (const theme of [all.find(t => t.name.includes('first')), ...themes.slice(1)]) {
+    const [shallow, deep] = [2, 28].map(depth => player(theme).run(20, 1, false, depth).map(n => [n.started, n.frequency.value]));
+    assert.deepEqual(deep, shallow);
+  }
+});
+
 for (const music of [false, true]) for (const sound of [false, true]) {
   test(`music ${music ? 'on' : 'off'} and sound ${sound ? 'on' : 'off'} play only what was asked for`, async () => {
     const fetched = [];
@@ -247,7 +331,7 @@ test('blocked or full storage leaves both settings usable', () => {
 });
 
 test('the game never loads the comparison page', () => {
-  for (const file of ['main.js', 'audio.js', 'music.js', 'tune.js', 'hud.js', '../turtle-tide.html']) {
+  for (const file of ['main.js', 'audio.js', 'music.js', 'instruments.js', 'tune.js', 'hud.js', '../turtle-tide.html']) {
     assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /(from|import\(|src=|href=)\s*['"][^'"]*themes\//, file);
   }
 });

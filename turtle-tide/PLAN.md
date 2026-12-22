@@ -20,6 +20,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [2.1. Underwater sound design](progress-log/phase-2.1.md#phase-21-underwater-sound-design)
 - [x] [2.1a. Take a breath before the dive](progress-log/phase-2.1a.md#phase-21a-take-a-breath-before-the-dive)
 - [ ] [2.2. Original music](progress-log/phase-2.2.md#phase-22-original-music)
+- [ ] [2.2a. Music that changes with depth](progress-log/phase-2.2a.md#phase-22a-music-that-changes-with-depth)
 - [ ] [2.3. Gameplay presentation](progress-log/phase-2.3.md#phase-23-gameplay-presentation)
 - [ ] [2.4. Fish, energy and swimming speed](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed)
 - [ ] [3. Add the four animal encounters](progress-log/phase-3.md#phase-3-add-the-four-animal-encounters)
@@ -99,7 +100,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: start Phase 2.4. Phases 2.2 and 2.3 are built but stay unticked until the player has tried them. Each phase file lists what to try under Waiting for the player. The 2.3 file also says where to add energy to the start screen. The player has accepted 2.1 and its sounds, so keep them as they are. Finish 2.4 before wildlife.
+Next: start Phase 2.4. Phases 2.2, 2.2a and 2.3 are built but stay unticked until the player has tried them. Each phase file lists what to try under Waiting for the player. The 2.3 file also says where to add energy to the start screen. The player has accepted 2.1 and its sounds, so keep them as they are. Finish 2.4 before wildlife.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

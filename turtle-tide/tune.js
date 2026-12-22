@@ -2,9 +2,10 @@
 // eighth notes, then sometimes an answer. Numbers are MIDI pitches, a dash holds
 // the last note and a dot rests. Golden fish ring on C, which fits every chord.
 export const name = 'Golden trail';
-export const about = 'A slow, swaying tune on soft bells. It climbs quickly, then floats back down, like following fish over the edge of the reef.';
+export const about = 'A slow, swaying tune that changes as you dive. Harp and bells near the surface, strings and an oboe in the open blue, then low strings, a soft choir and pieces of the tune on glass in the deep.';
 export const tempo = 84;
 export const volume = 1; // Matches the loudness of the other tunes in themes/.
+export const deepens = true; // The instruments change with depth.
 // Bass first, then the notes for the pad and the plucked pulse.
 export const chords = {
   F:    [41, 57, 60, 65, 69],

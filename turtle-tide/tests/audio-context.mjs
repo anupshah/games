@@ -29,7 +29,7 @@ export class Context {
   }
   node(source = false) {
     const node = {
-      gain: new Param(), frequency: new Param(), detune: new Param(), Q: new Param(), pan: new Param(),
+      gain: new Param(), frequency: new Param(), detune: new Param(), Q: new Param(), pan: new Param(), delayTime: new Param(),
       connected: false, source, setPeriodicWave() {},
       connect: target => { node.connected = true; return target; },
       disconnect: () => { node.connected = false; },
@@ -43,6 +43,7 @@ export class Context {
   createStereoPanner() { return this.node(); }
   createBiquadFilter() { return this.node(); }
   createBufferSource() { return this.node(true); }
+  createDelay() { return this.node(); }
   createConvolver() { return this.node(); }
   createPeriodicWave() { return {}; }
   createOscillator() { return this.node(true); }
