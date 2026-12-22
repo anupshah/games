@@ -22,7 +22,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 
 - **Easy to tell apart** - The gold fish are the only ordinary fish to catch, so no reef fish is gold or orange-gold. Reef fish are smaller, keep close to the coral and always escape.
 - **The reef shark** - A shark has meant danger so far. Only add one if it uses the same warnings as Phase 3g and can be avoided easily. Leave it out if it muddles the lesson, and record why.
-- **Dangerous animals stay as they are** - "More frequent" means harmless life. Jellyfish, sharks, whales and dolphins keep their present timing.
+- **Dangerous animals stay as they are** - "More frequent" means harmless life. Jellyfish, sharks, whales and dolphins keep their present timing in this phase. [Phase 3i.1](phase-3i.1.md) brings them in more often.
 - **Speed on a phone** - Move the schools on the graphics card or in batches, with fewer fish at low quality.
 
 ## Phase 3i tasks

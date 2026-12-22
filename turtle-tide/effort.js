@@ -1,4 +1,4 @@
-import { plenty, resting, starting } from './energy.js';
+import { plenty, resting, short, starting } from './energy.js';
 import { pace } from './race.js';
 import { clamp, smooth } from './swim.js';
 
@@ -16,7 +16,10 @@ export const strokes = {
 export const tiring = [.22,starting]; // Fully tired at the first energy, and not at all at the second.
 // The music is furthest off key at the first energy, and in tune from the
 // second, where the bar turns green.
-export const drifting = {energy:[.22,plenty/100], away:2.5, back:.4};
+export const drifting = {
+  energy:[.22,plenty/100], away:2.5, back:.4,
+  plain:.6 // It's clearly off key from here. The next fish sparkles as it brings the tune back.
+};
 export const perking = {
   last:2.6, // A fish perks a tired turtle up for this long.
   effort:.8 // How hard it swims then, if it was fully tired.
@@ -33,6 +36,14 @@ export const lookingBack = {
   bubbles:4,
   apart:.42 // Between bubbles.
 };
+// What it says, so a new player learns why it's tired.
+export const asking = {
+  words:'More fish, please!\nI need energy',
+  look:2, // On this look back at red in a dive, or on the next one if that's cut short.
+  hold:4.6, // It looks at the player for longer then, so there's time to read.
+  read:2.5, // It has been said once it has been up for this long.
+  dives:3 // It stops after saying it in this many dives.
+};
 
 const from = energy => clamp((energy-resting)/(1-resting),0,1);
 const near = (value,target,dt,time) => value+(target-value)*(1-Math.exp(-dt/time));
@@ -44,15 +55,20 @@ export class Effort {
   drift = 0; // How far off key the music is, from 0 to 1.
   side = 1; // 1 looks back over the right flipper, -1 over the left.
   rush = 0; // How much of a race's speed there is, from 0 to 1.
+  asked = false; // True once it has asked for fish.
   puff = false; // True on the step a slow bubble leaves its mouth.
   #pull = this.level; #cheer = 0; #strength = 0;
   #wait = lookingBack.first; #turned = 0; #held = 0; #looking = false; #puffs = 0;
+  #still = false; #reds = 0; #asking = false;
   #every;
 
   constructor(every=lookingBack.every) { this.#every = every; }
 
   // How far round it has turned to look back, from 0 to 1.
-  get look() { return smooth(0,1,this.#turned); }
+  get look() { return this.#still ? 0 : smooth(0,1,this.#turned); }
+
+  // True while its words should show.
+  get asks() { return this.#asking && this.#turned===1; }
 
   // How far its eyelids are down, with one slow blink while it looks back. They
   // lift a little then, so its eyes can be seen.
@@ -73,19 +89,25 @@ export class Effort {
     return {sweep:at('sweep'), glide:at('glide')};
   }
 
-  // A fish perks up a tired turtle straight away.
+  // A fish perks up a tired turtle straight away. This returns true if it also
+  // brings back a tune that had gone clearly off key.
   cheer() {
+    const rescue = this.#cheer<=0 && this.drift>=drifting.plain;
     this.#strength = Math.max(this.tired,this.#cheer>0 ? this.#strength : 0);
     this.#cheer = perking.last;
+    return rescue;
   }
 
   // `brisk` is for a climb, a breath or a warning, which never look tired.
   // `urgent` is for a warning alone, which has music that's in tune. `clear` is
   // false when it shouldn't look back, and `pointing` is true while an arrow
-  // shows the way. `turn` is the steering, and `rush` is a race's. Pass `wanted` for an effort that
-  // doesn't come from energy.
-  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,rush=0,wanted=from(energy)}={}) {
+  // shows the way. `turn` is the steering, and `rush` is a race's. `chatty` is true if it may ask
+  // for fish, and with `still` it asks without turning round. Pass `wanted` for an
+  // effort that doesn't come from energy.
+  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,rush=0,chatty=false,still=false,wanted=from(energy)}={}) {
     this.rush = rush;
+    this.#still = still;
+    if (!chatty) this.#asking = false;
     this.level = near(this.level,wanted,dt,settling);
     const tired = brisk ? 0 : 1-smooth(...tiring,energy);
     this.tired = near(this.tired,tired,dt,tired<this.tired ? .3 : 1.2);
@@ -98,29 +120,29 @@ export class Effort {
     const boost = cheering ? normal.effort+(perking.effort-normal.effort)*this.#strength : 0;
     const pull = Math.max(this.level,least,boost);
     this.#pull = near(this.#pull,pull,dt,pull>this.#pull ? .25 : 1);
-    this.#lookBack(clear && !brisk && !cheering,energy<lookingBack.below,pointing,turn,dt);
+    this.#lookBack(clear && !brisk && !cheering,energy,pointing,turn,chatty,dt);
   }
 
-  #lookBack(clear,weary,pointing,turn,dt) {
+  #lookBack(clear,energy,pointing,turn,chatty,dt) {
     const {first,calm,patience,turn:time,hold,hurry,bubbles,apart} = lookingBack;
     this.puff = false;
-    if (!clear) this.#looking = false;
+    if (!clear) this.#stop();
     if (this.#looking) {
       this.#turned = Math.min(1,this.#turned+dt/time);
       if (this.#turned<1) return;
       this.#held += dt;
       if (this.#puffs<bubbles && this.#held>=.3+this.#puffs*apart) {
         this.#puffs++;
-        this.puff = true;
+        this.puff = !this.#still;
       }
-      if (this.#held>=hold) this.#looking = false;
+      if (this.#held>=(this.#asking ? asking.hold : hold)) this.#stop();
       return;
     }
     if (this.#turned) {
       this.#turned = Math.max(0,this.#turned-dt/(clear ? time : hurry));
       return;
     }
-    if (!weary) this.#wait = Math.max(this.#wait,first);
+    if (energy>=lookingBack.below) this.#wait = Math.max(this.#wait,first);
     else if (!clear) this.#wait = Math.max(this.#wait,calm);
     else if ((this.#wait -= dt)<=(pointing ? -patience : 0)) {
       const [least,most] = this.#every;
@@ -128,6 +150,14 @@ export class Effort {
       this.side = Math.abs(turn)>.2 ? Math.sign(turn) : Math.random()<.5 ? -1 : 1;
       this.#looking = true;
       this.#held = this.#puffs = 0;
+      const red = Math.round(energy*100)<short;
+      if (red) this.#reds++;
+      this.#asking = chatty && red && !this.asked && this.#reds>=asking.look;
     }
+  }
+
+  #stop() {
+    if (this.#asking && this.#held>=asking.read) this.asked = true;
+    this.#looking = this.#asking = false;
   }
 }

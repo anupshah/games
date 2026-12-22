@@ -20,6 +20,7 @@ const stubs = {
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
   };`,
   './arrow.js': 'export const arrow = () => () => {};',
+  './speech.js': 'export const speech = () => () => {};',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',

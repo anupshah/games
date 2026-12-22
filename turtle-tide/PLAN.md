@@ -32,14 +32,18 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3e. Clearer bars, hints and a tired turtle](progress-log/phase-3e.md#phase-3e-clearer-bars-hints-and-a-tired-turtle)
 - [ ] [3f. A race for fish](progress-log/phase-3f.md#phase-3f-a-race-for-fish)
 - [ ] [3e.1. Stronger signals and a real beak](progress-log/phase-3e.1.md#phase-3e1-stronger-signals-and-a-real-beak), after 3f
+- [ ] [3f.1. Words by the turtle and a bigger race](progress-log/phase-3f.1.md#phase-3f1-words-by-the-turtle-and-a-bigger-race), after 3e.1
+- [ ] [3f.2. Easier steering on a phone](progress-log/phase-3f.2.md#phase-3f2-easier-steering-on-a-phone)
 - [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
+- [ ] [3g.1. Danger music](progress-log/phase-3g.1.md#phase-3g1-danger-music)
 - [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
 - [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
+- [ ] [3i.1. Whales, dolphins and divers](progress-log/phase-3i.1.md#phase-3i1-whales-dolphins-and-divers)
 - [ ] [3j. Come back to a dive](progress-log/phase-3j.md#phase-3j-come-back-to-a-dive)
 - [ ] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
 - [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows)
-- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
 - [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency)
+- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate)
 
 By default, start with the first unchecked phase unless the refinement order below specifies the next session. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
@@ -73,7 +77,7 @@ The player chooses where to swim. From the shallows they can turn away from the 
 
 Keep seabed depth separate from the turtle's depth below the surface. Crossing the shelf changes what lies beneath the turtle. Diving changes how much sunlight reaches it. Keep the playable dive range within the ascent budget even over bottomless-looking water. Near sand, ease downward movement to a stop above the floor. Keep the ascent open beside every reef, whichever way the player approaches.
 
-- Swim forward in the direction the turtle faces. Use Left/Right to turn and Up/Down to change depth, or use a relative one-finger drag. Allow diagonals. Release to hold the chosen heading and depth. Holding up always reaches air. Keep the turtle low in frame with space to see what's coming.
+- Swim forward in the direction the turtle faces. Use Left/Right to turn and Up/Down to change depth, or use a relative one-finger drag. Allow diagonals. Release to hold the chosen heading and depth. Holding the control for rising always reaches air. Keep the turtle low in frame with space to see what's coming. Up dives and down rises on the keyboard. Phase 3f.2 makes dragging and tilt match.
 - Collect small golden fish for points. Each fish picked up disappears with a glint while its neighbours scatter and regroup. [NOAA documents small fish in the olive ridley diet](https://media.fisheries.noaa.gov/dam-migration/bio_op_11-1-06_purse_seine.pdf#page=74). Keep all jellyfish dangerous so children can read the difference at a glance. Fish never refill air. Catching fish also gives energy, and more energy gives more swimming speed. Energy and oxygen have separate bars, and the start screen explains both. Put richer trails deeper, leave breathing stretches mostly empty and send occasional visible traffic near the top so skimming isn't the whole game.
 - Aim for believable light and motion with gently stylised animals. Give the turtle a [heart-shaped olive shell](https://www.fisheries.noaa.gov/species/olive-ridley-turtle) with individually shaded plates, a pale rim, soft eyes, long sweeping foreflippers and small steering flippers. Let it bank into turns, glide between strokes and lift its nose to breathe. Show its face in the ready pose before the camera settles behind it.
 - Let the ocean change with depth. Leave space in the music for muffled swishes, watery pickup chimes, breathing and the low-air cue. Give each gameplay cue a visual equivalent. End with a gentle explanation and replay, without showing injury.
@@ -120,7 +124,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: [Phase 3e.1](progress-log/phase-3e.1.md), then 3g to 3i. They come from [the player's review of 3d](progress-log/review-after-3d.md). [Phase 3e](progress-log/phase-3e.md) is built. [Phase 3f](progress-log/phase-3f.md) is built and waits for the player to try it. Phases 2.2 to 3d are built. The player has played them, and the review settles the top 10, 90 seconds of air, the sounds and music so far, the stingrays, the shark and the easier catching. Their boxes stay unticked while their other checks under Waiting for the player are open. Phase 4 is split into [4a](progress-log/phase-4a.md) and [4b](progress-log/phase-4b.md), and follows 3k. The player gave the go-ahead for the phases up to 5 on 2026-12-22. The order and rules are under Rules for the run in the review. Encounter values are all at the top of `encounters.js` and are explained under Changing it in the Phase 3 file.
+Next: [Phase 3f.1](progress-log/phase-3f.1.md), then 3f.2, 3g, 3g.1, 3h, 3i, 3i.1, 3j, 3k, 4a, 5 and 4b, in the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md) is built and waits for the player's review.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

@@ -1,4 +1,5 @@
 import { capacity } from './air.js';
+import { asking } from './effort.js';
 import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
 import { lasts } from './race.js';
@@ -118,6 +119,7 @@ export function bindHUD(game,study) {
   });
   game.watch('hint',text=>{ element('hint').textContent = text; });
   game.watch('hinting',from=>{ element('hint').dataset.from = from; });
+  game.watch('asking',on=>{ element('speech').textContent = on ? asking.words : ''; });
   game.watch('breathing',breathing=>{
     if (breathing) notice.textContent = 'Taking a breath';
     else if (!game.warning) notice.textContent = '';

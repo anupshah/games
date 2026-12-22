@@ -93,12 +93,13 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 
 ## Rules for the run
 
-- **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on".
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3g, 3h, 3i, 3j, 3k, 4a, 4b, 5. Stop before Phase 6, which prepares the game for release.
+- **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, 3i, 3i.1, 3j, 3k, 4a, 5, 4b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
-- 4b is planned for extra high effort. If the coordinator can't start a session at that level, ask the player before running it.
+- 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
+- The decision about a child diver's voice waits for the final report. Build nothing for it.
 - For 5, use the penalties proposed in its plan and keep them easy to change.
-- Keep one list of what to play, newest phase first, and give it to the player with each report.
+- Keep one list of what to play, newest phase first. Give it to the player at the end, or whenever they ask.
 - The phase sessions leave their changes uncommitted. The coordinator reads the diff, runs the tests, plays it, then makes one local commit per phase: one line, `Phase <number>: <summary>`, with no body and no trailer.
 - Never push, merge, rebase, deploy or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
 - Leave `turtle-tide/listening` and `progress-log/phase-2.1-sounds` alone. Keep everything in `turtle-tide/sounds`, the low oxygen warning, the opening breath and dive, the water and Golden trail as they are.
@@ -141,3 +142,77 @@ After playing the 3e build. The player's words, copied exactly. The first line o
 > This is good - it could go even more off key - slightly exaggerated so clear something is not right. Getting first fish after that could include some kind of sparkle type of sound?
 
 These points are planned in [Phase 3e.1](phase-3e.1.md).
+
+## Review of Phase 3f (2026-12-22)
+
+After playing the 3f build on a computer, not yet on a phone. The player's words, copied exactly:
+
+> **The race (Phase 3f).**
+>
+> General: very cool
+>
+> Specifics:
+> * The box with the words explaining what to do is great, but on large desktop at least is quite far away from the turtle so I miss it, given the speed at which things happen. I wonder if it should be quite close above the turtle's head ? I don't know what other games do in this situation: can it be just above turtle's head and then zoom up to where it sits now when it starts so it gets out of the way?
+>
+> It says to follow the rainbow fish, but actually you have to navigate yourself and you autoatically follow - so should it say to find the big schools of fish for more points?
+>
+> Music - good: but could be even more drammatic - strings (slightly more base perhaps, maybe some deep drums
+>
+> Could be even faster (tiny bit)
+>
+> How long did it last? could be a bit longer
+>
+> **A race with a shark.**
+>
+> This seemed fine. The shark itself could be a great white, or tiger shark - something distinctive - or both - allows for later phase to have some interesting specific insights maybe.
+>
+> That JAWS like theme when nearby would be very good to have. As JAWS is 50 years old, its theme tune may not be copyright any more but public domain - various samples and similarities exist e.g. in the common Shark Do Do Do Do children's nursery song, so we should be able to make something similarly sinister. Separate session could research that. That could then be used near jelly fish also
+>
+> The warning - it is far on the screen compared to turtle position - per my earlier comment most of these instructions could be useful nearer the turtle's head, initially at least
+>
+> Music is good; per above, more drama/suspense/mystery when approaching danger, and more energetic and orchestral or something when in speed mode. I have not tried any of these on phone. I will do that next. (Context limit approaching)
+
+Later answers to the plan (2026-12-22), copied exactly:
+
+> > stay for about a second
+>
+> That could be too short for kids - iirc, 1 second per 3 words is recommended formula. So depends on what words are put into this - this suggests reusable component, btw
+>
+> > Speed and length: the race lasts 20 seconds now. I'll start with about 26 seconds and a speed 10% faster, then adjust from there.
+>
+> 20 seconds too short - 30 was what we did in Meadow Hop, so start with that. 26 is ... random ... from kids' point of view (whole rounded number makes more sense for these things)
+>
+> > Music: more strings, more bass and deep drums, with new music for the extra seconds
+>
+> Yes, another example is Pirates of the Caribbean - there punchy tune is another source of inspiration
+>
+> > The Jaws music is still in copyright. [...] Sharks get the full theme and jellyfish an eerie version. In a race, the danger theme joins the race music instead of stopping it.
+>
+> Sounds good - see also my earlier comment for Pirates of the Carribean that has a punchy drammatic tune also
+>
+> > For the phone, the same race link works if it's on your Wi-Fi.
+>
+> Checking now - high end phone. I will have to try mid/low end Samsung Galaxy A16 later tomorrow I think
+
+The words near the turtle, and the race's music, speed and length, are planned in [Phase 3f.1](phase-3f.1.md). The sharks are in [Phase 3g](phase-3g.md), and the danger music is in [Phase 3g.1](phase-3g.1.md). Phone comments are still to come.
+
+## Review of Phase 3f on a phone (2026-12-22)
+
+On the player's own high-end phone. A mid-range Samsung Galaxy A16 is still to be tried. The player's words, copied exactly:
+
+> Mobile was great. Few things:
+>
+> * Steering bit hard - perhaps need orientation detection for steering (gyroscope thing)
+> * Going down should be like keyboard I think - tilt away goes down; tilt towards you goes up
+> * I couldn't see shark, but I saw two divers during high speed - that was great!
+>
+> Other
+>
+> * More frequent divers around reefs and pillars
+> * More frequent sharks and other dangers - the ecosystem should look more alive, in effect. Did we talk about whales in the distant too? Those can have their whale sounds of course (is it humpbacks that have the iconic sounds, so a school of those). And dolphins - a fun pod - could even swim with them for a bit - bumping into whales and dolphins and humans do not lose you your turn like jellyfish and shark
+
+Asked whether dragging up should dive too, like the keyboard:
+
+> I think that should reverse also - so it is all consistent (up goes down, down goes up! Yeah, sounds odd, but flight controls work like this, as I think could submarines - it seems common enough in many games like this)
+
+Steering is planned in [Phase 3f.2](phase-3f.2.md). Whales and dolphins stop ending a dive in [Phase 3g](phase-3g.md). The humpbacks, the pod, and more divers and sharks are in [Phase 3i.1](phase-3i.1.md).

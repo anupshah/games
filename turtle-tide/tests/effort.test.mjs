@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Effort, lookingBack, perking, strokes } from '../effort.js';
+import { asking, drifting, Effort, lookingBack, perking, strokes } from '../effort.js';
 import { Energy, plenty, resting, short, starting } from '../energy.js';
 import { gliding, motion, strokeSeconds } from '../motion.js';
 import { step, swimmer } from '../swim.js';
@@ -127,6 +127,67 @@ test('a tired turtle looks back now and then, for a few seconds, with a few bubb
     assert.equal(count, lookingBack.bubbles);
   }
   for (let i = 1; i < looks.length; i++) assert.ok(looks[i][0]-looks[i-1][0] > lookingBack.every[0]);
+});
+
+test('it asks for fish on the second look back at red, for long enough to read', () => {
+  const chatty = {clear: true, chatty: true}, watch = (effort, energy, options) => {
+    const looks = [];
+    // Leave out a look that has already started.
+    while (effort.look) effort.advance(energy, step, options);
+    let last = 0;
+    run(effort, 60, energy, options, e => {
+      if (e.look && !last) looks.push(0);
+      last = e.look;
+      if (e.asks) looks[looks.length-1] += step;
+    });
+    return looks;
+  };
+  // The shortest wait between looks, and the longest.
+  for (const wait of lookingBack.every) {
+    const fresh = () => new Effort([wait,wait]), red = watch(fresh(), .2, chatty);
+    assert.ok(red.length > 2);
+    red.forEach((time, i) => assert.ok(Math.abs(time-(i === 1 ? asking.hold : 0)) < .05, String(time)));
+    // Amber never asks, and looks at amber don't count.
+    const effort = fresh();
+    assert.ok(watch(effort, .3, chatty).every(time => !time));
+    assert.deepEqual(watch(effort, .2, chatty).map(Boolean).slice(0,2), [false,true]);
+    assert.ok(watch(fresh(), .2, open).every(time => !time));
+    // Without turning round, for reduced motion.
+    let asked = 0;
+    run(fresh(), 60, .2, {...chatty, still: true}, e => {
+      assert.ok(!e.look && !e.puff);
+      if (e.asks) asked += step;
+    });
+    assert.ok(Math.abs(asked-asking.hold) < .05);
+  }
+});
+
+test('words that were cut short are said again on the next look', () => {
+  const chatty = {clear: true, chatty: true}, effort = new Effort();
+  const wait = () => { while (!effort.asks) effort.advance(.2, step, chatty); };
+  wait();
+  run(effort, 1, .2, chatty);
+  effort.advance(.2, step, {chatty: true});
+  assert.ok(!effort.asks && !effort.asked);
+  wait();
+  run(effort, asking.read+.1, .2, chatty);
+  effort.advance(.2, step, {chatty: true});
+  assert.ok(!effort.asks && effort.asked);
+  run(effort, 60, .2, chatty, e => assert.ok(!e.asks));
+});
+
+test('only the first fish after the music has gone clearly off key brings it back', () => {
+  const effort = settled(.21);
+  assert.equal(effort.cheer(), true);
+  assert.equal(effort.cheer(), false);
+  run(effort, perking.last+.2, .24);
+  assert.equal(effort.cheer(), false);
+  run(effort, 12, .21);
+  assert.ok(effort.drift > drifting.plain);
+  assert.equal(effort.cheer(), true);
+  // The start of a dive, and amber near green, are close enough to in tune.
+  assert.equal(new Effort().cheer(), false);
+  assert.equal(settled(.32).cheer(), false);
 });
 
 test('it never looks back unless it is tired and nothing else is happening', () => {

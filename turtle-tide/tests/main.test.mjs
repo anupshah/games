@@ -1,14 +1,15 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { capacity } from '../air.js';
+import { Air, capacity } from '../air.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
-import { Effort } from '../effort.js';
+import { asking, drifting, Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
+import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup } from '../race.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
 
@@ -26,12 +27,13 @@ const stubs = {
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
+  './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
-  './audio.js': 'export const sounds = () => new Proxy({}, {get: () => () => {}});'
+  './audio.js': 'export const sounds = () => new Proxy({}, {get: (_, name) => (...args) => globalThis.heard?.(name, ...args)});'
 };
 registerHooks({
   resolve(name, context, next) {
@@ -533,6 +535,170 @@ test('a tired turtle looks back in the middle of the lesson, and the arrow and i
   assert.ok(drawn.filter(([, look]) => look).every(([way]) => !way));
   game.run(5);
   assert.equal(game.get('hint').textContent, 'Follow');
+});
+
+const says = game => game.get('speech').textContent;
+// A dive with no fish, races or animals of its own, because any of them can end a
+// look back. The random waits are the same every time.
+function quiet(t) {
+  const {random} = Math, {advance} = Encounters.prototype, collect = Shoal.prototype.advance, enjoy = Race.prototype.advance;
+  Math.random = randomSource(7919);
+  Shoal.prototype.advance = Race.prototype.advance = () => {};
+  Encounters.prototype.advance = function(...args) {
+    this.hold = true;
+    return advance.call(this, ...args);
+  };
+  t.after(() => {
+    Math.random = random;
+    Shoal.prototype.advance = collect;
+    Race.prototype.advance = enjoy;
+    Encounters.prototype.advance = advance;
+  });
+}
+const untilAsks = (game, seen) => {
+  seen.tired = true;
+  for (let i = 0; i < 1000 && !says(game); i++) game.frame();
+  assert.equal(says(game), asking.words);
+};
+
+test('a tired turtle asks for fish on its second look back at red, in three dives at most', async t => {
+  quiet(t);
+  const seen = moods(t), arrows = [], {advance} = Guide.prototype;
+  let spoke = 0, game;
+  // There's always an arrow, so it has to wait for the words.
+  Guide.prototype.advance = function() {
+    this.way = 'down';
+    this.words = 'Follow';
+    this.clear = true;
+  };
+  globalThis.spoke = () => spoke++;
+  globalThis.pointed = way => arrows.push([way, game && says(game)]);
+  t.after(() => { Guide.prototype.advance = advance; delete globalThis.spoke; delete globalThis.pointed; });
+  game = await load('?seed=5');
+  assert.equal(says(game), '');
+  for (let dive = 1; dive <= asking.dives+1; dive++) {
+    begin(game);
+    assert.equal(says(game), '');
+    seen.tired = true;
+    game.run(.1);
+    let looks = 0, was = 0, heard = 0;
+    while (game.phase() === 'playing' && game.air() > 14) {
+      game.frame();
+      const {look} = seen.live;
+      if (look && !was) looks++;
+      was = look;
+      if (!says(game)) continue;
+      heard++;
+      assert.equal(says(game), asking.words);
+      assert.ok(looks === asking.look && look === 1);
+      assert.equal(game.get('hint').textContent, '');
+    }
+    assert.ok(looks > asking.look);
+    if (dive > asking.dives) assert.equal(heard, 0);
+    else assert.ok(Math.abs(heard/20-asking.hold) < .2, String(heard/20));
+    assert.equal(localStorage.getItem('turtleTideAsked'), String(Math.min(dive, asking.dives)));
+    seen.tired = false;
+    game.get('pause').onclick();
+    game.get('finish').onclick();
+  }
+  assert.ok(spoke);
+  assert.ok(arrows.some(([way]) => way) && arrows.some(([,words]) => words));
+  assert.ok(arrows.every(([way, words]) => !way || !words));
+});
+
+test('an animal or a race stops its words at once, and it asks again on the next look', async t => {
+  quiet(t);
+  const seen = moods(t), near = company(t, 'shark', 26);
+  near.place = false;
+  const game = await load('?seed=5');
+  begin(game);
+  untilAsks(game, seen);
+  game.run(.5);
+  assert.ok(says(game));
+  near.place = true;
+  game.run(.1);
+  assert.ok(near.live.current);
+  assert.equal(says(game), '');
+  assert.equal(localStorage.getItem('turtleTideAsked'), null);
+  near.live.current = null;
+  untilAsks(game, seen);
+  const {busy} = Object.getOwnPropertyDescriptors(Race.prototype);
+  t.after(() => { Object.defineProperty(Race.prototype, 'busy', busy); });
+  Object.defineProperty(Race.prototype, 'busy', {configurable: true, get: () => true});
+  game.run(.05);
+  assert.equal(says(game), '');
+});
+
+test('low oxygen stops its words at once, and it says nothing more until a breath', async t => {
+  quiet(t);
+  const seen = moods(t), {advance} = Air.prototype;
+  t.after(() => { Air.prototype.advance = advance; });
+  const game = await load('?seed=5');
+  begin(game);
+  untilAsks(game, seen);
+  game.run(.5);
+  assert.ok(says(game));
+  // Use up the air until the warning comes, while it's still speaking.
+  Air.prototype.advance = function(clearance) {
+    while (!this.warning) advance.call(this, -1);
+    advance.call(this, clearance);
+  };
+  game.frame();
+  assert.ok(game.get('aside').dataset.warning);
+  assert.equal(says(game), '');
+  while (game.phase() === 'playing') {
+    game.frame();
+    assert.equal(says(game), '');
+  }
+  assert.equal(game.phase(), 'over');
+});
+
+test('only the fish that brings the tune back sparkles, along with its usual sound', async t => {
+  quiet(t);
+  const seen = moods(t), sounds = [];
+  globalThis.heard = name => { if (['fish','sparkle'].includes(name)) sounds.push([name, seen.live?.drift]); };
+  t.after(() => { delete globalThis.heard; });
+  const game = await load('?seed=5');
+  let fish = 0, id = 0;
+  Shoal.prototype.advance = function(body, time, caught) {
+    if (fish) caught({id: 'test'+id++}, 0, 0, 0);
+    fish = 0;
+  };
+  const catchOne = () => {
+    fish = 1;
+    const from = sounds.length;
+    game.frame();
+    return sounds.slice(from).map(([name]) => name);
+  };
+  begin(game);
+  game.run(3);
+  assert.deepEqual(catchOne(), ['fish']);
+  seen.tired = true;
+  game.run(12);
+  assert.ok(seen.live.drift > drifting.plain);
+  assert.deepEqual(catchOne(), ['fish','sparkle']);
+  game.run(.1);
+  assert.deepEqual(catchOne(), ['fish']);
+  game.run(1.5);
+  assert.deepEqual(catchOne(), ['fish']);
+  game.run(12);
+  assert.deepEqual(catchOne(), ['fish','sparkle']);
+});
+
+test('with reduced motion it asks for fish without turning round', async t => {
+  quiet(t);
+  const seen = moods(t), game = await load('?seed=5');
+  globalThis.reduced = true;
+  t.after(() => { delete globalThis.reduced; });
+  begin(game);
+  seen.tired = true;
+  let heard = 0;
+  while (game.phase() === 'playing' && game.air() > 14) {
+    game.frame();
+    if (says(game)) heard++;
+  }
+  assert.ok(Math.abs(heard/20-asking.hold) < .2, String(heard/20));
+  assert.ok(seen.looks.every(look => !look));
 });
 
 test('with reduced motion a tired turtle keeps its pose and never looks back', async t => {

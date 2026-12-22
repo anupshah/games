@@ -9,10 +9,10 @@ const splash = 1.2; // A dive opens with a splash. The music waits for it to cle
 const settling = 1.8;
 const quicken = 1.5; // The most the tempo changes from one bar to the next, in beats a minute.
 // How far off key the music goes for a tired turtle, in hundredths of a semitone.
-// Each part leans away by `lean`, and sways that far either side once every
-// `every` seconds. The tune leans and the chords don't, because music that's all
-// out by the same amount still sounds in tune.
-const offKey = {tune: {lean: -22, sway: 12, every: 7.7}, chords: {lean: 0, sway: 6, every: 11}};
+// Each part leans away by `lean`, and sways by `sway` either side of that once
+// every `every` seconds. The tune goes flat and the chords slightly sharp, because
+// music that's all out by the same amount still sounds in tune.
+const offKey = {tune: {lean: -38, sway: 16, every: 6.9}, chords: {lean: 6, sway: 8, every: 11}};
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));

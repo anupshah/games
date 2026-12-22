@@ -89,6 +89,25 @@ test('mouthfuls of a ball of fish are quieter, never pile up, and stop with the 
   assert.equal(context.active, 2);
 });
 
+test('the sparkle is short, high and quieter than a fish, needs music, and stops with the game', async () => {
+  const {audio, game, context} = await setup();
+  const notes = () => context.nodes.filter(n => n.source && n.frequency.events.length);
+  audio.sparkle();
+  assert.equal(notes().length, 0);
+  game.music = true;
+  audio.sparkle();
+  const bells = notes(), pitch = n => n.frequency.events[0][1];
+  assert.ok(bells.length > 10);
+  // Within range of any phone, and on notes that fit every chord.
+  assert.ok(bells.every(n => pitch(n) > 2000 && pitch(n) < 20000));
+  const main = bells.filter((n, i) => i % 2 === 0).map(n => Math.round(69+12*Math.log2(pitch(n)/440)));
+  assert.ok(main.every(note => [0,5,7].includes(note % 12)));
+  assert.ok(Math.max(...bells.map(n => n.ends))-context.currentTime < 1.3);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
 test('an interrupted breath fades out', async () => {
   const {audio, context} = await setup();
   audio.breath();
