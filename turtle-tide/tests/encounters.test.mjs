@@ -20,7 +20,7 @@ function random(seed) {
   return next;
 }
 function turtle(x,z,depth,heading,speed=slowest) {
-  return {x,z,depth,heading,yaw:heading,speed,turn:0,avoid:0,push:0,pitch:0};
+  return {x,z,depth,heading,yaw:heading,speed,turn:0,avoid:0,push:0,pitch:0,agile:1};
 }
 function copy(group) {
   return {...group, members:group.members.map(m=>({...m, offsets:m.offsets?.map(o=>[...o]) ?? null}))};

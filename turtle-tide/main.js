@@ -17,9 +17,10 @@ import { arrow } from './arrow.js';
 import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
-import { groups, lasts, Pearl } from './pearl.js';
+import { danger, groups, lasts, Race, view, words } from './race.js';
+import { rainbowFish } from './rainbow.js';
+import { streaks } from './streaks.js';
 import { effects } from './effects.js';
-import { glow } from './glow.js';
 import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
 import { display, Encounters } from './encounters.js';
@@ -75,7 +76,8 @@ const game = new GameState();
 const session = study ? null : createSession();
 const audio = sounds(game);
 const fx = effects(scene,sea.solid);
-const drawPearl = glow(scene);
+const drawRainbow = rainbowFish(scene,sea.solid);
+const rushPast = streaks(scene);
 let air = new Air();
 let energy = new Energy();
 let effort = weary ? new Effort([3,3]) : new Effort();
@@ -86,10 +88,10 @@ let shoal = new Shoal();
 const chosen = Number(params.get('seed'));
 const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || params.get('try'));
 let encounters = company();
-// `pearl` brings a pearl early in a real dive. With 3, 5 or 8, every group of
-// fish it brings is that size.
-const treat = ()=>new Pearl(encounters.seed,params.has('pearl'),Number(params.get('pearl')));
-let pearl = treat();
+// `rainbow` brings a rainbow fish early in a real dive, and `rainbow=shark` also
+// brings a shark into every race.
+const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
+let race = treat(), dare = 0;
 let guide = new Guide(), hints = new Hints(), praise = false;
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
@@ -115,7 +117,7 @@ let economy = params.get('quality') === 'low';
 let looking = params.has('up');
 let tilt = Number(looking);
 let greeting = Number(ready);
-let narrow, last, remainder = 0;
+let narrow, wide, last, remainder = 0;
 if (weary) {
   // Begin settled, before the first look back.
   for (let t=0; t<30; t+=step) effort.advance(weary,step);
@@ -127,7 +129,7 @@ function resize() {
   intervals.length = 0;
   camera.aspect = innerWidth/innerHeight;
   narrow = smooth(1.08,.43,camera.aspect);
-  camera.fov = 59+22*narrow;
+  camera.fov = wide = 59+22*narrow;
   camera.updateProjectionMatrix();
   const budget = Math.sqrt((economy ? 900000 : 2000000)/(innerWidth*innerHeight));
   renderer.setPixelRatio(Math.min(devicePixelRatio,economy ? 1 : 1.65,budget));
@@ -200,7 +202,8 @@ function start() {
   effort = new Effort();
   shoal = new Shoal();
   encounters = company();
-  pearl = treat();
+  race = treat();
+  dare = 0;
   guide = new Guide();
   hints = new Hints();
   praise = false;
@@ -211,7 +214,7 @@ function start() {
   entering = false;
   inhaling = 0;
   log.begin();
-  transition('countdown',{score:0,place:0,air:capacity,energy:begins,pearl:0,breathing:false,warning:'',reason:'',hint:'',hinting:'',
+  transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -364,8 +367,11 @@ function place() {
   const rise = cameraRise(cameraZ,y,-Math.tan(angle)*trail);
   // Maintain the shell's apparent size as the camera clears a ledge.
   const zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back);
-  if (camera.zoom !== zoom) {
+  // A wider view makes a race look faster.
+  const fov = wide+(gentle.matches ? 0 : view.wider*race.rush);
+  if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
+    camera.fov = fov;
     camera.updateProjectionMatrix();
   }
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
@@ -381,13 +387,14 @@ function draw() {
   place();
   if (showFish) {
     shoal.locate(swim);
-    fx.draw(shoal,swim,time,!study,pearl.fish,shining());
-    drawPearl(pearl.floating,time,gentle.matches);
+    const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
+    fx.draw(shoal,swim,time,!study,race.fish,[...light,...shining()]);
+    rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,swim,time);
   // The older study views stay as they were, without the new animals.
   if (!study || spot) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,
-    quiet:game.phase==='playing' && !encounters.current && !pearl.busy && !air.warning && !air.breathing});
+    quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
@@ -395,50 +402,83 @@ function draw() {
   if (depth.value !== label) depth.value = label;
 }
 
-// Soft light behind each group from a pearl, and round the turtle while its
-// energy lasts. It drops back for the low air warning.
+// Soft light behind each group of fish in a race, and round the turtle. It drops
+// back for the low air warning.
 function shining() {
   const dim = air.warning ? .3 : 1, pulse = gentle.matches ? 1 : 1+.12*Math.sin(time*2.4);
-  const lights = pearl.shoals.map(({x,z,depth,fish})=>({x,y:-depth,z,size:.9+.09*fish.length,alpha:.34*dim*fish[0].at(time).size}));
+  const lights = race.shoals.filter(s=>!s.ball).map(({x,z,depth,fish,leaving})=>({x,y:-depth,z,size:.9+.09*fish.length,alpha:.34*dim*fish[0].at(time).size*Math.max(0,1-2*leaving)}));
   // A little ahead, so the shell hides the middle of it.
-  if (pearl.left) lights.push({x:swim.x+.7*Math.sin(swim.yaw),y:player.body.position.y,z:swim.z-.7*Math.cos(swim.yaw),size:1.35*pulse,
-    alpha:.5*dim*smooth(0,1.5,pearl.left)*smooth(0,.6,lasts-pearl.left)});
+  if (race.rush) lights.push({x:swim.x+.7*Math.sin(swim.yaw),y:player.body.position.y,z:swim.z-.7*Math.cos(swim.yaw),size:1.35*pulse,
+    alpha:.5*dim*race.rush});
   return lights;
 }
 
 const catchFish = (f,x,y,z)=>gather([{f,x,y,z}]);
-// Count a whole group at once, then draw its fish in one after another.
-function gather(fish) {
+// Count a whole group at once, then draw its fish in one after another. A
+// `mouthful` of a ball of fish goes in together.
+function gather(fish,mouthful) {
   fish.forEach(({f,x,y,z},i)=>{
     shoal.collected.add(f.id);
-    fx.catchFish(x,y,z,f,i*groups.apart);
+    fx.catchFish(x,y,z,f,mouthful ? 0 : i*groups.apart);
   });
   effort.cheer();
   if (study) return game.update({score:shoal.collected.size});
   for (let i=0; i<fish.length; i++) energy.feed();
-  audio.fish(fish.length,groups.apart);
+  if (mouthful) audio.mouthful();
+  else audio.fish(fish.length,groups.apart);
   const score = shoal.collected.size;
   if (score>game.best) save('turtleTideBest',score);
   game.update({score,best:Math.max(score,game.best)});
   guide.caught();
   if (game.practice<guiding.enough) {
     game.update({practice:Math.min(guiding.enough,game.practice+fish.length)});
-    praise = game.practice===guiding.enough;
+    // A race ends with its own words.
+    praise = game.practice===guiding.enough && !race.on;
   }
 }
 
-function findPearl(p) {
-  fx.burst({x:p.x,y:-p.depth,z:p.z});
-  effort.cheer();
-  audio.pearl();
+const chase = {
+  found(p) {
+    fx.burst({x:p.x,y:-p.depth,z:p.z});
+    effort.cheer();
+    audio.rainbow();
+    // The numbers take over from anything that's still on the screen.
+    cheer = 0;
+  },
+  start() {
+    cheer = 1.1;
+    game.update({cue:'Go!'});
+  },
+  fish:gather
+};
+
+function enjoyRace() {
+  const calm = !entering && !air.warning && !air.breathing;
+  race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !reefLife.busy,calm,
+    singles:shoal.nearby,animals:encounters.current?.members},(event,...rest)=>chase[event](...rest));
+  if (race.windup) {
+    const number = String(Math.ceil(race.windup));
+    if (game.cue!==number) {
+      game.update({cue:number});
+      audio.ready(Number(number));
+    }
+  }
+  if (race.left && !air.warning && !gentle.matches) fx.shimmer(swim,player.body.position);
+  // Look for room for an animal a few times a second, and only once a race.
+  if (race.daring && calm && !reefLife.busy && (dare -= step)<=0) {
+    dare = .25;
+    const crossing = encounters.enter(danger.kind,swim,air,shoal.nearby,danger.notice,race.way);
+    if (crossing) race.met(crossing);
+  }
+  game.update({race:Math.ceil(race.left),racing:race.windup ? 'ready' : race.left ? 'on' : ''});
 }
 
-function enjoyPearl() {
-  const alone = !encounters.current && !reefLife.busy;
-  pearl.advance(swim,time,{air:air.level,score:shoal.collected.size,alone,singles:shoal.nearby,
-    calm:!entering && !air.warning && !air.breathing},findPearl,gather);
-  if (pearl.left && !air.warning && !gentle.matches) fx.shimmer(swim,player.body.position);
-  game.update({pearl:Math.ceil(pearl.left*10)/10/lasts});
+// Say so from when it can first be seen until the turtle has passed it.
+function beware() {
+  const group = encounters.current;
+  if (!group?.racing) return '';
+  const ahead = m=>(m.x-swim.x)*Math.sin(swim.heading)-(m.z-swim.z)*Math.cos(swim.heading);
+  return group.members.some(m=>m.visible && ahead(m)>-1) ? words.danger : '';
 }
 
 function noticed(event,m,kind) {
@@ -462,26 +502,28 @@ function part(dt) {
 function teach() {
   const beside = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal);
   const clear = !entering && !air.warning && !air.breathing && !beside;
-  if (praise && clear && cheer<=0) {
+  if (praise && clear && !race.on && !race.words && cheer<=0) {
     praise = false;
     cheer = guiding.praise;
     game.update({cue:'You’ve got it!'});
-  } else if (cheer>0 && !clear && !entering) {
+  } else if (cheer>0 && !clear && !race.on && !entering) {
     cheer = 0;
     game.update({cue:''});
   }
-  const {targets} = pearl;
-  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && cheer<=0,step);
+  const {targets} = race;
+  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !reefLife.busy,step);
   hints.say('guide',effort.look ? '' : guide.words);
-  hints.advance(step,entering || !!air.warning || air.breathing || cheer>0);
+  hints.say('treat',race.words);
+  hints.say('danger',beware());
+  hints.advance(step,entering || !!air.warning || air.breathing || cheer>0 && !race.on);
   game.update({hint:hints.text,hinting:hints.from});
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
-  effort.advance(level,dt,{turn:swim.turn,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,urgent:!!air.warning,
+  effort.advance(level,dt,{turn:swim.turn,rush:race.rush,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,urgent:!!air.warning,
     clear:clear && !gentle.matches && swim.depth>1.3, pointing:!!guide.way && guide.way!=='ahead'});
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }
@@ -490,7 +532,10 @@ function simulate(horizontal,vertical) {
   time += step;
   const entry = entering ? plunge(swim,vertical) : undefined;
   entering = entry!==undefined;
-  if (!study) swim.speed = energy.advance(step,pearl.left>0);
+  if (!study) {
+    swim.speed = race.speed(swim,energy.advance(step,race.on));
+    swim.agile = race.agility;
+  }
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   advance(swim,horizontal,entry ?? ease(swim,vertical,air.warning,step),step);
@@ -536,12 +581,12 @@ function simulate(horizontal,vertical) {
   game.update({air:Math.ceil(air.level*10)/10,warning:air.warning,
     breathing:air.breathing && air.age<1});
   shoal.advance(swim,time,catchFish);
-  enjoyPearl();
+  enjoyRace();
   game.update({energy:Math.round(energy.level*100)/100});
   fx.advance(swim,player.body.position,time,diving || plunging);
   plunging = false;
   fx.wake(encounters.current);
-  encounters.hold = reefLife.busy || pearl.busy;
+  encounters.hold = reefLife.busy || race.busy;
   encounters.tilt = tilt;
   const touched = encounters.advance(swim,air,shoal.nearby,noticed);
   teach();
@@ -599,13 +644,13 @@ function frame(now) {
   }
   draw();
   // The arrow waits for the turtle to face forward again.
-  point(effort.look ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...pearl.fish] : [],time,Math.min(.1,interval));
+  point(effort.look ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval));
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,pearl.left>0,effort.drift);
+  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,race.since,effort.drift);
   measure(interval);
 }
 requestAnimationFrame(frame);

@@ -1,3 +1,4 @@
+import { pace } from './race.js';
 import { clamp, sandDepth, smooth } from './swim.js';
 
 export const strokeSeconds = 2.5;
@@ -12,7 +13,7 @@ function elevationAt(phase) {
     + .335*smooth(.41,.70,phase);
 }
 
-export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, {tired,perk,look,side} = rested) {
+export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, {tired,perk,look,side,rush=0} = rested) {
   phase -= Math.floor(phase);
   const elevation = elevationAt(phase);
   const delayed = elevationAt(phase-.07);
@@ -27,6 +28,8 @@ export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, 
   const under = smooth(1,1.4,depth), droop = tired*(1-perk)*under, lively = perk*under;
   const effort = (1+.24*Math.max(0,climb))*(1-.52*greeting)*(1-.87*lift)*(.7+.3*room)
     *(1-.34*droop+.16*lively);
+  // The flippers reach further in a race, both ways and up and down.
+  const reach = effort*(1+(pace.wider-1)*rush*under);
   // The head and rudders take the filtered steering signal immediately.
   // Ease the heavier shell in behind them, including on reversal.
   const bank = turn*(.28+.72*Math.abs(turn));
@@ -44,8 +47,8 @@ export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, 
     headOut: side*.13*look,
     headRoll: greeting*.105*glance - side*.05*look,
     // Tired flippers trail back and hang a little lower between strokes.
-    sweep: .1 + effort*(sweep-.1) - .26*droop,
-    elevation: .035 + effort*(elevation-.035) + .16*climb - .1*droop,
+    sweep: .1 + reach*(sweep-.1) - .26*droop,
+    elevation: .035 + reach*(elevation-.035) + .16*climb - .1*droop,
     twist: -.07 + effort*(twist+.07),
     // Tip offset in metres, converted to mesh units at the shoulder.
     flex: .28*effort*(delayed-elevation),

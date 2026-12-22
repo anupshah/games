@@ -31,6 +31,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3d. A glowing pearl](progress-log/phase-3d.md#phase-3d-a-glowing-pearl)
 - [ ] [3e. Clearer bars, hints and a tired turtle](progress-log/phase-3e.md#phase-3e-clearer-bars-hints-and-a-tired-turtle)
 - [ ] [3f. A race for fish](progress-log/phase-3f.md#phase-3f-a-race-for-fish)
+- [ ] [3e.1. Stronger signals and a real beak](progress-log/phase-3e.1.md#phase-3e1-stronger-signals-and-a-real-beak), after 3f
 - [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
 - [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
 - [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
@@ -51,7 +52,7 @@ By default, start with the first unchecked phase unless the refinement order bel
 
 **Next after the player's review of 3d** - Run [3e](progress-log/phase-3e.md), [3f](progress-log/phase-3f.md), [3g](progress-log/phase-3g.md), [3h](progress-log/phase-3h.md) and [3i](progress-log/phase-3i.md) in that order before Phase 4. They come from [the player's review](progress-log/review-after-3d.md), which has the player's exact words and the rules for the run.
 
-**Ideas added on 2026-12-22** - [3j](progress-log/phase-3j.md) saves a dive so it can be continued another day. [3k](progress-log/phase-3k.md) explains the animals, and should follow 3j. Both wait for the player's go-ahead, and so does their place in the order.
+**Ideas added on 2026-12-22** - [3j](progress-log/phase-3j.md) saves a dive so it can be continued another day. [3k](progress-log/phase-3k.md) explains the animals, and should follow 3j. They run after 3i.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -119,7 +120,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: [Phase 3f](progress-log/phase-3f.md), then 3g to 3i. They come from [the player's review of 3d](progress-log/review-after-3d.md). [Phase 3e](progress-log/phase-3e.md) is built and waits for the player to try it. Phases 2.2 to 3d are built. The player has played them, and the review settles the top 10, 90 seconds of air, the sounds and music so far, the stingrays, the shark and the easier catching. Their boxes stay unticked while their other checks under Waiting for the player are open. Phase 4 is split into [4a](progress-log/phase-4a.md) and [4b](progress-log/phase-4b.md), and waits for the player's go-ahead. Encounter values are all at the top of `encounters.js` and are explained under Changing it in the Phase 3 file.
+Next: [Phase 3e.1](progress-log/phase-3e.1.md), then 3g to 3i. They come from [the player's review of 3d](progress-log/review-after-3d.md). [Phase 3e](progress-log/phase-3e.md) is built. [Phase 3f](progress-log/phase-3f.md) is built and waits for the player to try it. Phases 2.2 to 3d are built. The player has played them, and the review settles the top 10, 90 seconds of air, the sounds and music so far, the stingrays, the shark and the easier catching. Their boxes stay unticked while their other checks under Waiting for the player are open. Phase 4 is split into [4a](progress-log/phase-4a.md) and [4b](progress-log/phase-4b.md), and follows 3k. The player gave the go-ahead for the phases up to 5 on 2026-12-22. The order and rules are under Rules for the run in the review. Encounter values are all at the top of `encounters.js` and are explained under Changing it in the Phase 3 file.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

@@ -32,6 +32,9 @@ export const animals = {
   whale:{speed:1.5, angle:70, lead:2, depth:[6,22], group:1, space:0, room:9, sight:46,
     body:[[4.3,-.1,.9],[2.4,0,1.25],[.3,0,1.3],[-1.8,0,1],[-3.6,0,.6]]}
 };
+// For more chance of room in a race, it can also cross this many degrees to either
+// side of the turtle's way, and come in on these bearings.
+const crossing = {turn:[0,8,-8], angle:[62,50,75]};
 export const shell = .38; // The turtle's own radius.
 // Hazards stay beyond the drop, and whales over much deeper water.
 const sea = {whale:300, other:36};
@@ -167,7 +170,7 @@ export class Encounters {
       const {top,length} = group.path;
       if (length<Infinity ? Math.floor((m.travel-top)/length)>Math.floor((before-top)/length) && m.depth<1.4
         : before<top && m.travel>=top) on('breath',m,kind);
-      if (m.touching && m.seen>=lerp(...pacing.notice,this.tilt)) touched = kind;
+      if (m.touching && m.seen>=Math.max(group.notice,lerp(...pacing.notice,this.tilt))) touched = kind;
       m.touching = false;
     }
     const hidden = near>sight+6 && group.members[0].age>pacing.stay && !group.members.some(m=>m.visible);
@@ -198,16 +201,32 @@ export class Encounters {
     return false;
   }
 
-  plan(kind,body,side,fish=[]) {
+  // Bring one kind across the way ahead straight away, for a race. A touch only
+  // counts once it has been in view for `notice` seconds. `way` is the bearing the
+  // turtle is likely to take. Returns where it will cross that way and
+  // its bearing, or false.
+  enter(kind,body,air,fish,notice,way=body.heading) {
+    if (this.current || this.tilt>.1 || air.level<pacing.air || air.breathing || body.avoid || Math.abs(body.turn)>.7) return false;
+    const side = this.#random()<.5 ? -1 : 1;
+    let group;
+    for (const turn of crossing.turn) for (const angle of crossing.angle) for (const from of [side,-side]) {
+      group ??= this.plan(kind,{...body,heading:way+turn*Math.PI/180},from,fish,angle);
+    }
+    if (!group) return false;
+    this.current = Object.assign(group,{racing:true,notice});
+    return {x:group.x,z:group.z,yaw:group.yaw};
+  }
+
+  plan(kind,body,side,fish=[],angle=animals[kind].angle) {
     const a = animals[kind], random = this.#random;
     const depth = clamp(body.depth+(kind==='whale' ? 1 : kind==='jellyfish' ? random()-.5 : 0),...a.depth);
     // Bearing 0 meets the turtle head-on. `side` is where it comes from.
-    const yaw = body.heading+Math.PI+side*a.angle*Math.PI/180;
+    const yaw = body.heading+Math.PI+side*angle*Math.PI/180;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const ahead = [Math.sin(body.heading),-Math.cos(body.heading)];
     const closing = Math.hypot(body.speed*ahead[0]-a.speed*sin,body.speed*ahead[1]+a.speed*cos);
     const time = pacing.range/closing, reach = body.speed*time;
-    const group = {kind,side,yaw,sin,cos,path:course(kind,depth),seen:false,
+    const group = {kind,side,yaw,sin,cos,path:course(kind,depth),seen:false,racing:false,notice:0,
       x:body.x+ahead[0]*reach,z:body.z+ahead[1]*reach,members:[]};
     const count = this.#only ? a.group : 1+Math.floor((a.group-.01)*this.progress*(.5+.5*random()));
     for (let i=0; i<count; i++) {

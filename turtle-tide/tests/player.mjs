@@ -1,10 +1,12 @@
 import { randomSource } from '../outcrops.js';
+import { danger } from '../race.js';
 
 // A stand-in for a person who follows the fish. They see everything a quarter
 // of a second late, judge heights and angles roughly, and can't tap a key for
 // less than a tenth of a second. `game` has the modules to play with, so the
-// same person can play two versions of the game. With `Pearl` they go for the
-// pearls and groups as well, and `Encounters` only sets when animals are about.
+// same person can play two versions of the game. With `Race` they go for the
+// rainbow fish and its race as well, and `Encounters` only sets when animals are about.
+// `steer` can take over the keys, by returning [across, up].
 const press = .1, gap = .08; // The shortest press, and the shortest wait before the next.
 
 function person(seed) {
@@ -35,13 +37,14 @@ function finger(hand,error,allowed,full,time) {
   return hand.way;
 }
 
-export function play(game,seed,{seconds=150,touch=false,level}={}) {
+export function play(game,seed,{seconds=150,touch=false,level,steer}={}) {
   const {step,advance,swimmer,Shoal,Energy,Air} = game;
   const who = person(seed), body = swimmer(), shoal = new Shoal(), energy = new Energy(), air = new Air();
-  const treat = game.Pearl && new game.Pearl(seed), company = game.Encounters && new game.Encounters(seed);
+  const treat = game.Race && new game.Race(seed,game.trial), company = game.Encounters && new game.Encounters(seed);
   const history = [], late = Math.round(who.reaction/step), glance = Math.round(.1/step);
   const up = hand(), across = hand();
-  const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0, pearls:0, offered:0, groups:[], score:[]};
+  const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0, races:0, offered:0, racing:[], groups:[], score:[]};
+  let raced = false;
   let target, noise = [0,0], breathing = false, last = 0, nearest;
   function choose(view) {
     let best, least = Infinity;
@@ -78,7 +81,7 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
         target = undefined;
       }
     }
-    // A pearl, or a group during its time, is worth changing course for.
+    // A rainbow fish, or a group during its race, is worth changing course for.
     if (treat?.targets?.length && target && !target.at) target = undefined;
     if (!target && !breathing && (target = choose(view))) {
       nearest = {away:Infinity,high:0};
@@ -109,8 +112,9 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
       angle = Math.atan2(Math.sin(angle),Math.cos(angle));
       turn = .3;
     }
-    const horizontal = touch ? finger(across,angle,turn,.5,time) : key(across,angle,turn,time);
+    let horizontal = touch ? finger(across,angle,turn,.5,time) : key(across,angle,turn,time);
     let vertical = touch ? finger(up,height,allowed,3,time) : key(up,height,allowed,time);
+    [horizontal,vertical] = steer?.({body,treat,company}) ?? [horizontal,vertical];
     if (breathing) vertical = -1;
     if (vertical && Math.sign(vertical)!==Math.sign(last)) {
       seen.presses++;
@@ -119,7 +123,11 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
     }
     last = vertical;
     if (level!==undefined) energy.level = level;
-    body.speed = energy.advance(step,treat?.left>0);
+    body.speed = energy.advance(step,treat?.on);
+    if (treat) {
+      body.speed = treat.speed(body,body.speed);
+      body.agile = treat.agility;
+    }
     const before = body.depth;
     advance(body,horizontal,game.ease ? game.ease(body,vertical,air.warning,step) : vertical,step);
     seen.path += Math.abs(body.depth-before);
@@ -128,21 +136,28 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
     if (treat) {
       const was = treat.floating;
       treat.advance(body,time,{air:air.level,score:seen.caught,alone:!company?.current,singles:shoal.nearby,
-        calm:!air.warning && !air.breathing},()=>seen.pearls++,fish=>{
+        animals:company?.current?.members,calm:!air.warning && !air.breathing},(event,fish,mouthful)=>{
+        if (event==='found') seen.races++;
+        if (event!=='fish') return;
         for (const {f} of fish) {
           shoal.collected.add(f.id);
           seen.caught++;
           energy.feed();
         }
-        seen.groups.push(fish.length);
+        if (!mouthful) seen.groups.push(fish.length);
       });
       if (treat.floating && !was) seen.offered++;
+      if (raced && !treat.on) seen.racing.push(treat.caught);
+      raced = treat.on;
     }
+    let touched;
     if (company) {
       company.hold = !!treat?.busy;
-      company.advance(body,air,shoal.nearby);
+      const crossing = treat?.daring && i%30===0 && company.enter(danger.kind,body,air,shoal.nearby,danger.notice,treat.way);
+      if (crossing) treat.met(crossing);
+      touched = company.advance(body,air,shoal.nearby);
     }
-    game.watch?.({time,body,air,treat,company,shoal});
+    game.watch?.({time,body,air,treat,company,shoal,touched});
     if (i%120===0) seen.score.push(seen.caught);
     if (!air.level) break;
   }

@@ -86,13 +86,14 @@ function worldRocks(body, range = Infinity) {
   return bounds;
 }
 
-// Refresh after 8 m, leaving another 10 m for the turn, boom and padding.
+// Refresh after 8 m, leaving another 14 m for the turn, boom and padding. The
+// widest turn is in a race.
 let nearby, lastX = Infinity, lastZ = Infinity;
 function obstacles(body) {
   if (Math.hypot(body.x-lastX,body.z-lastZ)>=8) {
     lastX = body.x;
     lastZ = body.z;
-    nearby = worldRocks(body,18);
+    nearby = worldRocks(body,22);
   }
   return nearby;
 }
@@ -122,7 +123,7 @@ export function cameraTrail(body, reach) {
 // Start deflecting only when the circle of a full turn away from
 // the face is about to touch it. Keep the chosen side through seams.
 function steer(body, input) {
-  const radius = body.speed/turnRate;
+  const radius = body.speed/(turnRate*body.agile);
   const sin = Math.sin(body.heading), cos = Math.cos(body.heading);
   let room = Infinity, nearest = .06, avoid = 0;
   for (const rock of obstacles(body)) {
@@ -176,7 +177,8 @@ export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = 
     if (a < left && left < b) left = a;
   }
   const x = start-left < right-start ? left : right;
-  return { x, z:-distance, depth, speed, heading:bearing, yaw:bearing,
+  // `agile` is how many times more sharply it turns, for a race.
+  return { x, z:-distance, depth, speed, agile:1, heading:bearing, yaw:bearing,
     turn:0, avoid:0, push:0, pitch:.27*smooth(.8,0,depth) };
 }
 // The full rate up or down, in metres a second.
@@ -188,7 +190,7 @@ export function verticalRate(depth, vertical) {
 }
 export function advance(body, horizontal, vertical, dt) {
   const {turn,pace} = steer(body,horizontal);
-  const angle = turn*turnRate*dt;
+  const angle = turn*turnRate*body.agile*dt;
   const mid = body.heading+angle/2;
   body.x += body.speed*pace*dt*Math.sin(mid);
   body.z -= body.speed*pace*dt*Math.cos(mid);
