@@ -1,6 +1,6 @@
-import { Vector3 } from 'three';
 import { spheres } from './encounters.js';
 import { position } from './fish.js';
+import { screen } from './screen.js';
 import { clamp } from './swim.js';
 
 const fade = .2; // Seconds to appear or go.
@@ -19,15 +19,8 @@ const tiny = 8; // Other fish can be behind it if they look smaller than this, i
 export function arrow(camera) {
   const element = document.getElementById('guide');
   const above = [document.querySelector('.instruments'),document.getElementById('hint')];
-  const spot = new Vector3();
+  const project = screen(camera);
   let side = 1, home = 1, alpha = 0, stayed = 0, slide = 0, small = 1;
-
-  // Pixels from the top left, and how many pixels a metre covers there.
-  function project(x,y,z) {
-    spot.set(x,y,z).applyMatrix4(camera.matrixWorldInverse);
-    const near = -spot.z, scale = camera.projectionMatrix.elements[5]*innerHeight/2/Math.max(.05,near);
-    return {near,scale,x:innerWidth/2+spot.x*scale,y:innerHeight/2-spot.y*scale};
-  }
 
   // `clear` is false when the bubble has to go at once. `target` is the fish it
   // points to, and `group` is any animal about, which can be far off at the edge

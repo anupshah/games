@@ -94,7 +94,7 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 ## Rules for the run
 
 - **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, 3i, 3i.1, 3j, 3k, 4a, 5, 4b. Stop before Phase 6, which prepares the game for release.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - The decision about a child diver's voice waits for the final report. Build nothing for it.
@@ -216,3 +216,27 @@ Asked whether dragging up should dive too, like the keyboard:
 > I think that should reverse also - so it is all consistent (up goes down, down goes up! Yeah, sounds odd, but flight controls work like this, as I think could submarines - it seems common enough in many games like this)
 
 Steering is planned in [Phase 3f.2](phase-3f.2.md). Whales and dolphins stop ending a dive in [Phase 3g](phase-3g.md). The humpbacks, the pod, and more divers and sharks are in [Phase 3i.1](phase-3i.1.md).
+
+## The beak, and friendly divers (2026-12-22)
+
+After seeing Phase 3e.1. The player's words, copied exactly:
+
+> Beak is awesome
+>
+> Diver idea: more interaction: they look at turtle, and try to pet maybe gently on the head - smile (if possible to even see it). Turtle responds to the pet with gentle head turn towards the petting diver as if to say they like it. Divers try to swim alongside turtle for a bit - they can't keep up, turtle waves goodbye with a flipper. Not too short that it is all over without child being able to enjoy that moment though. Diver's bubbles should show more - maybe with that crackly sounds we had earlier for the child's voice (but without words)? I shared some links earlier that had scuba diver breathing sounds
+
+The coordinator pointed out that real divers are asked not to touch turtles, and suggested that the diver holds out a hand for the turtle to nuzzle. The answer:
+
+> Yes, I did think about not touching. Your suggestion is good. Could even ask turtle (user) do you want to touch? And even humorously say "Human's are weird - want to touch?" or ominously "Are these friendly humans? Go closer if you think so" (and they will be) - maybe litter ones will include human walking in the shallows, littering and those will come with warnings. That will be interesting. Wading, walking, comes with childrens and adults muffled noises and sounds while underwater ...
+
+The divers are planned in [Phase 3i.2](phase-3i.2.md), and the people in the shallows in [Phase 5a](phase-5a.md).
+
+## Dolphins, and finding the shallows (2026-12-22)
+
+After meeting the dolphins in one of the builds. The player's words, copied exactly:
+
+> I saw dolphins in one of the session already. That was great. But pod has many more than just two - and turtle was too easily able to swim past them. Those guys are fast - there should be excited echo-location/clicking sounds as we near them. We should perhaps approach from the side (else we'd never catch up with them) and then turn to swim along side, or they choose to turn and swim with the turtle for a bit - some bob their heads/body excitedly for a bit before they all swim off - maybe or a bit of fun one or two somehow wave (and turtle waves back). As realistic swimming motions and sounds as possible (that site I showed earlier will likely have dolphin sounds). This is worth a separate session also
+>
+> One other idea: some kind of map or orientation or at least where the shallows are, as not sure how to get back to them (and a turtle has a sense of where they are even in the deep blue!)
+
+The dolphins are planned in [Phase 3i.3](phase-3i.3.md), and the map in [Phase 3h.1](phase-3h.1.md).

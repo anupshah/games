@@ -20,7 +20,7 @@
 - **Opening it pauses the dive** - Oxygen, animals and the session timer all stop. Closing it counts 3, 2, 1.
 - **Never in the way** - No box during low oxygen, a race, or while a dangerous animal is close enough to need dodging. Show one at a time, for animals that are easy to see.
 - **Not too often** - Each kind offers its box the first few times. After that a child can find it again in a list of animals they've met, from the pause and start screens.
-- **Start with** - The turtle, jellyfish, shark, dolphin, whale, stingray and gold fish. Each entry is data in one file, so Phase 5 can add litter without new code.
+- **Start with** - The turtle, a diver, jellyfish, shark, dolphin, whale, stingray and gold fish. Each entry is data in one file, so Phase 5 can add litter without new code.
 - **Two or three short sentences each** - Check every fact against a reliable source, and record it. Be truthful about danger without being frightening.
 - **Pictures** - Use only ones whose licence allows it, such as Wikimedia Commons pictures in the public domain or under CC BY. Keep small copies in the project so they work offline, and show the credit. Record the source, author and licence of each.
 - **After Phase 3j** - A phone may close the game while a child reads Wikipedia. Saving the dive first means they can still come back to it.

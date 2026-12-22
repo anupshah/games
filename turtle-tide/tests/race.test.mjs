@@ -60,6 +60,8 @@ test('the values make sense together', () => {
   // One caught at the last moment still leaves air for the whole race.
   assert.ok(windup+lasts+10<coming.low);
   assert.equal(60/(pace.stroke.sweep+pace.stroke.glide),60);
+  // The first one comes while there's still air for it, without a breath first.
+  assert.ok(capacity-coming.first[1]>=coming.air);
   // The warning comes in time for an animal to leave before the race ends.
   assert.ok(danger.between[0]>pace.finish && danger.between[1]<lasts-pace.start);
 });
@@ -91,7 +93,9 @@ for (const [seed,trial] of [[1],[2],[3],[4],[5],[6],[7,danger.kind],[8,danger.ki
         assert.ok(roomFor(p,coming.room-.1) && clearLine(body,p) && p.depth<=depthLimit(-p.z) && sandDepth(-p.z)>=coming.sand-.1);
         const angle = Math.atan2(p.x-body.x,body.z-p.z)-body.heading;
         assert.ok(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<=(coming.wide+1)*Math.PI/180);
-        assert.ok(far(p,body)<=coming.away[1]+2 && Math.abs(p.depth-body.depth)<=coming.high+.1);
+        // It keeps to its own depths, even when the turtle is deeper.
+        const level = Math.max(coming.depth[0],Math.min(coming.depth[1],body.depth));
+        assert.ok(far(p,body)<=coming.away[1]+2 && Math.abs(p.depth-level)<=coming.high+.1);
         if (trial===undefined) assert.ok(shoal.collected.size>=coming.fish && time>=coming.first[0]);
       }
       was = p;
@@ -151,10 +155,11 @@ test('one that is still about leaves before air is too short for a race', () => 
   assert.ok(!race.floating && !seen.found);
 });
 
-test('3, 2, 1 at the usual speed, then exactly 20 seconds that ease up to 10 m/s and back', () => {
+test('3, 2, 1 at the usual speed, then exactly 30 seconds that ease up to 11 m/s and back', () => {
   const {race,body} = going(1,{ready:true}), energy = new Energy(), trail = [];
   energy.level = .5;
   let since = race.since, seen = 0;
+  assert.deepEqual([lasts,pace.speed],[30,11]);
   swim(race,body,windup+lasts+1,{steer:chase,watch:(time,{starts})=>{
     energy.advance(step,race.on);
     trail.push({time:time+step,speed:race.speed({...body,depth:12},fastest),windup:race.windup,left:race.left,rush:race.rush,agile:race.agility});

@@ -17,10 +17,11 @@ const stubs = {
   './reef.js': 'export const reef = () => () => {};',
   './turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
-    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
+    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0, mouth: () => ({x: 0, y: 0, z: 0})};
   };`,
   './arrow.js': 'export const arrow = () => () => {};',
   './speech.js': 'export const speech = () => () => {};',
+  './message.js': 'export const message = () => () => {};',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',

@@ -173,7 +173,9 @@ export class Encounters {
       if (m.touching && m.seen>=Math.max(group.notice,lerp(...pacing.notice,this.tilt))) touched = kind;
       m.touching = false;
     }
-    const hidden = near>sight+6 && group.members[0].age>pacing.stay && !group.members.some(m=>m.visible);
+    // A race's animal crosses once, so the turtle never comes back to it later.
+    const done = group.racing && group.seen || group.members[0].age>pacing.stay;
+    const hidden = near>sight+6 && done && !group.members.some(m=>m.visible);
     if (near>pacing.leave || hidden) {
       this.current = null;
       this.#next = this.clock+lerp(...pacing.gap,this.progress);

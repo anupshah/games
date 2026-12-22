@@ -271,15 +271,24 @@ test('the race music fills every second of the race, in key and clear of the fis
   score.forEach(([chord, line, full], i) => {
     const steps = line.split(' ');
     assert.ok(chords[chord] && steps.length === beats);
-    assert.ok(full >= (score[i - 1]?.[2] ?? 1) && full <= 3);
+    assert.ok([0, 1, 2, 3].includes(full));
     steps.forEach((step, k) => {
       assert.match(step, /^(\d+|-|\.)$/);
       if (step === '-') assert.notEqual(steps[k - 1] ?? '.', '.');
       if (Number(step)) assert.ok(scale.includes(step % 12) && step >= 57 && step <= 79, line);
+      // A long note a semitone above a chord note sounds like a mistake.
+      if (Number(step) && steps.slice(k + 1, k + 4).join('') === '---') {
+        for (const note of chords[chord]) assert.notEqual((step - note + 120) % 12, 1, `${chord} ${line}`);
+      }
     });
     // Each downbeat of the tune belongs to its chord.
     if (Number(steps[0])) assert.ok(chords[chord].some(note => (note - steps[0]) % 12 === 0), `${chord} ${line}`);
   });
+  // It's written right through. A bar can come back, but no two in a row do.
+  const pairs = score.slice(1).map((row, i) => score[i] + '/' + row);
+  assert.equal(new Set(pairs).size, pairs.length);
+  // It ends with everyone playing.
+  assert.ok(score.slice(-8).every(([, , full]) => full === 3));
 });
 
 // Play a race from its catch, in frames, with the tune before and after it.
@@ -299,7 +308,7 @@ function raced({before = 12, from = 0, to = windup + lasts, hush = () => false, 
 test('the race music keeps to the clock, with one bar for each second and a last chord as it ends', () => {
   const {caught, race, over} = raced();
   const starts = race.map(n => n.started - caught - .02);
-  // Every note is on an eighth note, apart from the end of the tune's last beat.
+  // Every note is on the beat's quick notes, apart from the end of the tune's last beat.
   const on = starts.filter(t => Math.abs(t * beats - Math.round(t * beats)) < 1e-6);
   assert.ok(on.length > starts.length * .97, `${on.length} of ${starts.length}`);
   for (let i = 0; i < windup + lasts; i++) assert.ok(on.some(t => Math.abs(t - i) < 1e-6), `nothing at ${i} s`);
@@ -356,11 +365,11 @@ test('low oxygen stops the race music for the held chords, and a breath brings i
   const {context, race, caught} = raced({hush: since => since > 9 && since < 14});
   const starts = race.map(n => n.started - caught);
   // Drums stop at once. They're the only notes this low.
-  const low = race.filter(n => n.frequency.value === 118).map(n => n.started - caught);
+  const low = race.filter(n => n.frequency.value === 92).map(n => n.started - caught);
   assert.ok(!low.some(t => t > 9.3 && t < 14) && low.some(t => t > 14 && t < 15.2) && low.some(t => t < 9));
   assert.ok(starts.some(t => t > 9 && t < 14));
   // Nothing already playing goes on under the warning.
-  for (const n of race) if (n.frequency.value === 118 && n.started - caught < 9.3) assert.ok(n.ends - caught < 9.9);
+  for (const n of race) if (n.frequency.value === 92 && n.started - caught < 9.3) assert.ok(n.ends - caught < 9.9);
   assert.ok(context.active < 200);
 });
 

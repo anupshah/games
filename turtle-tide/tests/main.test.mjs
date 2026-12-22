@@ -10,7 +10,8 @@ import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { randomSource } from '../outcrops.js';
-import { coming, danger, lasts, pace, Race, windup } from '../race.js';
+import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
+import { reading, timing } from '../reading.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -28,6 +29,7 @@ const stubs = {
   };`,
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
+  './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -943,8 +945,8 @@ test('an animal in a race is announced from first sight until it has gone past',
   t.after(() => { Encounters.prototype.enter = enter; });
   const game = await load(`?rainbow=${danger.kind}&seed=5`);
   begin(game);
-  // Get clear of the opening water first, where no animal may come.
-  game.run(25);
+  // Let the first fish come well into the dive. No animal may come in the opening water.
+  game.run(5);
   seen.place = true;
   while (!seen.live.left && game.phase() === 'playing') game.frame();
   let warned = 0, sighted = 0, unsaid = 0;
@@ -965,6 +967,42 @@ test('an animal in a race is announced from first sight until it has gone past',
     }
   }
   assert.ok(group?.racing && warned > 2 && sighted > 2, `${warned} ${sighted}`);
+});
+
+test('the words for a race stay by the turtle through 3, 2, 1, hold still in a pause, and give way at once to low oxygen', async t => {
+  const seen = treats(t), written = [], {advance} = Air.prototype;
+  globalThis.written = (text, age) => written.push([text, age]);
+  t.after(() => { delete globalThis.written; Air.prototype.advance = advance; });
+  const game = await load('?rainbow&seed=5');
+  // The rainbow fish is so close here that its own words are still new.
+  enjoy(game, seen, () => seen.live?.windup && hint(game) === words.race);
+  game.run(1);
+  assert.match(words.race, /big schools of fish for more points/);
+  const [text, age] = written.at(-1);
+  assert.ok(text === words.race && Math.abs(age-1) < .1);
+  // They have been read by the time the race starts, or just before.
+  assert.ok(Math.abs(reading(words.race)+timing.arrive-windup) < .3);
+  game.get('pause').onclick();
+  game.run(20);
+  begin(game);
+  assert.ok(written.at(-1)[1]-age < .15, 'the words went on moving in a pause');
+  while (seen.live.windup) game.frame();
+  game.run(words.read-.2);
+  assert.equal(hint(game), words.race);
+  assert.ok(written.at(-1)[1] > reading(words.race)+timing.leave);
+  game.run(.4);
+  assert.notEqual(hint(game), words.race);
+  seen.live.windup = 1;
+  game.run(.2);
+  assert.equal(hint(game), words.race);
+  Air.prototype.advance = function(clearance) {
+    while (!this.warning) advance.call(this, -1);
+    advance.call(this, clearance);
+  };
+  game.frame();
+  assert.match(game.get('notice').textContent, /Swim up/);
+  assert.equal(hint(game), '');
+  assert.equal(written.at(-1)[0], '');
 });
 
 test('study views have no races', async t => {
