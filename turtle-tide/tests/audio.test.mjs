@@ -9,7 +9,7 @@ const settle = () => new Promise(done => setTimeout(done));
 async function setup() {
   globalThis.fetch = () => Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()});
   globalThis.window = {AudioContext: Context};
-  const game = {sound: true, phase: 'playing'};
+  const game = {watch() {}, sound: true, phase: 'playing'};
   const audio = sounds(game);
   audio.unlock();
   await settle();
@@ -126,7 +126,7 @@ test('whales require submerged open water and stroke cues use the mesh power pha
 
 test('audio unavailable, constructor denied and resume refused leave gameplay usable', async () => {
   globalThis.window = {};
-  const game = {sound: true, phase: 'playing'};
+  const game = {watch() {}, sound: true, phase: 'playing'};
   const audio = sounds(game);
   audio.unlock();
   audio.update(1, 0, 1, false);
@@ -185,7 +185,7 @@ test('countdown plays one sound on each second, then the plunge once play starts
 
 test('saved mute prevents creating welcome audio until the player enables sound', () => {
   globalThis.window = {AudioContext: Context};
-  const game = {sound: false, phase: 'ready'};
+  const game = {watch() {}, sound: false, phase: 'ready'};
   const audio = sounds(game), contexts = Context.instances.length;
   audio.unlock();
   audio.update(0, 0, 1, false);
@@ -281,7 +281,7 @@ test('a whale nearby holds back the distant call', async () => {
 test('sounds that fail to load stay silent and leave the rest working', async () => {
   const {audio, context} = await setup();
   globalThis.fetch = () => Promise.reject(Error('offline'));
-  const game = {sound: true, phase: 'playing'}, silent = sounds(game);
+  const game = {watch() {}, sound: true, phase: 'playing'}, silent = sounds(game);
   silent.unlock();
   await settle();
   for (const name of ['fish', 'plunge', 'dive', 'nose']) silent[name]();

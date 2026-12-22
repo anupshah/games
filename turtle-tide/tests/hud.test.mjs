@@ -157,9 +157,20 @@ test('the energy bar follows energy and leaves oxygen and the warning alone', ()
     game.update({phase: 'playing', energy});
     assert.equal(get('charge').style.transform, `scaleX(${energy})`);
     assert.equal(get('energy').attributes['aria-valuenow'], shown);
+    assert.equal(String(get('power').value), shown);
     assert.equal(get('fill').style.transform, oxygen);
     assert.equal(get('notice').textContent, '');
     assert.equal(get('aside').dataset.warning, '');
+  }
+});
+
+test('the energy number is green from 40, amber from 25 and soft red below', () => {
+  const {game, get} = page(), read = () => [get('power').value, get('energy').dataset.level];
+  assert.deepEqual(read(), [40, 'good']);
+  for (const [energy, ...shown] of [[1, 100, 'good'], [.4, 40, 'good'], [.39, 39, 'fair'], [.25, 25, 'fair'],
+    [.24, 24, 'low'], [.2, 20, 'low'], [.45, 45, 'good']]) {
+    game.update({energy});
+    assert.deepEqual(read(), shown);
   }
 });
 

@@ -29,5 +29,16 @@ export function preferences(storage = () => localStorage) {
     // Save it now, so changing Sound later leaves Music alone.
     if (music===null) save('turtleTideMusic',values.music);
   } catch { /* Keep the defaults. */ }
-  return {values,dives,save};
+  // Save a setting however it gets changed. Call this once `values` is in the
+  // game's state.
+  function remember(game) {
+    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic']]) {
+      let first = true;
+      game.watch(name,on=>{
+        if (!first) save(key,on);
+        first = false;
+      });
+    }
+  }
+  return {values,dives,save,remember};
 }

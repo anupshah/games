@@ -1,0 +1,378 @@
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { Air } from '../air.js';
+import { Encounters } from '../encounters.js';
+import { GameState } from '../state.js';
+import { Context } from './audio-context.mjs';
+
+// Run the real game loop with the real audio and music, and only the drawing
+// replaced. These check when things play, not what they sound like.
+const stubs = {
+  three: `
+    class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
+      setPixelRatio() {} setSize() {} render() {} compile() {} }
+    export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
+  './water.js': 'export const water = () => ({solid: null, update() {}});',
+  './reef.js': 'export const reef = () => () => {};',
+  './turtle.js': `export const turtle = () => {
+    const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
+    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
+  };`,
+  './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
+  './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});'
+};
+// Note what the game asks of the music, and pass it on.
+const tune = new URL('../music.js', import.meta.url).href;
+const listening = `
+  import {createMusic as real} from '${tune}?real';
+  export const createMusic = (...args) => new Proxy(real(...args), {get: (music, name) => (...rest) => {
+    if (name !== 'play') globalThis.asked.push(name);
+    return music[name](...rest);
+  }});`;
+const script = code => ({url: 'data:text/javascript,' + encodeURIComponent(code), shortCircuit: true});
+registerHooks({
+  resolve(name, context, next) {
+    if (name === './music.js' && context.parentURL?.endsWith('/audio.js')) return script(listening);
+    const code = stubs[name];
+    if (code && (name === 'three' || context.parentURL?.includes('/main.js'))) return script(code);
+    return next(name, context);
+  }
+});
+
+// Like a phone's browser, stay silent until a tap or key press resumes it.
+let gesture = false;
+class Browser extends Context {
+  state = 'suspended';
+  resume() {
+    if (gesture) this.state = 'running';
+    return Promise.resolve();
+  }
+  node(source) {
+    const node = super.node(source), {connect} = node;
+    node.connect = target => {
+      node.to ??= target;
+      return connect(target);
+    };
+    return node;
+  }
+}
+
+// Meetings and running dry happen when a test asks for them.
+let touched, dry = false;
+const {get: level} = Object.getOwnPropertyDescriptor(Air.prototype, 'level');
+Object.defineProperty(Air.prototype, 'level', {get() { return dry ? 0 : level.call(this); }});
+Encounters.prototype.advance = function() {
+  const reason = touched;
+  touched = undefined;
+  return reason;
+};
+
+let states = [];
+const {update} = GameState.prototype;
+GameState.prototype.update = function(changes) {
+  if (!states.includes(this)) states.push(this);
+  return update.call(this, changes);
+};
+
+const settle = () => new Promise(done => setTimeout(done));
+let games = 0;
+async function load({search = '', saved = {}} = {}) {
+  const elements = new Map(), frames = [], events = {};
+  const element = () => {
+    const attributes = {};
+    return {
+      style: {setProperty() {}}, dataset: {}, classList: {add() {}}, firstChild: {}, attributes,
+      setAttribute(name, value) { attributes[name] = String(value); },
+      addEventListener() {}, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
+      animate: () => ({cancel() {}}), focus() {}, closest() {}
+    };
+  };
+  const get = key => elements.get(key) ?? elements.set(key, element()).get(key);
+  const store = (values = {}) => {
+    const data = new Map(Object.entries(values));
+    return {getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,String(v)), removeItem: k => data.delete(k)};
+  };
+  let wall = 1_000_000, now = 0;
+  Date.now = () => wall;
+  const listen = (name, run) => (events[name] ??= []).push(run);
+  Context.instances.length = 0;
+  states = [];
+  touched = undefined;
+  dry = false;
+  globalThis.asked = [];
+  Object.assign(globalThis, {
+    document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
+      createElement: element, addEventListener: listen, hidden: false},
+    matchMedia: () => ({matches: false}), location: {search}, innerWidth: 390, innerHeight: 844,
+    devicePixelRatio: 1, localStorage: store(saved), sessionStorage: store(), AudioContext: Browser,
+    fetch: () => Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()}),
+    requestAnimationFrame: run => frames.push(run), addEventListener: listen
+  });
+  globalThis.window = globalThis;
+  await import('../main.js?' + ++games);
+
+  const context = () => Context.instances[0];
+  const emit = (name, event) => events[name]?.forEach(run => run(event));
+  const act = run => {
+    gesture = true;
+    try { run(); } finally { gesture = false; }
+  };
+  const target = button => ({closest: name => name === '.audio' && button ? {} : null});
+  const frame = (ms = 50) => {
+    now += ms;
+    wall += ms;
+    context()?.advance(ms/1000);
+    frames.shift()(now);
+  };
+  frame(0);
+  await settle();
+
+  // The effects and the music each have one volume between them and the speaker.
+  const masters = () => context()?.nodes.filter(n => n.to === context().destination) ?? [];
+  const opened = node => node?.gain.events.filter(e => e[0] === 'target' || e[0] === 'linear').at(-1)?.[1] > 0;
+  const effects = () => masters().find(n => n.gain.value !== .42);
+  const tuneOut = () => context()?.nodes.find(n => n.to === masters().find(m => m.gain.value === .42));
+  const waves = () => context()?.nodes.filter(n => n.source && n.loop && !n.buffer?.duration && n.ends === undefined) ?? [];
+
+  const game = {
+    get, frame, settle, context, contexts: () => Context.instances.length,
+    skip: ms => { wall += ms; },
+    phase: () => get('main').dataset.phase,
+    state: () => states.at(-1),
+    saved: key => localStorage.getItem(key),
+    run(seconds) { for (let i = 0; i < Math.round(seconds*20); i++) frame(); },
+    // A click on a button. Its pointer goes down on the window first.
+    tap(id) {
+      act(() => {
+        emit('pointerdown', {target: target(['music', 'sound'].includes(id))});
+        get(id).onclick();
+      });
+    },
+    touch() { act(() => emit('pointerdown', {target: target(false)})); },
+    press(key) { act(() => emit('keydown', {key, code: key, target: target(false), preventDefault() {}})); },
+    blur() { emit('blur'); },
+    hide() {
+      document.hidden = true;
+      emit('visibilitychange');
+      document.hidden = false;
+    },
+    // What can be heard after a moment.
+    hear() {
+      frame();
+      frame();
+      const running = context()?.state === 'running';
+      return [
+        running && opened(effects()) && waves().length === 3 ? 'ocean' : '',
+        running && opened(tuneOut()) ? 'music' : ''
+      ].filter(Boolean).join(' ');
+    },
+    // Recordings started since `from`, which is what counts as an effect.
+    recordings(from = 0) { return context()?.nodes.slice(from).filter(n => n.source && n.buffer?.duration) ?? []; },
+    begin() {
+      game.tap('play');
+      while (game.phase() === 'countdown') frame();
+    }
+  };
+  return game;
+}
+
+// Where a player can be, and how to get there from the start screen.
+const phases = {
+  ready: {audible: true, reach: game => game.touch()},
+  countdown: {audible: true, reach: game => game.tap('play')},
+  playing: {audible: true, reach: game => game.begin()},
+  paused: {reach: game => { game.begin(); game.tap('pause'); }},
+  finished: {reach: game => { game.begin(); game.tap('pause'); game.tap('finish'); }},
+  over: {reach: game => { game.begin(); dry = true; game.run(.2); dry = false; }},
+  met: {reach: game => { game.begin(); touched = 'shark'; game.run(.2); }},
+  break: {reach: game => { game.begin(); game.skip(600_000); game.frame(); }},
+  rested: {reach: game => { game.begin(); game.skip(600_000); game.frame(); game.skip(60_000); game.frame(); }}
+};
+// The ocean carries on through the countdown, and the tune waits for the dive.
+const expected = (phase, sound, music) => !phases[phase].audible ? '' :
+  [sound && 'ocean', music && phase !== 'countdown' && 'music'].filter(Boolean).join(' ');
+
+for (const phase in phases) {
+  test(`${phase}: Music and Sound each start and stop what should play there`, async () => {
+    const game = await load();
+    phases[phase].reach(game);
+    assert.equal(game.phase() ?? 'ready', phase);
+    assert.equal(game.hear(), expected(phase, true, true));
+    for (const [button, sound, music] of [['sound', false, true], ['music', false, false], ['sound', true, false],
+      ['music', true, true], ['music', true, false], ['sound', false, false], ['music', false, true], ['sound', true, true]]) {
+      game.tap(button);
+      assert.equal(game.hear(), expected(phase, sound, music), `after ${button}: sound ${sound}, music ${music}`);
+      assert.equal(game.get('sound').textContent, sound ? 'Sound on' : 'Sound off');
+      assert.equal(game.get('music').attributes['aria-pressed'], String(music));
+      assert.equal(game.saved('turtleTideSound') ?? 'true', String(sound));
+      assert.equal(game.saved('turtleTideMusic'), String(music));
+    }
+  });
+}
+
+test('nothing sounds until the first tap or key press', async () => {
+  for (const first of [game => game.touch(), game => game.press('Shift'), game => game.press('Enter'), game => game.tap('play')]) {
+    const game = await load();
+    game.run(1);
+    assert.equal(game.context().state, 'suspended');
+    assert.equal(game.hear(), '');
+    first(game);
+    assert.equal(game.context().state, 'running');
+    assert.match(game.hear(), /ocean/);
+  }
+});
+
+test('a first tap on an audio button is enough to start the other one', async () => {
+  for (const [button, heard] of [['music', 'ocean'], ['sound', 'music']]) {
+    const game = await load();
+    game.tap(button);
+    assert.equal(game.hear(), heard);
+    game.tap(button);
+    assert.equal(game.hear(), 'ocean music');
+  }
+});
+
+test('with both off there is no audio at all until one is turned on', async () => {
+  const game = await load({saved: {turtleTideSound: 'false', turtleTideMusic: 'false'}});
+  game.touch();
+  game.begin();
+  game.tap('pause');
+  assert.equal(game.contexts(), 0);
+  game.tap('play');
+  game.run(4);
+  game.tap('music');
+  assert.equal(game.hear(), 'music');
+});
+
+test('a player who muted Sound before music existed starts with Music off', async () => {
+  const game = await load({saved: {turtleTideSound: 'false'}});
+  assert.deepEqual([game.get('sound').textContent, game.get('music').textContent], ['Sound off', 'Music off']);
+  assert.equal(game.saved('turtleTideMusic'), 'false');
+  game.touch();
+  assert.equal(game.hear(), '');
+  assert.equal(game.contexts(), 0);
+  game.tap('sound');
+  assert.equal(game.hear(), 'ocean');
+  assert.equal(game.saved('turtleTideMusic'), 'false');
+});
+
+test('study views have no sound', async () => {
+  const game = await load({search: '?study&at=9'});
+  game.touch();
+  game.tap('play');
+  game.press('Enter');
+  game.run(3);
+  assert.equal(game.contexts(), 0);
+});
+
+test('the countdown counts and plunges only with Sound on', async () => {
+  const game = await load();
+  game.touch();
+  await game.settle();
+  let from = game.context().nodes.length;
+  game.begin();
+  assert.equal(game.recordings(from).length, 4);
+  game.tap('pause');
+  game.tap('finish');
+  game.tap('sound');
+  from = game.context().nodes.length;
+  game.begin();
+  assert.equal(game.recordings(from).length, 0);
+});
+
+test('Keep swimming brings everything back, and a finished dive can be followed by another', async () => {
+  const game = await load();
+  game.begin();
+  game.tap('pause');
+  assert.equal(game.hear(), '');
+  game.tap('play');
+  assert.equal(game.hear(), 'ocean music');
+  game.press('Escape');
+  assert.equal(game.hear(), '');
+  game.press('Escape');
+  assert.equal(game.hear(), 'ocean music');
+  game.tap('pause');
+  game.tap('finish');
+  game.tap('play');
+  assert.equal(game.hear(), 'ocean');
+});
+
+test('a cancelled countdown is silent until the next tap or key press', async () => {
+  for (const cancel of [game => game.tap('pause'), game => game.press('Escape'), game => game.blur()]) {
+    const game = await load();
+    game.tap('play');
+    cancel(game);
+    assert.equal(game.phase(), 'ready');
+    assert.equal(game.hear(), '');
+    game.touch();
+    assert.equal(game.hear(), 'ocean music');
+  }
+});
+
+test('losing focus stops everything, on the start screen and in a dive', async () => {
+  for (const leave of [game => game.blur(), game => game.hide()]) {
+    const game = await load();
+    game.touch();
+    assert.equal(game.hear(), 'ocean music');
+    leave(game);
+    assert.equal(game.hear(), '');
+    game.run(5);
+    assert.equal(game.hear(), '');
+    game.touch();
+    assert.equal(game.hear(), 'ocean music');
+    game.begin();
+    leave(game);
+    assert.equal(game.phase(), 'paused');
+    assert.equal(game.hear(), '');
+  }
+});
+
+test('each dive starts a new section, and only a break starts the tune again', async () => {
+  const game = await load();
+  game.begin();
+  assert.ok(asked.includes('newDive') && !asked.includes('restart'));
+  game.tap('pause');
+  asked.length = 0;
+  game.tap('play');
+  game.run(1);
+  assert.deepEqual(asked, []);
+  game.tap('pause');
+  game.tap('finish');
+  asked.length = 0;
+  game.begin();
+  assert.ok(asked.includes('newDive') && !asked.includes('restart'));
+  game.skip(600_000);
+  game.frame();
+  game.skip(60_000);
+  game.frame();
+  asked.length = 0;
+  game.tap('play');
+  game.frame();
+  assert.deepEqual([asked[0], asked.includes('newDive')], ['restart', true]);
+});
+
+test('a setting changed only in the state is saved, shown on its button and heard', async () => {
+  const game = await load();
+  game.begin();
+  for (const [sound, music] of [[false, true], [false, false], [true, false], [true, true]]) {
+    gesture = true;
+    game.state().update({sound, music});
+    gesture = false;
+    assert.equal(game.hear(), expected('playing', sound, music));
+    assert.deepEqual([game.get('sound').textContent, game.get('music').textContent],
+      [`Sound ${sound ? 'on' : 'off'}`, `Music ${music ? 'on' : 'off'}`]);
+    assert.deepEqual([game.saved('turtleTideSound'), game.saved('turtleTideMusic')], [String(sound), String(music)]);
+  }
+  game.tap('pause');
+  game.state().update({sound: false});
+  game.state().update({sound: true});
+  assert.equal(game.hear(), '');
+});
+
+test('opening the game saves nothing over the settings it loaded', async () => {
+  const game = await load({saved: {turtleTideMusic: 'false'}});
+  assert.equal(game.saved('turtleTideSound'), null);
+  assert.equal(game.saved('turtleTideMusic'), 'false');
+});

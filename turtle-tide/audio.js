@@ -15,12 +15,16 @@ const streamLoop = 4; // Seconds before the recording repeats itself.
 
 // Each transient owns its graph until onended. The three ocean loops run only
 // during audible play.
+//
+// What plays follows `sound`, `music` and `phase` in the game's state. `unlock`
+// and `mute` are for what the state doesn't hold: a tap or key press, which
+// browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let whaleIn = between(14, 24), unlocked = false;
+  let whaleIn = between(14, 24), unlocked = false, asked = false;
   const voices = new Set(), clips = new Map(), loading = new Set();
-  const enabled = () => context?.state === 'running' && game.sound &&
-    ['ready', 'playing', 'countdown'].includes(game.phase);
+  const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
+  const enabled = () => context?.state === 'running' && game.sound && audible();
   const playing = () => enabled() && game.phase === 'playing';
 
   async function load(name) {
@@ -41,6 +45,7 @@ export function sounds(game, theme) {
     finally { loading.delete(name); }
   }
   function unlock() {
+    asked = true;
     if (!game.sound) muteEffects();
     if (!game.music) music?.stop();
     if (!(game.sound || game.music) || !window.AudioContext) return;
@@ -300,6 +305,17 @@ export function sounds(game, theme) {
       whaleIn = between(22, 43);
     }
   }
+  // A watcher runs inside the tap that changed a setting, so sound can resume
+  // there. Study views never call `unlock`, so a setting starts nothing in them.
+  function follow() {
+    if (!asked) return;
+    if (audible()) unlock();
+    else mute();
+  }
+  game.watch('sound', follow);
+  game.watch('music', follow);
+  game.watch('phase', () => { if (!audible()) mute(); });
+
   return {
     unlock, mute, endBreath, update,
     restartMusic() { music?.restart(); },
