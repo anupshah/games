@@ -20,14 +20,109 @@
 
 ## Phase 3c tasks
 
-- [ ] Add the shared effort value, with its settings in one place.
-- [ ] Let the music follow it without clicks, gaps or doubled notes, including at the repeat and after a pause.
-- [ ] Let the strokes follow it without jumps, and check that the swimming sounds still match them.
-- [ ] Add the tired pose, the look back and the perking up. Look at them from the player's view at both phone sizes, and with reduced motion.
+- [x] Add the shared effort value, with its settings in one place.
+- [x] Let the music follow it without clicks, gaps or doubled notes, including at the repeat and after a pause.
+- [x] Let the strokes follow it without jumps, and check that the swimming sounds still match them.
+- [x] Add the tired pose, the look back and the perking up. Look at them from the player's view at both phone sizes, and with reduced motion.
 - [ ] Player review: does the tired turtle look sweet, not sad or ill? Is the music change noticeable but gentle?
 
 **Pass when** a player can tell a lively turtle from a tired one with the bars covered, and low energy still feels relaxed.
 
+## Waiting for the player
+
+Built and checked in the desktop browser. Nobody has listened to it or tried it on a phone. Scores belong to each address, so this preview starts with none.
+
+1. **Meet the tired turtle** - Open <http://192.168.1.36:64500/turtle-tide.html?tired> on a phone on the same Wi-Fi. It looks back about every 7 seconds here, much more often than in a dive. Does it look sweet, or sad or ill? Can you see its sleepy eyes and pink cheeks at that size?
+2. **Compare it with a lively one** - Open <http://192.168.1.36:64500/turtle-tide.html?tired=100>, then <http://192.168.1.36:64500/turtle-tide.html?tired=40> for a normal swim. Do the flippers look right at each speed, or too busy at the fastest?
+3. **Get tired in a real dive** - Open <http://192.168.1.36:64500/turtle-tide.html> and swim for a bit over a minute without catching anything, until the Energy bar is soft red. Does a tired turtle still feel relaxed to play?
+4. **Perk it up** - Then catch one fish. Do you notice it lift its head and swim harder?
+5. **Listen to the music** - Catch fish until the bar is nearly full, then let it fade. Is the change of tempo noticeable but gentle?
+6. **Cover the bars** - Can you, or a child, tell a lively turtle from a tired one without them?
+
+## Changing it
+
+Most values are at the top of `effort.js`.
+
+| Name | Now | What it changes |
+| --- | --- | --- |
+| `settling` | 3 s | How slowly effort follows energy |
+| `strokes` | Tired 2.3 + 1.3 s, normal 1.9 + .6 s, lively 1.45 + .35 s | How long the flippers sweep, then glide |
+| `tiring` | Energy 22 and 40 | Fully tired at the first, not at all from the second |
+| `perking` | 2.6 s, .8 | How long a fish perks it up, and how hard it swims then |
+| `lookingBack.below` | Energy 25 | It only looks back below this |
+| `lookingBack.first`, `every` | 3 s, 14 to 22 s | The wait for the first look back, and between them |
+| `lookingBack.turn`, `hold`, `hurry` | .9 s, 2.4 s, .3 s | Turning, looking, and turning back early |
+| `lookingBack.calm` | 2 s | The wait after a warning, a breath, an animal or an arrow |
+| `lookingBack.bubbles`, `apart` | 4, .42 s | The slow bubbles |
+| `tempo`, `lively` in `tune.js` | 84, 92 | Beats a minute with the least and the most effort |
+| `quicken` in `music.js` | 1.5 | The most the tempo changes from one bar to the next |
+
+The size of the tired pose and of the turn are in `motion.js`.
+
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-22 - Built
+
+**Effort**
+
+- `effort.js` has the value and nearly all of its settings. It runs from 0 at energy 20 to 1 at energy 100, so a dive starts at .25.
+- Tiredness is a second value, taken straight from energy. A turtle resting on a current in Phase 4 can then have low effort without looking tired.
+- Tiredness is 0 at energy 40, about .34 at 33, .93 at 25 and 1 at 22. It changes gradually, so nothing flips at a boundary of the bar.
+
+**Music**
+
+- The tempo changes only at the start of a bar, by at most 1.5 beats a minute. That lets every note in a bar have its exact length. Going from 84 to 92 takes about six bars, or 12 seconds.
+- A dive starts at 86, because it starts with energy 40.
+- The echo in the deep has a fixed gap for 88 beats a minute, because changing it would bend the pitch. It's 48 ms early at 84 and 45 ms late at 92. Those notes fade in over about 200 ms.
+- The oboe and the voice waver on notes longer than .7 seconds. Above about 86 beats a minute, some notes would have become just too short and lost it. The limit is .6 seconds, which changes nothing at 84 or in the other tunes.
+
+**Flippers**
+
+- The sweep and the glide have their own rates, so a tired turtle glides for longer. The flippers are still at both joins, so nothing jumps.
+- A climb, a breath, the first dive and the low oxygen warning use at least the normal stroke and never the tired pose.
+
+**The tired turtle**
+
+- Strokes are about a third smaller. The flippers trail back a little and hang lower, and the head is slightly lower.
+- The first version lowered the head so far that it disappeared behind the shell. It's now visible in every part of the stroke.
+- To look back, the body turns 40 degrees and the head another 138. With a smaller turn the shell hid the face. The turtle's path doesn't change.
+- The eyelids stay level, because lids that slope down at the outside looked sad.
+- A look back ends within .3 seconds if a warning, a climb, a breath, an animal, a diver, an arrow or a fish comes along. The guide's arrow isn't drawn until the head is forward again.
+- **It's fairly rare** - From the start of a dive it takes 62 seconds without a fish to reach soft red. The arrow also comes back after about a minute without a catch, and takes priority. Raise `lookingBack.below` to see it more often.
+- With reduced motion the pose stays and it never looks back.
+- `?tired` is the study view. Add a number for the energy, such as `?tired=30`. `?tired&still` stops in the middle of a look back.
+
+**Measured in the running game**
+
+| Energy | Tempo | One stroke |
+| --- | --- | --- |
+| 20 | 84 | 3.6 s |
+| 40 | 86 | 2.5 s |
+| 100 | 92 | 1.8 s |
+
+- **Music in real time** - With energy moved from 20 to 100 and back, bars went from 84.1 to 91.9 and back to 84.1. After a pause it carried on at 84.
+- **The swimming sound** - All 19 in that run started at the same point in the stroke. At full energy one plays every 1.8 seconds, and each lasts 1.1.
+- **The same music** - With the least effort, every note, length and volume matches the last commit at 2, 13 and 28 m, and for the three other tunes. A changing tempo plays the same notes in the same order.
+- **Clicks and levels** - 50 second renders at 2, 13 and 28 m had no jumps larger than before. The average was .038 to .045 with a changing tempo and .041 to .042 before. The highest peak was .22, compared with .20.
+
+**The game itself** - A whole dive from start to empty, with fish, gives exactly the same position, depth, speed and catches with the effort code switched off. At the surface the pose is the same too, so breaths start when they did. The camera and the animals use the turtle's path and never its pose.
+
+**Tests** - All 253 pass, including 25 new ones. `tests/effort.test.mjs` covers the rules and the pose.
+
+**Browser checks** - Driven by a script with a clock it could move faster than real time, except for the music run.
+
+- At 390 x 844: a start, catches to energy 95, tired swimming, a look back, pause and Keep swimming in the middle of one, a climb and breath while tired, and perking up from real fish.
+- At 844 x 390: a look back, low oxygen and a climb while tired, out of oxygen, replay, sharks while tired, and Finish.
+- For some of these the script set the energy, to save waiting.
+- No look back happened near a shark. None was under way when one arrived, so ending it early for an animal was only checked in the game loop test.
+- Reduced motion was checked by making the browser report it.
+
+**Not checked** - Nobody has listened. A real phone, fingers, Safari, Firefox and frame rate on a phone weren't tried.
+
+**Preview** - Port **64500**, a copy in `/tmp/turtle-3c-64500`. It's the uncommitted Phase 3c build on top of `4e5f0ce`.
+
+**For later phases**
+
+- **3d** - Holding energy at 100 is enough for the fastest music and strokes. From a dive's starting energy the music gets within a quarter of a beat of its fastest in about 12 seconds. Raise `quicken` if that's too slow for a 20 second treat.
+- **4** - Pass `wanted`, from 0 to 1, to `effort.advance()` for an effort that doesn't come from energy.
+- **6** - Add `effort.js` to the `worker.js` cache.

@@ -6,6 +6,7 @@ const splash = 1.2; // A dive opens with a splash. The music waits for it to cle
 // Seconds for the music to follow most of a change in depth. A full dive takes
 // about seven, and a small bob should pass unnoticed.
 const settling = 1.8;
+const quicken = 1.5; // The most the tempo changes from one bar to the next, in beats a minute.
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -19,7 +20,6 @@ export function blend(depth) {
 }
 
 export function createMusic(context, output, theme = tune) {
-  const eighth = 30 / theme.tempo;
   const score = theme.sections.flatMap(section => section.bars.map(([chord, lead, answer], i) => ({
     chord: theme.chords[chord], entrance: section.entrance && !i, opens: !i, waiting: i % 4 === 2, closing: i % 4 === 3,
     lines: [[section.lead, lead.split(' ')], [section.answer, answer?.split(' ') ?? []]],
@@ -29,6 +29,16 @@ export function createMusic(context, output, theme = tune) {
   const sources = new Set();
   let running = false, quiet = 1, thin = false;
   let step = 0, opened = 0, heard = 0, next = 0, wait = splash;
+  // The tempo only changes at the start of a bar, so every note in the bar can
+  // be given its exact length.
+  const {lively = theme.tempo} = theme;
+  let tempo, eighth, long;
+  function pace(effort) {
+    const wanted = theme.tempo + (lively - theme.tempo) * effort;
+    tempo = tempo === undefined ? wanted : tempo + Math.max(-quicken, Math.min(quicken, wanted - tempo));
+    eighth = 30 / tempo;
+    long = metre * eighth;
+  }
 
   const out = context.createGain(), room = context.createConvolver(), wet = context.createGain();
   out.gain.value = 0;
@@ -77,7 +87,6 @@ export function createMusic(context, output, theme = tune) {
   }
   const {chord, bass, bell, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
   const leads = {bell, wood, voice};
-  const long = metre * eighth;
 
   function held(layer, bar, i, when) {
     bar.chord.slice(1).forEach((note, n) =>
@@ -152,9 +161,10 @@ export function createMusic(context, output, theme = tune) {
     ? {shallows: createLayer(shallows, 1), blue: createLayer(blue, 0), deep: createLayer(deep, 0), low: createLayer(held, 0)}
     : {plain: createLayer(plain, 1)};
   if (theme.deepens) {
-    // Two or three soft repeats, half a bar apart, for the deep only.
+    // Two or three soft repeats, about half a bar apart, for the deep only. The
+    // gap stays at the middle tempo, because changing it would bend their pitch.
     const echo = context.createDelay(2), again = context.createGain(), send = context.createGain();
-    echo.delayTime.value = long / 2;
+    echo.delayTime.value = metre * 30 / (theme.tempo + lively);
     again.gain.value = .42;
     send.gain.value = .4;
     layers.deep.bus.connect(send).connect(echo).connect(again).connect(echo);
@@ -202,7 +212,8 @@ export function createMusic(context, output, theme = tune) {
   return {
     // Call on every frame while music should be heard. `volume` drops it behind
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
-    play(volume = 1, hush = false, metres = 0) {
+    // `effort` runs from 0 to 1 and sets the tempo.
+    play(volume = 1, hush = false, metres = 0, effort = 0) {
       const now = context.currentTime;
       if (hush) thin = true;
       follow(metres);
@@ -225,6 +236,7 @@ export function createMusic(context, output, theme = tune) {
           enter();
           follow(metres);
         }
+        if (step % metre === 0) pace(effort);
         write(next);
         step = (step + 1) % end;
         heard++;
@@ -246,14 +258,14 @@ export function createMusic(context, output, theme = tune) {
       else step = opened;
       heard = 0;
       thin = false;
-      depth = undefined;
+      depth = tempo = undefined;
       wait = splash;
     },
     restart() {
       this.stop();
       step = opened = heard = 0;
       thin = false;
-      depth = undefined;
+      depth = tempo = undefined;
       wait = splash;
     }
   };

@@ -4,7 +4,8 @@ import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
 import { Air, capacity } from './air.js';
-import { Energy, starting } from './energy.js';
+import { Energy, resting, starting } from './energy.js';
+import { Effort } from './effort.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
@@ -45,6 +46,13 @@ const meet = params.get('meet'), approach = params.get('approach'), life = param
 if (meet || approach) for (const [key,value] of [['at',meet ? 46 : 75],['x',0],['heading',meet ? 90 : 0],['depth',8]]) {
   if (!params.has(key)) params.set(key,value);
 }
+// `tired` shows a turtle with little energy, which looks back every few seconds.
+// A number sets the energy, so `tired=100` is a lively one. With `still`, it's
+// looking back.
+const weary = params.has('tired') ? clamp(Number(params.get('tired')) || 100*resting,100*resting,100)/100 : undefined;
+if (weary) for (const [key,value] of [['at',75],['x',0],['heading',0],['depth',8]]) {
+  if (!params.has(key)) params.set(key,value);
+}
 const animals = creatures(scene,sea.solid);
 const reefLife = wildlife(scene,sea.solid,sea.uniforms,(x,y,z)=>fx.bubble(x,y,z));
 const spot = life && reefLife.spot(life);
@@ -64,6 +72,8 @@ const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 let air = new Air();
 let energy = new Energy();
+let effort = weary ? new Effort([3,3]) : new Effort();
+const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 let shoal = new Shoal();
 // A fixed seed repeats the same animals for the same swim. `try` brings one
 // kind of animal early in a real dive.
@@ -96,6 +106,11 @@ let looking = params.has('up');
 let tilt = Number(looking);
 let greeting = Number(ready);
 let narrow, last, remainder = 0;
+if (weary) {
+  // Begin settled, before the first look back.
+  for (let t=0; t<30; t+=step) effort.advance(weary,step);
+  if (frozen) for (let t=0; t<9 && effort.look<1; t+=step) effort.advance(weary,step,{clear:!gentle.matches});
+}
 const intervals = [];
 function resize() {
   last = undefined;
@@ -171,6 +186,7 @@ function start() {
   greeting = 1;
   air = new Air();
   energy = new Energy();
+  effort = new Effort();
   shoal = new Shoal();
   encounters = company();
   guide = new Guide();
@@ -316,7 +332,7 @@ function pose() {
   const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting,inhaling || air.age);
+  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   body.position.y = y;
   return swim.depth<1 ? y+player.nose.y-swell(player.nose.x,player.nose.z,time) : -swim.depth;
@@ -366,6 +382,7 @@ function draw() {
 
 function catchFish(f,x,y,z) {
   fx.catchFish(x,y,z,f);
+  effort.cheer();
   if (study) return game.update({score:shoal.collected.size});
   energy.feed();
   audio.fish();
@@ -409,6 +426,14 @@ function teach() {
     game.update({cue:''});
   }
   guide.advance(swim,shoal,game.practice<guiding.enough,clear && cheer<=0,step);
+  tire(energy.level,clear && !guide.way && !reefLife.busy,step);
+}
+
+// Climbing to breathe, and anything urgent, always looks as strong as usual.
+function tire(level,clear,dt) {
+  effort.advance(level,dt,{turn:swim.turn,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,
+    clear:clear && !gentle.matches && swim.depth>1.3});
+  if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }
 
 function simulate(horizontal,vertical) {
@@ -488,6 +513,7 @@ function frame(now) {
     const dt = Math.min(.1,interval);
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
     if (game.phase==='ready' || held) time += dt;
+    if (weary && swimming()) tire(weary,true,dt);
     if (game.phase==='met') part(dt);
     else if (game.phase==='countdown') {
       time += dt;
@@ -521,13 +547,14 @@ function frame(now) {
     }
   }
   draw();
-  point(guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? shoal.nearby : [],time,Math.min(.1,interval));
+  // The arrow waits for the turtle to face forward again.
+  point(effort.look ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? shoal.nearby : [],time,Math.min(.1,interval));
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18);
+  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level);
   measure(interval);
 }
 requestAnimationFrame(frame);

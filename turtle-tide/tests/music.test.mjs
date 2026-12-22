@@ -224,6 +224,80 @@ test('a pause at any depth clears every note, and few enough play at once for a 
   }
 });
 
+test('the tempo follows effort from 84 to 92, a little at a time, and each bar keeps its own', () => {
+  const {context, music} = player(), size = metre(tune);
+  const play = (seconds, effort) => {
+    for (let i = 0; i < seconds * 50; i++) {
+      music.play(1, false, 2, effort);
+      context.advance(.02);
+    }
+  };
+  play(12, 0);
+  play(30, 1);
+  play(30, 0);
+  // Bass notes start every bar near the surface.
+  const starts = [...new Set(context.nodes.filter(n => n.source && n.frequency.value > 60 && n.frequency.value < 132).map(n => n.started))];
+  const tempos = starts.slice(1).map((t, i) => size * 30 / (t - starts[i]));
+  assert.ok(Math.abs(tempos[0] - tune.tempo) < 1e-6);
+  assert.ok(Math.abs(Math.max(...tempos) - tune.lively) < 1e-6);
+  assert.ok(Math.abs(tempos.at(-1) - tune.tempo) < 1e-6);
+  tempos.slice(1).forEach((tempo, i) => assert.ok(Math.abs(tempo - tempos[i]) < 1.5 + 1e-6, `${tempos[i]} ${tempo}`));
+  const rise = tempos.findIndex(tempo => tempo > tune.lively - 1e-6) - tempos.findLastIndex((tempo, i) => i < 12 && tempo < tune.tempo + 1e-6);
+  assert.ok(rise >= 5 && rise <= 8, String(rise));
+});
+
+test('a changing tempo plays the same notes in the same order, with none doubled or lost', () => {
+  const play = effort => {
+    const {context, music, started} = player();
+    for (let i = 0; i < 200 * 50; i++) {
+      music.play(1, false, 13, effort(i / 50));
+      context.advance(.02);
+    }
+    return started().slice(0, 1500);
+  };
+  const steady = play(() => 0), varied = play(t => .5 + .5 * Math.sin(t * .7));
+  assert.deepEqual(pitches(varied), pitches(steady));
+  assert.ok(varied.every((n, i) => n.ends - n.started <= (steady[i].ends - steady[i].started) + 1e-9));
+  assert.ok(varied.at(-1).started < steady.at(-1).started);
+});
+
+test('a note never outlasts the bar it was given, and the echo never changes', () => {
+  const {context, music} = player();
+  const echo = context.nodes.filter(n => n.delayTime.value);
+  assert.equal(echo.length, 1);
+  const gap = echo[0].delayTime.value;
+  for (let i = 0; i < 90 * 50; i++) {
+    music.play(1, false, 28, i % 500 / 500);
+    context.advance(.02);
+  }
+  assert.equal(echo[0].delayTime.value, gap);
+  assert.equal(echo[0].delayTime.events.length, 0);
+  assert.ok(Math.abs(gap - metre(tune) * 15 / 88) < 1e-9);
+});
+
+test('a pause keeps the tempo, and a new dive starts at its own', () => {
+  const {context, music, started} = player();
+  const gapAfter = effort => {
+    const from = started().length;
+    for (let i = 0; i < 200; i++) {
+      music.play(1, false, 2, effort);
+      context.advance(.02);
+    }
+    const bass = [...new Set(started().slice(from).filter(n => n.frequency.value > 60 && n.frequency.value < 132).map(n => n.started))];
+    return metre(tune) * 30 / (bass[1] - bass[0]);
+  };
+  for (let i = 0; i < 20 * 50; i++) {
+    music.play(1, false, 2, 1);
+    context.advance(.02);
+  }
+  music.stop();
+  context.advance(20);
+  assert.ok(Math.abs(gapAfter(1) - tune.lively) < 1e-6);
+  music.newDive();
+  context.advance(3);
+  assert.ok(Math.abs(gapAfter(.25) - tune.tempo - 2) < 1e-6);
+});
+
 test('the other tunes sound the same at every depth', () => {
   for (const theme of [all.find(t => t.name.includes('first')), ...themes.slice(1)]) {
     const [shallow, deep] = [2, 28].map(depth => player(theme).run(20, 1, false, depth).map(n => [n.started, n.frequency.value]));

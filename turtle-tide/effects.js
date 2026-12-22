@@ -97,7 +97,7 @@ export function effects(scene,solid) {
   function emit(x,y,z,vx,vy,vz,star) {
     const life = star ? .5 : 1.6+Math.random();
     Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
-      size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
+      follow:0,size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
   }
   function bubble(x,y,z) {
     emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false);
@@ -151,6 +151,12 @@ export function effects(scene,solid) {
   }
   // Match the recordings of a diver breathing out, which last about 2 s.
   function breatheOut() { breath = 1.7; }
+  // One slow bubble from a tired turtle. It drifts along beside the turtle, or it
+  // would be behind the camera within a second.
+  function sigh({x,y,z}) {
+    emit(x,y,z,(Math.random()-.5)*.4,0,(Math.random()-.5)*.4,false);
+    Object.assign(pool[(next-1)%pool.length],{follow:.97,life:2.1,size:.034+Math.random()*.02});
+  }
   function advance(swim,body,time,diving) {
     swallow(swim,body);
     if (diving) trail = .55;
@@ -180,9 +186,10 @@ export function effects(scene,solid) {
         continue;
       }
       const drift = p.star ? 0 : .17;
-      p.x += (p.vx+drift*Math.sin(p.life*9))*step;
+      const along = p.follow*swim.speed;
+      p.x += (p.vx+drift*Math.sin(p.life*9)+along*Math.sin(swim.heading))*step;
       p.y += (p.vy+drift*3)*step;
-      p.z += (p.vz-drift)*step;
+      p.z += (p.vz-drift-along*Math.cos(swim.heading))*step;
       p.vx *= .97;
       p.vy *= .97;
       p.vz *= .97;
@@ -228,5 +235,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,catchFish,bubble,blow,wake,reset};
+  return {draw,advance,breatheOut,sigh,catchFish,bubble,blow,wake,reset};
 }
