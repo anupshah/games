@@ -159,6 +159,36 @@ aside {
   &[data-level=low] { color: #ff9d94; }
   & svg { width: .85em; fill: currentColor; vertical-align: -.1em; }
 }
+/* A pearl's light round the bar, which drains from the right. The bar and its
+   number still show the energy. */
+#energy {
+  position: relative;
+  &::before, &::after {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 26px;
+    opacity: 0;
+    transition: opacity .5s;
+    clip-path: inset(-12px calc(100% - 100% * var(--pearl)) -12px -12px);
+  }
+  &::before { box-shadow: 0 0 9px 2px #ffe3f5b3; }
+  &::after {
+    padding: 4px;
+    background: linear-gradient(100deg, #fff, #ffc9ea 22%, #b9fff3 45%, #fff 62%, #dcc8ff 82%, #fff);
+    mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  }
+  &[data-pearl=on]::before, &[data-pearl=on]::after { opacity: 1; }
+  [data-warning]:not([data-warning='']) &[data-pearl=on]::before { opacity: 0; }
+  [data-warning]:not([data-warning='']) &[data-pearl=on]::after { opacity: .35; }
+}
+#news {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
 #charge { transition: transform .4s ease-out; }
 .reading { width: 100%; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
 #depth { color: white; font-size: .82em; }

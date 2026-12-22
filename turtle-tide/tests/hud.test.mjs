@@ -164,6 +164,26 @@ test('the energy bar follows energy and leaves oxygen and the warning alone', ()
   }
 });
 
+test("a pearl's light drains round the Energy bar, is said once, and leaves the energy number alone", () => {
+  const {game, get} = page(), said = [], light = [];
+  get('energy').style.setProperty = (name, value) => light.push(name + value);
+  let words = '';
+  Object.defineProperty(get('news'), 'textContent', {get: () => words, set: text => { words = text; if (text) said.push(text); }});
+  game.update({phase: 'playing', energy: 1});
+  for (const pearl of [1, .8, .4, .1]) {
+    game.update({pearl});
+    assert.equal(get('energy').dataset.pearl, 'on');
+    assert.equal(get('power').value, 100);
+    assert.equal(get('energy').dataset.level, 'good');
+  }
+  game.update({pearl: 0});
+  assert.equal(get('energy').dataset.pearl, '');
+  assert.equal(words, '');
+  assert.equal(said.length, 1);
+  assert.deepEqual(light, ['--pearl1.000', '--pearl0.800', '--pearl0.400', '--pearl0.100', '--pearl0.000']);
+  assert.ok(!get('cue').children.length && !get('notice').textContent);
+});
+
 test('the energy number is green from 40, amber from 25 and soft red below', () => {
   const {game, get} = page(), read = () => [get('power').value, get('energy').dataset.level];
   assert.deepEqual(read(), [40, 'good']);

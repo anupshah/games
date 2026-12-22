@@ -46,6 +46,28 @@ test('rapid catches are capped and every transient disconnects, including future
   assert.equal(context.active, 2);
 });
 
+test('a group of fish is a quick, quieter run with one chime for each, and it stops with the game', async () => {
+  const {audio, context} = await setup();
+  const chimes = () => context.nodes.filter(n => n.source);
+  for (const count of [3, 5, 8]) {
+    const before = chimes().length;
+    audio.fish(count, .075);
+    const run = chimes().slice(before);
+    assert.equal(run.length, count);
+    run.forEach((n, i) => assert.ok(Math.abs(n.started - context.currentTime - i * .075) < 1e-9));
+    context.advance(12);
+  }
+  const before = chimes().length;
+  audio.fish();
+  assert.equal(chimes().length, before + 1);
+  audio.fish(8, .075);
+  audio.pearl();
+  context.advance(.1);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
 test('an interrupted breath fades out', async () => {
   const {audio, context} = await setup();
   audio.breath();

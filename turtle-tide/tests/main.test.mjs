@@ -8,6 +8,7 @@ import { Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { Guide } from '../guide.js';
+import { coming, lasts, Pearl } from '../pearl.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -25,6 +26,7 @@ const stubs = {
   };`,
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
+  './glow.js': 'export const glow = () => () => {};',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
   './audio.js': 'export const sounds = () => new Proxy({}, {get: () => () => {}});'
@@ -524,4 +526,149 @@ test('the tired study view looks back again and again, at a fixed energy', async
   assert.ok(starts >= 3, String(starts));
   await load('?tired=100');
   assert.ok(seen.live.tired < .01 && seen.live.level > .99);
+});
+
+// Put each pearl right in front of the turtle, so it swims into it.
+function treats(t, {place = true} = {}) {
+  const seen = {live: null, place, body: null, lefts: [], alone: true};
+  const {advance} = Pearl.prototype;
+  Pearl.prototype.advance = function(body, time, options, ...rest) {
+    seen.live = this;
+    seen.body = body;
+    advance.call(this, body, time, options, ...rest);
+    if (seen.place && this.floating) {
+      seen.place = false;
+      Object.assign(this.floating, {x: body.x+4*Math.sin(body.heading), z: body.z-4*Math.cos(body.heading), depth: body.depth});
+    }
+    seen.lefts.push(this.left);
+  };
+  t.after(() => { Pearl.prototype.advance = advance; });
+  return seen;
+}
+const enjoy = (game, seen) => {
+  begin(game);
+  for (let i = 0; i < 1600 && !seen.live?.left; i++) game.frame();
+  assert.ok(seen.live.left > lasts-.2 && game.phase() === 'playing');
+};
+
+test('a pearl fills the energy bar, holds it there, and lets it fade when the time is up', async t => {
+  const seen = treats(t), game = await load('?pearl&seed=5');
+  enjoy(game, seen);
+  assert.equal(game.get('energy').dataset.pearl, 'on');
+  while (seen.live.left > .1) {
+    assert.equal(game.energy(), 100);
+    assert.ok(seen.body.speed <= fastest);
+    game.frame();
+  }
+  game.run(.3);
+  assert.equal(game.get('energy').dataset.pearl, '');
+  assert.ok(game.energy() >= 99);
+  game.run(4);
+  assert.ok(game.energy() > 85 && game.energy() < 100);
+});
+
+test('a whole group counts for the score, the best and the lesson, and once in the top 10', async t => {
+  const seen = treats(t), game = await load('?pearl=8&seed=5');
+  enjoy(game, seen);
+  const score = () => game.get('score').value;
+  // Stop the ordinary fish from adding to it.
+  const collect = Shoal.prototype.advance;
+  Shoal.prototype.advance = () => {};
+  t.after(() => { Shoal.prototype.advance = collect; });
+  const before = score();
+  for (let i = 0; i < 200 && !seen.live.shoals.length; i++) game.frame();
+  const [group] = seen.live.shoals;
+  Object.assign(group, {x: seen.body.x+4*Math.sin(seen.body.heading), z: seen.body.z-4*Math.cos(seen.body.heading), depth: seen.body.depth});
+  game.run(1.2);
+  assert.equal(score(), before+8);
+  assert.equal(Number(localStorage.getItem('turtleTideBest')), before+8);
+  assert.equal(practised(), Math.min(guiding.enough, before+8));
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.deepEqual(JSON.parse(localStorage.getItem('turtleTideDives')), [score()]);
+});
+
+test('a pause holds the time, and Finish and a replay leave nothing over', async t => {
+  const seen = treats(t), game = await load('?pearl&seed=5');
+  enjoy(game, seen);
+  game.run(4);
+  game.get('pause').onclick();
+  const {live} = seen, {left} = live;
+  game.run(30);
+  assert.equal(live.left, left);
+  begin(game);
+  game.run(1);
+  assert.ok(seen.live === live && Math.abs(live.left-left+1) < .1);
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.equal(game.phase(), 'finished');
+  game.run(3);
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.live !== live && !seen.live.busy);
+  assert.equal(game.get('energy').dataset.pearl, '');
+  assert.ok(game.energy() <= starting*100+10);
+});
+
+test('low oxygen comes at its usual time during a pearl, and running out still ends the dive', async t => {
+  const seen = treats(t), game = await load('?pearl&seed=5');
+  enjoy(game, seen);
+  // A pearl never comes this late, so make the time last.
+  const live = seen.live;
+  while (game.air() > 10) {
+    live.left = lasts;
+    game.frame();
+  }
+  live.left = lasts;
+  game.run(1);
+  assert.match(game.get('notice').textContent, /Swim up/);
+  assert.ok(live.left < lasts-.8);
+  const known = new Set(live.shoals);
+  for (let i = 0; i < 400 && game.phase() === 'playing'; i++) {
+    live.left = lasts;
+    game.frame();
+    assert.ok(live.shoals.every(s => known.has(s)));
+  }
+  assert.equal(game.phase(), 'over');
+  begin(game);
+  game.run(.2);
+  assert.ok(!seen.live.busy && game.get('energy').dataset.pearl === '');
+});
+
+test('a session break ends a pearl, and the next dive starts without one', async t => {
+  const seen = treats(t), game = await load('?pearl&seed=5');
+  enjoy(game, seen);
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  const {live} = seen, {left} = live;
+  game.run(3);
+  assert.equal(live.left, left);
+  game.skip(60_000);
+  game.frame();
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.live !== live && !seen.live.busy);
+});
+
+test('no animal starts while a pearl is about, and an ordinary dive waits for its first one', async t => {
+  const seen = treats(t, {place: false}), near = company(t, 'shark'), game = await load('?seed=5');
+  near.place = false;
+  begin(game);
+  let met = false;
+  while (game.phase() === 'playing') {
+    game.frame();
+    if (!seen.live) continue;
+    assert.ok(!(seen.live.busy && near.live?.current));
+    if (seen.live.floating && !met) {
+      met = true;
+      assert.ok(near.live.clock >= coming.first[0]-.1);
+    }
+  }
+});
+
+test('study views have no pearls', async t => {
+  const seen = treats(t), game = await load('?study&at=9&pearl');
+  game.run(20);
+  assert.equal(seen.live, null);
 });

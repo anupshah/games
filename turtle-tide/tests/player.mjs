@@ -3,7 +3,8 @@ import { randomSource } from '../outcrops.js';
 // A stand-in for a person who follows the fish. They see everything a quarter
 // of a second late, judge heights and angles roughly, and can't tap a key for
 // less than a tenth of a second. `game` has the modules to play with, so the
-// same person can play two versions of the game.
+// same person can play two versions of the game. With `Pearl` they go for the
+// pearls and groups as well, and `Encounters` only sets when animals are about.
 const press = .1, gap = .08; // The shortest press, and the shortest wait before the next.
 
 function person(seed) {
@@ -37,13 +38,14 @@ function finger(hand,error,allowed,full,time) {
 export function play(game,seed,{seconds=150,touch=false,level}={}) {
   const {step,advance,swimmer,Shoal,Energy,Air} = game;
   const who = person(seed), body = swimmer(), shoal = new Shoal(), energy = new Energy(), air = new Air();
+  const treat = game.Pearl && new game.Pearl(seed), company = game.Encounters && new game.Encounters(seed);
   const history = [], late = Math.round(who.reaction/step), glance = Math.round(.1/step);
   const up = hand(), across = hand();
-  const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0};
+  const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0, pearls:0, offered:0, groups:[], score:[]};
   let target, noise = [0,0], breathing = false, last = 0, nearest;
   function choose(view) {
     let best, least = Infinity;
-    for (const f of shoal.nearby) {
+    for (const f of treat?.targets?.length ? treat.targets : shoal.nearby) {
       const dx = f.x-view.x, dz = f.z-view.z, away = Math.hypot(dx,dz);
       const ahead = dx*Math.sin(view.heading)-dz*Math.cos(view.heading);
       if (away>30 || ahead<2.5 || ahead<away*.6) continue;
@@ -61,7 +63,7 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
     // Give up on a fish once it's gone past.
     if (target) {
       const dx = target.x-body.x, dz = target.z-body.z;
-      const gone = shoal.collected.has(target.id), away = Math.hypot(dx,dz);
+      const gone = shoal.collected.has(target.id) || target.at && !treat.targets?.includes(target), away = Math.hypot(dx,dz);
       if (away<nearest.away) nearest = {away,high:Math.abs(target.depth-body.depth)};
       const ahead = dx*Math.sin(body.heading)-dz*Math.cos(body.heading);
       if (gone || ahead<-.5 || breathing) {
@@ -76,6 +78,8 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
         target = undefined;
       }
     }
+    // A pearl, or a group during its time, is worth changing course for.
+    if (treat?.targets?.length && target && !target.at) target = undefined;
     if (!target && !breathing && (target = choose(view))) {
       nearest = {away:Infinity,high:0};
       noise = [who.next()-.5,who.next()-.5];
@@ -115,12 +119,31 @@ export function play(game,seed,{seconds=150,touch=false,level}={}) {
     }
     last = vertical;
     if (level!==undefined) energy.level = level;
-    body.speed = energy.advance(step);
+    body.speed = energy.advance(step,treat?.left>0);
     const before = body.depth;
     advance(body,horizontal,game.ease ? game.ease(body,vertical,air.warning,step) : vertical,step);
     seen.path += Math.abs(body.depth-before);
     air.advance(body.depth ? -body.depth : .062);
     shoal.advance(body,time,()=>{ seen.caught++; energy.feed(); });
+    if (treat) {
+      const was = treat.floating;
+      treat.advance(body,time,{air:air.level,score:seen.caught,alone:!company?.current,singles:shoal.nearby,
+        calm:!air.warning && !air.breathing},()=>seen.pearls++,fish=>{
+        for (const {f} of fish) {
+          shoal.collected.add(f.id);
+          seen.caught++;
+          energy.feed();
+        }
+        seen.groups.push(fish.length);
+      });
+      if (treat.floating && !was) seen.offered++;
+    }
+    if (company) {
+      company.hold = !!treat?.busy;
+      company.advance(body,air,shoal.nearby);
+    }
+    game.watch?.({time,body,air,treat,company,shoal});
+    if (i%120===0) seen.score.push(seen.caught);
     if (!air.level) break;
   }
   return seen;

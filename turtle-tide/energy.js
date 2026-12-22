@@ -22,8 +22,9 @@ export class Energy {
 
   feed() { this.level = Math.min(1,this.level+reward); }
 
-  advance(dt) {
-    this.level = resting + (this.level-resting)*Math.exp(-dt/fade);
+  // `full` holds it at the top, for a pearl.
+  advance(dt,full=false) {
+    this.level = full ? 1 : resting + (this.level-resting)*Math.exp(-dt/fade);
     this.speed += (pace(this.level)-this.speed)*(1-Math.exp(-dt/settling));
     return this.speed;
   }

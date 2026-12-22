@@ -55,6 +55,7 @@ export function bindHUD(game,study) {
     hud.hidden = !menu.hidden;
     if (menu.hidden) return;
     cues.replaceChildren();
+    element('news').textContent = ''; // Or it's read out again after a pause.
     const [heading,action,message] = screens[phase][game.reason] ?? screens[phase];
     title.textContent = heading;
     play.hidden = !action;
@@ -98,6 +99,16 @@ export function bindHUD(game,study) {
     element('energy').setAttribute('aria-valuenow',shown);
     element('energy').dataset.level = shown>=plenty ? 'good' : shown>=short ? 'fair' : 'low';
     element('charge').style.transform = 'scaleX('+value+')';
+  });
+  // Its light round the Energy bar drains as the time goes. It's said once, as a
+  // pearl starts, for players who can't see it.
+  let shining = false;
+  game.watch('pearl',value=>{
+    element('energy').style.setProperty('--pearl',value.toFixed(3));
+    if (shining===value>0) return;
+    shining = value>0;
+    element('energy').dataset.pearl = shining ? 'on' : '';
+    element('news').textContent = shining ? 'A pearl! Full energy, and groups of fish.' : '';
   });
   game.watch('warning',value=>{
     hud.dataset.warning = value;

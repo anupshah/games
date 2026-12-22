@@ -49,7 +49,7 @@ export class Guide {
   // Stay with one fish until it's caught, behind the turtle or out of reach.
   #follow(body,shoal,dt) {
     const f = this.target;
-    if (f && (shoal.collected.has(f.id) || from(body,f).ahead<0)) {
+    if (f && (!shoal.nearby.includes(f) || from(body,f).ahead<0)) {
       this.target = null;
       this.#look = 0;
     }

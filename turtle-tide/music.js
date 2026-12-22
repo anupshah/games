@@ -7,6 +7,7 @@ const splash = 1.2; // A dive opens with a splash. The music waits for it to cle
 // about seven, and a small bob should pass unnoticed.
 const settling = 1.8;
 const quicken = 1.5; // The most the tempo changes from one bar to the next, in beats a minute.
+const hurry = 3; // The same during a pearl, which only lasts for about ten bars.
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -33,9 +34,12 @@ export function createMusic(context, output, theme = tune) {
   // be given its exact length.
   const {lively = theme.tempo} = theme;
   let tempo, eighth, long;
+  let sparkling = false;
   function pace(effort) {
+    if (sparkling) effort = 1;
+    const most = sparkling ? hurry : quicken;
     const wanted = theme.tempo + (lively - theme.tempo) * effort;
-    tempo = tempo === undefined ? wanted : tempo + Math.max(-quicken, Math.min(quicken, wanted - tempo));
+    tempo = tempo === undefined ? wanted : tempo + Math.max(-most, Math.min(most, wanted - tempo));
     eighth = 30 / tempo;
     long = metre * eighth;
   }
@@ -85,7 +89,7 @@ export function createMusic(context, output, theme = tune) {
     source.stop(when + length);
     return source;
   }
-  const {chord, bass, bell, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
+  const {chord, bass, bell, sparkle, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
   const leads = {bell, wood, voice};
 
   function held(layer, bar, i, when) {
@@ -172,6 +176,13 @@ export function createMusic(context, output, theme = tune) {
     echo.connect(out);
   }
 
+  // Light notes of the chord, high above the tune, while a pearl lasts. They
+  // fall between the beats, on alternate sides.
+  const twinkle = createLayer((layer, bar, i, when) => {
+    const note = bar.chord[1 + (i * 3 + step / metre * 2 | 0) % 4] + 24;
+    sparkle(i % 2 ? layer.left : layer.right, note, when + eighth / 2, i % 2 ? .22 : .15);
+  }, 1);
+
   let depth, followed;
   function follow(target) {
     if (!theme.deepens) return;
@@ -208,13 +219,16 @@ export function createMusic(context, output, theme = tune) {
       if (!layer.due || (layer.play === held && i)) continue;
       layer.play(layer, bar, i, when);
     }
+    if (sparkling && !thin) twinkle.play(twinkle, bar, i, when);
   }
   return {
     // Call on every frame while music should be heard. `volume` drops it behind
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
-    // `effort` runs from 0 to 1 and sets the tempo.
-    play(volume = 1, hush = false, metres = 0, effort = 0) {
+    // `effort` runs from 0 to 1 and sets the tempo. `pearl` plays at the fastest,
+    // with a sparkle on top.
+    play(volume = 1, hush = false, metres = 0, effort = 0, pearl = false) {
       const now = context.currentTime;
+      sparkling = pearl;
       if (hush) thin = true;
       follow(metres);
       if (!running) {
