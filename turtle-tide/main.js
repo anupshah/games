@@ -3,10 +3,11 @@ import { water } from './water.js';
 import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
-import { Air } from './air.js';
+import { Air, capacity } from './air.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
+import { diveLog } from './dives.js';
 import { preferences } from './preferences.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
@@ -45,7 +46,8 @@ let air = new Air();
 let shoal = new Shoal();
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
-const {values,save} = study ? {} : preferences();
+const {values,dives,save} = study ? {} : preferences();
+const log = study ? null : diveLog(dives,save);
 if (values) game.update(values);
 const warn = bindHUD(game,study);
 const ready = !params.has('at');
@@ -90,6 +92,9 @@ function transition(phase,values={}) {
   remainder = 0;
   intervals.length = 0;
   if (!['ready','playing','countdown'].includes(phase)) audio.mute();
+  // Record a dive however it ends. A pause doesn't end it.
+  const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
+  if (place) values = {...values,place};
   game.update({cue:'',...values,phase});
 }
 
@@ -125,7 +130,7 @@ function start() {
     return;
   }
   clock();
-  if (!['ready','paused','over','rested'].includes(game.phase)) return;
+  if (!['ready','paused','finished','over','rested'].includes(game.phase)) return;
   audio.unlock();
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
@@ -138,7 +143,8 @@ function start() {
   noseIn = 6;
   entering = false;
   inhaling = 0;
-  transition('countdown',{score:0,air:30,breathing:false,warning:'',reason:'',
+  log.begin();
+  transition('countdown',{score:0,place:0,air:capacity,breathing:false,warning:'',reason:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -154,10 +160,14 @@ function pause() {
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
-    if (session.pause()) transition('paused');
+    if (session.pause()) transition('paused',{next:log.next(game.score)});
     else clock();
   }
   audio.mute();
+}
+
+function finish() {
+  if (game.phase==='paused') transition('finished',{reason:'finished'});
 }
 
 function inspect() {
@@ -170,6 +180,7 @@ look.setAttribute('aria-pressed',looking);
 look.onclick = inspect;
 play.onclick = start;
 play.disabled = false;
+document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
 for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic']]) {
   document.getElementById(name).onclick = ()=>{
@@ -192,7 +203,10 @@ window.addEventListener('keydown',event=>{
     event.preventDefault();
     if (game.phase==='ready' && !event.repeat) start();
     if (swimming() || game.phase==='countdown') keys.add(event.key);
-  } else if (!event.repeat) {
+  } else if (event.repeat) {
+    // Holding Enter on Finish would press the next screen's button too.
+    if (event.key==='Enter') event.preventDefault();
+  } else {
     if (['Enter',' '].includes(event.key) && !event.target.closest('button')) {
       event.preventDefault();
       if (!swimming()) start();

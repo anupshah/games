@@ -27,7 +27,11 @@
     </header>
     <div class="start">
       <p id="result" hidden></p>
-      <button id="play" aria-describedby="title result info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <p id="nearly" hidden></p>
+      <div class="choices">
+        <button id="play" aria-describedby="title result nearly info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button id="finish" hidden>Finish</button>
+      </div>
       <p id="info" hidden></p>
       <div id="controls">
         <p class="touch">Drag to steer. Up to rise, down to dive.</p>
@@ -38,7 +42,7 @@
   <aside hidden>
     <div class="instruments">
       <div id="reserve">
-        <div class="reading"><strong>Air <output id="air" aria-live="off">30s</output></strong>
+        <div class="reading"><strong>Air <output id="air" aria-live="off"></output></strong>
           <output id="depth" aria-label="Depth below surface" aria-live="off"></output>
         </div>
         <div class="gauge"><div id="fill"></div></div>

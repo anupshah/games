@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air } from '../air.js';
+import { Air, capacity } from '../air.js';
 import { Shoal, position } from '../fish.js';
 import { GameState } from '../state.js';
 import { advance, clamp, openWater, reefPeriod, speed, step, swimmer } from '../swim.js';
@@ -34,9 +34,9 @@ test('a dive down the opening ribbon leads back to a full breath',()=>{
   assert(caught.length>=14);
   assert(caught.includes('shelf/10'));
   assert(body.depth<2);
-  assert(air.level>12 && air.level<14);
+  assert(air.level>capacity-18 && air.level<capacity-16);
   move(2,0,-1);
-  assert.equal(air.level,30);
+  assert.equal(air.level,capacity);
 });
 
 test('turning back along the same line never restores fish or air',()=>{
@@ -53,7 +53,7 @@ test('turning back along the same line never restores fish or air',()=>{
   assert(Math.abs(body.z-z)<1e-7 && body.x<x);
   assert.deepEqual(caught.filter(id=>first.includes(id)),first);
   assert.equal(caught.length,fish.collected.size);
-  assert.equal(air.level,10);
+  assert.equal(air.level,capacity-20);
   const replay = dive(swimmer(46*speed,53,6,Math.PI/2));
   replay.move(6);
   assert.deepEqual(replay.caught,first);
@@ -110,7 +110,7 @@ test('the deep trail is reachable with time to react, climb and breathe',()=>{
   move(3.64,0,-1);
   assert.equal(body.depth,0);
   move(1);
-  assert.equal(air.level,30);
+  assert.equal(air.level,capacity);
 });
 
 test('discrete watchers see an entire transition exactly once',()=>{
@@ -131,7 +131,7 @@ test('the last opening fish stays gone on the way back from blue water',()=>{
   move(6);
   assert(body.z>-51 && Math.abs(body.x)<1e-7);
   assert.deepEqual(caught,['shelf/15']);
-  assert.equal(air.level,14);
+  assert.equal(air.level,capacity-16);
 });
 
 test('crossing a sector boundary keeps visible fish and their motion continuous',()=>{

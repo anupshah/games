@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { capacity } from '../air.js';
 import { bindHUD } from '../hud.js';
 import { GameState } from '../state.js';
 
@@ -110,7 +111,7 @@ test('goals and controls show whenever the player is about to swim', () => {
     game.update({phase});
     assert.ok(!get('goals').hidden && !get('controls').hidden && get('info').hidden, phase);
   }
-  for (const phase of ['over', 'break', 'error']) {
+  for (const phase of ['over', 'finished', 'break', 'error']) {
     game.update({phase});
     assert.ok(get('goals').hidden && get('controls').hidden && !get('info').hidden, phase);
     assert.ok(get('info').textContent, phase);
@@ -135,6 +136,46 @@ test('the main button takes focus when a dive stops, but never from another cont
   document.activeElement = get('music');
   game.update({phase: 'rested'});
   assert.equal(document.activeElement, get('music'));
+});
+
+test('the gauge is full at full air and drains to nothing', () => {
+  const {game, get} = page();
+  const read = air => {
+    game.update({air});
+    return [get('air').value, get('fill').style.transform];
+  };
+  assert.deepEqual([get('air').value, get('fill').style.transform], ['90s', 'scaleX(1)']);
+  assert.deepEqual(read(capacity / 2), ['45s', 'scaleX(0.5)']);
+  assert.deepEqual(read(0), ['0s', 'scaleX(0)']);
+});
+
+test('the pause screen offers Finish, and the next place only when it is close', () => {
+  const {game, get} = page({best: 9}), nearly = get('nearly'), finish = get('finish');
+  const pause = next => {
+    game.update({phase: 'playing'});
+    game.update({phase: 'paused', next});
+    assert.equal(get('play').firstChild.textContent, 'Keep swimming ');
+    assert.ok(!finish.hidden);
+    return nearly.hidden ? '' : nearly.textContent;
+  };
+  assert.equal(pause(null), '');
+  assert.equal(pause({more: 2, place: 4}), '2 more fish for your 4th best dive!');
+  assert.equal(pause({more: 1, place: 1}), '1 more fish for a new best!');
+  assert.deepEqual([2, 3, 10].map(place => pause({more: 3, place}).match(/\d+\w\w/)[0]), ['2nd', '3rd', '10th']);
+  game.update({phase: 'finished'});
+  assert.ok(nearly.hidden && finish.hidden);
+});
+
+test('finishing is warm, shows the place, and never mentions air', () => {
+  const {game, get} = page({best: 9});
+  game.update({phase: 'countdown'});
+  game.update({phase: 'playing', score: 6});
+  game.update({phase: 'paused'});
+  document.activeElement = get('finish');
+  game.update({phase: 'finished', place: 4});
+  assert.deepEqual(get('result').textContent.split(/\s+·\s+/), ['6 fish', '4th best dive', 'Best 9']);
+  assert.doesNotMatch(get('h1').textContent + get('info').textContent, /\bair\b/i);
+  assert.equal(document.activeElement, get('play'));
 });
 
 test('every control the scripts look up by id is in the page', () => {

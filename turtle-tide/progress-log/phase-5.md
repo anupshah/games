@@ -8,6 +8,14 @@
 
 **GPT-6.2 Sol · medium** · [Back to checklist](../PLAN.md#phase-checklist)
 
+**Penalties to playtest** - The first plan took 2 seconds for a cup or shoe and 3 for a pen, from 30 seconds of air. A breath now lasts 90 seconds, so those would hardly be noticed. These are proposals, not decisions:
+- **Cup or shoe** - 6 seconds.
+- **Pen** - 9 seconds.
+- **Bag** - Air still drains at double speed. That takes longer to matter with 90 seconds, so check that the bag still feels worth escaping without being frightening.
+- **Low air** - A penalty of 6 or 9 seconds during the 10 second warning could end the dive at once, or leave less than the 3.64 seconds needed to climb from 30 m. Try leaving at least 6 seconds after any penalty, and taking nothing below that.
+
+If the player chooses 180 seconds of air, change these to match.
+
 **Copy only the text in the box below.** The session will read and update the Phase 5 tasks in this file.
 
 ```text
@@ -47,7 +55,7 @@ versioning, merge, push and deployment for later.
 
 ## Phase 5 tasks
 
-- [ ] Give cups and shoes distinct, dull silhouettes. Charge 2 seconds of air once on contact, then tumble the item away. Trial a striped pen with a clear cap as a choking hazard only if recognisable at phone size. Have the turtle spit it out with a brief cough and a 3-second penalty. Omit it if it looks like a fish or a speck.
+- [ ] Give cups and shoes distinct, dull silhouettes. Charge air once on contact (try 6 seconds), then tumble the item away. Trial a striped pen with a clear cap as a choking hazard only if recognisable at phone size. Have the turtle spit it out with a brief cough and a larger penalty (try 9 seconds). Omit it if it looks like a fish or a speck.
 - [ ] Limit the snagged flipper’s sweep slightly. Keep the animation calm and upward control intact. Blend back into the current swimming rhythm on release, including when surfacing mid-stroke.
 - [ ] Give a translucent bag obvious handles and a crumpled outline distinct from a jellyfish. On contact, snag a flipper, double air drain and show a steady red border, bag icon and “Swim up to get free!” Keep steering responsive. At the surface the bag slips off and breathing resumes. No rapid tapping or flashing.
 - [ ] Allow only one penalty per object. Avoid overlapping emergencies. Suppress new hazards and wakes during escape and reserve a clear ascent when placing bags. Introduce the first bag with ample air. Only zero air or a dangerous animal ends a run.

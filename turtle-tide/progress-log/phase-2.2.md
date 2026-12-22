@@ -70,12 +70,14 @@ before Phase 2.3. Leave worker versioning, merge, push and deployment for later.
 
 Nobody has heard this music yet, including Claude. Its levels and timing were only measured. Turn the volume up before you start, because browsers often keep a new tab quiet until you tap it.
 
+The player has chosen Golden trail for the game, so step 1 is only needed if they change their mind. They also like Big Blue, which is kept in reserve.
+
 1. **Pick a tune.** Open the [comparison page](http://192.168.1.36:64345/turtle-tide/themes/) and play each tune for at least a minute. Golden trail repeats after 1:25, Little fins after 1:04 and Big blue after 1:52. Which would you hum afterwards? Do any of them get annoying?
 2. **Check the repeat.** Let your favourite run past its repeat time. Can you hear a join?
 3. **Check the balance.** With a tune playing, press **Catch a fish** a few times, then **Run low on air**. Are the heartbeat, panting and breath still as clear as with **No tune**?
 4. **Play the game.** Open [Turtle Tide](http://192.168.1.36:64345/turtle-tide.html) and make three or four dives in a row. Take a breath after the low air warning, and let the air run out once. Do you recognise the opening tune when it comes back? Does it stay pleasant?
 5. **Try the buttons.** On the start screen, try all four combinations of **Music** and **Sound**, then reload. Your choices should still be there.
-6. **Try a phone.** Repeat steps 3 and 4 on the phone's own speaker and on headphones. Lock the phone during a dive, unlock it and press **Resume**. The music should pick up without doubling.
+6. **Try a phone.** Repeat steps 3 and 4 on the phone's own speaker and on headphones. Lock the phone during a dive, unlock it and press **Keep swimming**. The music should pick up without doubling.
 7. **Take a full session.** Play for ten minutes, wait for the one-minute break, then press **Swim**. The music should start from the beginning.
 8. **Ask a child** what the tune makes them think of, and whether they'd like it on or off.
 
@@ -102,11 +104,17 @@ The game plays whatever is in `turtle-tide/tune.js`. To use Little fins, swap th
 cd turtle-tide && mv tune.js spare.js && mv themes/little-fins.js tune.js && mv spare.js themes/little-fins.js
 ```
 
-For Big blue, use `big-blue.js` in place of `little-fins.js`. No code needs to change, and the comparison page still shows every tune. Little fins and Big blue sound the same at every depth. Its "In the game now" label follows `tune.js`. Swap back the same way. File names inside `themes/` then no longer match the tunes in them, so rename them once the choice is final.
+For Big blue, use `big-blue.js` in place of `little-fins.js`. No code needs to change, and the comparison page still shows every tune. Little fins and Big blue sound the same at every depth. Its "In the game now" label follows `tune.js`. Swap back the same way. A recording of Big Blue is in [`phase-2.2-music/`](phase-2.2-music/README.md). File names inside `themes/` then no longer match the tunes in them, so rename them once the choice is final.
 
 ## Progress log
 
 Later dated entries supersede earlier status. Keep the current tasks above and the overview checklist up to date.
+
+### 2026-12-22 - Golden trail chosen
+
+- The player likes Golden trail and Big Blue, and chose Golden trail for the game.
+- Big Blue is saved as a sound file in [`phase-2.2-music/`](phase-2.2-music/README.md), and its notes stay in `themes/big-blue.js`.
+- No more tasks are ticked. The player hasn't said how the balance with the other sounds is, how the repeat sounds or whether they listened on a phone.
 
 ### 2026-12-22 - Three tunes written, Golden trail in the game
 

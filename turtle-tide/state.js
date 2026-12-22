@@ -1,7 +1,9 @@
+import { capacity } from './air.js';
+
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, air:30, warning:'', breathing:false,
-    seconds:600, cue:'', reason:'', snagged:false, sound:true, music:true
+    phase:'ready', score:0, best:0, air:capacity, warning:'', breathing:false,
+    seconds:600, cue:'', reason:'', place:0, next:null, snagged:false, sound:true, music:true
   };
   #watchers = new Map();
 
@@ -11,6 +13,8 @@ export class GameState {
   get breathing() { return this.#values.breathing; }
   get score() { return this.#values.score; }
   get best() { return this.#values.best; }
+  get place() { return this.#values.place; }
+  get next() { return this.#values.next; }
   get warning() { return this.#values.warning; }
   get seconds() { return this.#values.seconds; }
 

@@ -8,6 +8,8 @@
 
 **GPT-6.3 Astra · medium** · [Back to checklist](../PLAN.md#phase-checklist)
 
+**Air lasts 90 seconds** - Read For Phase 2.4 in [the Phase 2.3a file](phase-2.3a.md#for-phase-24) before choosing energy values. A breath lasts three times as long as when this phase was planned, a dive can last the whole 10 minute session, and fish can run out in a small area. The player likes how calm the game is, so energy shouldn't make it feel rushed. They may still choose 180 seconds, so check the values with `capacity` in `air.js` at both.
+
 This is a proposed playtest experiment. Keep the energy curve, speed range and depletion behaviour open until we have tried them in motion.
 
 **Copy only the text in the box below.** The session will read and update the Phase 2.4 tasks in this file.
@@ -45,7 +47,7 @@ Phase 3. Leave worker versioning, merge, push and deployment for later.
 
 ## Phase 2.4 tasks
 
-- [ ] Prototype energy replenished by fish and used during swimming. Compare starting energy, reward per fish and drain rate. Keep score and collected fish IDs intact; each pickup awards energy once, capped at the maximum. Fish never refill oxygen.
+- [ ] Prototype energy replenished by fish and used during swimming. Compare starting energy, reward per fish and drain rate over the 90 seconds between breaths and over a whole session. Include a player who stays in one area after its fish have gone. Keep score and collected fish IDs intact; each pickup awards energy once, capped at the maximum. Fish never refill oxygen.
 - [ ] Let higher energy increase swimming speed within a bounded range. Ease speed changes so pickups feel rewarding without jerking the camera. Playtest low energy and missed fish; retain useful movement and avoid a spiral where a slow turtle cannot catch food. Record the chosen curve and revisit it with player feedback.
 - [ ] Show two distinct, labelled bars: **Energy** and **Oxygen**. Keep score, both meters and urgent oxygen cues readable in portrait and short landscape, including muted play. Explain on the start screen how catching fish keeps energy up and swimming faster, and how surfacing restores oxygen. Ask a child to explain the two meters before coaching.
 - [ ] Recheck fish trails, turning room, reef clearance, camera motion and later encounter budgets across the full speed range. Measure the worst return from 30 m at low energy, including turning, partial touch input and reaction time. Preserve a dependable ascent and revise warnings or speed coupling if needed; the existing 3.64 s budget must be reverified if vertical speed changes.

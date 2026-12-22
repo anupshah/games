@@ -8,6 +8,8 @@
 
 **GPT-6.3 Astra · high** · [Back to checklist](../PLAN.md#phase-checklist)
 
+**Air and endings** - A breath lasts 90 seconds (`capacity` in `air.js`), so players may stay deep for longer and meet more animals between breaths. Space encounters by time and distance, not by breaths. The 3.64 s climb from 30 m and the 10 and 6 second warnings are unchanged. A collision needs its own kind end screen. `transition()` in `main.js` records the dive in the top 10, as described in [Phase 2.3a](phase-2.3a.md#for-phase-24).
+
 **Copy only the text in the box below.** The session will read and update the Phase 3 tasks in this file.
 
 ```text
@@ -75,7 +77,7 @@ versioning, merge, push and deployment for later.
 - [ ] Reserve whale encounters for deep open ocean. Check the entire crossing and warning distance against reef and shelf boundaries. A whale can surface over deep water even when the turtle is near the top. Test that no whale enters a reef passage or the opening shallows.
 - [ ] Animate [whale and dolphin blowholes](https://nmlc.org/how-do-whales-breathe/) on occasional surfacing arcs. A [dolphin can begin exhaling just before surfacing](https://seaworld.org/animals/all-about/bottlenose-dolphin/adaptations/). Show a short burst rising from the top of its head, then a swirl at the waterline. Give whales a larger surface disturbance and a deeper whoosh. Stagger breaths across a pod. Keep the camera underwater.
 - [ ] Let animals passing through aerated water draw loose trails of tiny bubbles into their wakes. In deep water use drifting particles to show movement. Avoid constant bubble streams from animals. Check that bubbles never hide a warning or suggest a collision.
-- [ ] Generate seeded areas. Keep reefs in place on return. Check reachable positions over time using actual turning and swimming speeds, moving obstacles, air remaining and a reaction allowance. Reserve a way to breathe, reject impossible layouts and fall back to open water. Increase complexity gradually while keeping warnings in view.
+- [ ] Generate seeded areas. Keep reefs in place on return. Check reachable positions over time using actual turning and swimming speeds, moving obstacles, air remaining (from a full 90 seconds down to the 10 second warning) and a reaction allowance. Reserve a way to breathe, reject impossible layouts and fall back to open water. Increase complexity gradually while keeping warnings in view.
 
 **Pass when** near misses are safe, each impact ends the run once with the correct reason, and seeded tests find a reachable breath at maximum pace. Inspect approaches on a narrow screen with sound muted.
 

@@ -23,7 +23,7 @@ Between those depths, two sets of instruments overlap.
 - The tune still stops when air is low. Only quiet held chords stay, at every depth.
 - Everything is made with Web Audio. There are no recordings.
 
-This direction came from the research below. The player has been shown it but hasn't approved it yet.
+This direction came from the research below. The player has since played the game with this music and chose Golden trail. They haven't commented on the instruments at each depth.
 
 ### Research
 
@@ -72,6 +72,11 @@ cd turtle-tide && mv tune.js spare.js && mv themes/golden-trail-first.js tune.js
 ```
 
 ## Progress log
+
+### 2026-12-22 - Golden trail chosen
+
+- The player played the build from commit `9e53cbd`, which has this music, and chose Golden trail for the game. They also like Big Blue, which is [kept in reserve](phase-2.2-music/README.md).
+- Player review stays unticked. They haven't commented on the strings and choir separately, or on whether the tune is recognisable at every depth. They haven't said whether they listened on a phone.
 
 ### 2026-12-22 - Three layers and a small orchestra
 
