@@ -18,14 +18,21 @@
       <button id="music" aria-pressed="true">Music on</button>
       <button id="sound" aria-pressed="true">Sound on</button>
     </div>
-    <h1>Turtle Tide</h1>
+    <header>
+      <h1 id="title">Turtle Tide</h1>
+      <ul id="goals">
+        <li><svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>Catch golden fish</li>
+        <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg>Swim up for air</li>
+      </ul>
+    </header>
     <div class="start">
       <p id="result" hidden></p>
-      <button id="play" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
-      <p id="controls">Swim forward automatically and collect golden fish.
-← / → Turn · ↑ Dive · ↓ Rise
-Touch: drag to steer — up to rise, down to dive.
-Keep an eye on your oxygen. Head to the surface for more!</p>
+      <button id="play" aria-describedby="title result info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+      <p id="info" hidden></p>
+      <div id="controls">
+        <p class="touch">Drag to steer. Up to rise, down to dive.</p>
+        <p class="keys"><kbd>←</kbd> <kbd>→</kbd> turn <kbd>↑</kbd> dive <kbd>↓</kbd> rise</p>
+      </div>
     </div>
   </main>
   <aside hidden>
@@ -54,7 +61,10 @@ Keep an eye on your oxygen. Head to the surface for more!</p>
   <script type="module">
     import('./turtle-tide/main.js').catch(error => {
       console.error(error);
-      document.querySelector('#controls').textContent = 'Check your connection and WebGL support, then try again.';
+      document.querySelector('#controls').hidden = true;
+      const info = document.querySelector('#info');
+      info.hidden = false;
+      info.textContent = 'Check your connection and WebGL support, then try again.';
       const button = document.querySelector('#play');
       button.textContent = 'Retry';
       button.disabled = false;

@@ -12,11 +12,9 @@ body {
 }
 canvas, main, aside { position: fixed; inset: 0; width: 100%; height: 100%; }
 main { text-shadow: 0 2px 6px #004361; }
+header { position: absolute; width: 100%; top: max(env(safe-area-inset-top), 9%); }
 h1 {
   margin: 0;
-  position: absolute;
-  width: 100%;
-  top: max(env(safe-area-inset-top), 9%);
   font-size: min(14vw, 11dvh);
   font-weight: 1000;
   letter-spacing: -.05em;
@@ -24,14 +22,43 @@ h1 {
   text-shadow: 0 .055em #007683, 0 .095em #034c68, 0 .11em .28em #01455c99;
   rotate: -3deg;
 }
+#goals {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .3em 1.3em;
+  margin: .7em 0 0;
+  padding: 0 16px;
+  list-style: none;
+  font-size: clamp(18px, 2.7dvh, 25px);
+  font-weight: 850;
+  & li { display: flex; align-items: center; gap: .45em; }
+  & svg { color: #a5fff2; filter: drop-shadow(0 2px 3px #004361); }
+  & li:first-child svg { width: 1.6em; fill: #ffcf35; stroke: none; }
+  & circle { fill: #193d4d; }
+}
 .start { position: absolute; bottom: max(env(safe-area-inset-bottom), 9%); width: 100%; }
 p { margin: 1.15em auto 0; font-size: clamp(14px, 2dvh, 18px); font-weight: 700; }
-#controls {
-  max-width: 54ch;
+#controls, #info {
+  max-width: 44ch;
   padding-inline: 16px;
-  white-space: pre-line;
   line-height: 1.45;
+  text-wrap: balance;
 }
+#controls { margin: 1.1em auto 0; & p { margin-top: .5em; } }
+#info { font-size: clamp(16px, 2.3dvh, 21px); }
+kbd {
+  display: inline-block;
+  min-width: 1.75em;
+  margin-left: .5em;
+  border-radius: 6px;
+  background: #002e49d9;
+  font: inherit;
+  text-shadow: none;
+}
+kbd + kbd { margin-left: 0; }
+@media not (any-pointer: coarse) { .touch { display: none; } }
+@media not (any-pointer: fine) { .keys { display: none; } }
 button {
   cursor: pointer;
   border: 0;
@@ -52,6 +79,7 @@ button {
   font-size: clamp(21px, 3.3dvh, 30px);
   font-weight: 900;
   gap: .6em;
+  min-height: 48px;
   padding: .48em 1.4em;
   &:hover { filter: brightness(1.06); }
 }
@@ -139,7 +167,64 @@ aside {
     scale: calc(1 + .16 * var(--alarm) + .1 * var(--throb));
   }
 }
-#cue { position: absolute; inset: 32% 0 auto; font-size: min(18vw,13dvh); font-weight: 950; text-shadow: 0 4px 8px #003654; }
+/* The turtle is high in the frame until the dive, then low. The cues take the
+   open water on the other side of it. */
+.beat {
+  position: absolute;
+  inset: 66% 0 auto;
+  width: fit-content;
+  margin: auto;
+  font-size: min(30vw,21dvh);
+  line-height: 1;
+  &[data-cue='Swim!'] { top: 24%; font-size: min(21vw,19dvh); }
+  & b {
+    display: block;
+    color: #ffe77a;
+    font-weight: 1000;
+    letter-spacing: -.04em;
+    text-shadow: 0 .045em #d17916, 0 .08em #034c68, 0 .1em .22em #01314acc;
+  }
+  & i {
+    position: absolute;
+    left: var(--x);
+    bottom: 0;
+    width: var(--size);
+    aspect-ratio: 1;
+    border: 2px solid #d5fbffcc;
+    border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, white 9%, #c9f9ff33 22%);
+    opacity: 0;
+    &:nth-of-type(1) { --x: -22%; --size: .15em; --wait: .05s; }
+    &:nth-of-type(2) { --x: 104%; --size: .11em; --wait: .12s; }
+    &:nth-of-type(3) { --x: 12%; --size: .08em; --wait: .3s; }
+    &:nth-of-type(4) { --x: 84%; --size: .17em; --wait: .38s; }
+    &:nth-of-type(5) { --x: -8%; --size: .09em; --wait: .5s; }
+    &:nth-of-type(6) { --x: 118%; --size: .07em; --wait: .02s; }
+  }
+  &.leaving { opacity: 0; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .beat {
+    & b { animation: var(--enter,rise) .5s cubic-bezier(.2,1.5,.4,1) backwards, bob 1.6s .5s ease-in-out infinite; }
+    & i { animation: bubble .95s var(--wait) ease-out; }
+    &[data-cue='2'] { --enter: sway; }
+    &[data-cue='1'] { --enter: swell; }
+    &[data-cue='Swim!'] { --enter: splash; }
+    &.leaving { animation: leave .3s ease-in; }
+  }
+  [data-phase=ready] h1 { animation: bob 5s ease-in-out infinite; }
+}
+@keyframes rise { from { transform: translateY(.8em) scale(.8,1.2); opacity: 0; } }
+@keyframes sway { from { transform: translateX(-.9em) rotate(-32deg); opacity: 0; } }
+@keyframes swell { from { transform: scale(.15); opacity: 0; } }
+@keyframes splash { from { transform: translateY(.5em) scale(1.3,.3); opacity: 0; } }
+@keyframes bob { 50% { translate: 0 -.045em; } }
+@keyframes bubble {
+  from { transform: none; opacity: 0; }
+  25% { opacity: 1; }
+  to { transform: translate(.08em,-1.15em); opacity: 0; }
+}
+@keyframes leave { from { opacity: 1; } to { opacity: 0; translate: 0 -.3em; } }
 main[data-phase]:not([data-phase=ready]) {
   background: linear-gradient(#00274066,transparent 45%,#00274099);
   & h1 { font-size: min(11vw,9dvh); rotate: none; }
@@ -152,9 +237,19 @@ main[data-phase]:not([data-phase=ready]) {
 }
 @media (max-height: 500px) {
   .audio { flex-direction: column; }
-  h1 { top: 4%; font-size: 13dvh; }
+  header { top: max(env(safe-area-inset-top), 3%); }
+  h1 { font-size: 13dvh; }
+  /* Leave room for the audio buttons on the right. */
+  #goals { margin-top: .3em; padding-inline: calc(118px + env(safe-area-inset-right)); }
   .start { bottom: max(4%, env(safe-area-inset-bottom)); }
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
-  #result { margin-bottom: .45em; }
+  #controls { margin-top: .6em; }
+  #result {
+    position: fixed;
+    top: max(8px, env(safe-area-inset-top));
+    left: max(12px, env(safe-area-inset-left));
+    margin: 0;
+  }
+  #info { max-width: 80ch; font-size: 15px; }
 }

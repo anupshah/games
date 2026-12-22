@@ -43,7 +43,7 @@ const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 let air = new Air();
 let shoal = new Shoal();
-let countdown = 0, afterBreak = false;
+let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
 const {values,save} = study ? {} : preferences();
 if (values) game.update(values);
@@ -109,14 +109,14 @@ function clock() {
   if (seconds!==game.seconds) game.update({seconds});
 }
 
-function enterPlay() {
+function enterPlay(values) {
   if (!session.start(afterBreak)) {
     afterBreak = false;
     clock();
     return;
   }
   afterBreak = false;
-  transition('playing');
+  transition('playing',values);
 }
 
 function start() {
@@ -384,7 +384,8 @@ function frame(now) {
       inhaling = ascend(swim,countdown);
       if (!countdown) {
         inhaling = 0;
-        enterPlay();
+        enterPlay({cue:'Swim!'});
+        cheer = 1.1;
         audio.plunge();
         plunging = entering = true;
       }
@@ -394,6 +395,7 @@ function frame(now) {
       }
     } else if (swimming()) {
       greeting = Math.max(0,greeting-dt*1.18);
+      if (cheer>0 && (cheer -= dt)<=0) game.update({cue:''});
       const horizontal = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || axes[0];
       // Flight-style pitch on the keyboard; touch keeps direct vertical steering.
       const vertical = Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown')) || axes[1];
