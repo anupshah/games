@@ -144,7 +144,7 @@ export function guideOffset(distance, offset, right) {
 
 // Course time and offset only locate study starts. Once underway the guide
 // has no influence on the turtle or camera.
-export function swimmer(distance = 0, offset = 0, depth = 1.65, bearing = heading(distance,6)) {
+export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = heading(distance,6)) {
   depth = clamp(depth, 0, depthLimit(distance));
   const start = center(distance)+offset;
   // A bookmark can be inside a rock. Find the nearer open interval
@@ -193,6 +193,27 @@ export function advance(body, horizontal, vertical, dt) {
   const incline = clamp((body.depth - depth) / dt * .135,-.5,.56);
   body.pitch += ((incline * (1 - lift) + lift * .27) - body.pitch) * (1 - Math.exp(-8*dt));
   body.depth = depth;
+}
+
+// The countdown ends on a splash. Reach the air early enough for one unhurried
+// breath, then leave the surface exactly on zero.
+export const startDepth = 1.65;
+const surfaced = 1.4;
+export function ascend(body, countdown) {
+  const start = 2.9, t = clamp((countdown-surfaced)/(start-surfaced),0,1);
+  body.depth = startDepth*smooth(0,1,t);
+  const climb = startDepth*6*t*(1-t)/(start-surfaced);
+  const lift = smooth(.8,0,body.depth);
+  body.pitch = climb*.135*(1-lift) + .27*lift;
+  return clamp(surfaced-countdown,0,1);
+}
+
+// Vertical input for the dive after the countdown. The player can go deeper
+// at once, and rising ends it. Returns undefined when the dive is over.
+export function plunge(body, vertical) {
+  const room = startDepth-body.depth;
+  if (vertical < 0 || room < .01) return;
+  return Math.max(vertical,Math.min(1,room*1.9));
 }
 
 export function drag(dx, dy, radius) {

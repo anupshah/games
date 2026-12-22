@@ -11,7 +11,7 @@ import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { effects } from './effects.js';
 import { passing } from './streams.js';
-import { swell, advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, sandDepth, smooth, speed, step, swimmer } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -33,7 +33,7 @@ const player = turtle(scene,sea.solid);
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
-  params.has('depth') ? Number(params.get('depth')) || 0 : 1.65, bearing);
+  params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
 const showFish = !study || params.get('fish')!=='0';
 const game = new GameState();
@@ -43,7 +43,7 @@ const fx = effects(scene,sea.solid);
 let air = new Air();
 let shoal = new Shoal();
 let countdown = 0, afterBreak = false;
-let plunging = false, noseIn = 6;
+let plunging = false, entering = false, inhaling = 0, noseIn = 6;
 function save(key,value) {
   try { localStorage.setItem(key,String(value)); } catch { /* Optional preferences. */ }
 }
@@ -141,6 +141,8 @@ function start() {
   shoal = new Shoal();
   fx.reset();
   noseIn = 6;
+  entering = false;
+  inhaling = 0;
   transition('countdown',{score:0,air:30,breathing:false,warning:'',reason:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
@@ -152,6 +154,8 @@ function pause() {
   if (game.phase==='countdown') {
     afterBreak = false;
     greeting = 1;
+    inhaling = 0;
+    swim = swimmer();
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
@@ -263,7 +267,7 @@ function pose() {
   const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting,air.age);
+  const bob = player.pose(swim,time,greeting,inhaling || air.age);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   body.position.y = y;
   return swim.depth<1 ? y+player.nose.y-swell(player.nose.x,player.nose.z,time) : -swim.depth;
@@ -318,7 +322,9 @@ function catchFish(f,x,y,z) {
 
 function simulate(horizontal,vertical) {
   time += step;
-  advance(swim,horizontal,vertical,step);
+  const entry = entering ? plunge(swim,vertical) : undefined;
+  entering = entry!==undefined;
+  advance(swim,horizontal,entry ?? vertical,step);
   if (study) {
     fx.advance(swim,player.body.position,time,false);
     if (showFish) shoal.advance(swim,time,catchFish);
@@ -329,7 +335,10 @@ function simulate(horizontal,vertical) {
     return;
   }
   const breathing = air.breathing;
-  air.advance(pose());
+  // The breath before the dive is not a refill, so leave the reserve alone
+  // until the turtle is clear of the surface.
+  const clearance = pose();
+  if (!entering) air.advance(clearance);
   if (!air.level) {
     if (session.pause()) transition('over',{air:0,reason:'air'});
     else clock();
@@ -375,10 +384,12 @@ function frame(now) {
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
       greeting = Math.min(1,countdown*1.18);
+      inhaling = ascend(swim,countdown);
       if (!countdown) {
+        inhaling = 0;
         enterPlay();
         audio.plunge();
-        plunging = true;
+        plunging = entering = true;
       }
       else if (Math.ceil(countdown)!==previous) {
         game.update({cue:String(Math.ceil(countdown))});
