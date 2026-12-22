@@ -1,0 +1,144 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { bindHUD } from '../hud.js';
+import { GameState } from '../state.js';
+
+// Just enough of the page for the HUD to run.
+class Element {
+  children = [];
+  dataset = {};
+  attributes = {};
+  classes = new Set();
+  style = {setProperty() {}};
+  hidden = false;
+  textContent = '';
+  animations = [];
+  classList = {add: name => this.classes.add(name)};
+  firstChild = {textContent: ''};
+  get lastElementChild() { return this.children.at(-1); }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  append(child) { child.parent = this; this.children.push(child); }
+  remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
+  replaceChildren() { this.children = []; }
+  querySelector(name) { return this.children.find(c => c.classes.has(name.slice(1))); }
+  animate(frames) {
+    const animation = {frames, cancel() { animation.cancelled = true; }};
+    this.animations.push(animation);
+    return animation;
+  }
+  focus() { globalThis.document.activeElement = this; }
+}
+
+function page({still = false, best = 0} = {}) {
+  const found = new Map();
+  const get = key => found.get(key) ?? found.set(key, new Element()).get(key);
+  globalThis.document = {
+    body: new Element(),
+    getElementById: get,
+    querySelector: name => get(name),
+    createElement: () => new Element()
+  };
+  document.activeElement = document.body;
+  globalThis.matchMedia = () => ({matches: still});
+  const game = new GameState();
+  game.update({best});
+  bindHUD(game, false);
+  return {game, get, shown: () => get('cue').children.filter(c => !c.classes.has('leaving')).map(c => c.dataset.cue)};
+}
+
+test('one cue shows at a time and each stays until the next', () => {
+  const {game, get, shown} = page();
+  for (const cue of ['3', '2', '1']) {
+    game.update({phase: 'countdown', cue});
+    assert.deepEqual(shown(), [cue]);
+    assert.ok(get('cue').children.length <= 2);
+  }
+  game.update({cue: 'Swim!', phase: 'playing'});
+  assert.deepEqual(shown(), ['Swim!']);
+  game.update({cue: ''});
+  assert.deepEqual(shown(), []);
+});
+
+test('stopping during a cue leaves nothing to show again on return', () => {
+  for (const [from, cue, to] of [['countdown', '2', 'ready'], ['playing', 'Swim!', 'paused'], ['playing', 'Swim!', 'break']]) {
+    const {game, get} = page();
+    game.update({phase: from, cue});
+    game.update({cue: '', phase: to});
+    assert.equal(get('cue').children.length, 0);
+    game.update({phase: 'playing'});
+    assert.equal(get('cue').children.length, 0);
+  }
+});
+
+test('the score reacts once for each fish, and not to a new dive', () => {
+  const {game, get} = page(), {animations} = get('.catch');
+  game.update({phase: 'playing', score: 1, best: 1});
+  game.update({score: 2, best: 2});
+  game.update({air: 20});
+  assert.equal(animations.length, 2);
+  assert.ok(animations[0].cancelled && !animations[1].cancelled);
+  game.update({phase: 'countdown', score: 0});
+  assert.equal(animations.length, 2);
+});
+
+test('with reduced motion the score glows without moving', () => {
+  const {game, get} = page({still: true});
+  game.update({phase: 'playing', score: 1});
+  const [{frames}] = get('.catch').animations;
+  assert.ok(frames[0].boxShadow);
+  assert.ok(frames.every(f => (f.scale ?? 1) === 1 && (f.rotate ?? '0deg') === '0deg'));
+});
+
+test('the end of a dive celebrates only a real best score', () => {
+  const {game, get} = page({best: 5}), result = get('result');
+  const dive = (score, best) => {
+    game.update({phase: 'countdown', score: 0});
+    game.update({phase: 'playing'});
+    game.update({score, best});
+    game.update({phase: 'over'});
+    return result.textContent.split(/\s+·\s+/);
+  };
+  assert.deepEqual(dive(5, 5), ['5 fish', 'Best 5']);
+  assert.deepEqual(dive(7, 7), ['7 fish', 'New best!']);
+  assert.deepEqual(dive(6, 7), ['6 fish', 'Best 7']);
+});
+
+test('goals and controls show whenever the player is about to swim', () => {
+  const {game, get} = page();
+  for (const phase of ['ready', 'paused', 'rested']) {
+    game.update({phase});
+    assert.ok(!get('goals').hidden && !get('controls').hidden && get('info').hidden, phase);
+  }
+  for (const phase of ['over', 'break', 'error']) {
+    game.update({phase});
+    assert.ok(get('goals').hidden && get('controls').hidden && !get('info').hidden, phase);
+    assert.ok(get('info').textContent, phase);
+  }
+});
+
+test('the break counts down on screen', () => {
+  const {game, get} = page();
+  game.update({phase: 'break', seconds: 60});
+  assert.match(get('info').textContent, /1:00$/);
+  game.update({seconds: 9});
+  assert.match(get('info').textContent, /0:09$/);
+});
+
+test('the main button takes focus when a dive stops, but never from another control', () => {
+  const {game, get} = page();
+  game.update({phase: 'playing'});
+  document.activeElement = document.body;
+  game.update({phase: 'paused'});
+  assert.equal(document.activeElement, get('play'));
+  game.update({phase: 'break'});
+  document.activeElement = get('music');
+  game.update({phase: 'rested'});
+  assert.equal(document.activeElement, get('music'));
+});
+
+test('every control the scripts look up by id is in the page', () => {
+  const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
+  const html = read('../turtle-tide.html');
+  for (const [, id] of read('hud.js').matchAll(/element\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+});

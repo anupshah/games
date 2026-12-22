@@ -9,6 +9,7 @@ export class GameState {
   get sound() { return this.#values.sound; }
   get music() { return this.#values.music; }
   get breathing() { return this.#values.breathing; }
+  get score() { return this.#values.score; }
   get best() { return this.#values.best; }
   get warning() { return this.#values.warning; }
   get seconds() { return this.#values.seconds; }

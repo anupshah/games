@@ -9,18 +9,24 @@ export function bindHUD(game,study) {
   const title = document.querySelector('h1');
   const result = element('result');
   const play = element('play');
+  const goals = element('goals');
   const controls = element('controls');
+  const info = element('info');
   const score = element('score');
+  const caught = document.querySelector('.catch');
+  const cues = element('cue');
   const notice = element('notice');
-  const help = controls.textContent;
+  // Screens without a message show the goals and controls instead.
   const screens = {
-    ready:['Turtle Tide','Swim',help],
-    paused:['Paused','Resume',help],
-    over:['Out of air','Dive again','Swim up and stay at the surface for a full breath.'],
+    ready:['Turtle Tide','Swim'],
+    paused:['Paused','Resume'],
+    over:['Out of air','Dive again','Good swim! When your air runs low, swim up and stay for one big breath.'],
     break:['Time for a break','',''],
-    rested:['Ready to swim?','Swim',help],
+    rested:['Ready to swim?','Swim'],
     error:['Clock unavailable','','Allow tab storage and reload to play.']
   };
+  const rest = seconds=>'Rest your flippers. Swim again in '+format(seconds);
+  let target = 0, pop;
   element('look').hidden = !study;
   element('pause').hidden = study;
   document.querySelector('.audio').hidden = study;
@@ -30,19 +36,39 @@ export function bindHUD(game,study) {
     element(name).textContent = label+(on ? ' on' : ' off');
   });
   game.watch('phase',phase=>{
+    if (phase==='countdown') target = game.best;
     menu.dataset.phase = phase;
     menu.hidden = !screens[phase];
     hud.hidden = !menu.hidden;
     if (menu.hidden) return;
-    const [heading,action,info] = screens[phase];
+    cues.replaceChildren();
+    const [heading,action,message] = screens[phase];
     title.textContent = heading;
     play.hidden = !action;
     play.firstChild.textContent = action+' ';
-    controls.textContent = phase==='break' ? 'Swim again in '+format(game.seconds) : info;
-    result.hidden = phase==='error' || (phase==='ready' && !game.best);
-    result.textContent = (phase==='ready' ? '' : 'Fish '+score.value+'   ·   ')+'Best '+game.best;
+    goals.hidden = controls.hidden = message!==undefined;
+    info.hidden = message===undefined;
+    info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
+    result.textContent = phase==='error' ? '' : [
+      game.score && game.score+' fish',
+      game.score>target && phase!=='paused' ? 'New best!' : game.best && 'Best '+game.best
+    ].filter(Boolean).join('   ·   ');
+    result.hidden = !result.textContent;
+    if (action && document.activeElement===document.body) play.focus({preventScroll:true});
   });
-  game.watch('score',value=>score.value = value);
+  game.watch('score',value=>{
+    const award = value>Number(score.value);
+    score.value = value;
+    if (!award) return;
+    pop?.cancel();
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    pop = caught.animate([
+      {borderColor:'#ffd34f',boxShadow:'0 0 0 4px #ffd34f, 0 0 22px 6px #ffd34fb3',
+        scale:still ? 1 : 1.24,rotate:still ? '0deg' : '-5deg'},
+      {scale:still ? 1 : .96,rotate:still ? '0deg' : '2deg',offset:.55},
+      {}
+    ],{duration:480,easing:'ease-out'});
+  });
   game.watch('air',value=>{
     element('air').value = Math.ceil(value)+'s';
     element('fill').style.transform = 'scaleX('+value/30+')';
@@ -55,9 +81,22 @@ export function bindHUD(game,study) {
     if (breathing) notice.textContent = 'Taking a breath';
     else if (!game.warning) notice.textContent = '';
   });
-  game.watch('cue',cue=>element('cue').textContent = cue);
+  // Each cue stays until the next one replaces it, so a slow frame never
+  // leaves the countdown blank.
+  game.watch('cue',cue=>{
+    cues.querySelector('.leaving')?.remove();
+    const last = cues.lastElementChild;
+    last?.classList.add('leaving');
+    last?.setAttribute('aria-hidden',true);
+    if (!cue) return;
+    const beat = document.createElement('div');
+    beat.className = 'beat';
+    beat.dataset.cue = cue;
+    beat.innerHTML = '<b>'+cue+'</b>'+'<i></i>'.repeat(6);
+    cues.append(beat);
+  });
   game.watch('seconds',seconds=>{
-    if (game.phase==='break') controls.textContent = 'Swim again in '+format(seconds);
+    if (game.phase==='break') info.textContent = rest(seconds);
     element('clock').textContent = study ? 'Study' : format(seconds);
   });
 
