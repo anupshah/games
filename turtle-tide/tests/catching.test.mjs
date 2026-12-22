@@ -162,11 +162,11 @@ function follow(start, seconds, watch = () => {}, reaction = .25) {
 const starts = [swimmer, () => swimmer(135, 4, 9), () => swimmer(150, 53, 6, Math.PI/2), () => swimmer(300, -60, 14, 2),
   () => swimmer(420, 30, 8, -1), () => swimmer(90, 60, 5, 3), () => swimmer(240, 100, 12, 0)];
 
-test('following only the arrow catches 10 fish', t => {
+test('following only the arrow soon catches fish', t => {
   for (const reaction of [.2, .25, .4]) {
     const times = starts.map(start => {
       let when;
-      follow(start, 90, ({caught, time}) => { if (caught >= guiding.enough) when ??= time; }, reaction);
+      follow(start, 90, ({caught, time}) => { if (caught >= 10) when ??= time; }, reaction);
       return when;
     });
     t.diagnostic(`answering after ${reaction} s, seconds to catch 10 from each start: ${times.map(s => s?.toFixed(0) ?? 'over 90').join(', ')}`);
@@ -187,28 +187,29 @@ test('the arrow stays with one fish, never flickers and never points through a r
         assert.ok(shoal.collected.has(target.id) || ahead < 0 || Math.hypot(dx, dz) > guiding.range || !clearLine(body, target));
       }
       target = guide.target;
-      if (guide.way) {
+      const pointing = guide.way && guide.way !== 'ahead';
+      if (pointing) {
         shown += step;
         assert.ok(target && openWater(target) && target.depth <= depthLimit(-target.z));
       }
       if (guide.way === way) return;
       changes++;
-      if (way && guide.way) assert.ok(now.time-since >= guiding.hold-step);
+      if (way && pointing) assert.ok(now.time-since >= guiding.hold-step);
       if (!way) assert.ok(now.time-off >= guiding.rest-2*step);
-      if (guide.way) assert.ok(clearLine(body, target), `points through a reef at ${now.time}`);
+      if (pointing) assert.ok(clearLine(body, target), `points through a reef at ${now.time}`);
       if (!guide.way) off = now.time;
       way = guide.way;
       since = now.time;
     });
     time += shown;
   }
-  // Appearing, going and turning each count as a change.
+  // Appearing, going, turning and lining up each count as a change.
   t.diagnostic(`${changes} changes in ${starts.length*90} s, shown for ${time.toFixed(0)} s`);
   assert.ok(changes/(starts.length*90) < .95);
 });
 
-test('it points towards the fish, and goes when the turtle is lined up', () => {
-  for (const [dx, dy, way] of [[0, 3, 'down'], [0, -3, 'up'], [4, 0, 'right'], [-4, 0, 'left'], [.5, .5, '']]) {
+test('it points towards the fish, and shows one ahead when the turtle is lined up', () => {
+  for (const [dx, dy, way] of [[0, 3, 'down'], [0, -3, 'up'], [4, 0, 'right'], [-4, 0, 'left'], [.5, .5, 'ahead']]) {
     const body = swimmer(240, 100, 10, 0), guide = new Guide();
     const f = {id: 'f', x: body.x+dx, z: body.z-12, depth: 10+dy};
     const shoal = {nearby: [f], collected: new Set()};
@@ -216,8 +217,33 @@ test('it points towards the fish, and goes when the turtle is lined up', () => {
     assert.equal(guide.way, way);
     Object.assign(body, {x: f.x, depth: f.depth});
     guide.advance(body, shoal, true, true, step);
-    assert.equal(guide.way, '');
+    assert.equal(guide.way, 'ahead');
   }
+});
+
+test('the first arrow brings its words, for long enough to read, and each return brings them again', () => {
+  const body = swimmer(240, 100, 10, 0), guide = new Guide(), fish = {id: 'f', x: body.x, z: body.z-15, depth: 10};
+  const shoal = {nearby: [fish], collected: new Set()};
+  const run = (seconds, learning = true) => {
+    const said = {};
+    for (let i = 0; i < Math.round(seconds/step); i++) {
+      guide.advance(body, shoal, learning, true, step);
+      if (guide.words) assert.ok(guide.way);
+      said[guide.words] = (said[guide.words] ?? 0)+step;
+    }
+    return said;
+  };
+  assert.deepEqual(Object.keys(run(2)), ['Swim into the gold fish!']);
+  fish.depth = 13;
+  const follow = 'Follow the arrow to a fish!', first = run(20);
+  assert.ok(Math.abs(first[follow]-guiding.words) < .05 && first[''] > 10);
+  // Lining up again keeps quiet.
+  fish.depth = 10;
+  assert.deepEqual(Object.keys(run(5)), ['']);
+  guide.caught();
+  fish.depth = 13;
+  assert.ok(!run(guiding.lost-1, false)[follow]);
+  assert.ok(Math.abs(run(guiding.help, false)[follow]-guiding.words) < .1);
 });
 
 test('it leaves out fish that are too close, too steep, too far round or behind a reef', () => {
@@ -285,15 +311,16 @@ function storage(saved = {}) {
   return Object.assign(() => ({getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v)}), {data});
 }
 
-test('the lesson is remembered, and a player with a best dive of 10 has finished it', () => {
+test('the lesson is remembered, and a player with a best dive of 20 has finished it', () => {
   const learnt = saved => preferences(storage(saved)).values.practice;
   assert.equal(learnt({}), 0);
   assert.equal(learnt({turtleTidePractice: '4'}), 4);
   assert.equal(learnt({turtleTidePractice: '400'}), guiding.enough);
   for (const bad of ['', 'x', '-3', '2.5', 'null']) assert.equal(learnt({turtleTidePractice: bad}), 0);
-  assert.equal(learnt({turtleTideBest: '9'}), 0);
-  assert.equal(learnt({turtleTideBest: '10'}), guiding.enough);
-  assert.equal(learnt({turtleTideDives: '[12,3]'}), guiding.enough);
+  assert.equal(guiding.enough, 20);
+  assert.equal(learnt({turtleTideBest: '19'}), 0);
+  assert.equal(learnt({turtleTideBest: '20'}), guiding.enough);
+  assert.equal(learnt({turtleTideDives: '[22,3]'}), guiding.enough);
   assert.equal(learnt({turtleTideBest: '30', turtleTidePractice: '0'}), 0);
   const blocked = preferences(() => { throw new Error('blocked'); });
   assert.equal(blocked.values.practice, 0);

@@ -91,12 +91,13 @@ button {
   min-height: 48px;
   padding: .4em 1.3em;
   font-size: clamp(18px, 2.6dvh, 24px);
-  font-weight: 850;
 }
 .choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
 svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
-#music, #sound, #finish, .instruments > :not(.meters), .meters > *, #notice, #stats, #result, #nearly {
+/* Every rounded panel is a pill. In the row at the top of a dive they all have
+   the same height and text size, which are set on .instruments. */
+.pill {
   background: #002e49d9;
   border: 1px solid #c2faff63;
   border-radius: 24px;
@@ -127,13 +128,14 @@ aside {
   display: flex;
   align-items: flex-start;
   gap: clamp(4px,1.5vw,12px);
+  --tall: 44px;
   font-size: clamp(14px,4vw,17px);
-  & > :not(.meters) { display: flex; align-items: center; justify-content: center; height: 44px; }
-  & button { width: 44px; flex-shrink: 0; pointer-events: auto; }
+  & .pill { display: flex; align-items: center; justify-content: center; height: var(--tall); padding: 0 .75em; }
+  & button.pill { width: var(--tall); padding: 0; flex-shrink: 0; pointer-events: auto; }
   & button[aria-pressed=true] { background: #fff7ce; color: #044973; }
 }
 #pause svg { stroke-width: 4; }
-#clock { padding: 0 .65em; font-size: .88em; color: #daf6ff; height: 34px; margin-block: 5px; }
+#clock { color: #daf6ff; }
 .meters {
   flex: 1;
   min-width: 0;
@@ -143,21 +145,33 @@ aside {
   gap: 4px;
 }
 /* Oxygen and energy share one bar, so they can be read the same way. */
-.bar {
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
-  max-width: 260px;
-  height: 40px;
-  padding: 0 .85em;
-}
+.pill.bar { flex-direction: column; gap: 4px; max-width: 260px; }
 #reserve { color: #74fdeb; }
 #energy {
   color: #c4f550;
   &[data-level=fair] { color: #ffbe45; }
   &[data-level=low] { color: #ff9d94; }
   & svg { width: .85em; fill: currentColor; vertical-align: -.1em; }
+}
+/* It throbs slowly at amber, and faster and further at red. The low oxygen
+   warning is more urgent, so the bar keeps still while that shows. */
+#energy {
+  transform-origin: left;
+  &[data-level=fair] { --swell: .025; --glow: 9px; --lit: 26%; --pace: 1.7s; }
+  &[data-level=low] { --swell: .055; --glow: 20px; --lit: 62%; --pace: .95s; }
+  &:is([data-level=fair],[data-level=low]) { animation: throb var(--pace) ease-in-out infinite; }
+  [data-warning]:not([data-warning='']) & { animation: none; }
+  @media (prefers-reduced-motion: reduce) {
+    &:is([data-level=fair],[data-level=low]) { --swell: 0; --pace: 4s; }
+  }
+}
+@keyframes throb {
+  50% {
+    scale: calc(1 + var(--swell));
+    border-color: currentColor;
+    background: color-mix(in oklab, #a3261c var(--lit), #002e49);
+    box-shadow: 0 0 var(--glow) 1px currentColor;
+  }
 }
 /* A pearl's light round the bar, which drains from the right. The bar and its
    number still show the energy. */
@@ -195,14 +209,21 @@ aside {
 .gauge { width: 100%; height: 6px; border-radius: 8px; overflow: hidden; background: #000e26a6; }
 #fill, #charge { height: 100%; background: currentColor; transform-origin: left; border-radius: inherit; }
 .catch {
-  padding: 0 .65em;
-  gap: .28em;
-  font-size: 1.14em;
-  & svg { width: 1.4em; fill: #ffcf35; stroke: none; }
+  gap: .3em;
+  & svg { width: 1.5em; fill: #ffcf35; stroke: none; }
   & circle { fill: #193d4d; }
 }
-#notice, #stats { width: fit-content; padding: .4em 1em; margin: 8px auto; }
-#notice:empty, #stats:empty { display: none; }
+#notice, #stats, #hint { width: fit-content; padding: .4em 1em; margin: 8px auto; }
+#notice:empty, #stats:empty, #hint:empty { display: none; }
+/* The guide's words match its bubble. */
+#hint {
+  padding: .45em 1em;
+  font-size: clamp(18px, 2.7dvh, 25px);
+  font-weight: 850;
+  text-wrap: balance;
+  &[data-from=guide] { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
+  @media (prefers-reduced-motion: no-preference) { animation: arrive .3s ease-out; }
+}
 #stats { font-size: 12px; }
 [data-warning=up] #reserve { color: #ffe370; }
 [data-warning=urgent] {
@@ -226,18 +247,21 @@ aside {
   }
 }
 /* The guide is a bubble with a pointer in it, so it isn't mistaken for the
-   arrow in the low oxygen warning. */
+   arrow in the low oxygen warning. The pointer turns into a gold fish once the
+   turtle is lined up with one. */
 #guide {
   position: absolute;
   top: 0;
   left: 0;
-  width: clamp(44px, 6.4dvh, 56px);
+  width: clamp(52px, 7.4dvh, 64px);
   opacity: 0;
   stroke: none;
   filter: drop-shadow(0 0 4px #00375299);
   & circle { fill: #0b6f8f8c; stroke: #d5fbffcc; stroke-width: 2; }
   /* Turn the whole bubble. Chrome draws an animated path without its turn. */
   & path { fill: #f2fffb; stroke: #f2fffb; stroke-width: 3; }
+  & .fish { display: none; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; }
+  &[data-way=ahead] { & .fish { display: block; } & .point { display: none; } }
   &[data-way=right] { rotate: 90deg; }
   &[data-way=down] { rotate: 180deg; }
   &[data-way=left] { rotate: 270deg; }
@@ -316,16 +340,14 @@ main[data-phase=met] {
 /* Side by side, the bars leave a short screen's height for the water. */
 @media (min-width: 700px), (min-width: 540px) and (max-height: 500px) {
   .meters { flex-direction: row; gap: inherit; }
-  .bar { flex: 1; height: 44px; }
+  .pill.bar { flex: 1; }
 }
 @media (min-width: 700px) {
   #depth::before { content: '≈ '; }
 }
 @media (max-width: 360px) {
   aside { padding-inline: 6px; }
-  .bar { padding-inline: 9px; }
-  .reading { font-size: .9em; }
-  .catch { padding-inline: .4em; }
+  .instruments { font-size: 13px; & .pill:not(button) { padding-inline: 8px; } }
 }
 @media (max-height: 500px) {
   .audio { flex-direction: column; }

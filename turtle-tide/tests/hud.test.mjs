@@ -145,8 +145,8 @@ test('the gauge is full at full air and drains to nothing', () => {
     game.update({air});
     return [get('air').value, get('fill').style.transform];
   };
-  assert.deepEqual([get('air').value, get('fill').style.transform], ['90s', 'scaleX(1)']);
-  assert.deepEqual(read(capacity / 2), ['45s', 'scaleX(0.5)']);
+  assert.deepEqual([get('air').value, get('fill').style.transform], [capacity+'s', 'scaleX(1)']);
+  assert.deepEqual(read(capacity / 2), [Math.ceil(capacity / 2)+'s', 'scaleX(0.5)']);
   assert.deepEqual(read(0), ['0s', 'scaleX(0)']);
 });
 
@@ -184,19 +184,54 @@ test("a pearl's light drains round the Energy bar, is said once, and leaves the 
   assert.ok(!get('cue').children.length && !get('notice').textContent);
 });
 
-test('the energy number is green from 40, amber from 25 and soft red below', () => {
+test('the energy number is green from 35, amber from 25 and soft red below', () => {
   const {game, get} = page(), read = () => [get('power').value, get('energy').dataset.level];
   assert.deepEqual(read(), [40, 'good']);
-  for (const [energy, ...shown] of [[1, 100, 'good'], [.4, 40, 'good'], [.39, 39, 'fair'], [.25, 25, 'fair'],
+  for (const [energy, ...shown] of [[1, 100, 'good'], [.35, 35, 'good'], [.34, 34, 'fair'], [.25, 25, 'fair'],
     [.24, 24, 'low'], [.2, 20, 'low'], [.45, 45, 'good']]) {
     game.update({energy});
     assert.deepEqual(read(), shown);
   }
 });
 
+test('the bar throbs at amber, more at red, keeps still for low oxygen, and never moves with reduced motion', () => {
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const read = level => {
+    const [, text] = css.match(new RegExp(`&\\[data-level=${level}\\] \\{ (--swell[^}]*)\\}`));
+    return Object.fromEntries([...text.matchAll(/--(\w+): ([\d.]+)/g)].map(([, name, value]) => [name, Number(value)]));
+  };
+  const amber = read('fair'), red = read('low');
+  for (const name of ['swell', 'glow', 'lit']) assert.ok(red[name] > amber[name]*2 && amber[name] > 0, name);
+  // Slower than the heartbeat in the low oxygen warning, and far below three flashes a second.
+  assert.ok(red.pace < amber.pace && red.pace > .8);
+  assert.match(css, /\[data-warning\]:not\(\[data-warning=''\]\) & \{ animation: none; \}/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*&:is\([^{]*\{ --swell: 0;/);
+});
+
+test('everything in the top row uses the one pill style, and nothing there sets its own height', () => {
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const row = html.match(/<div class="instruments">(.*?)<div id="notice"/s)[1];
+  for (const id of ['reserve', 'energy', 'clock', 'pause', 'look']) assert.match(row, new RegExp(`id="${id}" class="pill`), id);
+  assert.match(row, /class="pill catch"/);
+  assert.equal(css.match(/^\.pill \{/gm).length, 1);
+  for (const [, body] of css.matchAll(/^(?:#clock|\.catch|\.pill\.bar|#reserve) \{([^}]*)/gm)) assert.doesNotMatch(body, /\bheight|font-size/);
+});
+
+test('a hint shows its words and who they are from, apart from the warning', () => {
+  const {game, get} = page();
+  game.update({phase: 'playing', hint: 'Follow the arrow to a fish!', hinting: 'guide'});
+  assert.equal(get('hint').textContent, 'Follow the arrow to a fish!');
+  assert.equal(get('hint').dataset.from, 'guide');
+  assert.equal(get('notice').textContent, '');
+  game.update({hint: '', hinting: '', warning: 'up'});
+  assert.equal(get('hint').textContent, '');
+  assert.match(get('notice').textContent, /Swim up/);
+});
+
 test('the bars, goals and end screen all say energy and oxygen, and the warning keeps its words', () => {
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
-  const goals = html.match(/<ul id="goals">.*?<\/ul>/s)[0], bars = html.match(/<div class="meters">.*?class="catch"/s)[0];
+  const goals = html.match(/<ul id="goals">.*?<\/ul>/s)[0], bars = html.match(/<div class="meters">.*?class="pill catch"/s)[0];
   for (const text of [goals, bars]) {
     assert.match(text, /energy/i);
     assert.match(text, /oxygen/i);

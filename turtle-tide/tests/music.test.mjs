@@ -20,8 +20,8 @@ const metre = theme => bars(theme)[0][1].split(' ').length;
 
 function player(theme = tune) {
   const context = new Context(), music = createMusic(context, context.destination, theme);
-  const fixed = context.nodes.length;
-  const started = () => context.nodes.filter(n => n.source && n.started !== undefined);
+  const fixed = context.nodes.length, idle = context.active;
+  const started = () => context.nodes.slice(fixed).filter(n => n.source && n.started !== undefined);
   // Plays in frames and returns the notes added, by start time.
   function run(seconds, ...how) {
     const before = started().length;
@@ -31,7 +31,7 @@ function player(theme = tune) {
     }
     return started().slice(before);
   }
-  return {context, music, fixed, run, started};
+  return {context, music, fixed, idle, run, started};
 }
 const pitches = notes => notes.map(n => Math.round(69 + 12 * Math.log2(n.frequency.value / 440)));
 
@@ -88,15 +88,15 @@ test('notes follow the audio clock without drifting, and never queue far ahead',
 });
 
 test('pausing clears every note and resuming picks up at the next bar', () => {
-  const {context, music, fixed, run} = player();
+  const {context, music, fixed, idle, run} = player();
   const bar = metre(tune) * 30 / tune.tempo;
   run(1.2 + bar * 2.5);
   for (let i = 0; i < 20; i++) {
     music.stop();
     music.stop();
-    assert.ok(context.nodes.filter(n => n.source && !n.ended).every(n => n.ends < context.currentTime + .075));
+    assert.ok(context.nodes.slice(fixed).filter(n => n.source && !n.ended).every(n => n.ends < context.currentTime + .075));
     context.advance(.3);
-    assert.equal(context.active, fixed);
+    assert.equal(context.active, idle);
     const created = context.nodes.length;
     context.advance(30);
     assert.equal(context.nodes.length, created);
@@ -211,7 +211,7 @@ test('low air at any depth leaves only held chords, and closes every other layer
 
 test('a pause at any depth clears every note, and few enough play at once for a phone', () => {
   for (const depth of [2, 8, 13, 19.5, 28]) {
-    const {context, music, fixed, run} = player();
+    const {context, music, fixed, idle, run} = player();
     let most = 0;
     for (let i = 0; i < 44; i++) {
       run(2, 1, false, depth);
@@ -220,7 +220,7 @@ test('a pause at any depth clears every note, and few enough play at once for a 
     assert.ok(most <= 64, `${most} at ${depth}`);
     music.stop();
     context.advance(.1);
-    assert.equal(context.active, fixed);
+    assert.equal(context.active, idle);
   }
 });
 
@@ -307,6 +307,33 @@ test('a note never outlasts the bar it was given, and the echo never changes', (
   assert.ok(Math.abs(gap - metre(tune) * 15 / 88) < 1e-9);
 });
 
+test('tiredness bends the tune and the chords apart, never by much, and leaves the notes alone', () => {
+  const plain = player(), tired = player();
+  plain.run(20, 1, false, 13, .1);
+  tired.run(20, 1, false, 13, .1, false, 1);
+  assert.deepEqual(pitches(tired.started()), pitches(plain.started()));
+  assert.deepEqual(tired.started().map(n => n.started), plain.started().map(n => n.started));
+  // Every note that's still going is joined to one of the two bends.
+  const bends = tired.context.nodes.slice(0, tired.fixed).filter(n => n.targets);
+  assert.equal(bends.length, 2);
+  const live = tired.started().filter(n => !n.ended).map(n => n.detune);
+  assert.ok(live.length && live.every(detune => bends.filter(b => b.targets.has(detune)).length === 1));
+  // Notes that have finished are let go, or they'd pile up over a session.
+  assert.equal(bends.reduce((sum, b) => sum+b.targets.size, 0), live.length);
+  // It never jumps: every change is eased, and an ordinary swim changes nothing.
+  assert.ok(bends.every(b => b.gain.value === 0 && b.gain.events.length && b.gain.events.every(([kind]) => ['target', 'cancel'].includes(kind))));
+  // An ordinary swim never even joins them, so its music is exactly as it was.
+  assert.ok(plain.context.nodes.slice(0, plain.fixed).every(n => !n.targets));
+  // Notes already playing when it tires bend too.
+  plain.run(.02, 1, false, 13, .1, false, .1);
+  assert.ok(plain.started().filter(n => !n.ended).every(n => plain.context.nodes.some(b => b.targets?.has(n.detune))));
+  const [tune, chords] = bends.map(b => b.gain);
+  const last = () => [tune, chords].map(gain => gain.events.at(-1)[1]);
+  assert.deepEqual(last(), [1, 1]);
+  tired.run(.1, .5, true, 13, .1, false, 1);
+  assert.deepEqual(last(), [0, 0]);
+});
+
 test('a pause keeps the tempo, and a new dive starts at its own', () => {
   const {context, music, started} = player();
   const gapAfter = effort => {
@@ -377,7 +404,9 @@ for (const music of [false, true]) for (const sound of [false, true]) {
     audio.mute();
     context.advance(.3);
     assert.equal(play(3).length, 0);
-    assert.equal(context.nodes.filter(n => n.source && n.connected).length, 0);
+    // Only the two slow waves that bend the pitch are left. They make no sound.
+    const left = context.nodes.filter(n => n.source && n.connected);
+    assert.ok(left.length === 2 && left.every(n => n.frequency.value < .2));
   });
 }
 
@@ -413,10 +442,10 @@ function store(entries = {}) {
 test('music starts on, or off for a player who had already muted the game', () => {
   assert.deepEqual(preferences(() => store()).values, {best: 0, practice: 0, sound: true, music: true});
   const muted = store({turtleTideSound: 'false', turtleTideBest: '12'}), first = preferences(() => muted);
-  assert.deepEqual(first.values, {best: 12, practice: 10, sound: false, music: false});
+  assert.deepEqual(first.values, {best: 12, practice: 0, sound: false, music: false});
   // Turning Sound back on must not bring Music with it on the next visit.
   first.save('turtleTideSound', true);
-  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 10, sound: true, music: false});
+  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 0, sound: true, music: false});
 });
 
 test('both settings, on or off, survive a reload', () => {

@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, air:capacity, energy:starting, pearl:0, warning:'', breathing:false,
-    seconds:600, cue:'', reason:'', place:0, next:null, snagged:false, practice:0, sound:true, music:true
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, sound:true, music:true
   };
   #watchers = new Map();
 

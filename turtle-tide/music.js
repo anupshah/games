@@ -8,6 +8,11 @@ const splash = 1.2; // A dive opens with a splash. The music waits for it to cle
 const settling = 1.8;
 const quicken = 1.5; // The most the tempo changes from one bar to the next, in beats a minute.
 const hurry = 3; // The same during a pearl, which only lasts for about ten bars.
+// How far off key the music goes for a tired turtle, in hundredths of a semitone.
+// Each part leans away by `lean`, and sways that far either side once every
+// `every` seconds. The tune leans and the chords don't, because music that's all
+// out by the same amount still sounds in tune.
+const offKey = {tune: {lean: -22, sway: 12, every: 7.7}, chords: {lean: 0, sway: 6, every: 11}};
 
 const smooth = (a, b, x) => {
   const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
@@ -27,7 +32,7 @@ export function createMusic(context, output, theme = tune) {
     pulse: section.pulse?.split(' ') ?? []
   })));
   const metre = score[0].lines[0][1].length, end = score.length * metre;
-  const sources = new Set();
+  const sources = new Map(); // Each note that's playing or due, with the control that bends it.
   let running = false, quiet = 1, thin = false;
   let step = 0, opened = 0, heard = 0, next = 0, wait = splash;
   // The tempo only changes at the start of a bar, so every note in the bar can
@@ -74,14 +79,52 @@ export function createMusic(context, output, theme = tune) {
     return {play, bus, share, due: true, left: seat(-.35), centre: seat(0), right: seat(.4)};
   }
 
+  // One control for each part bends every note in it, including the ones already
+  // playing, so the pitch drifts without a step. Notes are only joined to it while
+  // the turtle is tired, because that alone changes the sound very slightly.
+  function createBend({lean, sway, every}) {
+    const amount = context.createGain(), still = context.createConstantSource();
+    const slow = context.createOscillator(), depth = context.createGain();
+    amount.gain.value = 0;
+    still.offset.value = lean;
+    slow.frequency.value = 1 / every;
+    depth.gain.value = sway;
+    still.connect(amount);
+    slow.connect(depth).connect(amount);
+    still.start();
+    slow.start();
+    return amount;
+  }
+  const bends = {tune: createBend(offKey.tune), chords: createBend(offKey.chords)};
+  const bent = new Set();
+  let part = bends.chords, sour = 0;
+  function stray(value) {
+    if (value < .01) value = 0;
+    if (value === sour || Math.abs(value - sour) < .005 && value > 0 && value < 1) return;
+    if (!sour) for (const [source, bend] of sources) join(source, bend);
+    sour = value;
+    for (const {gain} of Object.values(bends)) {
+      gain.cancelScheduledValues(context.currentTime);
+      gain.setTargetAtTime(value, context.currentTime, .15);
+    }
+  }
+
+  function join(source, bend) {
+    bend.connect(source.detune);
+    bent.add(source);
+  }
+
   function sound(seat, pitch, when, length, shape) {
-    const source = context.createOscillator(), gain = context.createGain();
+    const source = context.createOscillator(), gain = context.createGain(), bend = part;
     source.frequency.value = pitch;
+    if (sour) join(source, bend);
     shape(gain.gain, source);
     source.connect(gain).connect(seat);
-    sources.add(source);
+    sources.set(source, bend);
     source.onended = () => {
       sources.delete(source);
+      // Or finished notes would pile up on the control.
+      if (bent.delete(source)) bend.disconnect(source.detune);
       source.disconnect();
       gain.disconnect();
     };
@@ -103,7 +146,9 @@ export function createMusic(context, output, theme = tune) {
       if (!note) return;
       let count = 1;
       while (line[i + count] === '-') count++;
+      part = bends.tune;
       play(note, count, answer, instrument);
+      part = bends.chords;
     });
   }
   // The pulse rests at the end of each phrase, so the ocean can be heard.
@@ -225,9 +270,10 @@ export function createMusic(context, output, theme = tune) {
     // Call on every frame while music should be heard. `volume` drops it behind
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
     // `effort` runs from 0 to 1 and sets the tempo. `pearl` plays at the fastest,
-    // with a sparkle on top.
-    play(volume = 1, hush = false, metres = 0, effort = 0, pearl = false) {
+    // with a sparkle on top. `drift` runs from 0, in tune, to 1, the most off key.
+    play(volume = 1, hush = false, metres = 0, effort = 0, pearl = false, drift = 0) {
       const now = context.currentTime;
+      stray(hush ? 0 : drift);
       sparkling = pearl;
       if (hush) thin = true;
       follow(metres);
@@ -262,7 +308,7 @@ export function createMusic(context, output, theme = tune) {
       if (!running) return;
       running = false;
       level(0, .012);
-      for (const source of sources) source.stop(context.currentTime + .07);
+      for (const source of sources.keys()) source.stop(context.currentTime + .07);
       step = Math.ceil(step / metre) * metre % end;
     },
     // A new dive starts a new section, unless this one had barely begun.
