@@ -1,0 +1,127 @@
+import { randomSource } from '../outcrops.js';
+
+// A stand-in for a person who follows the fish. They see everything a quarter
+// of a second late, judge heights and angles roughly, and can't tap a key for
+// less than a tenth of a second. `game` has the modules to play with, so the
+// same person can play two versions of the game.
+const press = .1, gap = .08; // The shortest press, and the shortest wait before the next.
+
+function person(seed) {
+  const next = randomSource(seed*7919+13);
+  for (let i=0; i<5; i++) next();
+  return {next, reaction:.22+.08*next(), foresight:next(), care:.3+.2*next()};
+}
+
+function hand() {
+  return {way:0, until:0};
+}
+// Hold the key until the error looks small enough, then let go.
+function key(hand,error,allowed,time) {
+  if (time<hand.until) return hand.way;
+  const want = Math.abs(error)>(hand.way ? allowed*.5 : allowed) ? Math.sign(error) : 0;
+  if (want===hand.way) return want;
+  hand.until = time+(want ? press : gap);
+  // A finger has to leave one key before it presses the other.
+  hand.way = hand.way && want ? 0 : want;
+  if (!hand.way) hand.until = time+gap;
+  return hand.way;
+}
+// A finger moves in small steps, and goes as far as the error looks.
+function finger(hand,error,allowed,full,time) {
+  if (time<hand.until) return hand.way;
+  hand.until = time+press;
+  hand.way = Math.abs(error)<allowed*.5 ? 0 : Math.max(-1,Math.min(1,error/full));
+  return hand.way;
+}
+
+export function play(game,seed,{seconds=150,touch=false,level}={}) {
+  const {step,advance,swimmer,Shoal,Energy,Air} = game;
+  const who = person(seed), body = swimmer(), shoal = new Shoal(), energy = new Energy(), air = new Air();
+  const history = [], late = Math.round(who.reaction/step), glance = Math.round(.1/step);
+  const up = hand(), across = hand();
+  const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0};
+  let target, noise = [0,0], breathing = false, last = 0, nearest;
+  function choose(view) {
+    let best, least = Infinity;
+    for (const f of shoal.nearby) {
+      const dx = f.x-view.x, dz = f.z-view.z, away = Math.hypot(dx,dz);
+      const ahead = dx*Math.sin(view.heading)-dz*Math.cos(view.heading);
+      if (away>30 || ahead<2.5 || ahead<away*.6) continue;
+      const cost = away+2.5*Math.abs(f.depth-view.depth);
+      if (cost<least) [best,least] = [f,cost];
+    }
+    return best;
+  }
+  for (let i=0; i<seconds/step; i++) {
+    const time = i*step;
+    history.push({x:body.x,z:body.z,depth:body.depth,heading:body.heading});
+    const view = history[Math.max(0,i-late)], old = history[Math.max(0,i-late-glance)];
+    if (air.warning) breathing = true;
+    if (breathing && air.level===game.capacity) breathing = false;
+    // Give up on a fish once it's gone past.
+    if (target) {
+      const dx = target.x-body.x, dz = target.z-body.z;
+      const gone = shoal.collected.has(target.id), away = Math.hypot(dx,dz);
+      if (away<nearest.away) nearest = {away,high:Math.abs(target.depth-body.depth)};
+      const ahead = dx*Math.sin(body.heading)-dz*Math.cos(body.heading);
+      if (gone || ahead<-.5 || breathing) {
+        if (!breathing || gone) {
+          seen.chased++;
+          if (!gone) {
+            seen.missed++;
+            if (nearest.high>nearest.away) seen.high++;
+            else seen.wide++;
+          }
+        }
+        target = undefined;
+      }
+    }
+    if (!target && !breathing && (target = choose(view))) {
+      nearest = {away:Infinity,high:0};
+      noise = [who.next()-.5,who.next()-.5];
+    }
+    let height = 0, angle = 0, allowed = who.care, turn = .06;
+    if (target) {
+      const ahead = who.foresight*who.reaction/(glance*step);
+      const x = view.x+(view.x-old.x)*ahead, z = view.z+(view.z-old.z)*ahead;
+      const away = Math.hypot(target.x-x,target.z-z);
+      height = target.depth-view.depth-(view.depth-old.depth)*ahead+noise[0]*.05*away;
+      angle = Math.atan2(target.x-x,z-target.z)-view.heading-(view.heading-old.heading)*ahead+noise[1]*.04;
+      angle = Math.atan2(Math.sin(angle),Math.cos(angle));
+      allowed += .03*away;
+      turn = Math.max(.05,Math.min(.35,who.care/Math.max(1,away)));
+      // Up close the angle swings about, so a person stops turning.
+      if (away<1.2) angle = 0;
+    } else if (!breathing) {
+      // Look round for more, and head out to sea if there are none.
+      let least = 45;
+      for (const f of shoal.nearby) {
+        const away = Math.hypot(f.x-view.x,f.z-view.z);
+        if (away<6 || away>least) continue;
+        least = away;
+        angle = Math.atan2(f.x-view.x,view.z-f.z)-view.heading;
+      }
+      if (least===45) angle = -view.heading;
+      angle = Math.atan2(Math.sin(angle),Math.cos(angle));
+      turn = .3;
+    }
+    const horizontal = touch ? finger(across,angle,turn,.5,time) : key(across,angle,turn,time);
+    let vertical = touch ? finger(up,height,allowed,3,time) : key(up,height,allowed,time);
+    if (breathing) vertical = -1;
+    if (vertical && Math.sign(vertical)!==Math.sign(last)) {
+      seen.presses++;
+      if (seen.way && seen.way!==Math.sign(vertical)) seen.reversals++;
+      seen.way = Math.sign(vertical);
+    }
+    last = vertical;
+    if (level!==undefined) energy.level = level;
+    body.speed = energy.advance(step);
+    const before = body.depth;
+    advance(body,horizontal,game.ease ? game.ease(body,vertical,air.warning,step) : vertical,step);
+    seen.path += Math.abs(body.depth-before);
+    air.advance(body.depth ? -body.depth : .062);
+    shoal.advance(body,time,()=>{ seen.caught++; energy.feed(); });
+    if (!air.level) break;
+  }
+  return seen;
+}

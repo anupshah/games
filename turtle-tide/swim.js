@@ -177,7 +177,14 @@ export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = 
   }
   const x = start-left < right-start ? left : right;
   return { x, z:-distance, depth, speed, heading:bearing, yaw:bearing,
-    turn:0, avoid:0, pitch:.27*smooth(.8,0,depth) };
+    turn:0, avoid:0, push:0, pitch:.27*smooth(.8,0,depth) };
+}
+// The full rate up or down, in metres a second.
+export function verticalRate(depth, vertical) {
+  // Keep fine control near the surface.
+  return vertical < 0
+    ? 3.15 + 5.85*smooth(0,4,depth)
+    : 3.15 + 1.45*smooth(4,10,depth);
 }
 export function advance(body, horizontal, vertical, dt) {
   const {turn,pace} = steer(body,horizontal);
@@ -193,11 +200,8 @@ export function advance(body, horizontal, vertical, dt) {
   const limit = depthLimit(-body.z);
   const room = limit - body.depth;
   const dive = vertical > 0 ? Math.min(1, Math.max(0,room) / .52) : 1;
-  // Keep fine control near the surface. Turning never dilutes a full climb.
-  const rate = vertical < 0
-    ? 3.15 + 5.85*smooth(0,4,body.depth)
-    : 3.15 + 1.45*smooth(4,10,body.depth);
-  const change = vertical * dive * rate * dt;
+  // Turning never dilutes a full climb.
+  const change = vertical * dive * verticalRate(body.depth,vertical) * dt;
   // Settle the last millimetre instead of approaching the limit forever.
   const depth = change > 0 && room < .001 ? limit : clamp(body.depth + change, 0, limit);
   const lift = smooth(.8, 0, depth);
@@ -249,5 +253,13 @@ export function cameraRise(cameraZ, y, desired) {
 // Never use the moving camera's nearby-rock cache to seed a school.
 export function openWater(point) {
   return point.depth <= depthLimit(-point.z) && roomFor(point, clearance + .55);
+}
+// Whether the turtle could swim straight from one point to the other.
+export function clearLine(a, b) {
+  const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz) || 1;
+  return worldRocks(a,length+1).every(rock => {
+    const t = clamp(((rock.x-a.x)*dx+(rock.z-a.z)*dz)/length**2,0,1);
+    return Math.hypot(a.x+t*dx-rock.x,a.z+t*dz-rock.z) > rock.radius+1;
+  });
 }
 export function roomFor(point, room) { return worldRocks(point, room).length === 0; }
