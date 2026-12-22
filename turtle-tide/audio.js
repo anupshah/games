@@ -1,4 +1,5 @@
 import { lowAir } from './heartbeat.js';
+import { createMusic } from './music.js';
 
 const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const between = (low, high) => low + Math.random() * (high - low);
@@ -8,14 +9,15 @@ const between = (low, high) => low + Math.random() * (high - low);
 const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fizz-1', 'fizz-2',
   'fish-1', 'fish-2', 'fish-3', 'nose-1', 'nose-2', 'nose-3', 'sweep-1', 'sweep-2', 'sweep-3',
   'urgent', 'breath'];
-const masterLevel = .55;
+const effectsLevel = .55;
+const musicLevel = .42;
 const streamLoop = 4; // Seconds before the recording repeats itself.
 
 // Each transient owns its graph until onended. The three ocean loops run only
 // during audible play.
-export function sounds(game) {
-  let context, master, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let whaleIn = between(14, 24);
+export function sounds(game, theme) {
+  let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
+  let whaleIn = between(14, 24), unlocked = false;
   const voices = new Set(), clips = new Map(), loading = new Set();
   const enabled = () => context?.state === 'running' && game.sound &&
     ['ready', 'playing', 'countdown'].includes(game.phase);
@@ -39,15 +41,27 @@ export function sounds(game) {
     finally { loading.delete(name); }
   }
   function unlock() {
-    if (!game.sound || !window.AudioContext) return;
+    if (!game.sound) muteEffects();
+    if (!game.music) music?.stop();
+    if (!(game.sound || game.music) || !window.AudioContext) return;
+    unlocked = true;
     try {
-      if (!context) {
-        context = new window.AudioContext();
-        master = context.createGain();
-        master.gain.value = 0;
-        master.connect(context.destination);
+      context ??= new window.AudioContext();
+      if (game.music && !music) {
+        const output = context.createGain();
+        output.gain.value = musicLevel;
+        output.connect(context.destination);
+        music = createMusic(context, output, theme);
+      }
+      const resume = context.resume();
+      resume?.catch(() => {}); // Playback remains optional if the browser refuses.
+      if (!game.sound) return;
+      if (!effects) {
+        effects = context.createGain();
+        effects.gain.value = 0;
+        effects.connect(context.destination);
         bed = context.createGain();
-        bed.connect(master);
+        bed.connect(effects);
         // Long, independent stereo water texture; circular overlap removes the
         // loop boundary. Filtering happens once per layer, never per frame.
         noise = context.createBuffer(2, context.sampleRate * 12, context.sampleRate);
@@ -68,14 +82,12 @@ export function sounds(game) {
         }
       }
       names.forEach(load);
-      const resume = context.resume();
-      resume?.catch(() => {}); // Playback remains optional if the browser refuses.
-      master.gain.cancelScheduledValues(context.currentTime);
-      master.gain.setTargetAtTime(masterLevel, context.currentTime, .04);
+      effects.gain.cancelScheduledValues(context.currentTime);
+      effects.gain.setTargetAtTime(effectsLevel, context.currentTime, .04);
     } catch {
       // Unsupported/denied audio must never prevent a dive.
       context?.close().catch(() => {});
-      context = master = bed = noise = undefined;
+      context = effects = music = bed = noise = undefined;
     }
   }
 
@@ -83,7 +95,7 @@ export function sounds(game) {
     const same = [...voices].filter(v => v.kind === kind && !v.stopped);
     if (same.length >= limit) same[0].stop();
     const gain = context.createGain();
-    gain.connect(master);
+    gain.connect(effects);
     const nodes = [gain], sources = [];
     const v = {kind, gain, nodes, sources, stopped: false,
       stop() {
@@ -151,8 +163,8 @@ export function sounds(game) {
     if (!clip || start >= clip.buffer.duration) return false;
     const v = voice(kind, limit), source = context.createBufferSource();
     source.buffer = clip.buffer;
-    // The recordings were balanced at full level, without the master's cut.
-    v.gain.gain.value = 1 / masterLevel;
+    // The recordings were balanced at full level, without the effects gain's cut.
+    v.gain.gain.value = 1 / effectsLevel;
     source.connect(v.gain);
     startSource(v, source, context.currentTime, clip.buffer.duration - start, start);
     return true;
@@ -169,10 +181,15 @@ export function sounds(game) {
     for (const v of voices) if (v.kind === 'breath') v.stop();
   }
   function mute() {
-    if (!context) return;
+    unlocked = false;
+    muteEffects();
+    music?.stop();
+  }
+  function muteEffects() {
+    if (!effects) return;
     const now = context.currentTime;
-    master.gain.cancelAndHoldAtTime(now);
-    master.gain.linearRampToValueAtTime(0, now + .03);
+    effects.gain.cancelAndHoldAtTime(now);
+    effects.gain.linearRampToValueAtTime(0, now + .03);
     for (const v of voices) v.stop();
     hush(1, .03);
     for (const layer of ocean) {
@@ -215,7 +232,15 @@ export function sounds(game) {
     tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
     wash(v, 420, 260, now, length, .035, .8, 3);
   }
+  function score() {
+    if (!music || !unlocked || context.state !== 'running') return;
+    if (game.phase === 'countdown') music.newDive();
+    else if (game.music && ['ready', 'playing'].includes(game.phase)) {
+      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning);
+    }
+  }
   function update(depth, stroke, dt, openWater) {
+    score();
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
@@ -246,6 +271,7 @@ export function sounds(game) {
   }
   return {
     unlock, mute, endBreath, update,
+    restartMusic() { music?.restart(); },
     count(remaining = 3) {
       if (enabled() && game.phase === 'countdown') play('count', `count-${remaining}`, 2);
     },
@@ -274,7 +300,7 @@ export function sounds(game) {
         startSource(v, source, context.currentTime, Infinity, clip.start);
         stream = {v, pan};
       }
-      stream.v.gain.gain.setTargetAtTime(near / masterLevel, context.currentTime, .12);
+      stream.v.gain.gain.setTargetAtTime(near / effectsLevel, context.currentTime, .12);
       stream.pan.pan.setTargetAtTime(side * .85, context.currentTime, .12);
     },
     // Call this on every step while air is low. The heartbeat and panting build

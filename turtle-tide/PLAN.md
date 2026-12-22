@@ -99,7 +99,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: start Phase 2.2. The player has accepted 2.1 and its sounds, so keep them as they are. Its latest progress entries list the choices, the preview and the open phone checks. Continue with 2.2, 2.3 and 2.4 before wildlife.
+Next: start Phase 2.3. Phase 2.2 is built but stays unticked until the player has listened to it. Its phase file lists what to try, how to switch tunes, and the tempo and key that 2.3 needs. The player has accepted 2.1 and its sounds, so keep them as they are. Continue with 2.3 and 2.4 before wildlife.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

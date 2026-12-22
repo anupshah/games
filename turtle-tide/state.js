@@ -1,12 +1,14 @@
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, air:30, warning:'', breathing:false,
-    seconds:600, cue:'', reason:'', snagged:false, sound:true
+    seconds:600, cue:'', reason:'', snagged:false, sound:true, music:true
   };
   #watchers = new Map();
 
   get phase() { return this.#values.phase; }
   get sound() { return this.#values.sound; }
+  get music() { return this.#values.music; }
+  get breathing() { return this.#values.breathing; }
   get best() { return this.#values.best; }
   get warning() { return this.#values.warning; }
   get seconds() { return this.#values.seconds; }

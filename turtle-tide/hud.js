@@ -10,7 +10,6 @@ export function bindHUD(game,study) {
   const result = element('result');
   const play = element('play');
   const controls = element('controls');
-  const sound = element('sound');
   const score = element('score');
   const notice = element('notice');
   const help = controls.textContent;
@@ -24,11 +23,11 @@ export function bindHUD(game,study) {
   };
   element('look').hidden = !study;
   element('pause').hidden = study;
-  sound.hidden = study;
+  document.querySelector('.audio').hidden = study;
 
-  game.watch('sound',on=>{
-    sound.setAttribute('aria-pressed',on);
-    sound.textContent = on ? 'Sound on' : 'Sound off';
+  for (const [name,label] of [['music','Music'],['sound','Sound']]) game.watch(name,on=>{
+    element(name).setAttribute('aria-pressed',on);
+    element(name).textContent = label+(on ? ' on' : ' off');
   });
   game.watch('phase',phase=>{
     menu.dataset.phase = phase;
