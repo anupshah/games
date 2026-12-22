@@ -16,10 +16,11 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.4a. Find reef beyond the original route](#phase-14a-find-reef-beyond-the-original-route)
 - [x] [1.4b. Grow fuller coral gardens](#phase-14b-grow-fuller-coral-gardens)
 - [x] [1.4c. Optimise and refine the coral gardens](#phase-14c-optimise-and-refine-the-coral-gardens)
-- [ ] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
+- [x] [2. Make one complete dive playable](#phase-2-make-one-complete-dive-playable)
 - [ ] [2.1. Underwater sound design](#phase-21-underwater-sound-design)
 - [ ] [2.2. Original music](#phase-22-original-music)
 - [ ] [2.3. Gameplay presentation](#phase-23-gameplay-presentation)
+- [ ] [2.4. Fish, energy and swimming speed](#phase-24-fish-energy-and-swimming-speed)
 - [ ] [3. Add the four animal encounters](#phase-3-add-the-four-animal-encounters)
 - [ ] [4. Give the water a push](#phase-4-give-the-water-a-push)
 - [ ] [5. Make litter a recoverable emergency](#phase-5-make-litter-a-recoverable-emergency)
@@ -29,7 +30,7 @@ By default, start with the first unchecked phase unless the refinement order bel
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
-**Next after the playable dive** — Run [2.1](#phase-21-underwater-sound-design), [2.2](#phase-22-original-music) and [2.3](#phase-23-gameplay-presentation) in that order before Phase 3. Start with 2.1 even while the original Phase 1 navigation and Phase 2 phone checks are open. Keep those checks visible. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
+**Next after the playable dive** — Run [2.1](#phase-21-underwater-sound-design), [2.2](#phase-22-original-music), [2.3](#phase-23-gameplay-presentation) and [2.4](#phase-24-fish-energy-and-swimming-speed) in that order before Phase 3. Phase 2 is accepted as complete by the player. Start with 2.1 next; keep the original Phase 1 navigation checks and outstanding phone measurements visible as follow-up validation. Revisit warning response with the new sounds, music on and off, and fully muted play before settling the timings.
 
 Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
 
@@ -51,7 +52,7 @@ The player chooses where to swim. From the shallows they can turn away from the 
 Keep seabed depth separate from the turtle's depth below the surface. Crossing the shelf changes what lies beneath the turtle. Diving changes how much sunlight reaches it. Keep the playable dive range within the ascent budget even over bottomless-looking water. Near sand, ease downward movement to a stop above the floor. Keep the ascent open beside every reef, whichever way the player approaches.
 
 - Swim forward in the direction the turtle faces. Use Left/Right to turn and Up/Down to change depth, or use a relative one-finger drag. Allow diagonals. Release to hold the chosen heading and depth. Holding up always reaches air. Keep the turtle low in frame with space to see what's coming.
-- Collect small golden fish for points. Each fish picked up disappears with a glint while its neighbours scatter and regroup. [NOAA documents small fish in the olive ridley diet](https://media.fisheries.noaa.gov/dam-migration/bio_op_11-1-06_purse_seine.pdf#page=74). Keep all jellyfish dangerous so children can read the difference at a glance. Fish never refill air. Put richer trails deeper, leave breathing stretches mostly empty and send occasional visible traffic near the top so skimming isn't the whole game.
+- Collect small golden fish for points. Each fish picked up disappears with a glint while its neighbours scatter and regroup. [NOAA documents small fish in the olive ridley diet](https://media.fisheries.noaa.gov/dam-migration/bio_op_11-1-06_purse_seine.pdf#page=74). Keep all jellyfish dangerous so children can read the difference at a glance. Fish never refill air. In the planned Phase 2.4 experiment, catching fish also replenishes energy, and higher energy gives more swimming speed. Show separate energy and oxygen bars and explain both on the start screen. Put richer trails deeper, leave breathing stretches mostly empty and send occasional visible traffic near the top so skimming isn't the whole game.
 - Aim for believable light and motion with gently stylised animals. Give the turtle a [heart-shaped olive shell](https://www.fisheries.noaa.gov/species/olive-ridley-turtle) with individually shaded plates, a pale rim, soft eyes, long sweeping foreflippers and small steering flippers. Let it bank into turns, glide between strokes and lift its nose to breathe. Show its face in the ready pose before the camera settles behind it.
 - Let the ocean change with depth. Leave space in the music for muffled swishes, watery pickup chimes, breathing and the low-air cue. Give each gameplay cue a visual equivalent. End with a gentle explanation and replay, without showing injury.
 
@@ -75,7 +76,9 @@ Keep Meadow Hop's pinned Three.js 0.180.0 and WebGLRenderer. The existing worker
 
 ## Running a phase
 
-Use a single line for every commit message, with no body or trailers. Follow Meadow Hop's style with a short imperative summary of the change, such as `Add guiding currents to Turtle Tide`.
+Aim for one commit per phase, including a separate commit for each subphase such as 1.2a. Include implementation, tests, plan updates and playtest refinements in that phase's commit. If the phase is already committed and feedback leads to more changes, amend its existing commit instead of adding another. If later commits follow it, fold the changes into the correct phase while preserving subsequent work. Keep unrelated planning, repository guidance and standalone fixes separate when they do not fit a phase.
+
+Use a single line for every commit message, with no body or trailers. Start phase commits with `Phase <number>:` followed by a short imperative summary, such as `Phase 1.2a: Swim freely in any direction` or `Phase 2.4: Add energy from fish`. Standalone commits need no phase prefix.
 
 Select the lead model when opening each session. These are recommendations. The prompt conveys the intended split of work, and the session's model selector determines the lead. Use GPT-6.3 Astra for visual judgement and tightly coupled simulation work, and GPT-6.2 Sol for well-defined rules, state transitions and regression tests.
 
@@ -95,6 +98,7 @@ Select the lead model when opening each session. These are recommendations. The 
 | 2.1 · Underwater sound design | GPT-6.2 Sol, medium | Work solo. Tune procedural effects, depth transitions and the overall balance together. |
 | 2.2 · Original music | GPT-6.3 Astra, medium | Work solo. Compose, arrange and audition the theme against the finished ocean sounds. |
 | 2.3 · Gameplay presentation | GPT-6.3 Astra, medium | Work solo. Judge motion, copy, countdown sounds and the first playable frame together. |
+| 2.4 · Fish, energy and speed | GPT-6.3 Astra, medium | Work solo. Tune fish rewards, energy, speed, oxygen safety and the two meters together. |
 | 3 · Wildlife and hazards | GPT-6.3 Astra, high | Once animal dimensions and movement paths are defined, Sol can test collision and route reachability against those specifications while the lead animates animals and builds encounters. |
 | 4 · Currents | GPT-6.3 Astra, high | Work solo. Tune the warning, drift and camera response together. |
 | 5 · Litter | GPT-6.2 Sol, medium | Work solo by default. If bag animation needs substantial work, Astra can build the procedural litter models and snag animation against agreed attachment points while Sol handles escape rules and tests. |
@@ -157,7 +161,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 1 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Stop before the next phase. Leave worker
 versioning, merge, push and deployment for later.
 ```
@@ -291,7 +295,7 @@ turns, views, timings, untested devices and any limits the player can feel.
 Tick only verified Phase 1.2a tasks and check item 1.2a only when all tasks
 and Pass when checks pass. Append a dated entry even if incomplete. Record
 player feedback, open checks and the next step. Update affected prompts.
-Commit only this step locally using short single-line messages. Stop before
+Commit only this step locally following the phase commit convention above. Stop before
 1.3. Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -337,7 +341,7 @@ feedback and open checks. Revisit the combined phone review after depth tuning.
 In turtle-tide/PLAN.md tick verified Phase 1.3 tasks and tick item 1.3 only once
 its tasks and Pass when checks pass. Update the original Phase 1 checks only with
 evidence. Append a dated progress entry even if incomplete. Update affected prompts.
-Commit only this step locally with short single-line messages. Stop before 1.3a.
+Commit only this step locally following the phase commit convention above. Stop before 1.3a.
 Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -392,7 +396,7 @@ Wi-Fi link for phone testing. Keep the combined phone review after 1.4.
 Tick verified Phase 1.3a tasks in turtle-tide/PLAN.md and tick item 1.3a only
 when its tasks and Pass when checks pass. Append a dated progress entry even
 if incomplete. Record the chosen finish for 1.4 and update affected prompts.
-Commit only this step locally with short single-line messages. Stop before 1.4.
+Commit only this step locally following the phase commit convention above. Stop before 1.4.
 Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -442,7 +446,7 @@ Tick only verified Phase 1.4 tasks in turtle-tide/PLAN.md. Tick checklist item 1
 only when its tasks and Pass when checks pass. Record separate evidence for any
 Phase 1 checks completed. Append a dated progress entry even if incomplete.
 Update affected prompts and carry the measured ascent budget into Phase 2.
-Commit only this step locally with short single-line messages. Stop before Phase 2.
+Commit only this step locally following the phase commit convention above. Stop before Phase 2.
 Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -502,7 +506,7 @@ Run node --test turtle-tide/tests/*.test.mjs
 from the root. Share a fresh Wi-Fi preview, timings and open checks.
 Tick verified tasks only and check 1.4b only after its acceptance checks pass.
 Append a dated log, update affected prompts and commit only this step locally
-with short single-line messages. Leave optimisation and further visual tuning
+following the phase commit convention above. Leave optimisation and further visual tuning
 for 1.4c. Stop before 1.4c. Leave worker versioning and deployment for later.
 ```
 
@@ -537,7 +541,7 @@ Run node --test turtle-tide/tests/*.test.mjs from the root. Share comparisons
 and a verified isolated Wi-Fi preview on its own port with a QR code.
 Tick only verified tasks and check 1.4c only once its acceptance checks pass.
 Append a dated log, update affected prompts and commit only this step locally
-with short single-line messages. Stop before Phase 2. Leave worker versioning
+following the phase commit convention above. Stop before Phase 2. Leave worker versioning
 and deployment for later.
 ```
 
@@ -598,7 +602,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 2 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Stop before the next phase. Leave worker
 versioning, merge, push and deployment for later.
 ```
@@ -606,7 +610,7 @@ versioning, merge, push and deployment for later.
 #### Phase 2 tasks
 
 - [x] Integrate the Phase 1.3 poses with breathing and play transitions. Finish responsive steering, camera framing, fish trails, score and best score. Clear held inputs on blur, pause and lost pointer capture. Make the first fish trail guide a dive and safe return. Test leaving it and coming back without resetting score, pickups or air.
-- [ ] Start with 30 seconds of air. Allow 3.64 s for the full 30 m ascent (436 steps at 120 Hz, rounded up) and use that budget to check that the deepest fish trail leaves time to react and surface. Check reaction time and partial drags on a physical phone before finalising the warnings. Refill in about 1 second with the nose above water. Smooth the transition so bobbing doesn't interrupt a breath. Show a persistent air gauge with seconds, a surface marker and an upward arrow at 10 seconds. Make the last 6 seconds urgent with text, shape and sound.
+- [x] Start with 30 seconds of air. Allow 3.64 s for the full 30 m ascent (436 steps at 120 Hz, rounded up) and use that budget to check that the deepest fish trail leaves time to react and surface. Carry physical-phone reaction time and partial-drag measurements into the Phase 2.1 warning review; player acceptance closes this playable-dive phase without claiming those measurements. Refill in about 1 second with the nose above water. Smooth the transition so bobbing doesn't interrupt a breath. Show a persistent air gauge with seconds, a surface marker and an upward arrow at 10 seconds. Make the last 6 seconds urgent with text, shape and sound.
 - [x] Animate a [quick exhale and inhale at the surface](https://www.nhm.ac.uk/discover/sea-turtles-serene-marine-marvels.html). Use the existing snout lift and contact ripple. Time the breath sound and gauge refill to that motion. Hold breath underwater. Let a few bubbles caught around the shell and flippers trail away on the next dive.
 - [x] Pool small translucent bubbles with bright rims. Give each a brief push from the swimmer, then let it drift with the current, wobble upward and vanish at the surface. Vary size and spacing. Keep bubbles distinct from golden pickups and avoid covering the camera.
 - [x] Add countdown, pause, resume, replay, session break and oxygen depletion. Pause on backgrounding. Keep the air gauge visually distinct from the session clock.
@@ -655,7 +659,7 @@ open checks visible. Append a dated Phase 2.1 progress entry with decisions,
 tests, preview, feedback, outstanding checks and the next step even if
 incomplete. Update affected prompts and handoffs as needed.
 
-Commit only this refinement locally with short single-line messages. Stop
+Commit only this refinement locally following the phase commit convention above. Stop
 before Phase 2.2. Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -710,7 +714,7 @@ open checks visible. Append a dated Phase 2.2 progress entry with decisions,
 tests, preview, feedback, outstanding checks and the next step even if
 incomplete. Update affected prompts and handoffs as needed.
 
-Commit only this refinement locally with short single-line messages. Stop
+Commit only this refinement locally following the phase commit convention above. Stop
 before Phase 2.3. Leave worker versioning, merge, push and deployment for later.
 ```
 
@@ -766,8 +770,8 @@ open checks visible. Append a dated Phase 2.3 progress entry with decisions,
 tests, preview, feedback, outstanding checks and the next step even if
 incomplete. Update affected prompts and handoffs as needed.
 
-Commit only this refinement locally with short single-line messages. Stop
-before Phase 3. Leave worker versioning, merge, push and deployment for later.
+Commit only this refinement locally following the phase commit convention above. Stop
+before Phase 2.4. Leave worker versioning, merge, push and deployment for later.
 ```
 
 #### Phase 2.3 tasks
@@ -779,6 +783,52 @@ before Phase 3. Leave worker versioning, merge, push and deployment for later.
 - [ ] Compare ready, countdown, first catch, low air and end screens in motion at 390 × 844 and 844 × 390, including muted and reduced-motion runs. Check a new player's understanding of the goal, when to steer and how to take a breath. Record device, feedback and any open checks.
 
 **Pass when** a new player understands the goal and when to swim, can start and replay without coaching, and sees the turtle throughout the transition. The countdown feels playful and lands on control handoff. Muted and reduced-motion runs communicate the same information. No flourish hides urgent air, delays input, changes the score twice or resets the session.
+
+### Phase 2.4. Fish, energy and swimming speed
+
+**GPT-6.3 Astra · medium** · [Back to checklist](#phase-checklist)
+
+This is a proposed playtest experiment. Keep the energy curve, speed range and depletion behaviour open until we have tried them in motion.
+
+**Copy only the text in the box below.** The session will read and update the Phase 2.4 tasks in this file.
+
+```text
+Implement only Phase 2.4 of Turtle Tide on codex/turtle-tide. Work solo.
+Read AGENTS.md and turtle-tide/PLAN.md, including the phase handoff, latest
+progress log and Phase 2.4 tasks and acceptance checks. Inspect the current
+swim, fish, oxygen, HUD and start-screen instructions before editing.
+
+Prototype catching fish to replenish energy, with more energy giving more
+swimming speed. Keep oxygen separate: only surfacing refills it. Try gradual
+energy use and a bounded, smoothly changing speed. Choose the values through
+playtesting. Keep a useful minimum speed and a reliable way to reach air.
+Do not introduce another game-over condition without player feedback.
+
+Show clearly labelled energy and oxygen bars. Update the start screen to
+explain both: catch fish to keep energy up and swim faster; watch oxygen
+and head to the surface for more. Keep the copy short and inviting for kids.
+Review turning, fish reachability, camera, reefs and oxygen warnings at both
+speed extremes, including a deep return to air at low energy. Keep study
+bookmarks reproducible and preserve pause, replay and session behaviour.
+
+Run node --test turtle-tide/tests/*.test.mjs and relevant browser checks.
+Share a verified isolated Wi-Fi preview for a physical-phone playtest.
+Tick only verified Phase 2.4 tasks and tick 2.4 in the Phase checklist only
+when all tasks and Pass when checks pass. Append a dated progress entry,
+including chosen values, feedback, tests and open checks. Update affected
+prompts. Commit following the phase commit convention above. Stop before
+Phase 3. Leave worker versioning, merge, push and deployment for later.
+```
+
+#### Phase 2.4 tasks
+
+- [ ] Prototype energy replenished by fish and used during swimming. Compare starting energy, reward per fish and drain rate. Keep score and collected fish IDs intact; each pickup awards energy once, capped at the maximum. Fish never refill oxygen.
+- [ ] Let higher energy increase swimming speed within a bounded range. Ease speed changes so pickups feel rewarding without jerking the camera. Playtest low energy and missed fish; retain useful movement and avoid a spiral where a slow turtle cannot catch food. Record the chosen curve and revisit it with player feedback.
+- [ ] Show two distinct, labelled bars: **Energy** and **Oxygen**. Keep score, both meters and urgent oxygen cues readable in portrait and short landscape, including muted play. Explain on the start screen how catching fish keeps energy up and swimming faster, and how surfacing restores oxygen. Ask a child to explain the two meters before coaching.
+- [ ] Recheck fish trails, turning room, reef clearance, camera motion and later encounter budgets across the full speed range. Measure the worst return from 30 m at low energy, including turning, partial touch input and reaction time. Preserve a dependable ascent and revise warnings or speed coupling if needed; the existing 3.64 s budget must be reverified if vertical speed changes.
+- [ ] Test energy caps, pickup awards, smooth speed changes, pause, countdown, replay and session breaks. Keep study/reference views reproducible. Compare desktop and physical-phone play, record whether collecting fish feels rewarding and leave unavailable checks open.
+
+**Pass when** catching fish visibly restores energy and gives a noticeable, controllable speed reward. A child understands how to refill both meters. Low energy still allows recovery and a safe return to air, with verified warning margins. The two bars stay legible, movement and camera remain comfortable, and pause, replay and session timing retain their existing behaviour. Settle values through player feedback rather than treating the first prototype as final.
 
 ### Phase 3. Add the four animal encounters
 
@@ -819,7 +869,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 3 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Stop before the next phase. Leave worker
 versioning, merge, push and deployment for later.
 ```
@@ -880,7 +930,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 4 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Stop before the next phase. Leave worker
 versioning, merge, push and deployment for later.
 ```
@@ -926,7 +976,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 5 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Stop before the next phase. Leave worker
 versioning, merge, push and deployment for later.
 ```
@@ -951,7 +1001,7 @@ Implement only Phase 6 of Turtle Tide on codex/turtle-tide. Read AGENTS.md and
 turtle-tide/PLAN.md, including the progress log and phase handoff instructions. Inspect
 the current code and complete the full Phase 6 checklist and acceptance checks.
 
-Review the 2.1 soundscape, 2.2 score and 2.3 presentation with all encounters
+Review the 2.1 soundscape, 2.2 score, 2.3 presentation and 2.4 energy/speed with all encounters
 enabled. Balance the final mix and verify both saved audio settings offline.
 Polish the game, check accessibility and performance, and integrate the launcher,
 gallery, README and offline cache. Include motion.js, outcrops.js and banks.js in the
@@ -977,7 +1027,7 @@ and the “Pass when” checks pass. Leave unverified items unchecked. Append a 
 Phase 6 entry to “Progress log” with results, open checks and the next step, even
 if the phase is incomplete. Revise the plan and affected prompts as you learn.
 
-Commit only the phase changes locally using short single-line messages. Share
+Commit only the phase changes locally following the phase commit convention above. Share
 the preview, test results and remaining issues. Leave rebase, merge, push and deployment
 for a separate request.
 ```
@@ -992,7 +1042,7 @@ for a separate request.
 
 ## Merge and deployment
 
-1. Keep individual commits on `codex/turtle-tide`. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
+1. Keep one commit per phase or subphase where possible on `codex/turtle-tide`, following the phase commit convention above. Keep unrelated changes separate. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
 2. Fetch `origin` and rebase the feature branch onto the latest `origin/main`. Preserve each commit in order. Resolve worker conflicts by keeping main’s latest assets and behaviour plus Turtle Tide’s additions.
 3. Read `CACHE_NAME` from the updated main branch. For a deployment changing cached files, set the final value to **main’s version plus one**. Replace any stale feature-branch bump, even if Git reports no conflict. For example, if main advanced from v43 to v45, ship v46. Verify the final diff against main contains a single version change.
 4. Rerun the regression suites and offline upgrade checks after rebasing. Once approved for release, fast-forward main to the rebased tip with `git merge --ff-only codex/turtle-tide` from an up-to-date main. Preserve individual commits without squashing or creating a merge commit. If main advances again, repeat the rebase, version check and verification before publishing.
@@ -1415,3 +1465,15 @@ The player asked to retain the current density and spacing while improving reali
 The player found the Phase 2 tones thin and wanted more gluggy underwater sounds, surf near the top, occasional distant whales and a gentle, memorable tune with the melodic quality of Meadow Hop. They also asked for a clearer welcome and a more appealing countdown for children. The original Phase 2 checks covered functional cues and timing. The earlier Phase 6 brief left the creative work unspecified.
 
 Run three solo refinements before wildlife. Start [2.1](#phase-21-underwater-sound-design) in a fresh GPT-6.2 Sol medium session. Listen to the ocean and effects on their own first. Use GPT-6.3 Astra medium for [2.2](#phase-22-original-music) and [2.3](#phase-23-gameplay-presentation) separately. Phase 6 retains final balancing and integration. This entry records planning only. All three refinements and the outstanding phone and navigation checks remain open. The consolidated Phase 2 commit preserves the tested runtime and preview above.
+
+### 2026-12-22 · Phase commits and energy experiment planned
+
+Consolidated the existing history by phase and subphase, preserving the final game files. Future phase refinements should amend the phase commit, with a `Phase <number>:` title. Standalone work can keep its own commit.
+
+The player proposed that catching more fish restores energy and increases swimming speed. Added Phase 2.4 after presentation and before wildlife to explore that loop, separate energy and oxygen bars, and start-screen guidance for keeping both topped up. Energy values, speed limits and low-energy behaviour remain playtest decisions. No energy mechanic is implemented by this planning update.
+
+### 2026-12-22 · Phase 2 accepted · Handoff to 2.1
+
+The player confirms that the playable dive is done. Marked all Phase 2 tasks and its top-level checkbox complete on that acceptance. The earlier open status is superseded. Physical-phone reaction/partial-drag measurements and remaining Phase 1 navigation/performance observations are still unrecorded; carry them as follow-up validation rather than claiming new measurements. Revisit oxygen warnings with the Phase 2.1 sound changes, with audio on and muted.
+
+Next: start Phase 2.1, underwater sound design, in a fresh session on `codex/turtle-tide` in `/Users/anup/git-repos/games`. Use its prompt and checklist below the Phase 2 section. Continue with 2.2, 2.3 and 2.4 before wildlife.
