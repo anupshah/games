@@ -5,7 +5,7 @@ import { reef } from './reef.js';
 import { turtle } from './turtle.js';
 import { Air, capacity } from './air.js';
 import { Energy, resting, starting } from './energy.js';
-import { Effort } from './effort.js';
+import { asking, Effort } from './effort.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
@@ -14,6 +14,7 @@ import { preferences } from './preferences.js';
 import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
 import { arrow } from './arrow.js';
+import { speech } from './speech.js';
 import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
@@ -101,11 +102,11 @@ const log = study ? null : diveLog(dives,save);
 if (values) {
   game.update(values);
   remember(game);
-  // Learn to catch fish again, for trying the guide.
-  if (params.has('guide')) game.update({practice:0});
+  // Start the lessons again, for trying the guide and the turtle's words.
+  if (params.has('guide')) game.update({practice:0,asked:0});
 }
 const warn = bindHUD(game,study);
-const point = arrow(camera);
+const point = arrow(camera), speak = speech(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -214,7 +215,7 @@ function start() {
   entering = false;
   inhaling = 0;
   log.begin();
-  transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',
+  transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -421,11 +422,12 @@ function gather(fish,mouthful) {
     shoal.collected.add(f.id);
     fx.catchFish(x,y,z,f,mouthful ? 0 : i*groups.apart);
   });
-  effort.cheer();
+  const rescue = effort.cheer();
   if (study) return game.update({score:shoal.collected.size});
   for (let i=0; i<fish.length; i++) energy.feed();
   if (mouthful) audio.mouthful();
   else audio.fish(fish.length,groups.apart);
+  if (rescue) audio.sparkle();
   const score = shoal.collected.size;
   if (score>game.best) save('turtleTideBest',score);
   game.update({score,best:Math.max(score,game.best)});
@@ -514,7 +516,7 @@ function teach() {
   guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !reefLife.busy,step);
-  hints.say('guide',effort.look ? '' : guide.words);
+  hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('treat',race.words);
   hints.say('danger',beware());
   hints.advance(step,entering || !!air.warning || air.breathing || cheer>0 && !race.on);
@@ -523,8 +525,11 @@ function teach() {
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
+  const said = effort.asked;
   effort.advance(level,dt,{turn:swim.turn,rush:race.rush,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,urgent:!!air.warning,
-    clear:clear && !gentle.matches && swim.depth>1.3, pointing:!!guide.way && guide.way!=='ahead'});
+    clear:clear && swim.depth>1.3, still:gentle.matches, chatty:game.asked<asking.dives && !race.busy, pointing:!!guide.way && guide.way!=='ahead'});
+  if (effort.asked && !said) game.update({asked:game.asked+1});
+  game.update({asking:effort.asks});
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }
 
@@ -644,7 +649,8 @@ function frame(now) {
   }
   draw();
   // The arrow waits for the turtle to face forward again.
-  point(effort.look ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval));
+  if (game.asking) speak(player.mouth(0));
+  point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval),guide.target,encounters.current);
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);

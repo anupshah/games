@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { capacity } from '../air.js';
+import { asking } from '../effort.js';
 import { starting } from '../energy.js';
 import { bindHUD } from '../hud.js';
 import { GameState } from '../state.js';
@@ -202,11 +203,34 @@ test('the bar throbs at amber, more at red, keeps still for low oxygen, and neve
     return Object.fromEntries([...text.matchAll(/--(\w+): ([\d.]+)/g)].map(([, name, value]) => [name, Number(value)]));
   };
   const amber = read('fair'), red = read('low');
-  for (const name of ['swell', 'glow', 'lit']) assert.ok(red[name] > amber[name]*2 && amber[name] > 0, name);
+  for (const name of ['swell', 'glow', 'ring']) assert.ok(red[name] >= amber[name]*2 && amber[name] > 0, name);
+  // Amber is easy to see too: it gets bigger and most of it changes colour.
+  assert.ok(amber.swell >= .05 && amber.lit > 75 && red.lit === 100);
   // Slower than the heartbeat in the low oxygen warning, and far below three flashes a second.
   assert.ok(red.pace < amber.pace && red.pace > .8);
   assert.match(css, /\[data-warning\]:not\(\[data-warning=''\]\) & \{ animation: none; \}/);
-  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*&:is\([^{]*\{ --swell: 0;/);
+  assert.match(css, /prefers-reduced-motion: reduce\) \{\s*&:is\([^{]*\{ --swell: 0; --ring: 2px; \}/);
+});
+
+test('the arrow swells by a third and flashes, and only changes colour with reduced motion', async () => {
+  const css = readFileSync(new URL('../style.css', import.meta.url), 'utf8');
+  const [, swell] = css.match(/@keyframes pound \{ 35% \{ scale: ([\d.]+); \} \}/);
+  assert.ok(swell > 1.3);
+  // The space kept clear round it allows for that.
+  assert.equal(readFileSync(new URL('../arrow.js', import.meta.url), 'utf8').match(/const swell = ([\d.]+)/)[1], swell);
+  const [, always, moving] = css.match(/&:not\(\[data-way=ahead\]\) \{([^@]*)@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n    \}/s);
+  assert.match(always, /flash 1s/);
+  assert.doesNotMatch(always, /pound|spread|nudge/);
+  for (const name of ['pound', 'spread', 'nudge']) assert.match(moving, new RegExp(name));
+});
+
+test('the turtle’s words show in their bubble, and nowhere else', () => {
+  const {game, get} = page();
+  game.update({phase: 'playing', asking: true});
+  assert.equal(get('speech').textContent, asking.words);
+  assert.equal(get('hint').textContent, '');
+  game.update({asking: false});
+  assert.equal(get('speech').textContent, '');
 });
 
 test('everything in the top row uses the one pill style, and nothing there sets its own height', () => {

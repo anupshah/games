@@ -1,6 +1,8 @@
 import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
+import { bill, chin, floor, hinge, lower, palate, smile, upper, widest } from './beak.js';
 import { gliding, motion, strokeSeconds } from './motion.js';
+import { smooth } from './swim.js';
 
 // Paint the vertebral, side and marginal scutes in plan view. A pale growth
 // line inside each seam keeps the pattern legible when the shell is small.
@@ -79,6 +81,25 @@ function deform(geometry, shape) {
   return geometry;
 }
 
+// A sheet bent into the shape that `shape(a,v)` describes. `under` is for one
+// that's seen from below.
+function sheet(shape, [[x,y,z],[w,h,l]], under = false, across = 56, along = 24) {
+  const points = [], index = [];
+  for (let i=0; i<=along; i++) for (let j=0; j<=across; j++) {
+    const p = shape((j/across-.5)*3.5,i/along);
+    points.push((p[0]-x)/w,(p[1]-y)/h,(p[2]-z)/l);
+    if (i<along && j<across) {
+      const n = i*(across+1)+j, m = n+across+1;
+      index.push(...under ? [n,n+1,m,n+1,m+1,m] : [n,m,n+1,n+1,m,m+1]);
+    }
+  }
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  geometry.setIndex(index);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
 const gasping = 6.2; // How fast its mouth opens and closes, in radians a second: about a breath a second.
 
 export function turtle(scene, solid) {
@@ -149,21 +170,61 @@ export function turtle(scene, solid) {
     tone *= 1.+(.04-.14*scale)*smoothstep(.1,.55,local.y);
     ${cheeks([0,.011,-.081],[.194,.166,.221])}
   `, { flush });
-  ellipsoid(head,crown,0,.011,-.081,.194,.166,.221);
-  const muzzle = skin(cheeks([0,-.015,-.19],[.139,.084,.139]), { flush });
-  ellipsoid(head,muzzle,0,-.015,-.19,.139,.084,.139);
-  // The chin turns about the back of the jaw, and opens on a dark mouth.
+  // Leave room for the mouth under the front of the head, inside the beak.
+  const skull = deform(new THREE.SphereGeometry(1,96,64), (x,y,z) => {
+    const front = smooth(-.04,-.3,z), low = front*smooth(0,-.35,y);
+    return [x*(1-.2*low),y+(Math.max(y,-.25)-y)*front,z*(1-.2*low)];
+  });
+  ellipsoid(head,crown,0,.011,-.081,.194,.166,.221,skull);
+  // A pale plate of horn covers the front of the snout, below the nostrils.
+  const snout = [[0,-.015,-.19],[.139,.084,.139]];
+  const muzzle = skin(`
+    // Horn at the front, and skin again towards the corners of the mouth.
+    float plate = smoothstep(.02,-.2,local.y-.12*abs(local.x))*smoothstep(.4,-.1,local.z);
+    tone = mix(tone,vec3(1.,.91,.6)*(.86+.14*smoothstep(-.9,-.3,local.y)),plate);
+    spots *= 1.-plate;
+    ${cheeks(...snout)}
+  `, { flush });
+  ellipsoid(head,muzzle,...snout[0],...snout[1],sheet(bill,snout));
+  // Pink and dark inside, with horn along the biting edge.
+  const lining = ({width,length,point},z) => paint('#6b2733',`
+    vec2 plan = abs(vec2(local.x,local.z-(${z.toFixed(3)})))/vec2(${width.toFixed(3)},${length.toFixed(3)});
+    float lip = smoothstep(.92,.97,pow(pow(plan.x,${point.toFixed(2)})+pow(plan.y,${point.toFixed(2)}),${(1/point).toFixed(3)}));
+    colour = lit(mix(pigment*smoothstep(0.,.7,plan.y),vec3(.9,.8,.52),lip));
+  `);
+  const flat = [[0,0,0],[1,1,1]];
+  const roof = lining(upper,hinge.z);
+  ellipsoid(head,roof,0,0,0,1,1,1,sheet(palate,flat,true));
+  const throat = ellipsoid(head,paint('#3a1019','colour = pigment;'),0,-.078,hinge.z-.028,.129,.062,.03);
+  // The lower jaw turns at the corners of the mouth.
   const jaw = new THREE.Group();
-  jaw.position.set(0,-.05,-.09);
+  jaw.position.set(0,hinge.y,hinge.z);
   head.add(jaw);
-  const chin = paint('#ffeda9',`
-    vec3 tone = pigment;
-    float spots = 0.;
-    ${cheeks([0,-.065,-.194],[.137,.066,.126])}
-    colour = lit(tone);
-  `,{ flush });
-  ellipsoid(jaw,chin,0,-.015,-.104,.137,.066,.126);
-  for (const material of [crown,muzzle,chin]) material.fragmentShader = 'uniform float flush;\n' + material.fragmentShader;
+  const joint = [[0,hinge.y,hinge.z],[1,1,1]];
+  const shut = { value: 1 };
+  const horn = paint('#ffeda9',`
+    // The upper beak's shadow draws the line of the mouth.
+    float rise = ${smile}*smoothstep(.1,1.5,abs(atan(local.x,-local.z)));
+    float line = shut*smoothstep(-.041,-.033,local.y-rise);
+    colour = lit(mix(pigment,vec3(.1,.13,.08),line));
+  `,{ shut });
+  ellipsoid(jaw,horn,0,0,0,1,1,1,sheet(chin,joint,true));
+  const bed = lining(lower,0);
+  ellipsoid(jaw,bed,0,0,0,1,1,1,sheet(floor,joint));
+  ellipsoid(jaw,paint('#7d3843','colour = lit(pigment*(.6+.4*smoothstep(.6,-.8,local.z)));'),0,-.047,-.085,.056,.009,.078);
+  for (const material of [crown,muzzle]) material.fragmentShader = 'uniform float flush;\n' + material.fragmentShader;
+  horn.fragmentShader = 'uniform float shut;\n' + horn.fragmentShader;
+  // An open mouth that turns up at the corners looks like laughing, so they drop
+  // when the turtle is worn out.
+  const sag = (material, [,y,z], [w,h,l]) => {
+    material.uniforms.flush = flush;
+    material.vertexShader = 'uniform float flush;\n' + material.vertexShader.replace('local = position;',`local = position;
+      vec3 q = p*vec3(${[w,h,l].map(n => n.toFixed(3))})+vec3(0.,${y.toFixed(3)},${(z-hinge.z).toFixed(3)});
+      p.y -= flush*${(2.9*smile/h).toFixed(4)}*smoothstep(.1,1.5,abs(atan(q.x,-q.z)))*smoothstep(.02,-.03,q.y)*smoothstep(-.13,-.06,q.y);`);
+  };
+  sag(muzzle,...snout);
+  sag(roof,...flat);
+  for (const material of [horn,bed]) sag(material,...joint);
   const eye = paint('#14252a', 'colour = pigment + .042*norm.y;');
   const brow = paint('#87b775', `
     float arch = smoothstep(.16,.76,local.y);
@@ -172,20 +233,6 @@ export function turtle(scene, solid) {
   const ridge = paint('#4d7d4d');
   const iris = paint('#e8ab50');
   const sparkle = paint('#fffef2','colour = pigment;');
-  const mouth = new THREE.CatmullRomCurve3(Array.from({length:13},(_,i) => {
-    const a = (i-6)*.21;
-    return new THREE.Vector3(.122*Math.sin(a),-.056+.018*a*a,-.194-.124*Math.cos(a));
-  }));
-  const lip = new THREE.Mesh(new THREE.TubeGeometry(mouth,24,.005,6).translate(0,.056,0),dark);
-  lip.position.y = -.056;
-  head.add(lip);
-  const gape = new THREE.Group();
-  gape.position.set(0,-.086,-.252);
-  head.add(gape);
-  ellipsoid(gape,dark,0,0,.004,.078,.069,.09);
-  ellipsoid(gape,paint('#5a1f2b','colour = pigment*(.75-.35*local.y);'),0,-.001,0,.068,.06,.093);
-  ellipsoid(gape,paint('#d9717c','colour = lit(pigment);'),0,-.032,-.028,.042,.019,.057);
-
   // Each lid is a cap that rolls down over the eye, with a dark edge.
   const lids = [], frowns = [];
   const cap = new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
@@ -213,7 +260,7 @@ export function turtle(scene, solid) {
     // A ridge above the eye. Its inner end lifts when the turtle is worn out.
     const frown = ellipsoid(socket,ridge,0,0,0,1,1,1);
     frowns.push({frown,side});
-    ellipsoid(head,dark,.043*side,.013,-.313,.009,.007,.009);
+    ellipsoid(head,dark,.036*side,.006,-.299,.009,.008,.007);
 
     for (const rear of [false,true]) {
       // Long tapered paddles with a swept trailing edge. Bend their tips
@@ -264,7 +311,7 @@ export function turtle(scene, solid) {
     head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
     head.position.x = p.headOut;
     head.position.y = .032+p.headLift;
-    const worn = mood?.look ?? 0, gasp = worn*(.8+.2*Math.sin(time*gasping));
+    const worn = mood?.look ?? 0, gasp = worn*(.65+.35*Math.sin(time*gasping));
     flush.value = worn;
     for (const {lid,side} of lids) {
       lid.visible = mood?.lids>.01;
@@ -278,11 +325,9 @@ export function turtle(scene, solid) {
       frown.scale.set(.05,.009*worn+.001,.022);
       frown.rotation.z = -.42*side*worn;
     }
-    jaw.rotation.x = -.5*gasp;
-    lip.scale.set(1-.3*worn,1-1.9*worn,1-.03*worn);
-    gape.visible = gasp>.02;
-    gape.scale.set(.6+.4*gasp,Math.max(.01,gasp),.75+.25*gasp);
-    gape.position.y = -.062-.042*gasp;
+    jaw.rotation.x = -widest*gasp;
+    shut.value = 1-Math.min(1,gasp*4);
+    throat.visible = gasp>.02;
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {

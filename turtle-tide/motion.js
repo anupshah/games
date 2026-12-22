@@ -41,7 +41,7 @@ export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, 
     roll: -.32*bank,
     bob: .055*heave + .014*greeting*Math.sin(phase*2*Math.PI),
     headYaw: -.28*turn*(1-look) + greeting*(.43+.19*glance) - side*2.4*look,
-    headPitch: .08 + .27*lift + .15*climb + .072*heave - .18*droop*(1-look) + .2*lively - .45*look,
+    headPitch: .08 + .27*lift + .15*climb + .072*heave - .18*droop*(1-look) + .2*lively - .45*look + .13*greeting,
     // Look back over the shell rather than through it.
     headLift: -.025*droop*(1-look) + .045*lively + .15*look,
     headOut: side*.13*look,

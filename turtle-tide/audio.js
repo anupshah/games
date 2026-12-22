@@ -363,6 +363,18 @@ export function sounds(game, theme) {
         tone(v, pitch * 2, pitch * 2, when, .5, .025, 'sine', .008);
       });
     },
+    // Tiny bells for the fish that brings a tired turtle's music back in tune, just
+    // after its usual chime. They fit every chord too. Without music there's no
+    // tune to bring back.
+    sparkle() {
+      if (!playing() || !game.music) return;
+      const v = voice('sparkle'), now = context.currentTime+.1;
+      [96, 103, 101, 108, 103, 113, 108, 115].forEach((note, i) => {
+        const pitch = 440 * 2 ** ((note - 69) / 12), when = now + i * .065;
+        tone(v, pitch, pitch, when, .55, .15, 'sine', .004);
+        tone(v, pitch * 2.76, pitch * 2.76, when, .12, .025, 'sine', .003);
+      });
+    },
     nose() { if (playing()) play('nose', pick('nose', 3), 1); },
     // `near` runs from 0 to 1 and `side` from -1 on the left to 1 on the right.
     stream(near, side) {

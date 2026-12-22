@@ -153,25 +153,29 @@ aside {
   &[data-level=low] { color: #ff9d94; }
   & svg { width: .85em; fill: currentColor; vertical-align: -.1em; }
 }
-/* It throbs slowly at amber, and faster and further at red. The low oxygen
+/* It throbs at amber, and faster, further and brighter at red. The low oxygen
    warning is more urgent, so the bar keeps still while that shows. */
 #energy {
-  transform-origin: left;
-  &[data-level=fair] { --swell: .025; --glow: 9px; --lit: 26%; --pace: 1.7s; }
-  &[data-level=low] { --swell: .055; --glow: 20px; --lit: 62%; --pace: .95s; }
+  transform-origin: top left;
+  &[data-level=fair] { --swell: .06; --glow: 14px; --lit: 82%; --ring: 7px; --pace: 1.3s; --blaze: #d07a00; --flash: #fff1c9; }
+  &[data-level=low] { --swell: .13; --glow: 30px; --lit: 100%; --ring: 14px; --pace: .85s; --blaze: #e3261c; --flash: #fff; }
   &:is([data-level=fair],[data-level=low]) { animation: throb var(--pace) ease-in-out infinite; }
   [data-warning]:not([data-warning='']) & { animation: none; }
   @media (prefers-reduced-motion: reduce) {
-    &:is([data-level=fair],[data-level=low]) { --swell: 0; --pace: 4s; }
+    &:is([data-level=fair],[data-level=low]) { --swell: 0; --ring: 2px; }
   }
 }
+/* Quick to swell and slower to settle, with a ring that spreads out from it. */
 @keyframes throb {
-  50% {
+  0% { outline: 4px solid var(--blaze); outline-offset: 0; }
+  35% {
     scale: calc(1 + var(--swell));
-    border-color: currentColor;
-    background: color-mix(in oklab, #a3261c var(--lit), #002e49);
-    box-shadow: 0 0 var(--glow) 1px currentColor;
+    color: var(--flash);
+    border-color: var(--flash);
+    background: color-mix(in oklab, var(--blaze) var(--lit), #002e49);
+    box-shadow: 0 0 var(--glow) 3px var(--blaze);
   }
+  80%, 100% { outline: 4px solid transparent; outline-offset: var(--ring); }
 }
 #news {
   position: absolute;
@@ -268,8 +272,10 @@ aside {
   width: clamp(52px, 7.4dvh, 64px);
   opacity: 0;
   stroke: none;
-  filter: drop-shadow(0 0 4px #00375299);
-  & circle { fill: #0b6f8f8c; stroke: #d5fbffcc; stroke-width: 2; }
+  overflow: visible;
+  filter: drop-shadow(0 0 4px #003752cc);
+  & .face { fill: #0b6f8fd9; stroke: #e6fdff; stroke-width: 2.5; }
+  & .ring { fill: none; stroke: #ffdf6b; stroke-width: 4; opacity: 0; transform-origin: 24px 24px; }
   /* Turn the whole bubble. Chrome draws an animated path without its turn. */
   & path { fill: #f2fffb; stroke: #f2fffb; stroke-width: 3; }
   & .fish { display: none; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; }
@@ -277,7 +283,59 @@ aside {
   &[data-way=right] { rotate: 90deg; }
   &[data-way=down] { rotate: 180deg; }
   &[data-way=left] { rotate: 270deg; }
+  /* It flashes gold once a second. It's calmer once the turtle is lined up. */
+  &:not([data-way=ahead]) {
+    & .face { animation: flash 1s ease-in-out infinite; }
+    & .point { animation: ink 1s ease-in-out infinite; }
+    @media (prefers-reduced-motion: no-preference) {
+      animation: pound 1s ease-in-out infinite;
+      & .ring { animation: spread 1s ease-out infinite; }
+      & .point { animation-name: ink, nudge; }
+    }
+  }
 }
+@keyframes flash { 35% { fill: #ffd23f; stroke: #fffbe6; } }
+@keyframes ink { 35% { fill: #0a3a52; stroke: #0a3a52; } }
+@keyframes pound { 35% { scale: 1.36; } }
+@keyframes spread {
+  0%, 25% { opacity: 0; transform: none; }
+  40% { opacity: 1; }
+  100% { opacity: 0; transform: scale(1.75); }
+}
+/* What the turtle says while it looks back, with a tail that points to its head. */
+#speech {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  padding: .5em .9em .55em;
+  border: 3px solid #14455a;
+  border-radius: 1.3em;
+  background: #fffdf0;
+  color: #14384a;
+  font-size: clamp(19px, 2.7dvh, 25px);
+  font-weight: 850;
+  line-height: 1.2;
+  white-space: pre-line;
+  filter: drop-shadow(0 3px 5px #00274088);
+  transform-origin: var(--tail) 100%;
+  &:empty { display: none; }
+  &::after {
+    content: '';
+    position: absolute;
+    left: calc(var(--tail) - .6em);
+    top: calc(100% - .58em);
+    width: 1.2em;
+    aspect-ratio: 1;
+    border: solid #14455a;
+    border-width: 0 3px 3px 0;
+    background: inherit;
+    clip-path: polygon(100% 0, 100% 100%, 0 100%);
+    transform: scaleX(.8) rotate(45deg);
+  }
+  @media (prefers-reduced-motion: no-preference) { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+}
+@keyframes pop { from { scale: .3; opacity: 0; } }
 /* The turtle is high in the frame until the dive, then low. The cues take the
    open water on the other side of it. */
 .beat {
@@ -326,7 +384,7 @@ aside {
     &:is([data-cue='Swim!'],[data-cue='Go!']) { --enter: splash; }
     &.leaving { animation: leave .3s ease-in; }
   }
-  #guide path { animation: nudge 1.8s ease-in-out infinite; }
+  #guide .fish { animation: nudge 1.8s ease-in-out infinite; }
   [data-phase=ready] h1 { animation: bob 5s ease-in-out infinite; }
 }
 @keyframes rise { from { transform: translateY(.8em) scale(.8,1.2); opacity: 0; } }

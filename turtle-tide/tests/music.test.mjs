@@ -399,6 +399,12 @@ test('tiredness bends the tune and the chords apart, never by much, and leaves t
   assert.equal(bends.length, 2);
   const live = tired.started().filter(n => !n.ended).map(n => n.detune);
   assert.ok(live.length && live.every(detune => bends.filter(b => b.targets.has(detune)).length === 1));
+  // The tune is about half a semitone flat of the chords, which is plainly wrong,
+  // and it's always flat of them but never by a whole one.
+  const [lead, back] = tired.context.nodes.slice(0, tired.fixed)
+    .filter(n => n.offset && typeof n.offset === 'object').map(n => n.offset.value);
+  const [near, far] = tired.context.nodes.slice(0, tired.fixed).filter(n => n.gain.value >= 6 && n.gain.value < 60).map(n => n.gain.value);
+  assert.ok(back-lead >= 40 && back-lead-near-far > 15 && back-lead+near+far < 80);
   // Notes that have finished are let go, or they'd pile up over a session.
   assert.equal(bends.reduce((sum, b) => sum+b.targets.size, 0), live.length);
   // It never jumps: every change is eased, and an ordinary swim changes nothing.
@@ -521,12 +527,12 @@ function store(entries = {}) {
   return {data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)};
 }
 test('music starts on, or off for a player who had already muted the game', () => {
-  assert.deepEqual(preferences(() => store()).values, {best: 0, practice: 0, sound: true, music: true});
+  assert.deepEqual(preferences(() => store()).values, {best: 0, practice: 0, asked: 0, sound: true, music: true});
   const muted = store({turtleTideSound: 'false', turtleTideBest: '12'}), first = preferences(() => muted);
-  assert.deepEqual(first.values, {best: 12, practice: 0, sound: false, music: false});
+  assert.deepEqual(first.values, {best: 12, practice: 0, asked: 0, sound: false, music: false});
   // Turning Sound back on must not bring Music with it on the next visit.
   first.save('turtleTideSound', true);
-  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 0, sound: true, music: false});
+  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 0, asked: 0, sound: true, music: false});
 });
 
 test('both settings, on or off, survive a reload', () => {
@@ -534,16 +540,16 @@ test('both settings, on or off, survive a reload', () => {
     const storage = store(), {save} = preferences(() => storage);
     save('turtleTideSound', sound);
     save('turtleTideMusic', music);
-    assert.deepEqual(preferences(() => storage).values, {best: 0, practice: 0, sound, music});
+    assert.deepEqual(preferences(() => storage).values, {best: 0, practice: 0, asked: 0, sound, music});
   }
 });
 
 test('blocked or full storage leaves both settings usable', () => {
   const blocked = preferences(() => { throw Error('denied'); });
-  assert.deepEqual(blocked.values, {best: 0, practice: 0, sound: true, music: true});
+  assert.deepEqual(blocked.values, {best: 0, practice: 0, asked: 0, sound: true, music: true});
   blocked.save('turtleTideMusic', false);
   const full = {...store({turtleTideSound: 'false'}), setItem() { throw Error('full'); }};
-  assert.deepEqual(preferences(() => full).values, {best: 0, practice: 0, sound: false, music: false});
+  assert.deepEqual(preferences(() => full).values, {best: 0, practice: 0, asked: 0, sound: false, music: false});
 });
 
 test('the game never loads the comparison page', () => {

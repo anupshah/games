@@ -41,28 +41,84 @@ test('a line stays long enough to see, unless something more important or urgent
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x,y,z) { return Object.assign(this,{x,y,z}); } applyMatrix4(move) { return this.set(...move(this)); } }`)}});
 const {arrow} = await import('../arrow.js');
-function bubble() {
+function bubble(width = 390, height = 844) {
   const element = {style: {}, dataset: {}, clientWidth: 56}, box = bottom => ({getBoundingClientRect: () => ({bottom})});
   globalThis.document = {getElementById: id => id === 'guide' ? element : box(150), querySelector: () => box(98)};
-  Object.assign(globalThis, {innerWidth: 390, innerHeight: 844});
+  Object.assign(globalThis, {innerWidth: width, innerHeight: height});
   const draw = arrow({matrixWorldInverse: ({x, y, z}) => [x, y-.6, z-3], projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.2]}});
   const swim = {x: 0, z: 0, yaw: 0, pitch: 0};
-  const run = (way, fish = [], seconds = .5, clear = true) => {
-    for (let i = 0; i < seconds*60; i++) draw(way, clear, swim, 0, fish, 0, 1/60);
-    return {alpha: Number(element.style.opacity), way: element.dataset.way, x: parseFloat(element.style.translate)};
+  // The middle of the bubble, and how much smaller than usual it is.
+  const run = (way, fish = [], seconds = .5, clear = true, target, group) => {
+    for (let i = 0; i < seconds*60; i++) draw(way, clear, swim, 0, fish, 0, 1/60, target, group);
+    const [x, y] = element.style.translate.split(' ').map(v => parseFloat(v)+28);
+    return {alpha: Number(element.style.opacity), way: element.dataset.way, x, y,
+      small: Number(/scale\((.+)\)/.exec(element.style.transform)?.[1] ?? 1)};
   };
   return run;
 }
-// `at` makes a fish that keeps still, beside the turtle.
-const beside = side => ({id: side, x: side*1.4, z: 0, depth: 0, phase: 0, at: () => ({x: side*1.4, y: 0, z: 0})});
+// `at` makes a fish that keeps still, beside the turtle or anywhere else.
+const still = (x, y = 0, z = 0) => ({id: [x, y, z].join(), x, z, depth: -y, phase: 0, at: () => ({x, y, z})});
+const beside = side => still(side*1.4);
+// Where the camera above shows a fish, and how big it is there.
+const seen = ({at}, width, height) => {
+  const {x, y, z} = at(), scale = 1.2*height/2/(3-z);
+  return {x: width/2+x*scale, y: height/2-(y-.6)*scale, size: .36*scale};
+};
 
-test('the arrow still shows with fish on both sides, and keeps to a clear side when there is one', () => {
+test('an up or down arrow shows with fish on both sides, and moves to a clear side when there is one', () => {
   const run = bubble();
   assert.ok(run('right').x > 195);
-  assert.equal(run('right', [beside(1), beside(-1)], 3).alpha, 1);
-  assert.ok(run('right', [beside(1)], 2).x < 195);
+  assert.equal(run('up', [beside(1), beside(-1)], 3).alpha, 1);
+  assert.ok(run('up', [beside(1)], 2).x < 195);
   assert.equal(run('up', [beside(-1)], .5).alpha, 1);
   assert.ok(run('up', [beside(-1)], 2).x > 195);
+});
+
+test('a left arrow stays on the left and a right arrow on the right, whatever is behind it', () => {
+  for (const [width, height] of [[390, 844], [844, 390]]) {
+    const run = bubble(width, height), middle = width/2;
+    for (const way of ['left', 'right', 'left', 'down', 'right', 'up', 'left']) {
+      const side = way === 'left' ? -1 : 1, crowd = [beside(side), still(side*1.4, 1, -1), still(side*1.2, -.7, -2)];
+      for (let i = 0; i < 90; i++) {
+        const at = run(way, crowd, 1/60);
+        if (at.alpha && at.way === 'left') assert.ok(at.x < middle);
+        if (at.alpha && at.way === 'right') assert.ok(at.x > middle);
+      }
+      if (['left', 'right'].includes(way)) assert.deepEqual([run(way, crowd).way, run(way, crowd).alpha], [way, 1]);
+    }
+  }
+});
+
+test('it slides or shrinks to keep clear of the fish it points to, and only small fish can be behind it', () => {
+  for (const [width, height] of [[390, 844], [844, 390]]) for (const way of ['left', 'right']) {
+    const side = way === 'left' ? -1 : 1, run = bubble(width, height), rest = run(way);
+    assert.equal(rest.small, 1);
+    for (const target of [still(side*1.4), still(side*1.6, .4), still(side*1.3, -.5), still(side*3, 0, -4)]) {
+      const at = run(way, [target], 1, true, target), fish = seen(target, width, height);
+      assert.equal(at.alpha, 1);
+      assert.ok(Math.hypot(at.x-fish.x, at.y-fish.y) > fish.size+28*1.36*at.small, target.id);
+      assert.ok(side*(at.x-width/2) > 0);
+    }
+    // A big fish moves it, but a small one far away behind it doesn't.
+    assert.ok(Math.abs(run(way, [beside(side)], 1).y-rest.y) > 28);
+    const scale = 1.2*height/2/33, far = still((rest.x-width/2)/scale, (height/2-rest.y)/scale+.6, -30);
+    assert.ok(Math.abs(run(way, [far], 1).y-rest.y) < 1);
+  }
+});
+
+test('it keeps clear of an animal that is still far away', () => {
+  const run = bubble(844, 390), rest = run('left'), scale = 1.2*195/33;
+  const jellyfish = {x: (rest.x-422)/scale, z: -30, depth: -((195-rest.y)/scale+.6), yaw: 0, pitch: 0};
+  const at = run('left', [], 1, true, undefined, {kind: 'jellyfish', members: [jellyfish]});
+  assert.ok(at.x < 422 && Math.abs(at.y-rest.y) > 28*1.36);
+});
+
+test('it shrinks at once when its fish swims behind it, then grows back', () => {
+  const run = bubble(), rest = run('left'), scale = 1.2*422/3;
+  const target = still((rest.x-195)/scale, (422-rest.y)/scale+.6);
+  assert.ok(run('left', [target], .1, true, target).small < .8);
+  const at = run('left', [target], 2, true, target);
+  assert.ok(at.small > .95 && at.x < 195);
 });
 
 test('it turns at once, fades away, and goes at once for a warning', () => {
@@ -75,4 +131,10 @@ test('it turns at once, fades away, and goes at once for a warning', () => {
   assert.equal(run('', [], .2).alpha, 0);
   run('up');
   assert.equal(run('up', [], .02, false).alpha, 0);
+  // It has to change sides here, so it fades out as a left arrow first.
+  run('left');
+  const changing = run('right', [], .1);
+  assert.ok(changing.alpha < 1 && changing.way === 'left' && changing.x < 195);
+  const changed = run('right', [], .5);
+  assert.ok(changed.alpha === 1 && changed.way === 'right' && changed.x > 195);
 });
