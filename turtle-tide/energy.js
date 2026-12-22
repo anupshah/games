@@ -1,0 +1,28 @@
+import { clamp } from './swim.js';
+
+// Energy runs from 0 to 1. Every value that sets how it feels is here.
+export const starting = .4;
+export const reward = .05; // For each fish.
+export const resting = .2; // It never falls below this.
+export const fade = 45; // Seconds for the energy above resting to fall by about two thirds.
+export const slowest = 3.4; // Metres a second, at resting energy.
+export const fastest = 5; // At full energy.
+export const curve = 1; // Below 1, the first fish add the most speed. Above 1, the last ones do.
+export const settling = 1; // Seconds for most of a change in speed.
+
+export function pace(level) {
+  return slowest + (fastest-slowest)*clamp((level-resting)/(1-resting),0,1)**curve;
+}
+
+export class Energy {
+  level = starting;
+  speed = pace(starting);
+
+  feed() { this.level = Math.min(1,this.level+reward); }
+
+  advance(dt) {
+    this.level = resting + (this.level-resting)*Math.exp(-dt/fade);
+    this.speed += (pace(this.level)-this.speed)*(1-Math.exp(-dt/settling));
+    return this.speed;
+  }
+}

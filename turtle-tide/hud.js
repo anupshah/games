@@ -25,7 +25,7 @@ export function bindHUD(game,study) {
     ready:['Turtle Tide','Swim'],
     paused:['Paused','Keep swimming'],
     finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
-    over:['Out of air','Dive again','Good swim! When your air runs low, swim up and stay for one big breath.'],
+    over:['Out of oxygen','Dive again','Good swim! When your oxygen runs low, swim up and stay for one big breath.'],
     break:['Time for a break','',''],
     rested:['Ready to swim?','Swim'],
     error:['Clock unavailable','','Allow tab storage and reload to play.']
@@ -34,6 +34,7 @@ export function bindHUD(game,study) {
   let target = 0, pop;
   element('look').hidden = !study;
   element('pause').hidden = study;
+  element('energy').hidden = study;
   document.querySelector('.audio').hidden = study;
 
   for (const [name,label] of [['music','Music'],['sound','Sound']]) game.watch(name,on=>{
@@ -83,6 +84,10 @@ export function bindHUD(game,study) {
   game.watch('air',value=>{
     element('air').value = Math.ceil(value)+'s';
     element('fill').style.transform = 'scaleX('+value/capacity+')';
+  });
+  game.watch('energy',value=>{
+    element('energy').setAttribute('aria-valuenow',Math.round(value*100));
+    element('charge').style.transform = 'scaleX('+value+')';
   });
   game.watch('warning',value=>{
     hud.dataset.warning = value;

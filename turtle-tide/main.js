@@ -4,6 +4,7 @@ import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
 import { Air, capacity } from './air.js';
+import { Energy, starting } from './energy.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
@@ -43,6 +44,7 @@ const session = study ? null : createSession();
 const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 let air = new Air();
+let energy = new Energy();
 let shoal = new Shoal();
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
@@ -138,13 +140,14 @@ function start() {
   swim = swimmer();
   greeting = 1;
   air = new Air();
+  energy = new Energy();
   shoal = new Shoal();
   fx.reset();
   noseIn = 6;
   entering = false;
   inhaling = 0;
   log.begin();
-  transition('countdown',{score:0,place:0,air:capacity,breathing:false,warning:'',reason:'',
+  transition('countdown',{score:0,place:0,air:capacity,energy:starting,breathing:false,warning:'',reason:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -325,6 +328,7 @@ function draw() {
 function catchFish(f,x,y,z) {
   fx.catchFish(x,y,z);
   if (study) return game.update({score:shoal.collected.size});
+  energy.feed();
   audio.fish();
   const score = shoal.collected.size;
   if (score>game.best) save('turtleTideBest',score);
@@ -335,6 +339,7 @@ function simulate(horizontal,vertical) {
   time += step;
   const entry = entering ? plunge(swim,vertical) : undefined;
   entering = entry!==undefined;
+  if (!study) swim.speed = energy.advance(step);
   advance(swim,horizontal,entry ?? vertical,step);
   if (study) {
     fx.advance(swim,player.body.position,time,false);
@@ -374,6 +379,7 @@ function simulate(horizontal,vertical) {
   game.update({air:Math.ceil(air.level*10)/10,warning:air.warning,
     breathing:air.breathing && air.age<1});
   shoal.advance(swim,time,catchFish);
+  game.update({energy:Math.round(energy.level*100)/100});
   fx.advance(swim,player.body.position,time,diving || plunging);
   plunging = false;
 }
