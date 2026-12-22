@@ -7,6 +7,7 @@ import { Air } from './air.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
+import { preferences } from './preferences.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { effects } from './effects.js';
@@ -44,15 +45,8 @@ let air = new Air();
 let shoal = new Shoal();
 let countdown = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
-function save(key,value) {
-  try { localStorage.setItem(key,String(value)); } catch { /* Optional preferences. */ }
-}
-if (!study) {
-  try {
-    game.update({best:Number(localStorage.getItem('turtleTideBest')) || 0,
-      sound:localStorage.getItem('turtleTideSound')!=='false'});
-  } catch { /* Keep in-memory scores when local storage is blocked. */ }
-}
+const {values,save} = study ? {} : preferences();
+if (values) game.update(values);
 const warn = bindHUD(game,study);
 const ready = !params.has('at');
 let held = params.has('hold');
@@ -135,6 +129,7 @@ function start() {
   audio.unlock();
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
+  if (afterBreak) audio.restartMusic();
   swim = swimmer();
   greeting = 1;
   air = new Air();
@@ -176,16 +171,18 @@ look.onclick = inspect;
 play.onclick = start;
 play.disabled = false;
 document.querySelector('#pause').onclick = pause;
-document.querySelector('#sound').onclick = ()=>{
-  game.update({sound:!game.sound});
-  save('turtleTideSound',game.sound);
-  if (!study && game.sound && ['ready','playing','countdown'].includes(game.phase)) audio.unlock();
-  else audio.mute();
-};
-function welcomeAudio(event) {
-  if (!study && game.phase==='ready' && event.target.id!=='sound') audio.unlock();
+for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic']]) {
+  document.getElementById(name).onclick = ()=>{
+    game.update({[name]:!game[name]});
+    save(key,game[name]);
+    if (['ready','playing','countdown'].includes(game.phase)) audio.unlock();
+    else audio.mute();
+  };
 }
-if (!study && game.sound) audio.unlock();
+function welcomeAudio(event) {
+  if (!study && game.phase==='ready' && !event.target.closest?.('.audio')) audio.unlock();
+}
+if (!study) audio.unlock();
 window.addEventListener('pointerdown',welcomeAudio);
 window.addEventListener('keydown',welcomeAudio);
 const swimming = ()=>game.phase==='playing' || game.phase==='study';

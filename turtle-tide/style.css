@@ -57,17 +57,23 @@ button {
 }
 svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
-#sound, .instruments > *, #notice, #stats, #result {
+#music, #sound, .instruments > *, #notice, #stats, #result {
   background: #002e49d9;
   border: 1px solid #c2faff63;
   border-radius: 24px;
   font-weight: 750;
   font-variant-numeric: tabular-nums;
 }
-#sound {
+.audio {
   position: absolute;
+  z-index: 1;
   top: max(8px,env(safe-area-inset-top));
   right: max(12px,env(safe-area-inset-right));
+  display: flex;
+  gap: 8px;
+}
+#music, #sound {
+  min-width: 96px;
   min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
@@ -145,6 +151,7 @@ main[data-phase]:not([data-phase=ready]) {
   .catch { padding-inline: .4em; }
 }
 @media (max-height: 500px) {
+  .audio { flex-direction: column; }
   h1 { top: 4%; font-size: 13dvh; }
   .start { bottom: max(4%, env(safe-area-inset-bottom)); }
   p { margin-top: .68em; }
