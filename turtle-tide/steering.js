@@ -1,0 +1,141 @@
+import { clamp } from './swim.js';
+
+// Every value that sets how dragging and tilting feel is here. `still` is how far
+// to go before anything happens and `full` is how far for full steering, in pixels
+// for a finger and degrees for a phone. `slant` ignores the smaller of the two
+// directions until it's this share of the larger, because a thumb moves in an arc
+// and nobody tilts a phone perfectly squarely.
+export const dragging = {
+  still:5,
+  full:68, // At most. A small screen needs less.
+  share:.14, // Of the screen's width or height, whichever is smaller.
+  slant:.35,
+  leash:1.6 // The middle follows a finger that goes further than this times `full`.
+};
+export const tilting = {
+  still:3,
+  full:17,
+  slant:.3,
+  smooth:.07, // Seconds. Longer is steadier and slower to answer.
+  steady:3, // The phone is being held still if it stays within this many degrees.
+  settle:.25, // It's level once it's been still for this long, in seconds.
+  wait:1, // Or after this long, if it's never still.
+  missing:2 // Seconds without a reading before deciding there's no sensor.
+};
+export const hurry = 2; // With little air left, a drag or tilt to rise counts for this much more.
+
+// Both ways of steering give [across, down], each from -1 to 1. Right and diving
+// are positive, as with the keys.
+function pull(x,y,{still,slant},full) {
+  const axis = (a,b)=>{
+    const start = Math.max(still,slant*Math.min(full,Math.abs(b)));
+    return Math.sign(a)*clamp((Math.abs(a)-start)/(full-start),0,1);
+  };
+  return [axis(x,y),axis(y,x)];
+}
+
+export const reach = (width,height)=>Math.min(dragging.full,dragging.share*Math.min(width,height));
+
+// From how far a finger has moved, in pixels right and down. Up the screen dives.
+export function drag(dx,dy,full) {
+  return pull(dx,-dy,dragging,full);
+}
+
+// The finger that touched last steers. A thumb that only rests on the screen,
+// as when holding a phone in both hands, doesn't get in the way of another.
+export class Finger {
+  #down = new Map();
+
+  get #last() { return [...this.#down.values()].at(-1); }
+  // It takes over from tilting once it has moved, until it's lifted.
+  get dragging() { return !!this.#last?.moved; }
+  get axes() { return this.#last?.axes ?? [0,0]; }
+
+  press(id,x,y) {
+    this.#down.delete(id);
+    this.#down.set(id,{x,y,axes:[0,0],moved:false});
+  }
+  move(id,x,y,full) {
+    const f = this.#down.get(id);
+    if (!f) return;
+    // Going back never takes longer than this, however far the finger went.
+    const most = dragging.leash*full;
+    f.x = clamp(f.x,x-most,x+most);
+    f.y = clamp(f.y,y-most,y+most);
+    f.axes = drag(x-f.x,y-f.y,full);
+    f.moved ||= f.axes.some(Boolean);
+  }
+  lift(id) { this.#down.delete(id); }
+  clear() { this.#down.clear(); }
+}
+
+const degrees = 180/Math.PI;
+const turn = angle=>angle-360*Math.round(angle/360);
+
+// Which way is up, as the phone sees it: right, towards its top, and out of the
+// screen. It comes from the two angles of a deviceorientation event that don't
+// depend on the compass.
+function upright(beta,gamma) {
+  const b = beta/degrees, g = gamma/degrees;
+  return [-Math.cos(b)*Math.sin(g),Math.sin(b),Math.cos(b)*Math.cos(g)];
+}
+
+// Steers by how far the phone is from the angle it was held at. The right side
+// down turns right, the top away dives and the top nearer rises.
+export class Tilt {
+  #reading; #smooth; #screen = 0; #level; #rest; #still = 0; #waited = 0;
+
+  // `screen` is how far the page is turned from the phone's usual way up, in
+  // degrees. The sensor's axes stay with the phone, so the page has to allow for it.
+  read(beta,gamma,screen = 0) {
+    this.#reading = upright(beta,gamma);
+    if (screen!==this.#screen) {
+      // Smoothing right across a turn of the phone would only delay the new level.
+      this.#smooth = undefined;
+      this.level();
+    }
+    this.#screen = screen;
+    this.#smooth ??= this.#reading;
+  }
+
+  // Count however it's held next as level, once it's being held still.
+  level() {
+    this.#level = undefined;
+    this.#waited = 0;
+  }
+
+  // Forget the last reading, for when the sensor is turned off.
+  clear() {
+    this.#reading = this.#smooth = this.#rest = undefined;
+    this.#still = 0;
+    this.level();
+  }
+
+  advance(dt) {
+    if (!this.#reading) return;
+    const rate = 1-Math.exp(-dt/tilting.smooth);
+    this.#smooth = this.#smooth.map((v,i)=>v+(this.#reading[i]-v)*rate);
+    const now = this.#held;
+    if (!this.#rest || this.#from(this.#rest,now).some(a=>Math.abs(a)>tilting.steady)) {
+      this.#rest = now;
+      this.#still = 0;
+    } else this.#still += dt;
+    if (this.#level) return;
+    this.#waited += dt;
+    if (this.#still>=tilting.settle || this.#waited>=tilting.wait) this.#level = now;
+  }
+
+  // How far the right side is down, and how far the top is raised.
+  get #held() {
+    const [x,y,z] = this.#smooth, s = this.#screen/degrees, sin = Math.sin(s), cos = Math.cos(s);
+    const right = x*cos-y*sin, top = x*sin+y*cos;
+    return [-Math.asin(clamp(right/Math.hypot(x,y,z),-1,1))*degrees,Math.atan2(top,z)*degrees];
+  }
+  #from(a,b) { return [b[0]-a[0],turn(b[1]-a[1])]; }
+
+  get axes() {
+    if (!this.#level || !this.#smooth) return [0,0];
+    const [side,raised] = this.#from(this.#level,this.#held);
+    return pull(side,-raised,tilting,tilting.full);
+  }
+}

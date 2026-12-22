@@ -21,6 +21,7 @@
 - **Never in the way** - No box during low oxygen, a race, or while a dangerous animal is close enough to need dodging. Show one at a time, for animals that are easy to see.
 - **Not too often** - Each kind offers its box the first few times. After that a child can find it again in a list of animals they've met, from the pause and start screens.
 - **Start with** - The turtle, a diver, jellyfish, shark, dolphin, whale, stingray and gold fish. Each entry is data in one file, so Phase 5 can add litter without new code.
+- **Coral bleaching** - The player asked for this on 2026-12-22, and wants the box only where there's some bleached coral, because one at every reef would be too busy. Now and then a healthy reef has a small patch of white coral with fewer fish around it. Only that patch offers a box. It says that coral turns white when the sea gets too warm, that this is happening to many reefs around the world, and that bleached coral is still alive and can recover if the water cools in time. Check it against a reliable source. Keep the patches rare and in fixed places, with one that can be found in an early dive. All the other coral stays colourful.
 - **Two or three short sentences each** - Check every fact against a reliable source, and record it. Be truthful about danger without being frightening.
 - **Pictures** - Use only ones whose licence allows it, such as Wikimedia Commons pictures in the public domain or under CC BY. Keep small copies in the project so they work offline, and show the credit. Record the source, author and licence of each.
 - **After Phase 3j** - A phone may close the game while a child reads Wikipedia. Saving the dive first means they can still come back to it.
@@ -36,6 +37,7 @@
 - [ ] Write and check the facts, and record where each came from.
 - [ ] Add the list of animals met.
 - [ ] Check keyboard, screen reader, reduced motion and offline, where the link should say that it needs the internet.
+- [ ] Add a few small patches of bleached coral, with their box.
 - [ ] Player review, ideally with a child.
 
 **Pass when** a child can open a box in the middle of a dive, learn one thing, and carry on without losing the dive.

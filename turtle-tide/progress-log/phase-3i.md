@@ -13,6 +13,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 **What the player asked for** (2026-12-22, after playing Phase 3d)
 
 - **Lots of little fish** - Schools of very colourful fish around the coral, of many kinds, with some darting about at speed, like a real reef.
+- **Schools near most reefs** - Added later the same day: "there should be LOTS of those near most of the reefs, to show a thriving ecosystem". That means the coral pillars and banks as well as the proper reefs from Phase 3h.
 - **They can't be caught** - They speed away as the turtle approaches.
 - **Other animals more often** - The stingrays are great. The sea should feel full of life.
 - **Crabs** - Maybe one or two.
@@ -28,6 +29,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 ## Phase 3i tasks
 
 - [ ] Add several kinds of reef fish with their own colours, shapes and ways of swimming.
+- [ ] Put several schools around most reefs and pillars, and count how many a player sees in an ordinary dive, before and after.
 - [ ] Make them scatter from the turtle and gather again behind it, and never be caught.
 - [ ] Add one or two crabs on the sand and rock, and bring the harmless reef animals in more often.
 - [ ] Decide on the reef shark.

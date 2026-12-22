@@ -122,4 +122,4 @@ Run three solo refinements before wildlife. Start [2.1](phase-2.1.md#phase-21-un
 
 The player confirms that the playable dive is done. Marked all Phase 2 tasks and its top-level checkbox complete on that acceptance. The earlier open status is superseded. Physical-phone reaction/partial-drag measurements and remaining Phase 1 navigation/performance observations are still unrecorded; carry them as follow-up validation rather than claiming new measurements. Revisit oxygen warnings with the Phase 2.1 sound changes, with audio on and muted.
 
-Next: start Phase 2.1, underwater sound design, in a fresh session on `codex/turtle-tide` in `/Users/anup/git-repos/games`. Use its prompt and checklist below the Phase 2 section. Continue with 2.2, 2.3 and 2.4 before wildlife.
+Next: start Phase 2.1, underwater sound design, in a fresh session on `codex/turtle-tide`. Use its prompt and checklist below the Phase 2 section. Continue with 2.2, 2.3 and 2.4 before wildlife.

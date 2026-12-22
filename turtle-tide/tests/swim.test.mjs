@@ -1,8 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { center, heading } from '../outcrops.js';
+import { drag } from '../steering.js';
 import {
-  advance, bodyHeight, cameraRise, depthLimit, drag, turnRate,
+  advance, bodyHeight, cameraRise, depthLimit, turnRate,
   maxDepth, sandDepth, speed, step, swell, swimmer, waves
 } from '../swim.js';
 
@@ -86,17 +87,15 @@ test('returning from deep water follows the shelf back up even while trying to d
   }
 });
 
-test('relative drag supports proportional diagonals, dead zone and full reach', () => {
-  assert.deepEqual(drag(3,0,50),[0,0]);
-  assert.deepEqual(drag(-29,54,50),[-.5,1]);
+test('a drag up and to the left dives and turns together', () => {
   const body = swimmer(80,-100,2,0);
-  run(body,3,...drag(-29,54,50));
+  run(body,3,...drag(-55,-60,55));
   const held = body.depth;
   assert.ok(held>10.9 && held<maxDepth);
-  assert.ok(Math.abs(body.heading+Math.PI/2)<1e-9);
+  assert.ok(Math.abs(body.heading+Math.PI)<1e-9);
   run(body,1);
   assert.ok(Math.abs(body.turn)<.002);
-  assert.ok(Math.abs(body.heading+Math.PI/2)<1e-9);
+  assert.ok(Math.abs(body.heading+Math.PI)<1e-9);
   assert.equal(body.depth,held);
 });
 

@@ -6,7 +6,8 @@ import { danger } from '../race.js';
 // less than a tenth of a second. `game` has the modules to play with, so the
 // same person can play two versions of the game. With `Race` they go for the
 // rainbow fish and its race as well, and `Encounters` only sets when animals are about.
-// `steer` can take over the keys, by returning [across, up].
+// `steer` can take over the keys, by returning [across, up]. With `touch`, `hand`
+// turns what they'd like into what their hand does to the controls.
 const press = .1, gap = .08; // The shortest press, and the shortest wait before the next.
 
 function person(seed) {
@@ -37,7 +38,7 @@ function finger(hand,error,allowed,full,time) {
   return hand.way;
 }
 
-export function play(game,seed,{seconds=150,touch=false,level,steer}={}) {
+export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved}={}) {
   const {step,advance,swimmer,Shoal,Energy,Air} = game;
   const who = person(seed), body = swimmer(), shoal = new Shoal(), energy = new Energy(), air = new Air();
   const treat = game.Race && new game.Race(seed,game.trial), company = game.Encounters && new game.Encounters(seed);
@@ -116,6 +117,7 @@ export function play(game,seed,{seconds=150,touch=false,level,steer}={}) {
     let vertical = touch ? finger(up,height,allowed,3,time) : key(up,height,allowed,time);
     [horizontal,vertical] = steer?.({body,treat,company}) ?? [horizontal,vertical];
     if (breathing) vertical = -1;
+    [horizontal,vertical] = moved?.(horizontal,vertical,time,air.warning) ?? [horizontal,vertical];
     if (vertical && Math.sign(vertical)!==Math.sign(last)) {
       seen.presses++;
       if (seen.way && seen.way!==Math.sign(vertical)) seen.reversals++;

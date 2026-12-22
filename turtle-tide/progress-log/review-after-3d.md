@@ -101,7 +101,8 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - For 5, use the penalties proposed in its plan and keep them easy to change.
 - Keep one list of what to play, newest phase first. Give it to the player at the end, or whenever they ask.
 - The phase sessions leave their changes uncommitted. The coordinator reads the diff, runs the tests, plays it, then makes one local commit per phase: one line, `Phase <number>: <summary>`, with no body and no trailer.
-- Never push, merge, rebase, deploy or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
+- **Pushing** - Don't push yet. The player said yes to pushing after each phase on 2026-12-22, then "Don't push yet" while trying Phase 3f.2. Wait until they say to push. Then only the coordinator pushes, only `codex/turtle-tide`, never by force, and only after checking that nothing private is in it.
+- Never merge, rebase, deploy, push to `main` or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
 - Leave `turtle-tide/listening` and `progress-log/phase-2.1-sounds` alone. Keep everything in `turtle-tide/sounds`, the low oxygen warning, the opening breath and dive, the water and Golden trail as they are.
 - Don't download or install anything, or use the player's accounts.
 - Each build gets a new folder in `/tmp` and a new port from 64520 up. Test on localhost, and check the Wi-Fi address with curl only. Leave other servers running.
@@ -240,3 +241,23 @@ After meeting the dolphins in one of the builds. The player's words, copied exac
 > One other idea: some kind of map or orientation or at least where the shallows are, as not sure how to get back to them (and a turtle has a sense of where they are even in the deep blue!)
 
 The dolphins are planned in [Phase 3i.3](phase-3i.3.md), and the map in [Phase 3h.1](phase-3h.1.md).
+
+## The race music, and thriving reefs (2026-12-22)
+
+Sent after Phase 3f.1 was ready to play. The player's words, copied exactly:
+
+> Drammatic music is decent for now. I saw a school of fish too which was nice to see - there should be LOTS of those near most of the reefs, to show a thriving ecosystem (our reefs at the moment are not bleached like so many around the world are at the moment - that's another thing we can add into our education phase later, btw)
+
+Then, about when the coral box appears:
+
+> Yes, makes sense. It could be that occassionally you see bleached coral where the what's this shows up? Else a what's this for every reef is quite busy
+
+So the race music is good enough for now, and needs no more work unless the player asks. The schools are in [Phase 3i](phase-3i.md), and coral bleaching is in [Phase 3k](phase-3k.md).
+
+## Trying tilt over https (2026-12-22)
+
+The player opened Phase 3f.2 on a phone, and tilting didn't work because the link wasn't https. Their words, copied exactly:
+
+> Tilt - yes, not https - can you use https (i usually prefer that) - does the python server support that? even if it comes with warning that I have to say to continue
+
+So previews for the player use https from now on. The coordinator makes these links. Phase sessions still test on localhost.

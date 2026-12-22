@@ -21,6 +21,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - **Where** - One reef close enough to the start to be found in the first dive, and others now and then further out. They stay in the same place in every dive, like the other landmarks.
 - **What makes it a reef** - A wide, continuous bank with ridges, gullies and overlapping coral of many kinds and sizes, not separate pieces on bare sand.
 - **Room for Phase 3i** - Leave gaps, overhangs and open water where schools of fish can swim.
+- **Room for Phase 3k** - Make it easy to turn a small patch of coral white, because that phase adds a few bleached patches. Every reef in this phase is healthy.
 - **Speed on a phone** - Share shapes and draw them in batches. Offer less detail at low quality, but keep the colour.
 
 ## Phase 3h tasks

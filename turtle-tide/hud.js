@@ -39,6 +39,19 @@ export function bindHUD(game,study) {
     rested:['Ready to swim?','Swim'],
     error:['Clock unavailable','','Allow tab storage and reload to play.']
   };
+  // Low oxygen, by how the player is steering. An arrow up would make a finger go
+  // up too, which dives, so a drag is shown its own way instead.
+  const warnings = {up:'Swim up for air',urgent:'Go up now!'}, arrows = {up:'↑ ',urgent:'↑↑ '};
+  const moves = {
+    drag:'<svg viewBox="0 0 24 34" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M12 14v16m-7-7 7 7 7-7"/></svg> Drag down',
+    tilt:'<svg viewBox="0 0 44 32" aria-hidden="true"><path d="M3 28 12 9h15l-8 19z"/><path d="M27 3q15 3 9 21m-7-6 7 6 5-8"/></svg> Tilt towards you'
+  };
+  // Why tilting isn't on, for a player who asked for it.
+  const reasons = {
+    insecure:'Tilting needs an address that starts with https. Drag to steer instead.',
+    none:'This device can’t feel tilting. Drag to steer instead.',
+    refused:'Tilting isn’t allowed here. Drag to steer instead.'
+  };
   const rest = seconds=>'Rest your flippers. Swim again in '+format(seconds);
   let target = 0, pop;
   element('look').hidden = !study;
@@ -50,7 +63,22 @@ export function bindHUD(game,study) {
     element(name).setAttribute('aria-pressed',on);
     element(name).textContent = label+(on ? ' on' : ' off');
   });
+  const way = element('way'), untilted = element('untilted');
+  function explain() {
+    way.textContent = !game.tilt ? 'Drag to steer. Up dives, down rises.'
+      : 'Tilt to steer. Away dives, towards you rises.\nHold it how you like, then '+(game.phase==='paused' ? 'carry on.' : 'swim.');
+  }
+  game.watch('tilt',on=>{
+    element('tilt').setAttribute('aria-pressed',on);
+    element('tilting').textContent = on ? 'on' : 'off';
+    explain();
+  });
+  game.watch('untilted',why=>{
+    untilted.textContent = reasons[why] ?? '';
+    untilted.hidden = !why;
+  });
   game.watch('phase',phase=>{
+    explain();
     if (phase==='countdown') target = game.best;
     menu.dataset.phase = phase;
     menu.hidden = !screens[phase];
@@ -113,10 +141,18 @@ export function bindHUD(game,study) {
     element('race').dataset.last = seconds<=5 ? seconds : '';
     element('drain').style.transform = 'scaleX('+seconds/lasts+')';
   });
-  game.watch('warning',value=>{
+  function warnOf(value) {
     hud.dataset.warning = value;
-    notice.textContent = {up:'↑ Swim up for air',urgent:'↑↑ Go up now!', '':''}[value];
-  });
+    const move = value && moves[game.steering];
+    notice.textContent = value && (game.steering==='drag' ? '' : arrows[value])+warnings[value];
+    if (!move) return;
+    const show = document.createElement('small');
+    show.innerHTML = move;
+    show.dataset.way = game.steering;
+    notice.append(show);
+  }
+  game.watch('warning',warnOf);
+  game.watch('steering',()=>{ if (game.warning) warnOf(game.warning); });
   game.watch('hint',text=>{ element('hint').textContent = text; });
   game.watch('hinting',from=>{ element('hint').dataset.from = from; });
   game.watch('asking',on=>{ element('speech').textContent = on ? asking.words : ''; });

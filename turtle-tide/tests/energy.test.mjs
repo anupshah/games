@@ -6,8 +6,9 @@ import { banks, buildBank } from '../banks.js';
 import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { center, outcrops } from '../outcrops.js';
+import { drag } from '../steering.js';
 import {
-  advance, cameraReach, cameraTrail, clamp, depthLimit, drag, maxDepth, sandDepth, speed, step, swimmer, turnRate
+  advance, cameraReach, cameraTrail, clamp, depthLimit, maxDepth, sandDepth, speed, step, swimmer, turnRate
 } from '../swim.js';
 
 const extremes = [slowest, fastest];
@@ -150,8 +151,8 @@ test('from 30 m at the lowest energy the 10 second warning always leaves time to
     assert.ok(escape({energy: energy(), turn, start}) > 6.3);
     assert.ok(escape({energy: energy(), turn, start, reaction: 3}) > 3.3);
     assert.ok(escape({energy: energy(), turn, start, warning: 6, reaction: 2}) > .3);
-    // Half a drag upwards, after two and a half seconds.
-    const [, half] = drag(3, -29, 50);
+    // Half a drag to rise, after two and a half seconds.
+    const [, half] = drag(3, 30, 55);
     assert.equal(half, -.5);
     assert.ok(escape({energy: energy(), turn, start, vertical: half, reaction: 2.5}) > .1);
   }

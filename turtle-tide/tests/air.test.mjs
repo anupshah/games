@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Air, capacity } from '../air.js';
-import { advance, drag, maxDepth, step, swimmer } from '../swim.js';
+import { drag } from '../steering.js';
+import { advance, maxDepth, step, swimmer } from '../swim.js';
 
 function tick(air, count, clearance = -2) {
   for (let i = 0; i < count; i++) air.advance(clearance);
@@ -131,7 +132,7 @@ test('the 10s and 6s warnings allow the 3.64s full-depth ascent plus reaction ti
 });
 
 test('a partial touch drag takes longer to reach air and can run out of time', () => {
-  const [, partial] = drag(3, -29, 50);
+  const [, partial] = drag(3, 30, 55);
   assert.equal(partial, -.5);
   const early = new Air();
   drain(early, 10);
