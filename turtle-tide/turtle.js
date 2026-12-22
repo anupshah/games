@@ -1,6 +1,6 @@
 import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
-import { motion, strokeSeconds } from './motion.js';
+import { gliding, motion, strokeSeconds } from './motion.js';
 
 // Paint the vertebral, side and marginal scutes in plan view. A pale growth
 // line inside each seam keeps the pattern legible when the shell is small.
@@ -91,16 +91,16 @@ export function turtle(scene, solid) {
     parent.add(mesh);
     return mesh;
   }
-  const paint = (hex, shader = 'colour = lit(pigment);') =>
-    solid(shader, { pigment: { value: new THREE.Color(hex).convertLinearToSRGB() } });
-  const skin = (detail = '') => paint('#78af78', `
+  const paint = (hex, shader = 'colour = lit(pigment);', extra = {}) =>
+    solid(shader, { ...extra, pigment: { value: new THREE.Color(hex).convertLinearToSRGB() } });
+  const skin = (detail = '', extra) => paint('#78af78', `
     vec2 uv = local.xz + vec2(.21,.76)*local.y;
     float freckle = texture2D(ripple,uv*.48).b;
     float spots = smoothstep(.48,.56,freckle)*smoothstep(-.46,.09,local.y);
     vec3 tone = mix(vec3(1.,.92,.64),pigment,smoothstep(-.35,-.18,local.y+.06*freckle));
     ${detail}
     colour = lit(mix(tone,vec3(.205,.42,.28),spots*.77));
-  `);
+  `, extra);
   const cream = paint('#ffeda9');
   const dark = paint('#263c32');
   const shell = solid(`
@@ -129,15 +129,27 @@ export function turtle(scene, solid) {
   const head = new THREE.Group();
   head.position.set(0,.032,-.61);
   body.add(head);
+  // Pink cheeks below the eyes, across both the crown and the muzzle.
+  const flush = { value: 0 };
+  const vec = numbers => `vec3(${numbers.map(n => n.toFixed(3))})`;
+  const cheeks = (middle, size) => `
+    vec3 spot = local*${vec(size)}+${vec(middle)};
+    float cheek = flush*(1.-smoothstep(.022,.062,length(vec3(abs(spot.x),spot.yz)-vec3(.126,-.022,-.24))));
+    tone = mix(tone,vec3(1.5,.5,.6),.85*cheek);
+    spots *= 1.-cheek;
+  `;
   const crown = skin(`
     vec2 cell = uv*2.6 + .26*texture2D(ripple,uv*.62).rg;
     cell.x += .5*floor(cell.y);
     float scale = 1.-smoothstep(.25,.53,length(fract(cell)-.5));
     tone *= 1.+(.04-.14*scale)*smoothstep(.1,.55,local.y);
-  `);
+    ${cheeks([0,.011,-.081],[.194,.166,.221])}
+  `, { flush });
   ellipsoid(head,crown,0,.011,-.081,.194,.166,.221);
   ellipsoid(head,cream,0,-.065,-.194,.137,.066,.126);
-  ellipsoid(head,skin(),0,-.015,-.19,.139,.084,.139);
+  const muzzle = skin(cheeks([0,-.015,-.19],[.139,.084,.139]), { flush });
+  ellipsoid(head,muzzle,0,-.015,-.19,.139,.084,.139);
+  for (const material of [crown,muzzle]) material.fragmentShader = 'uniform float flush;\n' + material.fragmentShader;
   const eye = paint('#14252a', 'colour = pigment + .042*norm.y;');
   const brow = paint('#87b775', `
     float arch = smoothstep(.16,.76,local.y);
@@ -151,6 +163,10 @@ export function turtle(scene, solid) {
   }));
   head.add(new THREE.Mesh(new THREE.TubeGeometry(mouth,24,.005,6),dark));
 
+  // Each lid is a cap that rolls down over the eye, with a dark edge.
+  const lids = [];
+  const cap = new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
+  const rim = new THREE.TorusGeometry(1,.07,6,32);
   const fins = [];
   const flex = { value: 0 };
   for (const side of [-1,1]) {
@@ -164,6 +180,14 @@ export function turtle(scene, solid) {
     ellipsoid(socket,eye,0,.003,-.031,.05,.054,.033);
     ellipsoid(socket,sparkle,-.014,.023,-.06,.013,.014,.007);
     ellipsoid(socket,sparkle,.015,-.009,-.063,.006,.006,.004);
+    const lid = new THREE.Group();
+    lid.position.set(0,.003,.002);
+    lid.scale.set(.069,.071,.074);
+    lid.rotation.z = .25*side; // Level, as a lid that slopes down outwards looks sad.
+    ellipsoid(lid,brow,0,0,0,1,1,1,cap);
+    ellipsoid(lid,dark,0,0,0,1,1,1,rim).rotation.x = Math.PI/2;
+    socket.add(lid);
+    lids.push(lid);
     ellipsoid(head,dark,.043*side,.013,-.313,.009,.007,.009);
 
     for (const rear of [false,true]) {
@@ -195,19 +219,31 @@ export function turtle(scene, solid) {
     }
   }
 
-  const nose = new THREE.Vector3();
+  const nose = new THREE.Vector3(), lips = new THREE.Vector3();
   let phase, lastTime;
-  function pose(swim, time, greeting, breath = 0) {
+  // `mood` is the turtle's effort. Without it, every stroke is a normal one.
+  function pose(swim, time, greeting, breath = 0, mood) {
     // Slow the greeting without jumping to a different stroke on Swim.
-    const rate = (1-.4*greeting)/strokeSeconds;
-    phase = lastTime === undefined ? time*rate : phase+(time-lastTime)*rate;
+    const slow = 1-.4*greeting, stroke = mood?.stroke;
+    // The sweep and the glide each have their own rate, so a tired turtle can
+    // glide for longer. The flippers are still where one changes to the other.
+    const rate = slow*(!stroke ? 1/strokeSeconds
+      : phase-Math.floor(phase)<gliding ? gliding/stroke.sweep : (1-gliding)/stroke.glide);
+    phase = lastTime === undefined ? time*slow/strokeSeconds : phase+(time-lastTime)*rate;
     lastTime = time;
-    const p = motion(swim,phase,greeting,time);
+    const p = motion(swim,phase,greeting,time,mood);
     body.rotation.set(p.pitch,p.yaw,p.roll);
     const exhale = breath < exhaleDuration ? Math.sin(Math.PI*breath/exhaleDuration) : 0;
     const inhale = breath > exhaleDuration && breath < 1
       ? Math.sin(Math.PI*(breath-exhaleDuration)/(1-exhaleDuration)) : 0;
     head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
+    head.position.x = p.headOut;
+    head.position.y = .032+p.headLift;
+    flush.value = mood?.look ?? 0;
+    for (const lid of lids) {
+      lid.visible = mood?.lids>.01;
+      lid.rotation.x = 1-1.9*(mood?.lids ?? 0);
+    }
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {
@@ -220,5 +256,7 @@ export function turtle(scene, solid) {
     }
     return p.bob;
   }
-  return { body, pose, nose, get stroke() { return phase; } };
+  return { body, pose, nose, get stroke() { return phase; },
+    // A little to one side, so bubbles don't cover its face when it looks back.
+    mouth: side => head.localToWorld(lips.set(-.15*side,-.06,-.32)) };
 }

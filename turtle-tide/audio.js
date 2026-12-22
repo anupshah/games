@@ -268,15 +268,15 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
-  function score(depth) {
+  function score(depth, effort) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
-      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0);
+      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort);
     }
   }
-  function update(depth, stroke, dt, openWater) {
-    score(depth);
+  function update(depth, stroke, dt, openWater, effort) {
+    score(depth, effort);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';

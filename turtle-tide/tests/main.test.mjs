@@ -4,6 +4,7 @@ import test from 'node:test';
 import { capacity } from '../air.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
+import { Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { Guide } from '../guide.js';
@@ -20,9 +21,9 @@ const stubs = {
   './reef.js': 'export const reef = () => () => {};',
   './turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
-    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0};
+    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
-  './arrow.js': 'export const arrow = () => () => {};',
+  './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
@@ -62,7 +63,7 @@ async function load(search = '', saved = {}) {
   Object.assign(globalThis, {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener() {}, hidden: false},
-    matchMedia: () => ({matches: false}), location: {search}, innerWidth: 390, innerHeight: 844,
+    matchMedia: () => ({get matches() { return !!globalThis.reduced; }}), location: {search}, innerWidth: 390, innerHeight: 844,
     devicePixelRatio: 1, localStorage: saved ? store(saved) : blocked, sessionStorage: store(),
     requestAnimationFrame: run => frames.push(run), addEventListener: listen
   });
@@ -392,4 +393,135 @@ test('older study views have no animals, and the approach view never ends', asyn
   view.run(12);
   assert.ok(seen.clocks.length > 1200 && !seen.place);
   assert.equal(view.phase(), 'study');
+});
+
+// Follow the effort in every step, with a way to make the turtle tired at once.
+function moods(t) {
+  const seen = {live: null, tired: false, looks: [], each: null};
+  const {advance} = Effort.prototype;
+  Effort.prototype.advance = function(energy, dt, options) {
+    advance.call(this, seen.tired ? .2 : energy, dt, options);
+    seen.live = this;
+    seen.looks.push(this.look);
+    seen.each?.(this, options);
+  };
+  t.after(() => { Effort.prototype.advance = advance; });
+  return seen;
+}
+const lookBack = (game, seen) => {
+  game.run(.1);
+  for (let i = 0; i < 1200 && !(seen.live.look > .9); i++) game.frame();
+  assert.ok(seen.live.look > .9 && game.phase() === 'playing');
+};
+
+test('a dive without fish ends up tired and looks back, but never during the warning', async t => {
+  const seen = moods(t), feed = Energy.prototype.feed, game = await load('?seed=5', {turtleTidePractice: '10'});
+  t.after(() => { Energy.prototype.feed = feed; });
+  Energy.prototype.feed = () => {};
+  const {cheer} = Effort.prototype;
+  t.after(() => { Effort.prototype.cheer = cheer; });
+  Effort.prototype.cheer = () => {};
+  begin(game);
+  assert.equal(seen.live, null);
+  game.press('ArrowRight');
+  let warned = 0, looked = false;
+  while (game.phase() === 'playing') {
+    game.frame();
+    if (!seen.live) continue;
+    looked ||= seen.live.look > .9;
+    if (game.air() > 9) continue;
+    warned++;
+    assert.equal(seen.live.look, 0);
+    if (game.air() < 8) assert.ok(seen.live.tired < .05);
+  }
+  assert.ok(looked && warned > 100 && game.phase() === 'over');
+  const old = seen.live;
+  begin(game);
+  game.run(.1);
+  assert.ok(seen.live !== old && seen.live.tired < .01);
+});
+
+test('a pause holds a look back, and Keep swimming carries on with it', async t => {
+  const seen = moods(t), game = await load('?seed=5', {turtleTidePractice: '10'});
+  begin(game);
+  seen.tired = true;
+  game.press('ArrowRight');
+  lookBack(game, seen);
+  const {live} = seen, {look} = live;
+  game.get('pause').onclick();
+  game.run(10);
+  assert.ok(seen.live === live && live.look === look);
+  begin(game);
+  game.run(.1);
+  assert.ok(seen.live === live && live.look > .9);
+  game.run(6);
+  assert.equal(live.look, 0);
+});
+
+test('an animal, an arrow or a fish ends a look back, and the arrow waits for it', async t => {
+  const seen = moods(t), near = company(t, 'shark', 26), arrows = [];
+  near.place = false;
+  globalThis.pointed = way => arrows.push([way, seen.live?.look ?? 0]);
+  t.after(() => { delete globalThis.pointed; });
+  const game = await load('?seed=5');
+  begin(game);
+  seen.tired = true;
+  lookBack(game, seen);
+  near.place = true;
+  game.run(.45);
+  assert.ok(near.live.current && seen.live.look === 0);
+  game.run(1);
+  assert.equal(seen.live.look, 0);
+  near.live.current = null;
+  for (let i = 0; i < 600 && game.phase() === 'playing' && game.air() > 12; i++) game.frame();
+  assert.ok(arrows.some(([way]) => way) && arrows.some(([,look]) => look));
+  assert.ok(arrows.every(([way,look]) => !way || !look));
+});
+
+test('with reduced motion a tired turtle keeps its pose and never looks back', async t => {
+  const seen = moods(t), game = await load('?seed=5');
+  globalThis.reduced = true;
+  t.after(() => { delete globalThis.reduced; });
+  begin(game);
+  seen.tired = true;
+  game.press('ArrowRight');
+  game.run(40);
+  assert.ok(seen.looks.every(look => !look));
+  assert.ok(seen.live.tired > .9);
+});
+
+test('the turtle swims, catches and tires exactly the same whatever its effort', async t => {
+  const swims = [];
+  for (const real of [true, false]) {
+    const {advance, cheer} = Effort.prototype, collect = Shoal.prototype.advance, trace = [];
+    if (!real) Effort.prototype.advance = Effort.prototype.cheer = () => {};
+    Shoal.prototype.advance = function(body, ...rest) {
+      trace.push([body.x,body.z,body.depth,body.speed,this.collected.size]);
+      return collect.call(this, body, ...rest);
+    };
+    try {
+      const game = await load('?seed=5');
+      begin(game);
+      game.run(30);
+      game.press('ArrowRight');
+      while (game.phase() === 'playing') game.frame();
+    } finally {
+      Object.assign(Effort.prototype, {advance, cheer});
+      Shoal.prototype.advance = collect;
+    }
+    swims.push(trace);
+  }
+  assert.ok(swims[0].length > 80*120 && swims[0].at(-1)[4] >= 3);
+  assert.deepEqual(swims[0], swims[1]);
+});
+
+test('the tired study view looks back again and again, at a fixed energy', async t => {
+  const seen = moods(t), game = await load('?tired');
+  game.run(30);
+  assert.equal(game.phase(), 'study');
+  assert.ok(seen.live.tired > .9);
+  const starts = seen.looks.filter((look, i) => look && !seen.looks[i-1]).length;
+  assert.ok(starts >= 3, String(starts));
+  await load('?tired=100');
+  assert.ok(seen.live.tired < .01 && seen.live.level > .99);
 });

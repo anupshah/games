@@ -51,7 +51,7 @@ export function createInstruments(context, sound) {
   function sing(seat, note, when, level, length, attack, release, timbre) {
     const hold = Math.max(.12, length - .06);
     const source = swell(seat, note, when, level, Math.min(attack, hold / 2), hold, release, timbre);
-    if (length > .7) waver(source, when, hold + release, 4.6, 9);
+    if (length > .6) waver(source, when, hold + release, 4.6, 9);
   }
   return {
     chord(seat, note, when, level, length, detune) {

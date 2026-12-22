@@ -1,6 +1,8 @@
 import { clamp, sandDepth, smooth } from './swim.js';
 
 export const strokeSeconds = 2.5;
+export const gliding = .76; // The flippers hold still from this point in a stroke.
+const rested = {tired:0,perk:0,look:0,side:1};
 
 // Stagger the reversals so the shoulder traces an oval. The blade is
 // already turning edge-on while the shoulder finishes sweeping back.
@@ -10,7 +12,7 @@ function elevationAt(phase) {
     + .335*smooth(.41,.70,phase);
 }
 
-export function motion({heading, turn, pitch, depth, z}, phase, greeting, time) {
+export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, {tired,perk,look,side} = rested) {
   phase -= Math.floor(phase);
   const elevation = elevationAt(phase);
   const delayed = elevationAt(phase-.07);
@@ -21,22 +23,29 @@ export function motion({heading, turn, pitch, depth, z}, phase, greeting, time) 
   const lift = smooth(.9,0,depth);
   const climb = clamp(pitch/.425,-1,1)*(1-lift);
   const room = smooth(.76,1.21,sandDepth(-z-1)-depth);
-  const effort = (1+.24*Math.max(0,climb))*(1-.52*greeting)*(1-.87*lift)*(.7+.3*room);
+  // Leave the way it floats and breathes at the surface alone.
+  const under = smooth(1,1.4,depth), droop = tired*(1-perk)*under, lively = perk*under;
+  const effort = (1+.24*Math.max(0,climb))*(1-.52*greeting)*(1-.87*lift)*(.7+.3*room)
+    *(1-.34*droop+.16*lively);
   // The head and rudders take the filtered steering signal immediately.
   // Ease the heavier shell in behind them, including on reversal.
   const bank = turn*(.28+.72*Math.abs(turn));
   const heave = (.035-delayed)*effort;
   const glance = Math.sin(time*1.55);
   return {
-    yaw: -heading + greeting*2.48,
+    yaw: -heading + greeting*2.48 - side*.7*look,
     pitch: pitch + .055*heave + .045*greeting,
     roll: -.32*bank,
     bob: .055*heave + .014*greeting*Math.sin(phase*2*Math.PI),
-    headYaw: -.28*turn + greeting*(.43+.19*glance),
-    headPitch: .08 + .27*lift + .15*climb + .072*heave,
-    headRoll: greeting*.105*glance,
-    sweep: .1 + effort*(sweep-.1),
-    elevation: .035 + effort*(elevation-.035) + .16*climb,
+    headYaw: -.28*turn*(1-look) + greeting*(.43+.19*glance) - side*2.4*look,
+    headPitch: .08 + .27*lift + .15*climb + .072*heave - .18*droop*(1-look) + .2*lively - .45*look,
+    // Look back over the shell rather than through it.
+    headLift: -.025*droop*(1-look) + .045*lively + .15*look,
+    headOut: side*.13*look,
+    headRoll: greeting*.105*glance - side*.05*look,
+    // Tired flippers trail back and hang a little lower between strokes.
+    sweep: .1 + effort*(sweep-.1) - .26*droop,
+    elevation: .035 + effort*(elevation-.035) + .16*climb - .1*droop,
     twist: -.07 + effort*(twist+.07),
     // Tip offset in metres, converted to mesh units at the shoulder.
     flex: .28*effort*(delayed-elevation),
