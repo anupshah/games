@@ -6,7 +6,7 @@
 
 **Goal** - A paused dive is still there after closing the page, even the next day.
 
-**Opus 5.6 · high** · Work solo. Wait for the player's go-ahead before starting.
+**Opus 5.6 · high** · Work solo. The player gave the go-ahead on 2026-12-22.
 
 **What the player asked for** (2026-12-22)
 

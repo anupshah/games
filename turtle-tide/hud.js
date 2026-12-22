@@ -1,6 +1,7 @@
 import { capacity } from './air.js';
 import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
+import { lasts } from './race.js';
 
 const element = id=>document.getElementById(id);
 const ordinal = n=>n+({1:'st',2:'nd',3:'rd'}[n] ?? 'th');
@@ -100,15 +101,16 @@ export function bindHUD(game,study) {
     element('energy').dataset.level = shown>=plenty ? 'good' : shown>=short ? 'fair' : 'low';
     element('charge').style.transform = 'scaleX('+value+')';
   });
-  // Its light round the Energy bar drains as the time goes. It's said once, as a
-  // pearl starts, for players who can't see it.
-  let shining = false;
-  game.watch('pearl',value=>{
-    element('energy').style.setProperty('--pearl',value.toFixed(3));
-    if (shining===value>0) return;
-    shining = value>0;
-    element('energy').dataset.pearl = shining ? 'on' : '';
-    element('news').textContent = shining ? 'A pearl! Full energy, and groups of fish.' : '';
+  // The seconds left are said only at the start, for players who can't see them.
+  game.watch('racing',state=>{
+    hud.dataset.racing = state;
+    element('race').hidden = state!=='on';
+    element('news').textContent = state==='on' ? 'Go! '+lasts+' seconds to catch as many fish as you can.' : '';
+  });
+  game.watch('race',seconds=>{
+    element('left').value = seconds;
+    element('race').dataset.last = seconds<=5 ? seconds : '';
+    element('drain').style.transform = 'scaleX('+seconds/lasts+')';
   });
   game.watch('warning',value=>{
     hud.dataset.warning = value;

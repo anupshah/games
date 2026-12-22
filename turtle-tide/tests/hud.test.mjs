@@ -164,23 +164,24 @@ test('the energy bar follows energy and leaves oxygen and the warning alone', ()
   }
 });
 
-test("a pearl's light drains round the Energy bar, is said once, and leaves the energy number alone", () => {
-  const {game, get} = page(), said = [], light = [];
-  get('energy').style.setProperty = (name, value) => light.push(name + value);
+test('a race shows its seconds in a bar that drains, marks the last five, and is said once', () => {
+  const {game, get} = page(), said = [];
   let words = '';
   Object.defineProperty(get('news'), 'textContent', {get: () => words, set: text => { words = text; if (text) said.push(text); }});
-  game.update({phase: 'playing', energy: 1});
-  for (const pearl of [1, .8, .4, .1]) {
-    game.update({pearl});
-    assert.equal(get('energy').dataset.pearl, 'on');
+  game.update({phase: 'playing', energy: 1, racing: 'ready'});
+  assert.equal(get('race').hidden, true);
+  for (const race of [20, 19, 6, 5, 1]) {
+    game.update({race, racing: 'on'});
+    assert.equal(get('race').hidden, false);
+    assert.equal(get('aside').dataset.racing, 'on');
+    assert.equal(Number(get('left').value), race);
+    assert.equal(get('drain').style.transform, `scaleX(${race/20})`);
+    assert.equal(String(get('race').dataset.last), race <= 5 ? String(race) : '');
     assert.equal(get('power').value, 100);
-    assert.equal(get('energy').dataset.level, 'good');
   }
-  game.update({pearl: 0});
-  assert.equal(get('energy').dataset.pearl, '');
-  assert.equal(words, '');
+  game.update({race: 0, racing: ''});
+  assert.ok(get('race').hidden && get('aside').dataset.racing === '' && words === '');
   assert.equal(said.length, 1);
-  assert.deepEqual(light, ['--pearl1.000', '--pearl0.800', '--pearl0.400', '--pearl0.100', '--pearl0.000']);
   assert.ok(!get('cue').children.length && !get('notice').textContent);
 });
 

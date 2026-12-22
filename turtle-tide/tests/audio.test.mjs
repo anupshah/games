@@ -61,8 +61,29 @@ test('a group of fish is a quick, quieter run with one chime for each, and it st
   audio.fish();
   assert.equal(chimes().length, before + 1);
   audio.fish(8, .075);
-  audio.pearl();
+  audio.rainbow();
   context.advance(.1);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('mouthfuls of a ball of fish are quieter, never pile up, and stop with the game', async () => {
+  const {audio, game, context} = await setup();
+  for (let i = 0; i < 40; i++) {
+    audio.mouthful();
+    context.advance(.075);
+  }
+  const live = context.nodes.filter(n => n.source && n.connected && !n.loop);
+  assert.ok(live.length <= 6);
+  // The count has drums in the race's music, so its sounds are only for when that's off.
+  const count = () => context.nodes.filter(n => n.source).length, before = count();
+  game.music = true;
+  audio.ready(3);
+  assert.equal(count(), before);
+  game.music = false;
+  audio.ready(3);
+  assert.equal(count(), before + 1);
   audio.mute();
   context.advance(.1);
   assert.equal(context.active, 2);

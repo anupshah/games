@@ -1,5 +1,6 @@
 import * as tune from './tune.js';
 import { createInstruments } from './instruments.js';
+import { createRaceMusic } from './race-music.js';
 
 const lookahead = .25;
 const splash = 1.2; // A dive opens with a splash. The music waits for it to clear.
@@ -7,7 +8,6 @@ const splash = 1.2; // A dive opens with a splash. The music waits for it to cle
 // about seven, and a small bob should pass unnoticed.
 const settling = 1.8;
 const quicken = 1.5; // The most the tempo changes from one bar to the next, in beats a minute.
-const hurry = 3; // The same during a pearl, which only lasts for about ten bars.
 // How far off key the music goes for a tired turtle, in hundredths of a semitone.
 // Each part leans away by `lean`, and sways that far either side once every
 // `every` seconds. The tune leans and the chords don't, because music that's all
@@ -39,12 +39,9 @@ export function createMusic(context, output, theme = tune) {
   // be given its exact length.
   const {lively = theme.tempo} = theme;
   let tempo, eighth, long;
-  let sparkling = false;
   function pace(effort) {
-    if (sparkling) effort = 1;
-    const most = sparkling ? hurry : quicken;
     const wanted = theme.tempo + (lively - theme.tempo) * effort;
-    tempo = tempo === undefined ? wanted : tempo + Math.max(-most, Math.min(most, wanted - tempo));
+    tempo = tempo === undefined ? wanted : tempo + Math.max(-quicken, Math.min(quicken, wanted - tempo));
     eighth = 30 / tempo;
     long = metre * eighth;
   }
@@ -132,7 +129,7 @@ export function createMusic(context, output, theme = tune) {
     source.stop(when + length);
     return source;
   }
-  const {chord, bass, bell, sparkle, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
+  const {chord, bass, bell, wood, harp, voice, oboe, glass, strings, drone, choir} = createInstruments(context, sound);
   const leads = {bell, wood, voice};
 
   function held(layer, bar, i, when) {
@@ -221,13 +218,6 @@ export function createMusic(context, output, theme = tune) {
     echo.connect(out);
   }
 
-  // Light notes of the chord, high above the tune, while a pearl lasts. They
-  // fall between the beats, on alternate sides.
-  const twinkle = createLayer((layer, bar, i, when) => {
-    const note = bar.chord[1 + (i * 3 + step / metre * 2 | 0) % 4] + 24;
-    sparkle(i % 2 ? layer.left : layer.right, note, when + eighth / 2, i % 2 ? .22 : .15);
-  }, 1);
-
   let depth, followed;
   function follow(target) {
     if (!theme.deepens) return;
@@ -264,17 +254,40 @@ export function createMusic(context, output, theme = tune) {
       if (!layer.due || (layer.play === held && i)) continue;
       layer.play(layer, bar, i, when);
     }
-    if (sparkling && !thin) twinkle.play(twinkle, bar, i, when);
+  }
+  // A race has music of its own, which is made the first time it's needed. The
+  // tune fades under its first drum, then starts a new section a bar after the
+  // last chord.
+  let chase, racing = false;
+  function race(since, volume) {
+    if (!racing) {
+      racing = true;
+      running = true;
+      level(0, .1);
+      chase ??= createRaceMusic(context, output, impulse);
+    }
+    chase.play(since, volume);
+  }
+  function rejoin(volume, hush) {
+    racing = thin = false;
+    const now = context.currentTime;
+    if (hush) chase.stop(.1);
+    else chase.end();
+    enter();
+    next = hush ? now + .02 : Math.max(now + .1, Math.min(now + 2, chase.after));
+    quiet = volume;
+    level(volume, .02, next - .02);
   }
   return {
     // Call on every frame while music should be heard. `volume` drops it behind
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
-    // `effort` runs from 0 to 1 and sets the tempo. `pearl` plays at the fastest,
-    // with a sparkle on top. `drift` runs from 0, in tune, to 1, the most off key.
-    play(volume = 1, hush = false, metres = 0, effort = 0, pearl = false, drift = 0) {
+    // `effort` runs from 0 to 1 and sets the tempo. `since` is how many seconds ago
+    // a race's rainbow fish was caught, or -1 when there isn't a race. `drift` runs from 0, in tune, to 1, the most off key.
+    play(volume = 1, hush = false, metres = 0, effort = 0, since = -1, drift = 0) {
       const now = context.currentTime;
       stray(hush ? 0 : drift);
-      sparkling = pearl;
+      if (since >= 0 && !hush) return race(since, volume);
+      if (racing) rejoin(volume, hush);
       if (hush) thin = true;
       follow(metres);
       if (!running) {
@@ -306,7 +319,8 @@ export function createMusic(context, output, theme = tune) {
     // The next play() picks up at the following bar.
     stop() {
       if (!running) return;
-      running = false;
+      running = racing = false;
+      chase?.stop();
       level(0, .012);
       for (const source of sources.keys()) source.stop(context.currentTime + .07);
       step = Math.ceil(step / metre) * metre % end;

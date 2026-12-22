@@ -24,6 +24,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - **Words the first few times** - Use the shared hint line, such as "Jellyfish sting! Swim around it". After a few meetings with each kind, a small sign and the music are enough. Remember this on the device.
 - **All four kinds** - Whales and dolphins end a dive too, so they get a warning in the same way, with a gentler tone.
 - **In a race too** - The "Watch out!" from Phase 3f uses the same warnings and danger music, timed for the faster speed.
+- **Make it easy to find** - In a race "Watch out! A shark!" shows for 2 to 3 seconds, while the shark is still small and hazy about 25 to 30 m away. The coordinator couldn't see it in one of two pictures. The sign should point to the animal, and the animal should stand out from the water sooner.
 - **Low oxygen always wins** - Its words, colour and sound stay the most urgent.
 - **Danger music follows distance** - Low, quiet notes that get closer together as the animal gets nearer, then clear once it has passed. It must be original and not frightening for a young child.
 - **The touch area stays honest** - If the jellyfish moves more, its danger area has to match what the player sees.

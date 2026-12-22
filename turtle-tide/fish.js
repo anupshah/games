@@ -95,7 +95,7 @@ export class Shoal {
 }
 
 export function position(f,time) {
-  if (f.at) return f.at(time); // The pearl and its groups keep their own places.
+  if (f.at) return f.at(time); // A race's fish keep their own places.
   const phase = f.phase+time*1.7;
   const age = time-f.startled;
   const scatter = smooth(0,.17,age)*smooth(.75,.17,age);

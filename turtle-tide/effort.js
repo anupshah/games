@@ -1,4 +1,5 @@
 import { plenty, resting, starting } from './energy.js';
+import { pace } from './race.js';
 import { clamp, smooth } from './swim.js';
 
 // How hard the turtle is swimming, from 0 to 1. The music, the flippers and the
@@ -42,6 +43,7 @@ export class Effort {
   perk = 0;
   drift = 0; // How far off key the music is, from 0 to 1.
   side = 1; // 1 looks back over the right flipper, -1 over the left.
+  rush = 0; // How much of a race's speed there is, from 0 to 1.
   puff = false; // True on the step a slow bubble leaves its mouth.
   #pull = this.level; #cheer = 0; #strength = 0;
   #wait = lookingBack.first; #turned = 0; #held = 0; #looking = false; #puffs = 0;
@@ -64,7 +66,11 @@ export class Effort {
     const {tired,normal,lively} = strokes, e = this.#pull;
     const [a,b] = e<normal.effort ? [tired,normal] : [normal,lively];
     const t = (e-a.effort)/(b.effort-a.effort);
-    return {sweep:a.sweep+(b.sweep-a.sweep)*t, glide:a.glide+(b.glide-a.glide)*t};
+    const at = name=>{
+      const usual = a[name]+(b[name]-a[name])*t;
+      return usual+(pace.stroke[name]-usual)*this.rush;
+    };
+    return {sweep:at('sweep'), glide:at('glide')};
   }
 
   // A fish perks up a tired turtle straight away.
@@ -76,9 +82,10 @@ export class Effort {
   // `brisk` is for a climb, a breath or a warning, which never look tired.
   // `urgent` is for a warning alone, which has music that's in tune. `clear` is
   // false when it shouldn't look back, and `pointing` is true while an arrow
-  // shows the way. `turn` is the steering. Pass `wanted` for an effort that
+  // shows the way. `turn` is the steering, and `rush` is a race's. Pass `wanted` for an effort that
   // doesn't come from energy.
-  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,wanted=from(energy)}={}) {
+  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,rush=0,wanted=from(energy)}={}) {
+    this.rush = rush;
     this.level = near(this.level,wanted,dt,settling);
     const tired = brisk ? 0 : 1-smooth(...tiring,energy);
     this.tired = near(this.tired,tired,dt,tired<this.tired ? .3 : 1.2);

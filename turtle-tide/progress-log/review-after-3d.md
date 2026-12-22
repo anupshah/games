@@ -93,7 +93,12 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 
 ## Rules for the run
 
-- One session at a time, in the order above, in this checkout on `codex/turtle-tide`. Don't start Phase 4.
+- **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on".
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3g, 3h, 3i, 3j, 3k, 4a, 4b, 5. Stop before Phase 6, which prepares the game for release.
+- For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
+- 4b is planned for extra high effort. If the coordinator can't start a session at that level, ask the player before running it.
+- For 5, use the penalties proposed in its plan and keep them easy to change.
+- Keep one list of what to play, newest phase first, and give it to the player with each report.
 - The phase sessions leave their changes uncommitted. The coordinator reads the diff, runs the tests, plays it, then makes one local commit per phase: one line, `Phase <number>: <summary>`, with no body and no trailer.
 - Never push, merge, rebase, deploy or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
 - Leave `turtle-tide/listening` and `progress-log/phase-2.1-sounds` alone. Keep everything in `turtle-tide/sounds`, the low oxygen warning, the opening breath and dive, the water and Golden trail as they are.
@@ -112,3 +117,27 @@ Sent while Phase 3e was being checked. The player's words, copied exactly:
 >    * Maybe the panel opens further before linking for more - so panel slides open, shows image(s) of creature (from Wikimedia commons and other free to use sources?) with super simple summary for children
 >    * This could apply to those dangers in later phases (what you call litter) - those explanations could explain more about the dangers
 > * When game is paused, I presume all state is in local storage to resume even the next day or similar - or is that hard to do (I can imagine game state is easy to save, but not sure how you get back to the scene you were at, unless there's a trick there that can be used)
+
+## Review of Phase 3e (2026-12-22)
+
+After playing the 3e build. The player's words, copied exactly. The first line of each is what they were replying to.
+
+> **The arrow with its words. It turns into a small gold fish when you're lined up.**
+>
+> This is better - the arrows could throb a lot more - its too subtle to notice
+>
+> **The tired turtle. Avoid the fish and it soon looks back, gasping. The energy bar throbs at amber, then more strongly at red.**
+>
+> Energy bar throbbing is a bit too subtle to notice
+>
+> The gasping looks is better - bottom jaw closed and open, don't look realistic at all though - even though this is stylised, should look closer to real - I don't know if mouth needs to be more like a beak? This impacts how it may look at the start of the game, unsure. Research if you need, for inspiration. Use separate session on High, if needed
+>
+> Maybe during red and looking back, once or maybe on second time, also a speech panel saying find more fish for more energy?
+>
+> Looking sometimes around via left, or via right, is a good touch to keep
+>
+> **The off-key music. Avoid the fish for a few seconds, then catch one to bring it back in tune.**
+>
+> This is good - it could go even more off key - slightly exaggerated so clear something is not right. Getting first fish after that could include some kind of sparkle type of sound?
+
+These points are planned in [Phase 3e.1](phase-3e.1.md).

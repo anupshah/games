@@ -21,7 +21,8 @@ const stubs = {
   };`,
   './arrow.js': 'export const arrow = () => () => {};',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
-  './glow.js': 'export const glow = () => () => {};',
+  './rainbow.js': 'export const rainbowFish = () => () => [];',
+  './streaks.js': 'export const streaks = () => () => {};',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});'
 };

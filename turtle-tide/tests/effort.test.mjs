@@ -219,6 +219,23 @@ test('tired strokes are smaller, and perky ones bigger', () => {
   assert.ok(size({...mood, tired: 1, perk: 1}) > normal*1.1);
 });
 
+test('a race makes strokes wider and one a second, and changes nothing outside it', () => {
+  const body = swimmer(75,0,8,0), mood = {tired: 0, perk: 0, look: 0, side: 1};
+  const size = (key,rush) => {
+    const all = Array.from({length: 50},(_,i) => motion(body,i/50,0,0,{...mood, rush})[key]);
+    return Math.max(...all)-Math.min(...all);
+  };
+  for (const key of ['sweep','elevation']) assert.ok(size(key,1) > size(key,0)*1.3);
+  for (let i=0; i<50; i++) assert.deepEqual(motion(body,i/50,0,0,{...mood, rush: 0}),motion(body,i/50,0,0,mood));
+  const effort = new Effort(), rate = () => 60/(effort.stroke.sweep+effort.stroke.glide);
+  for (let i=0; i<2400; i++) effort.advance(1,step);
+  const usual = rate();
+  effort.advance(1,step,{rush: 1});
+  assert.ok(Math.abs(rate()-60) < .01);
+  effort.advance(1,step,{rush: 0});
+  assert.ok(Math.abs(rate()-usual) < .01 && usual < 34);
+});
+
 test('only the head and shell turn to look back, and the strokes carry on', () => {
   const body = swimmer(75,0,8,.4), mood = {tired: 1, perk: 0, look: 0, side: 1};
   for (const phase of [.1,.3,.5]) {

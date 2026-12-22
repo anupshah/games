@@ -12,6 +12,7 @@ const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fiz
 const effectsLevel = .55;
 const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
+const mouthfuls = .42; // How loud one mouthful of a ball of fish is, next to one fish.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 
 // Each transient owns its graph until onended. The three ocean loops run only
@@ -269,16 +270,16 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
-  function score(depth, effort, pearl, drift) {
+  function score(depth, effort, race, drift) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
       music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort,
-        pearl && game.phase === 'playing', game.phase === 'playing' ? drift : 0);
+        game.phase === 'playing' ? race : -1, game.phase === 'playing' ? drift : 0);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, pearl, drift) {
-    score(depth, effort, pearl, drift);
+  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0) {
+    score(depth, effort, race, drift);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
@@ -324,6 +325,9 @@ export function sounds(game, theme) {
     count(remaining = 3) {
       if (enabled() && game.phase === 'countdown') play('count', `count-${remaining}`, 2);
     },
+    // The race's music has a drum for each number, so these are only for when
+    // it's off.
+    ready(remaining) { if (playing() && !game.music) play('count', `count-${remaining}`, 2); },
     plunge() { if (playing()) play('plunge', 'plunge', 1); },
     dive() { if (playing()) play('plunge', 'dive', 1); },
     // A group plays one chime for each fish, quieter and `apart` seconds from the
@@ -344,10 +348,15 @@ export function sounds(game, theme) {
         startSource(v, source, now + i * apart, clip.buffer.duration - clip.start, clip.start);
       }
     },
-    // A few high notes that rise as the bubble pops. They fit every chord.
-    pearl() {
+    // One mouthful of a ball of fish. These come many times a second, so each is
+    // quieter, and more can overlap before one is cut short.
+    mouthful() {
+      if (playing() && play('mouthful', pick('fish', 3), 6)) [...voices].at(-1).gain.gain.value = mouthfuls / effectsLevel;
+    },
+    // A few high notes that rise as the rainbow fish is caught. They fit every chord.
+    rainbow() {
       if (!playing()) return;
-      const v = voice('pearl'), now = context.currentTime;
+      const v = voice('rainbow'), now = context.currentTime;
       [84, 89, 91, 96, 101].forEach((note, i) => {
         const pitch = 440 * 2 ** ((note - 69) / 12), when = now + i * .085;
         tone(v, pitch, pitch, when, 1.1, .11, 'sine', .008);

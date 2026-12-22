@@ -6,7 +6,7 @@
 
 **Goal** - Streams of water further out can help the turtle along or push against it.
 
-**Opus 5.6 · extra high** · Work solo. Wait for the player's go-ahead before starting.
+**Opus 5.6 · extra high** · Work solo. The player gave the go-ahead on 2026-12-22.
 
 Extra high because currents change the approved swimming, and also affect energy, the climb to air, reef collisions, animals and the race. Run it after the player has tried Phase 4a. A coordinator can only start a session at its own effort level or lower, so the player may need to raise that first or start this session themselves.
 

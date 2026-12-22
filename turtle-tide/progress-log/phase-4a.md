@@ -6,7 +6,7 @@
 
 **Goal** - Everything near the beach sways together, so the water feels alive.
 
-**Opus 5.6 · high** · Work solo. Wait for the player's go-ahead before starting.
+**Opus 5.6 · high** · Work solo. The player gave the go-ahead on 2026-12-22.
 
 The player asked for this on 2026-12-22, after playing Phase 2.4. They agreed the same day to split Phase 4 in two, so they can try the waves before the currents are added.
 

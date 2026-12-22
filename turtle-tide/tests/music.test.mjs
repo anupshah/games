@@ -4,6 +4,8 @@ import test from 'node:test';
 import { sounds } from '../audio.js';
 import { blend, createMusic } from '../music.js';
 import { preferences } from '../preferences.js';
+import { lasts, windup } from '../race.js';
+import { bar as second, chords, metre as beats, score } from '../race-music.js';
 import * as current from '../tune.js';
 import * as firstVersion from '../themes/golden-trail-first.js';
 import * as littleFins from '../themes/little-fins.js';
@@ -261,36 +263,115 @@ test('a changing tempo plays the same notes in the same order, with none doubled
   assert.ok(varied.at(-1).started < steady.at(-1).started);
 });
 
-test('a pearl adds a quiet sparkle, reaches the fastest tempo sooner, and leaves the tune as it was', () => {
-  const plain = player(), pearl = player();
-  for (const {run} of [plain, pearl]) run(20, 1, false, 13, .25);
-  const sparkle = pearl.run(16, 1, false, 13, .25, true), without = plain.run(16, 1, false, 13, .25, false);
-  assert.ok(sparkle.length > without.length + 60);
-  const high = pitches(sparkle).filter(note => note >= 81 && note <= 94);
-  assert.ok(high.length > 60);
-  // It stops when the pearl does, and during the low air warning.
-  const count = notes => pitches(notes).filter(note => note >= 81).length;
-  pearl.run(1, 1, false, 13, 1, false);
-  plain.run(1, 1, false, 13, 1, false);
-  assert.ok(count(pearl.run(8, 1, false, 13, 1, false)) < 30);
-  const low = player();
-  low.run(6, 1, false, 13, 1, true);
-  low.run(1, .5, true, 13, 1, true);
-  assert.equal(count(low.run(8, .5, true, 13, 1, true)), 0);
+test('the race music fills every second of the race, in key and clear of the fish', () => {
+  assert.equal(second, 1);
+  assert.equal(score.length, lasts);
+  const scale = [2, 4, 5, 7, 9, 10, 0]; // D minor.
+  for (const notes of Object.values(chords)) for (const note of notes) assert.ok(scale.includes(note % 12));
+  score.forEach(([chord, line, full], i) => {
+    const steps = line.split(' ');
+    assert.ok(chords[chord] && steps.length === beats);
+    assert.ok(full >= (score[i - 1]?.[2] ?? 1) && full <= 3);
+    steps.forEach((step, k) => {
+      assert.match(step, /^(\d+|-|\.)$/);
+      if (step === '-') assert.notEqual(steps[k - 1] ?? '.', '.');
+      if (Number(step)) assert.ok(scale.includes(step % 12) && step >= 57 && step <= 79, line);
+    });
+    // Each downbeat of the tune belongs to its chord.
+    if (Number(steps[0])) assert.ok(chords[chord].some(note => (note - steps[0]) % 12 === 0), `${chord} ${line}`);
+  });
 });
 
-test('a pearl changes the tempo only between bars, and reaches 92 within three', () => {
-  const {context, music} = player(), gaps = [];
-  // The bass starts every bar.
-  const bass = () => context.nodes.filter(n => n.source && n.frequency.value < 135 && n.frequency.value > 60).map(n => n.started);
-  const run = (seconds, pearl) => { for (let i = 0; i < seconds * 50; i++) { music.play(1, false, 0, .25, pearl); context.advance(.02); } };
-  run(20, false);
-  run(20, true);
-  const starts = [...new Set(bass().map(t => t.toFixed(4)))].map(Number).sort((a, b) => a - b);
-  for (let i = 1; i < starts.length; i++) gaps.push(180 / (starts[i] - starts[i-1]));
-  assert.ok(gaps.every((beats, i) => !i || Math.abs(beats - gaps[i-1]) < 3.01), gaps.map(g => g.toFixed(1)).join());
-  const from = gaps.findIndex(beats => beats > 86.1);
-  assert.ok(from > 0 && Math.abs(gaps[from + 2] - 92) < .01, gaps.map(g => g.toFixed(1)).join());
+// Play a race from its catch, in frames, with the tune before and after it.
+function raced({before = 12, from = 0, to = windup + lasts, hush = () => false, after = 6} = {}) {
+  const p = player();
+  p.run(before, 1, false, 5, .5);
+  const caught = p.context.currentTime - from, tune = p.started().length;
+  for (let since = from; since < to; since = p.context.currentTime - caught) {
+    p.music.play(1, hush(since), 5, 1, since);
+    p.context.advance(.02);
+  }
+  const over = p.context.currentTime, race = p.started().slice(tune);
+  const rest = p.run(after, 1, false, 5, 1);
+  return {...p, caught, over, race, rest};
+}
+
+test('the race music keeps to the clock, with one bar for each second and a last chord as it ends', () => {
+  const {caught, race, over} = raced();
+  const starts = race.map(n => n.started - caught - .02);
+  // Every note is on an eighth note, apart from the end of the tune's last beat.
+  const on = starts.filter(t => Math.abs(t * beats - Math.round(t * beats)) < 1e-6);
+  assert.ok(on.length > starts.length * .97, `${on.length} of ${starts.length}`);
+  for (let i = 0; i < windup + lasts; i++) assert.ok(on.some(t => Math.abs(t - i) < 1e-6), `nothing at ${i} s`);
+  assert.ok(Math.max(...race.map(n => n.started)) <= over + .27);
+});
+
+test('the tune makes way for a race within half a second, and starts a new section after its last chord', () => {
+  const {context, caught, over, rest} = raced();
+  const tuneOut = context.nodes[0].gain.events;
+  const close = tuneOut.find(([kind, value, when]) => kind === 'target' && !value && when >= caught);
+  assert.ok(close && close[2] - caught < .05 && close[3] <= .1);
+  assert.ok(tuneOut.every(([, , when]) => when === undefined || !(when > caught + .05 && when < over - .05)));
+  const open = tuneOut.at(-1), begins = Math.min(...rest.filter(n => n.started > over + .5).map(n => n.started));
+  assert.ok(open[1] > 0 && open[2] <= begins && begins - over > .5 && begins - over < 1.2, `${begins - over}`);
+});
+
+test('a slow frame never piles up missed notes, and the music finds its place again', () => {
+  const {context, music, started} = player();
+  music.play(1, false, 5, 1, 0);
+  context.advance(.02);
+  for (let i = 1; i < 200; i++) {
+    music.play(1, false, 5, 1, i * .02);
+    context.advance(.02);
+  }
+  const before = started().length, now = context.currentTime + 2.5;
+  context.advance(2.5);
+  music.play(1, false, 5, 1, 6.5);
+  const late = started().slice(before);
+  assert.ok(late.length < 60 && late.every(n => n.started >= now - .03));
+});
+
+test('a pause in a race stops its music, which comes back in at the start of a bar', () => {
+  for (const pause of [1.3, 6.37, 19.9]) {
+    const {context, music, started} = player();
+    for (let t = 0; t < pause; t += .02) {
+      music.play(1, false, 5, 1, t);
+      context.advance(.02);
+    }
+    music.stop();
+    context.advance(.1);
+    assert.ok(started().every(n => n.ended || n.ends <= context.currentTime + .01), 'something still sounds');
+    context.advance(7);
+    const from = started().length, back = context.currentTime;
+    for (let t = 0; t < 1.5; t += .02) {
+      music.play(1, false, 5, 1, pause + t);
+      context.advance(.02);
+    }
+    const first = Math.min(...started().slice(from).map(n => n.started)) - back + pause;
+    assert.ok(first - pause < 1.05 && Math.abs(first - Math.round(first)) < .03, `${first}`);
+  }
+});
+
+test('low oxygen stops the race music for the held chords, and a breath brings it back', () => {
+  const {context, race, caught} = raced({hush: since => since > 9 && since < 14});
+  const starts = race.map(n => n.started - caught);
+  // Drums stop at once. They're the only notes this low.
+  const low = race.filter(n => n.frequency.value === 118).map(n => n.started - caught);
+  assert.ok(!low.some(t => t > 9.3 && t < 14) && low.some(t => t > 14 && t < 15.2) && low.some(t => t < 9));
+  assert.ok(starts.some(t => t > 9 && t < 14));
+  // Nothing already playing goes on under the warning.
+  for (const n of race) if (n.frequency.value === 118 && n.started - caught < 9.3) assert.ok(n.ends - caught < 9.9);
+  assert.ok(context.active < 200);
+});
+
+test('a dive without a race never makes its music, and its notes end with the race', () => {
+  const quiet = player();
+  quiet.run(30, 1, false, 5, .5);
+  assert.equal(quiet.context.buffers, 1);
+  const {context: used} = raced({after: 30});
+  assert.equal(used.buffers, 2);
+  // Only the two slow waves and the tune's own notes are left.
+  assert.ok(used.nodes.filter(n => n.source && n.connected).length < 40);
 });
 
 test('a note never outlasts the bar it was given, and the echo never changes', () => {
@@ -310,7 +391,7 @@ test('a note never outlasts the bar it was given, and the echo never changes', (
 test('tiredness bends the tune and the chords apart, never by much, and leaves the notes alone', () => {
   const plain = player(), tired = player();
   plain.run(20, 1, false, 13, .1);
-  tired.run(20, 1, false, 13, .1, false, 1);
+  tired.run(20, 1, false, 13, .1, -1, 1);
   assert.deepEqual(pitches(tired.started()), pitches(plain.started()));
   assert.deepEqual(tired.started().map(n => n.started), plain.started().map(n => n.started));
   // Every note that's still going is joined to one of the two bends.
@@ -325,12 +406,12 @@ test('tiredness bends the tune and the chords apart, never by much, and leaves t
   // An ordinary swim never even joins them, so its music is exactly as it was.
   assert.ok(plain.context.nodes.slice(0, plain.fixed).every(n => !n.targets));
   // Notes already playing when it tires bend too.
-  plain.run(.02, 1, false, 13, .1, false, .1);
+  plain.run(.02, 1, false, 13, .1, -1, .1);
   assert.ok(plain.started().filter(n => !n.ended).every(n => plain.context.nodes.some(b => b.targets?.has(n.detune))));
   const [tune, chords] = bends.map(b => b.gain);
   const last = () => [tune, chords].map(gain => gain.events.at(-1)[1]);
   assert.deepEqual(last(), [1, 1]);
-  tired.run(.1, .5, true, 13, .1, false, 1);
+  tired.run(.1, .5, true, 13, .1, -1, 1);
   assert.deepEqual(last(), [0, 0]);
 });
 

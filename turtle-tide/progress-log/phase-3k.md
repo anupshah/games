@@ -6,7 +6,7 @@
 
 **Goal** - A curious child can point at an animal and learn a little about it.
 
-**Opus 5.6 · high** · Work solo. Wait for the player's go-ahead before starting.
+**Opus 5.6 · high** · Work solo. The player gave the go-ahead on 2026-12-22.
 
 **What the player asked for** (2026-12-22)
 

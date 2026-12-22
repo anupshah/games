@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gulp } from './catching.js';
 import { position } from './fish.js';
 import { eachBubble } from './streams.js';
+import { ball } from './race.js';
 import { smooth, step, swell } from './swim.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
@@ -51,16 +52,16 @@ export function effects(scene,solid) {
   `);
   gold.defines = {REEF:1};
   gold.side = THREE.DoubleSide;
-  const school = new THREE.InstancedMesh(fishGeometry(),gold,256);
+  const school = new THREE.InstancedMesh(fishGeometry(),gold,256+ball.fish);
   school.frustumCulled = false;
   school.setColorAt(0,new THREE.Color(1,1,1));
   scene.add(school);
   const transform = new THREE.Object3D();
 
-  const glows = 12; // Soft discs behind the turtle and each group from a pearl.
+  const glows = 12; // Soft discs behind the turtle, the rainbow fish and each group in a race.
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:110},()=>({life:0}));
+  const pool = Array.from({length:220},()=>({life:0}));
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -81,9 +82,9 @@ export function effects(scene,solid) {
       void main() {
         float r = length(v);
         if (star>1.5) {
-          // A pearly glow, or a mote of it.
+          // A pale rainbow glow, or a mote of it.
           float glow = 1.-smoothstep(0.,1.,r);
-          vec3 tint = mix(vec3(1.,.86,.95),vec3(.80,1.,.97),.5+.5*sin(3.*v.x+2.*v.y+star));
+          vec3 tint = .84+.16*cos(6.283*(star+.34*v.x+.22*v.y+vec3(0.,.35,.67)));
           gl_FragColor = vec4(tint,alpha*glow*glow);
         } else if (star>.5) {
           float crossLight = max(0.,1.-sqrt(abs(v.x))-sqrt(abs(v.y)));
@@ -163,7 +164,7 @@ export function effects(scene,solid) {
       emit(x,y+.3,z,Math.cos(a)*2,Math.sin(a)*2+1,Math.sin(a*2),true);
     }
   }
-  // The bubble pops and leaves a ring of pearly motes.
+  // A ring of rainbow motes where the rainbow fish was caught.
   function burst({x,y,z}) {
     for (let i=0; i<20; i++) {
       const a = i*Math.PI/10, out = 1.5+1.3*Math.random();
@@ -226,10 +227,10 @@ export function effects(scene,solid) {
       if (p.y>=swell(p.x,p.z,time)) p.life = 0;
     }
   }
-  // `groups` are the fish from a pearl, and `glowing` lists soft discs to draw.
-  function draw(shoal,swim,time,streams,groups=[],glowing=[]) {
+  // `racing` are a race's fish, and `glowing` lists soft discs to draw.
+  function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
     school.count = 0;
-    for (const f of [...shoal.nearby,...groups]) {
+    for (const f of [...shoal.nearby,...racing]) {
       if (Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth)>38) continue;
       const {x,y,z,yaw,size=1} = position(f,time);
       transform.scale.setScalar(size);

@@ -3,7 +3,7 @@ import { starting } from './energy.js';
 
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, air:capacity, energy:starting, pearl:0, warning:'', breathing:false,
+    phase:'ready', score:0, best:0, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
     seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, sound:true, music:true
   };
   #watchers = new Map();
@@ -12,6 +12,7 @@ export class GameState {
   get sound() { return this.#values.sound; }
   get music() { return this.#values.music; }
   get breathing() { return this.#values.breathing; }
+  get cue() { return this.#values.cue; }
   get score() { return this.#values.score; }
   get best() { return this.#values.best; }
   get reason() { return this.#values.reason; }
