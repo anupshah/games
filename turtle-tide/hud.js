@@ -1,3 +1,5 @@
+import { alarm, throb } from './heartbeat.js';
+
 const element = id=>document.getElementById(id);
 const format = seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 
@@ -59,4 +61,10 @@ export function bindHUD(game,study) {
     if (game.phase==='break') controls.textContent = 'Swim again in '+format(seconds);
     element('clock').textContent = study ? 'Study' : format(seconds);
   });
+
+  // Call on each frame while air is low.
+  return left=>{
+    notice.style.setProperty('--alarm',alarm(left).toFixed(3));
+    notice.style.setProperty('--throb',throb(left).toFixed(3));
+  };
 }

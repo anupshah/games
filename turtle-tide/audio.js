@@ -1,57 +1,295 @@
-import { exhaleDuration } from './air.js';
+import { lowAir } from './heartbeat.js';
 
+const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
+const between = (low, high) => low + Math.random() * (high - low);
+
+// Short recordings, trimmed and adjusted, except for the fish and flippers,
+// which are generated. A sound that fails to load stays silent.
+const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fizz-1', 'fizz-2',
+  'fish-1', 'fish-2', 'fish-3', 'nose-1', 'nose-2', 'nose-3', 'sweep-1', 'sweep-2', 'sweep-3',
+  'urgent', 'breath'];
+const masterLevel = .55;
+const streamLoop = 4; // Seconds before the recording repeats itself.
+
+// Each transient owns its graph until onended. The three ocean loops run only
+// during audible play.
 export function sounds(game) {
-  let context, master, noise, breath;
+  let context, master, bed, noise, ocean = [], previousStroke, stream, underneath = false;
+  let whaleIn = between(14, 24);
+  const voices = new Set(), clips = new Map(), loading = new Set();
+  const enabled = () => context?.state === 'running' && game.sound &&
+    ['ready', 'playing', 'countdown'].includes(game.phase);
+  const playing = () => enabled() && game.phase === 'playing';
+
+  async function load(name) {
+    if (clips.has(name) || loading.has(name)) return;
+    loading.add(name);
+    try {
+      // Connections do drop, and one lost file would be silent for the whole visit.
+      const get = () => fetch(new URL(`./sounds/${name}.m4a`, import.meta.url));
+      const response = await get().catch(get);
+      if (!response.ok) return;
+      const buffer = await context.decodeAudioData(await response.arrayBuffer());
+      // Some browsers keep the silent padding that AAC adds at the start.
+      const samples = buffer.getChannelData(0);
+      let start = 0;
+      while (start < samples.length && Math.abs(samples[start]) < .0004) start++;
+      clips.set(name, {buffer, start: start / buffer.sampleRate});
+    } catch { /* Play on without this sound. The next start or resume asks again. */ }
+    finally { loading.delete(name); }
+  }
   function unlock() {
     if (!game.sound || !window.AudioContext) return;
-    if (!context) {
-      context = new AudioContext();
-      master = context.createGain();
-      master.connect(context.destination);
-      noise = context.createBuffer(1,context.sampleRate,context.sampleRate);
-      const samples = noise.getChannelData(0);
-      for (let i=0; i<samples.length; i++) samples[i] = Math.random()*2-1;
+    try {
+      if (!context) {
+        context = new window.AudioContext();
+        master = context.createGain();
+        master.gain.value = 0;
+        master.connect(context.destination);
+        bed = context.createGain();
+        bed.connect(master);
+        // Long, independent stereo water texture; circular overlap removes the
+        // loop boundary. Filtering happens once per layer, never per frame.
+        noise = context.createBuffer(2, context.sampleRate * 12, context.sampleRate);
+        for (let channel = 0; channel < 2; channel++) {
+          const samples = noise.getChannelData(channel);
+          const overlap = Math.floor(context.sampleRate * .2);
+          const raw = new Float32Array(samples.length + overlap);
+          let brown = 0;
+          for (let i = 0; i < raw.length; i++) {
+            brown = (brown + between(-.055, .055)) / 1.025;
+            raw[i] = brown * 2.8 + between(-.18, .18);
+          }
+          samples.set(raw.subarray(0, samples.length));
+          for (let i = 0; i < overlap; i++) {
+            const mix = i / overlap;
+            samples[i] = raw[samples.length + i] * (1 - mix) + raw[i] * mix;
+          }
+        }
+      }
+      names.forEach(load);
+      const resume = context.resume();
+      resume?.catch(() => {}); // Playback remains optional if the browser refuses.
+      master.gain.cancelScheduledValues(context.currentTime);
+      master.gain.setTargetAtTime(masterLevel, context.currentTime, .04);
+    } catch {
+      // Unsupported/denied audio must never prevent a dive.
+      context?.close().catch(() => {});
+      context = master = bed = noise = undefined;
     }
-    context.resume();
-    master.gain.value = .42;
   }
-  function mute() {
-    if (master) master.gain.value = 0;
-    endBreath();
-  }
-  function play(pitch,end,length,volume,airy=false) {
-    if (!context || !game.sound) return;
-    const now = context.currentTime;
+
+  function voice(kind, limit = 1) {
+    const same = [...voices].filter(v => v.kind === kind && !v.stopped);
+    if (same.length >= limit) same[0].stop();
     const gain = context.createGain();
-    gain.gain.setValueAtTime(0,now);
-    gain.gain.linearRampToValueAtTime(volume,now+length*.22);
-    gain.gain.exponentialRampToValueAtTime(.0001,now+length);
     gain.connect(master);
-    const source = airy ? context.createBufferSource() : context.createOscillator();
-    const node = airy ? context.createBiquadFilter() : source;
-    if (airy) {
-      source.buffer = noise;
-      node.type = 'bandpass';
-      source.connect(node);
-    }
-    node.frequency.setValueAtTime(pitch,now);
-    node.frequency.exponentialRampToValueAtTime(end,now+length);
-    node.connect(gain);
-    source.start(now);
-    source.stop(now+length);
+    const nodes = [gain], sources = [];
+    const v = {kind, gain, nodes, sources, stopped: false,
+      stop() {
+        if (v.stopped) return;
+        v.stopped = true;
+        const now = context.currentTime;
+        gain.gain.cancelAndHoldAtTime(now);
+        gain.gain.linearRampToValueAtTime(0, now + .025);
+        for (const source of sources) source.stop(now + .03);
+      }
+    };
+    voices.add(v);
+    return v;
+  }
+  function startSource(v, source, when, duration, offset = 0) {
+    v.nodes.push(source);
+    v.sources.push(source);
+    source.onended = () => {
+      v.sources.splice(v.sources.indexOf(source), 1);
+      source.disconnect();
+      if (!v.sources.length) {
+        for (const node of v.nodes) node.disconnect();
+        voices.delete(v);
+      }
+    };
+    source.start(when, offset);
+    if (duration < Infinity) source.stop(when + duration);
+  }
+  function envelope(param, now, length, level, attack = .025) {
+    param.setValueAtTime(0, now);
+    param.linearRampToValueAtTime(level, now + Math.min(attack, length * .3));
+    param.exponentialRampToValueAtTime(.0001, now + length);
+  }
+  function tone(v, pitch, end, when, length, level, type = 'sine', attack) {
+    const source = context.createOscillator(), gain = context.createGain();
+    source.type = type;
+    source.frequency.setValueAtTime(pitch, when);
+    source.frequency.exponentialRampToValueAtTime(end, when + length);
+    envelope(gain.gain, when, length, level, attack);
+    source.connect(gain).connect(v.gain);
+    v.nodes.push(gain);
+    startSource(v, source, when, length);
     return source;
   }
+  function wash(v, from, to, when, length, level, attack = .04, q = .7) {
+    const source = context.createBufferSource(), filter = context.createBiquadFilter();
+    const gain = context.createGain();
+    source.buffer = noise;
+    filter.type = 'bandpass';
+    filter.Q.value = q;
+    filter.frequency.setValueAtTime(from, when);
+    filter.frequency.exponentialRampToValueAtTime(to, when + length);
+    envelope(gain.gain, when, length, level, attack);
+    source.connect(filter).connect(gain).connect(v.gain);
+    v.nodes.push(filter, gain);
+    startSource(v, source, when, length);
+  }
+  // The ocean drops back so a warning doesn't need to be loud.
+  function hush(level, speed) {
+    bed.gain.cancelScheduledValues(context.currentTime);
+    bed.gain.setTargetAtTime(level, context.currentTime, speed);
+  }
+  function play(kind, name, limit, skip = 0) {
+    const clip = clips.get(name), start = clip?.start + Math.max(0, skip);
+    if (!clip || start >= clip.buffer.duration) return false;
+    const v = voice(kind, limit), source = context.createBufferSource();
+    source.buffer = clip.buffer;
+    // The recordings were balanced at full level, without the master's cut.
+    v.gain.gain.value = 1 / masterLevel;
+    source.connect(v.gain);
+    startSource(v, source, context.currentTime, clip.buffer.duration - start, start);
+    return true;
+  }
+  const pick = (name, count) => `${name}-${1 + Math.floor(Math.random() * count)}`;
+  function endStream() {
+    if (!stream) return;
+    const {v} = stream, now = context.currentTime;
+    stream = undefined;
+    v.gain.gain.setTargetAtTime(0, now, .1);
+    for (const source of v.sources) source.stop(now + .6);
+  }
   function endBreath() {
-    breath?.stop();
-    breath = null;
+    for (const v of voices) if (v.kind === 'breath') v.stop();
+  }
+  function mute() {
+    if (!context) return;
+    const now = context.currentTime;
+    master.gain.cancelAndHoldAtTime(now);
+    master.gain.linearRampToValueAtTime(0, now + .03);
+    for (const v of voices) v.stop();
+    hush(1, .03);
+    for (const layer of ocean) {
+      layer.source.stop(now + .035);
+      layer.lfo.stop(now + .035);
+    }
+    ocean = [];
+    previousStroke = stream = undefined;
+    underneath = false;
+  }
+  function layer(frequency, q, rate, offset) {
+    const source = context.createBufferSource(), filter = context.createBiquadFilter();
+    const gain = context.createGain(), roll = context.createGain();
+    const lfo = context.createOscillator(), amount = context.createGain();
+    source.buffer = noise;
+    source.loop = true;
+    filter.type = 'bandpass';
+    filter.frequency.value = frequency;
+    filter.Q.value = q;
+    gain.gain.value = 0;
+    roll.gain.value = .72;
+    lfo.frequency.value = rate;
+    amount.gain.value = .26;
+    lfo.connect(amount).connect(roll.gain);
+    source.connect(filter).connect(roll).connect(gain).connect(bed);
+    source.onended = () => {
+      for (const node of [source, filter, roll, gain, lfo, amount]) node.disconnect();
+    };
+    source.start(context.currentTime, offset);
+    lfo.start();
+    return {source, lfo, gain};
+  }
+  function whale() {
+    const now = context.currentTime, v = voice('whale');
+    const pitch = between(155, 220), length = between(3.3, 4.8);
+    // Long breathy formants and a slow curved harmonic call, never an alarm.
+    const call = tone(v, pitch, pitch * .68, now, length, .035, 'sine', .75);
+    call.frequency.exponentialRampToValueAtTime(pitch * 1.24, now + length * .38);
+    call.frequency.exponentialRampToValueAtTime(pitch * .68, now + length);
+    tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
+    wash(v, 420, 260, now, length, .035, .8, 3);
+  }
+  function update(depth, stroke, dt, openWater) {
+    if (!enabled()) return;
+    if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
+    const welcoming = game.phase !== 'playing';
+    if (welcoming) depth = 0;
+    const surface = Math.exp(-Math.max(0, depth) / 3.5);
+    const deep = clamp(depth / 24, 0, 1);
+    const levels = [(.045 + .32 * surface) * .9, .13 + .055 * (1 - surface), .025 + .095 * deep];
+    for (let i = 0; i < ocean.length; i++) ocean[i].gain.gain.setTargetAtTime(levels[i], context.currentTime, .45);
+    if (welcoming) { previousStroke = undefined; return; }
+    // The mesh owns the accumulated stroke phase, including its slowed greeting.
+    // Sound starts at the power sweep and leaves the recovery/glide quiet.
+    const sweep = Math.floor(stroke - .145);
+    if (previousStroke !== undefined && sweep > previousStroke && depth > .7) {
+      play('stroke', pick('sweep', 3), 1);
+    }
+    previousStroke = sweep;
+    // Rising into the bright water just below the surface.
+    if (depth > 2.4) underneath = true;
+    else if (underneath && depth < 1.3) {
+      underneath = false;
+      play('fizz', pick('fizz', 2), 1);
+    }
+    whaleIn -= dt;
+    if (whaleIn <= 0 && openWater && depth > 4) {
+      whale();
+      whaleIn = between(22, 43);
+    }
   }
   return {
-    unlock, mute, endBreath,
-    fish:()=>play(740,1240,.28,.18),
-    count:()=>play(420,460,.17,.15),
-    urgent:()=>play(320,180,.45,.26),
-    exhale:()=>{ breath = play(1100,410,exhaleDuration,.4,true); },
-    inhale:()=>{ breath = play(510,1700,1-exhaleDuration,.26,true); },
-    dive:()=>play(350,130,.48,.4,true)
+    unlock, mute, endBreath, update,
+    count(remaining = 3) {
+      if (enabled() && game.phase === 'countdown') play('count', `count-${remaining}`, 2);
+    },
+    plunge() { if (playing()) play('plunge', 'plunge', 1); },
+    dive() { if (playing()) play('plunge', 'dive', 1); },
+    fish() { if (playing()) play('fish', pick('fish', 3), 4); },
+    nose() { if (playing()) play('nose', pick('nose', 3), 1); },
+    // `near` runs from 0 to 1 and `side` from -1 on the left to 1 on the right.
+    stream(near, side) {
+      if (!playing()) return;
+      if (!near) return endStream();
+      if (!stream) {
+        const clip = clips.get('stream');
+        if (!clip) return;
+        const v = voice('stream'), source = context.createBufferSource(), pan = context.createStereoPanner();
+        // Panning a stereo recording adds one side to the other, which is too loud.
+        pan.channelCount = 1;
+        pan.channelCountMode = 'explicit';
+        source.buffer = clip.buffer;
+        source.loop = true;
+        source.loopStart = clip.start;
+        source.loopEnd = clip.start + streamLoop;
+        v.gain.gain.value = 0;
+        source.connect(pan).connect(v.gain);
+        v.nodes.push(pan);
+        startSource(v, source, context.currentTime, Infinity, clip.start);
+        stream = {v, pan};
+      }
+      stream.v.gain.gain.setTargetAtTime(near / masterLevel, context.currentTime, .12);
+      stream.pan.pan.setTargetAtTime(side * .85, context.currentTime, .12);
+    },
+    // Call this on every step while air is low. The heartbeat and panting build
+    // to the moment air runs out, so after a pause it picks up where `left` puts it.
+    urgent(left) {
+      if (!playing() || [...voices].some(v => v.kind === 'urgent' && !v.stopped)) return;
+      // The ocean sinks slowly at first, as the heartbeat grows.
+      if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
+    },
+    calm() {
+      for (const v of voices) if (v.kind === 'urgent' && !v.stopped) {
+        v.stop();
+        hush(1, .5);
+      }
+    },
+    breath() { if (playing()) play('breath', 'breath', 1); }
   };
 }
