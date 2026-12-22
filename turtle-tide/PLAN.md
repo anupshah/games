@@ -18,6 +18,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [1.4c. Optimise and refine the coral gardens](progress-log/phase-1.4c.md#phase-14c-optimise-and-refine-the-coral-gardens)
 - [x] [2. Make one complete dive playable](progress-log/phase-2.md#phase-2-make-one-complete-dive-playable)
 - [x] [2.1. Underwater sound design](progress-log/phase-2.1.md#phase-21-underwater-sound-design)
+- [x] [2.1a. Take a breath before the dive](progress-log/phase-2.1a.md#phase-21a-take-a-breath-before-the-dive)
 - [ ] [2.2. Original music](progress-log/phase-2.2.md#phase-22-original-music)
 - [ ] [2.3. Gameplay presentation](progress-log/phase-2.3.md#phase-23-gameplay-presentation)
 - [ ] [2.4. Fish, energy and swimming speed](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed)
