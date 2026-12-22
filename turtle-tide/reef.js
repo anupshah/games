@@ -1,7 +1,8 @@
 import { colony, forms } from './gardens.js';
-import { banks, bankOrigin, bankRange, buildBank } from './banks.js';
+import { channels, nearestChannel, nearestPlace } from './areas.js';
+import { banks, bankRange, buildBank } from './banks.js';
 import * as THREE from 'three';
-import { maxDepth, guideOffset, reefOrigin, sandDepth, smooth } from './swim.js';
+import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
 
 function beach(scene, solid) {
@@ -33,9 +34,7 @@ function beach(scene, solid) {
     bottom.position.set(cx,0,cz);
     const p = sand.attributes.position;
     for (let i=0; i<p.count; i++) {
-      const x = p.getX(i)+cx, z = p.getZ(i)+cz;
-      const dunes = .1*Math.sin(x*1.3+z*.6) + .06*Math.cos(x*2-z);
-      p.setY(i,-sandDepth(-z)+dunes);
+      p.setY(i,sandHeight(p.getX(i)+cx,p.getZ(i)+cz));
     }
     p.needsUpdate = true;
     sand.computeVertexNormals();
@@ -88,13 +87,12 @@ function cliffs(scene, solid, opening = false) {
     geometry.computeVertexNormals();
     geometries[distant ? kind+'Far' : kind] = geometry;
   }
-  return bank => {
+  return build => {
     const group = new THREE.Group();
     const batches = new Map();
     const tipColour = new THREE.Color(0xfff4ef);
     const temp = new THREE.Object3D();
-    const build = bank ? buildBank : outcrops;
-    build(bank ?? opening,({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
+    build(({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
       temp.position.set(x,y,z);
       temp.scale.set(w,h,l);
       const planted = forms.includes(kind);
@@ -215,11 +213,11 @@ function particles(scene, uniforms) {
 
 export function reef(scene, water) {
   const sand = beach(scene,water.solid);
-  const shallows = cliffs(scene,water.solid,true)();
+  const shallows = cliffs(scene,water.solid,true)(emit=>outcrops(true,emit));
   const deep = cliffs(scene,water.solid);
-  const channel = deep();
-  const offshore = banks.map(deep);
-  const formations = [shallows,channel,...offshore];
+  const walls = channels.map(style=>deep(emit=>outcrops(false,emit,style)));
+  const offshore = banks.map(bank=>deep(emit=>buildBank(bank,emit)));
+  const formations = [shallows,...walls,...offshore];
   // Cull separately for the mirror and chase camera. Each colony fits
   // inside its root sphere, including all tips. Compact visible instances
   // into two reusable buffers per form instead of drawing whole patches.
@@ -235,7 +233,7 @@ export function reef(scene, water) {
       for (const {near,far,batch} of group.userData.gardens) {
         near.count = far.count = 0;
         for (const {matrix,colour,radius} of batch) {
-          root.center.setFromMatrixPosition(matrix).add(group.position);
+          root.center.setFromMatrixPosition(matrix).applyMatrix4(group.matrixWorld);
           root.radius = radius;
           if (!frustum.intersectsSphere(root)) continue;
           const distance = root.distanceToPoint(camera.position);
@@ -260,14 +258,17 @@ export function reef(scene, water) {
   return (body, time, height, guides, economy) => {
     sand(body);
     shallows.visible = Math.abs(body.z+23)<85 && Math.abs(body.x)<85;
-    const origin = reefOrigin(body.z);
-    channel.position.z = -origin;
-    channel.visible = Math.abs(body.z+origin+105)<114 && Math.abs(body.x-17)<103;
-    banks.forEach((bank,i) => {
-      const {x,z} = bankOrigin(bank,body);
-      const group = offshore[i];
-      group.position.set(x,0,z);
-      group.visible = Math.hypot(body.x-x,body.z-z)<bankRange;
+    walls.forEach((group,kind) => {
+      const {origin} = nearestChannel(-body.z,kind);
+      group.position.z = -origin;
+      group.visible = Math.abs(body.z+origin+105)<114 && Math.abs(body.x-17)<103;
+    });
+    offshore.forEach((group,k) => {
+      const place = nearestPlace(k,body);
+      group.visible = !!place && Math.hypot(body.x-place.x,body.z-place.z)<bankRange;
+      if (!group.visible) return;
+      group.position.set(place.x,-place.lower,place.z);
+      group.rotation.y = place.yaw;
     });
     dust(body,time,height,guides,economy);
   };

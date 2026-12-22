@@ -232,6 +232,37 @@ export function sounds(game, theme) {
     tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
     wash(v, 420, 260, now, length, .035, .8, 3);
   }
+  // One of the animals, on its own side and quieter further off. Nothing plays
+  // during the low air warning.
+  function animal(side, distance) {
+    if (!playing() || game.warning) return;
+    const v = voice('animal', 2), pan = context.createStereoPanner();
+    v.gain.gain.value = clamp(1.2 - distance / 60, .45, 1);
+    v.gain.disconnect();
+    v.gain.connect(pan).connect(effects);
+    pan.pan.value = side * .7;
+    v.nodes.push(pan);
+    return v;
+  }
+  // Two slow, low moans. The harmonics are there for phone speakers.
+  function song(v) {
+    const now = context.currentTime;
+    for (const [when, pitch, bend, length] of [[0, 112, 1.3, 2.6], [2.9, 138, .74, 3.1]]) {
+      for (const [harmonic, level] of [[1, .14], [2, .075], [3, .025]]) {
+        const call = tone(v, pitch * harmonic, pitch * harmonic * bend, now + when, length, level, 'sine', .7);
+        call.frequency.exponentialRampToValueAtTime(pitch * harmonic, now + when + length * .3);
+      }
+    }
+  }
+  // A soft patter of clicks, then two small whistles.
+  function chatter(v) {
+    const now = context.currentTime;
+    for (let i = 0; i < 9; i++) wash(v, 2600, 2100, now + i * (.055 + i * .004), .035, .4, .004, 2.5);
+    for (const [when, from, top] of [[.85, 1150, 1900], [1.3, 1350, 2150]]) {
+      const whistle = tone(v, from, from * 1.1, now + when, .34, .08, 'sine', .09);
+      whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
+    }
+  }
   function score(depth) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
@@ -308,6 +339,7 @@ export function sounds(game, theme) {
     urgent(left) {
       if (!playing() || [...voices].some(v => v.kind === 'urgent' && !v.stopped)) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
+      for (const v of voices) if (v.kind === 'animal') v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },
     calm() {
@@ -315,6 +347,18 @@ export function sounds(game, theme) {
         v.stop();
         hush(1, .5);
       }
+    },
+    // An animal coming into view. Sharks and jellyfish are quiet.
+    meet(kind, side = 0, distance = 30) {
+      if (kind === 'whale') whaleIn = Math.max(whaleIn, 30);
+      const call = {whale: song, dolphin: chatter}[kind], v = call && animal(side, distance);
+      if (v) call(v);
+    },
+    blow(kind, side = 0, distance = 30) {
+      const v = animal(side, distance);
+      if (!v) return;
+      if (kind === 'whale') wash(v, 620, 240, context.currentTime, 1.5, .8, .07, .6);
+      else wash(v, 1500, 700, context.currentTime, .45, 1.3, .02, .7);
     },
     breath() { if (playing()) play('breath', 'breath', 1); }
   };

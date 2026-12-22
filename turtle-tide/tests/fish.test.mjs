@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Air, capacity } from '../air.js';
+import { channelsNear, onBank, placeOf } from '../areas.js';
+import { banks } from '../banks.js';
 import { Shoal, position } from '../fish.js';
 import { GameState } from '../state.js';
-import { advance, clamp, openWater, reefPeriod, speed, step, swimmer } from '../swim.js';
+import { advance, clamp, openWater, speed, step, swimmer } from '../swim.js';
 
 function dive(body=swimmer()) {
   const fish = new Shoal(), air = new Air();
@@ -73,22 +75,28 @@ test('collect from any bearing, scatter neighbours, then regroup',()=>{
   }
 });
 
-test('recycled banks and channel copies have distinct identities on both axes',()=>{
-  const fish = new Shoal();
-  for (const [x,z,id] of [[65,-156,'274/0/0/1/0'],[16,-100,'wall/0/4']]) {
+test('fish at every visit to a bank or the channel have their own identity, once each',()=>{
+  const fish = new Shoal(), awards = [], k = banks.findIndex(bank=>bank.x===84);
+  function visit(x,z,id) {
     fish.locate({x,z});
     const anchor = fish.nearby.find(f=>f.id===id);
-    assert(anchor);
-    const awards = [];
-    for (const [dx,dz] of [[0,0],[0,-reefPeriod],[0,0],[reefPeriod,0],[0,0]]) {
-      const pose = {x:anchor.x+dx,z:anchor.z+dz,depth:anchor.depth};
-      fish.advance(pose,100*awards.length,f=>awards.push(f.id));
-      fish.locate({x:600,z:-900});
-    }
-    assert.equal(awards.filter(value=>value===id).length,1);
-    assert.equal(new Set(awards).size,awards.length);
-    assert(awards.length>=(id.startsWith('wall') ? 2 : 3));
+    if (anchor) fish.advance(anchor,100*awards.length,f=>awards.push(f.id));
+    fish.locate({x:900,z:900});
+    return anchor;
   }
+  const stops = [];
+  for (let j=0; j>-6; j--) for (const i of [-1,0,1]) {
+    const place = placeOf(k,i,j);
+    if (place) stops.push([...onBank(place,-19,8.8),[banks[k].seed,i,0-j,1,0].join('/')]);
+  }
+  for (const {origin,n} of channelsNear(1500,1500)) stops.push([16,-origin-100,'wall/'+n+'/4']);
+  assert.equal(stops[1][2],'274/0/0/1/0');
+  const found = stops.filter(stop=>visit(...stop));
+  assert(found.length>8 && found.length>stops.length*.8);
+  assert.equal(new Set(awards).size,awards.length);
+  const total = awards.length;
+  for (const stop of stops) assert(!visit(...stop));
+  assert.equal(awards.length,total);
 });
 
 test('the deep trail is reachable with time to react, climb and breathe',()=>{

@@ -1,4 +1,5 @@
-import { banks, bankOrigin, buildBank, reefPeriod } from './banks.js';
+import { channels, channelsNear, nearestChannel, nearestPlace, onBank } from './areas.js';
+import { banks, buildBank, reefPeriod } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
@@ -19,6 +20,10 @@ export function sandDepth(d) {
   return 5.2 + .031 * Math.max(0, d - 21) ** 2;
 }
 
+export function sandHeight(x, z) {
+  return .1*Math.sin(x*1.3+z*.6) + .06*Math.cos(x*2-z) - sandDepth(-z);
+}
+
 // Shared with the displaced water mesh. Finer ripples only perturb its normal.
 export const waves = [[.085, .63, -.44, 1.17], [.062, -.38, -.93, -1.41], [.032, 1.39, .82, 1.8]];
 export function swell(x, z, time) {
@@ -34,11 +39,9 @@ export function depthLimit(distance) {
   return Math.min(maxDepth, floor) - blend*blend;
 }
 
-// The opening occurs once. Reuse the nearest copy of the later reef in
-// both directions. The switch is halfway across the empty stretch of blue.
-export function reefOrigin(z) {
-  return Math.max(0,Math.round((-z-105)/reefPeriod)*reefPeriod);
-}
+// The opening occurs once. The later reef returns farther out. The switch to
+// the nearest visit is halfway across the empty stretch of blue.
+export function reefOrigin(z) { return nearestChannel(-z).origin; }
 
 // Bridge narrow notches between neighbours on the same wall. A
 // swimmer could nose into these but wouldn't have room to turn.
@@ -54,7 +57,7 @@ function wall(rocks) {
   return bounds;
 }
 const shallows = wall(outcrops(true));
-const channel = wall(outcrops(false));
+const channelWalls = channels.map(style => wall(outcrops(false,undefined,style)));
 const offshore = banks.map(bank => wall(buildBank(bank)));
 const clearance = 1.25;
 
@@ -69,10 +72,16 @@ function worldRocks(body, range = Infinity) {
     }
   }
   include(shallows,0,0);
-  include(channel,0,-reefOrigin(body.z));
-  banks.forEach((bank,i) => {
-    const origin = bankOrigin(bank,body);
-    include(offshore[i],origin.x,origin.z);
+  const visits = range<Infinity ? channelsNear(-body.z,60+range) : [nearestChannel(-body.z)];
+  for (const {origin,kind} of visits) include(channelWalls[kind],0,-origin);
+  offshore.forEach((rocks,k) => {
+    const place = nearestPlace(k,body);
+    if (!place) return;
+    place.rocks ??= rocks.map(rock => {
+      const [x,z] = onBank(place,rock.x,rock.z);
+      return {x,z,radius:rock.radius};
+    });
+    if (Math.hypot(place.x-body.x,place.z-body.z)<place.radius+range+6) include(place.rocks,0,0);
   });
   return bounds;
 }
@@ -138,9 +147,10 @@ function steer(body, input) {
 
 // Divide the existing loose streams before the rock and merge them in blue.
 export function guideOffset(distance, offset, right) {
-  const d = distance - reefOrigin(-distance);
+  const {origin,kind} = nearestChannel(distance), {side} = channels[kind];
+  const d = distance - origin;
   const split = smooth(106,128,d)*smooth(164,140,d);
-  return offset*(1-.55*split) + (right ? 13 : -1.6)*split;
+  return offset*(1-.55*split) + side*(right ? 13 : -1.6)*split;
 }
 
 // Course time and offset only locate study starts. Once underway the guide
@@ -238,6 +248,6 @@ export function cameraRise(cameraZ, y, desired) {
 // Check a proposed world anchor once, including room to swim through it.
 // Never use the moving camera's nearby-rock cache to seed a school.
 export function openWater(point) {
-  return point.depth <= depthLimit(-point.z) &&
-    worldRocks(point, clearance + .55).length === 0;
+  return point.depth <= depthLimit(-point.z) && roomFor(point, clearance + .55);
 }
+export function roomFor(point, room) { return worldRocks(point, room).length === 0; }

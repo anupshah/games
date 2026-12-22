@@ -42,8 +42,10 @@ export function pieceRadius(kind,w,h,l) {
   return kind === 'rock' ? 1.03*Math.max(w,l) : Math.max(w,h,l);
 }
 
-export function outcrops(opening, emit) {
-  const random = randomSource(opening ? 175 : 514);
+// A later visit can have a wider channel, lower walls and its pillar on the
+// other side. `side` is 1 for the pillar on the right.
+export function outcrops(opening, emit, {seed=514, side:open=1, wide=0, lower=0} = {}) {
+  const random = randomSource(opening ? 175 : seed);
   let shift = 0, pillar;
   const footprints = [];
   const ledges = [];
@@ -66,27 +68,28 @@ export function outcrops(opening, emit) {
     for (let i=0; i<7; i++) {
       const d = 65+i*2.6;
       const top = -5 - 5*random();
-      const x = center(d)-12-random()*3;
+      const x = center(d)-open*(12+random()*3);
       base(x,-d);
       add('rock',0x15455a,x,top-12,-d,3+random()*2,12,4);
     }
   }
   for (const side of [-1,1]) {
+    shift = 0;
     for (let i=0; i<(opening ? 8 : 15); i++) {
       const d = (opening ? 10 : 96)+i*3.35+random()*2;
       const radius = 1.45 + random()*2.6;
-      const x = center(d) + side*(originalEdge + 1.42 + radius*(opening ? 1.1 : 1.38) + random()*1.15);
-      const top = opening ? -3.6+random()*2.6 : -8+random()*6.4;
-      if (!opening && side === 1) {
+      const x = center(d) + side*(originalEdge + wide + 1.42 + radius*(opening ? 1.1 : 1.38) + random()*1.15);
+      const top = opening ? -3.6+random()*2.6 : -8+random()*6.4-lower;
+      if (!opening && side === open) {
         // Isolate the tall pink-topped pillar at 133.71 m from the right wall.
-        shift = i === 11 ? -3.6 : Math.min(11.8,Math.max(0,i-2)*3);
+        shift = open*(i === 11 ? -3.6 : Math.min(11.8,Math.max(0,i-2)*3));
       }
       base(x,-d);
       const h = opening ? 4 : 14;
       add('rock',0x397d77,x,top-h,-d,radius,h,radius*1.25);
       add('coral',0x448278,x,top-.33,-d,radius*.92,.42,radius*1.12);
       const shelves = [{x:x+shift,y:top+.09,z:-d,w:radius*.92,l:radius*1.12,depth:.42,crest:true}];
-      const pink = !opening && side===1 && i===11;
+      const pink = !opening && side===open && i===11;
       gardens.push({pillar,shelves,pink});
       fan(random,add,x,top,-d,.83,0xff5971);
       for (let k=0; k<6; k++) {

@@ -210,6 +210,24 @@ test('finishing is warm, shows the place, and never mentions oxygen', () => {
   assert.equal(document.activeElement, get('play'));
 });
 
+test('each animal has its own kind end screen, which says what to do next time', () => {
+  const seen = new Set();
+  for (const reason of ['shark', 'whale', 'dolphin', 'jellyfish']) {
+    const {game, get} = page({best: 9});
+    game.update({phase: 'countdown'});
+    game.update({phase: 'met', reason, score: 6, place: 2});
+    const heading = get('h1').textContent, text = get('info').textContent;
+    assert.ok(heading.includes(reason));
+    assert.match(text, /Next time/);
+    assert.doesNotMatch(heading+text, /oxygen|dead|die|hurt|attack|bite|danger/i);
+    assert.ok(text.split(' ').length <= 24, text);
+    assert.match(get('result').textContent, /6 fish .* 2nd best dive .* Best 9/);
+    assert.ok(!get('play').hidden && get('finish').hidden && get('goals').hidden);
+    seen.add(text);
+  }
+  assert.equal(seen.size, 4);
+});
+
 test('every control the scripts look up by id is in the page', () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   const html = read('../turtle-tide.html');

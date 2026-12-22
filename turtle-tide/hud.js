@@ -26,6 +26,12 @@ export function bindHUD(game,study) {
     paused:['Paused','Keep swimming'],
     finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
     over:['Out of oxygen','Dive again','Good swim! When your oxygen runs low, swim up and stay for one big breath.'],
+    met:{
+      shark:['Oops, a shark!','Dive again','You bumped into each other, but you’re both fine. Next time, swim deeper or pass behind its tail.'],
+      whale:['Oops, a whale!','Dive again','You bumped into a gentle giant, but you’re both fine. Next time, swim around its tail or underneath.'],
+      dolphin:['Oops, a dolphin!','Dive again','You bumped into each other, but you’re both fine. Next time, let the dolphins pass or duck underneath.'],
+      jellyfish:['Oops, a jellyfish!','Dive again','Its tentacles sting, so your turtle swam off for a rest. Next time, steer all the way around them.']
+    },
     break:['Time for a break','',''],
     rested:['Ready to swim?','Swim'],
     error:['Clock unavailable','','Allow tab storage and reload to play.']
@@ -48,7 +54,7 @@ export function bindHUD(game,study) {
     hud.hidden = !menu.hidden;
     if (menu.hidden) return;
     cues.replaceChildren();
-    const [heading,action,message] = screens[phase];
+    const [heading,action,message] = screens[phase][game.reason] ?? screens[phase];
     title.textContent = heading;
     play.hidden = !action;
     play.firstChild.textContent = action+' ';
