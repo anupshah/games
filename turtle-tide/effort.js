@@ -1,5 +1,6 @@
 import { plenty, resting, short, starting } from './energy.js';
 import { pace } from './race.js';
+import { reading } from './reading.js';
 import { clamp, smooth } from './swim.js';
 
 // How hard the turtle is swimming, from 0 to 1. The music, the flippers and the
@@ -37,11 +38,12 @@ export const lookingBack = {
   apart:.42 // Between bubbles.
 };
 // What it says, so a new player learns why it's tired.
+const plea = 'More fish, please!\nI need energy';
 export const asking = {
-  words:'More fish, please!\nI need energy',
+  words:plea,
   look:2, // On this look back at red in a dive, or on the next one if that's cut short.
   hold:4.6, // It looks at the player for longer then, so there's time to read.
-  read:2.5, // It has been said once it has been up for this long.
+  read:reading(plea), // It has been said once it has been up for this long.
   dives:3 // It stops after saying it in this many dives.
 };
 

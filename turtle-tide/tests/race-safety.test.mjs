@@ -56,7 +56,7 @@ function wander(speed,agile) {
   return {least,slow,stuck,swims};
 }
 
-test('the turtle keeps as clear of the reefs at 10 m/s as at its usual speed, and never gets stuck', t => {
+test('the turtle keeps as clear of the reefs at a race speed as at its usual speed, and never gets stuck', t => {
   const usual = wander(fastest,1), race = wander(pace.speed,pace.turn);
   for (const [name,r] of [['usual',usual],['race',race]]) {
     t.diagnostic(`${name}: ${r.swims} swims, least room ${r.least.toFixed(2)} m, longest held ${r.stuck.toFixed(1)} s, ${r.slow.toFixed(1)} s in all`);
@@ -216,6 +216,27 @@ test('it keeps to one line at its own speed or slower, whatever the turtle does,
     }
   }
   assert.ok(touches>=30);
+});
+
+test('it leaves for good once it has been seen and is out of sight again, so it is never met later', () => {
+  let left = 0;
+  for (let seed=1; seed<=40; seed++) {
+    const s = situation(seed);
+    if (!s) continue;
+    const {e,body} = s;
+    let gone = 0;
+    // Swim until it's in view, then turn right round and swim away.
+    for (let i=0; i<steps(12) && e.current; i++) {
+      const {seen} = e.current, [m] = e.current.members;
+      const {hit} = tick(e,body,seen && m.age<8 ? 1 : 0);
+      if (hit) break;
+      if (!e.current && seen) gone = m.age;
+    }
+    if (!gone) continue;
+    left++;
+    assert.ok(gone<12);
+  }
+  assert.ok(left>=20, `${left}`);
 });
 
 test('it never comes during a warning, a breath, a sharp turn or beside a reef', () => {

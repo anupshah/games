@@ -6,9 +6,9 @@ import { clamp, clearLine, depthLimit, roomFor, sandDepth, smooth, step, turnRat
 // Every value that sets when a rainbow fish comes and what its race is like is
 // here. Distances are in metres and times in seconds.
 export const windup = 3; // The "3, 2, 1" after the rainbow fish is caught.
-export const lasts = 20; // The race itself. The music is written for this length.
+export const lasts = 30; // The race itself. The music is written for this length.
 export const pace = {
-  speed:10, // Metres a second, about double the fastest ordinary swim.
+  speed:11, // Metres a second, about double the fastest ordinary swim.
   turn:1.4, // How much more sharply the turtle turns, so it can still weave about.
   start:1, // To reach full speed.
   finish:2.5, // To ease back down, before the time runs out.
@@ -21,20 +21,19 @@ export const view = {
   streaks:.5 // How bright the lines of bubbles rushing past are, from 0 to 1.
 };
 export const words = {
-  seen:'Catch the rainbow fish for a boost of fish and speed!',
-  ready:'Follow the rainbow fish!',
-  race:'Swim into all the fish!',
-  read:4, // How long that one stays.
+  seen:'Catch the rainbow fish for\na boost of fish and speed!',
+  race:'Find big schools of fish for more points!', // From the "3, 2, 1", so it moves out of the way as the race starts.
+  read:4, // How long that one stays once the race is on.
   over:3.5, // How long the last one stays.
   danger:'Watch out! A shark!'
 };
 export const coming = {
-  first:[30,42], // The first is due this far into a dive, picked at random.
+  first:[22,32], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.
   fish:6, // And only after this many fish.
-  again:[80,115], // The wait for another once a race is over.
+  again:[70,105], // The wait for another once a race is over.
   missed:[40,60], // The wait for another after a miss.
-  air:45, // None comes with less air than this.
-  low:34, // One that's still about leaves with less than this, so a whole race fits in before the warning.
+  air:55, // None comes with less air than this.
+  low:44, // One that's still about leaves with less than this, so a whole race fits in before the warning.
   apart:4, // Open water between an animal and a rainbow fish, and the other way round.
   away:[21,26], // How far ahead it is.
   wide:12, // At most this many degrees to either side.
@@ -86,9 +85,9 @@ export const ball = {
 export const danger = {
   chance:.35, // The share of races that may have an animal. A few of those have no room for one.
   kind:'shark',
-  between:[7,16], // It can only start with this much of the race left.
+  between:[7,26], // It can only start with this much of the race left.
   scatter:.9, // The ball of fish swims off this long after the first mouthful, to make way for the animal,
-  by:11, // or with this much of the race left if the turtle hasn't reached it.
+  by:21, // or with this much of the race left if the turtle hasn't reached it.
   wide:8, // Until it has been passed, groups lead within this many degrees of the way
   round:9, // to a point this far behind it, so they never hide it or lead into it.
   turn:40, // It comes only when the fish ahead are within this many degrees of the way the turtle faces.
@@ -216,8 +215,8 @@ export class Race {
 
   get words() {
     if (this.floating && !this.floating.leaving && this.floating.age>.6) return words.seen;
-    if (this.windup) return words.ready;
-    if (this.left) return lasts-this.left<words.read ? words.race : '';
+    if (this.windup || this.left && lasts-this.left<words.read) return words.race;
+    if (this.left) return '';
     return this.#over>0 ? 'What a race! '+this.caught+' fish!' : '';
   }
 

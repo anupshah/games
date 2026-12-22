@@ -224,6 +224,7 @@ aside {
   font-size: clamp(18px, 2.7dvh, 25px);
   font-weight: 850;
   text-wrap: balance;
+  white-space: pre-line;
   &[data-from=guide] { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] {
     max-width: 24em;
@@ -232,13 +233,16 @@ aside {
       linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff 84%, #ff8fb1) border-box;
   }
   &[data-from=danger] {
-    font-size: clamp(24px, 3.8dvh, 34px);
+    font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
     color: #2b1500;
     background: #ffc02e;
     border: 4px solid #2b1500;
   }
-  @media (prefers-reduced-motion: no-preference) { animation: arrive .3s ease-out; }
+  /* It starts by the turtle, which message.js works out from here. */
+  transform-origin: 0 0;
+  position: relative;
+  z-index: 1;
 }
 #stats { font-size: 12px; }
 [data-warning=up] #reserve { color: #ffe370; }
@@ -347,7 +351,14 @@ aside {
   line-height: 1;
   &[data-cue='Swim!'] { top: 24%; font-size: min(21vw,19dvh); }
   [data-racing]:not([data-racing='']) & { top: 34%; }
+  /* The numbers stay above the words by the turtle, which move away for "Go!". */
+  [data-racing]:not([data-racing='']) &:is([data-cue='3'], [data-cue='2'], [data-cue='1']) {
+    top: 25%;
+    @media (min-width: 700px) { top: 16%; }
+    @media (max-height: 500px) { font-size: 17dvh; }
+  }
   &[data-cue='Go!'] { font-size: min(24vw,20dvh); }
+  @media (orientation: portrait) { [data-racing]:not([data-racing='']) &[data-cue='Go!'] { top: 39%; } }
   &[data-cue^=You] { top: 22%; font-size: min(11.5vw,13dvh); white-space: nowrap; }
   & b {
     display: block;
@@ -446,7 +457,7 @@ main[data-phase=met] {
     margin: 0;
   }
   #race { right: max(10px, env(safe-area-inset-right)); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=danger]) { left: max(10px, env(safe-area-inset-left)); max-width: 34vw; }
+  #hint:is([data-from=treat], [data-from=danger]) { left: max(10px, env(safe-area-inset-left)); max-width: 46vw; }
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {

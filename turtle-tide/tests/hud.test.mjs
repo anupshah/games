@@ -5,6 +5,7 @@ import { capacity } from '../air.js';
 import { asking } from '../effort.js';
 import { starting } from '../energy.js';
 import { bindHUD } from '../hud.js';
+import { lasts } from '../race.js';
 import { GameState } from '../state.js';
 
 // Just enough of the page for the HUD to run.
@@ -171,12 +172,12 @@ test('a race shows its seconds in a bar that drains, marks the last five, and is
   Object.defineProperty(get('news'), 'textContent', {get: () => words, set: text => { words = text; if (text) said.push(text); }});
   game.update({phase: 'playing', energy: 1, racing: 'ready'});
   assert.equal(get('race').hidden, true);
-  for (const race of [20, 19, 6, 5, 1]) {
+  for (const race of [lasts, 19, 6, 5, 1]) {
     game.update({race, racing: 'on'});
     assert.equal(get('race').hidden, false);
     assert.equal(get('aside').dataset.racing, 'on');
     assert.equal(Number(get('left').value), race);
-    assert.equal(get('drain').style.transform, `scaleX(${race/20})`);
+    assert.equal(get('drain').style.transform, `scaleX(${race/lasts})`);
     assert.equal(String(get('race').dataset.last), race <= 5 ? String(race) : '');
     assert.equal(get('power').value, 100);
   }

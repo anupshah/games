@@ -15,16 +15,17 @@ import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
 import { arrow } from './arrow.js';
 import { speech } from './speech.js';
+import { message } from './message.js';
 import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
-import { Shoal } from './fish.js';
+import { position, Shoal } from './fish.js';
 import { danger, groups, lasts, Race, view, words } from './race.js';
 import { rainbowFish } from './rainbow.js';
 import { streaks } from './streaks.js';
 import { effects } from './effects.js';
 import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
-import { display, Encounters } from './encounters.js';
+import { display, Encounters, spheres } from './encounters.js';
 import { passing } from './streams.js';
 import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, drag, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
@@ -106,7 +107,7 @@ if (values) {
   if (params.has('guide')) game.update({practice:0,asked:0});
 }
 const warn = bindHUD(game,study);
-const point = arrow(camera), speak = speech(camera);
+const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint'));
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -483,6 +484,15 @@ function beware() {
   return group.members.some(m=>m.visible && ahead(m)>-1) ? words.danger : '';
 }
 
+// What a message by the turtle must not cover, besides its head: any animal, and
+// the fish it's about.
+function inTheWay() {
+  const {current:group} = encounters, fish = race.floating ?? (hints.from==='guide' && guide.target), found = [];
+  for (const m of group?.members ?? []) spheres(group.kind,m,(x,depth,z,radius)=>found.push({x,y:-depth,z,radius:radius+.3}));
+  if (fish) found.push({...position(fish,time),radius:race.floating ? 1.6 : .36});
+  return found;
+}
+
 function noticed(event,m,kind) {
   const dx = m.x-swim.x, dz = m.z-swim.z;
   const side = (dx*Math.cos(swim.heading)+dz*Math.sin(swim.heading))/Math.max(1,Math.hypot(dx,dz));
@@ -519,7 +529,7 @@ function teach() {
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('treat',race.words);
   hints.say('danger',beware());
-  hints.advance(step,entering || !!air.warning || air.breathing || cheer>0 && !race.on);
+  hints.advance(step,entering || !!air.warning || air.breathing || effort.asks || cheer>0 && !race.on);
   game.update({hint:hints.text,hinting:hints.from});
 }
 
@@ -650,6 +660,7 @@ function frame(now) {
   draw();
   // The arrow waits for the turtle to face forward again.
   if (game.asking) speak(player.mouth(0));
+  if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,Math.min(.1,interval));
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval),guide.target,encounters.current);
   if (!study && swimming()) {
     const {near,side} = passing(swim);

@@ -1,27 +1,32 @@
-// One short line of text under the bars, shared by everything that explains
-// itself in words. The low oxygen warning isn't in this list, because it always
-// comes first: pass `quiet` while it shows.
+import { reading, timing } from './reading.js';
+
+// One short message, shared by everything that explains itself in words. It
+// starts by the turtle and then moves up under the bars. The low oxygen warning
+// isn't in this list, because it always comes first: pass `quiet` while it shows.
 export const ranks = ['guide','treat','danger']; // Later ones win.
-export const least = 1.2; // Seconds a line stays, unless something more important comes.
+export const least = 1.2; // Seconds before the same speaker can say something else.
 
 const rank = from=>ranks.indexOf(from);
 
 export class Hints {
   text = '';
   from = ''; // Which of `ranks` is speaking.
-  #said = {}; #age = 0;
+  age = 0; // How long the text has been up.
+  #said = {};
 
   // What this one has to say from now on, or '' for nothing.
   say(from,text) { this.#said[from] = text; }
 
-  // `quiet` clears the line at once.
+  // `quiet` clears the message at once. Otherwise only something more important
+  // ends one before there's been time to read it.
   advance(dt,quiet=false) {
-    this.#age += dt;
+    this.age += dt;
     const from = quiet ? '' : ranks.findLast(name=>this.#said[name]) ?? '', text = from && this.#said[from];
     if (text===this.text) return;
-    if (!quiet && this.text && this.#age<least && rank(from)<=rank(this.from)) return;
+    const stays = from===this.from ? least : timing.arrive+reading(this.text);
+    if (!quiet && this.text && this.age<stays && rank(from)<=rank(this.from)) return;
     this.text = text;
     this.from = from;
-    this.#age = 0;
+    this.age = 0;
   }
 }

@@ -2,39 +2,60 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { Hints, least } from '../hints.js';
+import { reading, timing } from '../reading.js';
+
+const long = 'one two three four five six seven eight nine', enough = timing.arrive+reading(long);
 
 test('one line shows at a time, the most important first', () => {
   const hints = new Hints();
-  hints.say('guide', 'Follow');
+  hints.say('guide', long);
   hints.advance(.1);
-  assert.deepEqual([hints.text, hints.from], ['Follow', 'guide']);
+  assert.deepEqual([hints.text, hints.from], [long, 'guide']);
   hints.say('danger', 'Jellyfish');
   hints.advance(.1);
-  assert.deepEqual([hints.text, hints.from], ['Jellyfish', 'danger']);
+  assert.deepEqual([hints.text, hints.from, hints.age], ['Jellyfish', 'danger', 0]);
   hints.say('treat', 'Boost');
-  hints.advance(least+.1);
+  hints.advance(timing.arrive+timing.least+.1);
   assert.equal(hints.text, 'Jellyfish');
   hints.say('danger', '');
   hints.advance(.1);
   assert.equal(hints.text, 'Boost');
 });
 
-test('a line stays long enough to see, unless something more important or urgent comes', () => {
+test('a line stays until there has been time to read it, unless something more important or urgent comes', () => {
   const hints = new Hints();
-  hints.say('guide', 'Follow');
-  hints.advance(.1);
-  hints.say('guide', '');
-  hints.advance(least-.2);
-  assert.equal(hints.text, 'Follow');
-  hints.advance(.3);
-  assert.equal(hints.text, '');
-  hints.say('guide', 'Follow');
+  for (const next of ['', 'treat']) {
+    if (next) hints.say('danger', long);
+    else hints.say('guide', long);
+    hints.advance(.1);
+    hints.say('danger', '');
+    hints.say('guide', '');
+    if (next) hints.say(next, 'Boost');
+    hints.advance(enough-.1);
+    assert.equal(hints.text, long);
+    hints.advance(.2);
+    assert.equal(hints.text, next && 'Boost');
+  }
+  hints.say('treat', '');
+  hints.advance(5);
+  hints.say('guide', long);
   hints.advance(.1);
   hints.advance(.01, true);
   assert.deepEqual([hints.text, hints.from], ['', '']);
-  // It comes back once the warning is over.
+  // It comes back once the warning is over, and starts by the turtle again.
   hints.advance(.01);
-  assert.equal(hints.text, 'Follow');
+  assert.deepEqual([hints.text, hints.age], [long, 0]);
+});
+
+test('the same speaker can say something new sooner, because its old words are out of date', () => {
+  const hints = new Hints();
+  hints.say('treat', long);
+  hints.advance(.1);
+  hints.say('treat', 'Boost');
+  hints.advance(least-.1);
+  assert.equal(hints.text, long);
+  hints.advance(.2);
+  assert.deepEqual([hints.text, hints.age], ['Boost', 0]);
 });
 
 // A camera 3 m behind the turtle, and just enough of a page.

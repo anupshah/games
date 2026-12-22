@@ -37,12 +37,16 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
 - [ ] [3g.1. Danger music](progress-log/phase-3g.1.md#phase-3g1-danger-music)
 - [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
+- [ ] [3h.1. Finding the way](progress-log/phase-3h.1.md#phase-3h1-finding-the-way)
 - [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
-- [ ] [3i.1. Whales, dolphins and divers](progress-log/phase-3i.1.md#phase-3i1-whales-dolphins-and-divers)
+- [ ] [3i.1. Whales, divers and a busier sea](progress-log/phase-3i.1.md#phase-3i1-whales-divers-and-a-busier-sea)
+- [ ] [3i.2. Friendly divers](progress-log/phase-3i.2.md#phase-3i2-friendly-divers)
+- [ ] [3i.3. A pod of dolphins](progress-log/phase-3i.3.md#phase-3i3-a-pod-of-dolphins)
 - [ ] [3j. Come back to a dive](progress-log/phase-3j.md#phase-3j-come-back-to-a-dive)
 - [ ] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
 - [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows)
 - [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency)
+- [ ] [5a. People in the shallows](progress-log/phase-5a.md#phase-5a-people-in-the-shallows)
 - [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate)
 
@@ -124,7 +128,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: [Phase 3f.1](progress-log/phase-3f.1.md), then 3f.2, 3g, 3g.1, 3h, 3i, 3i.1, 3j, 3k, 4a, 5 and 4b, in the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md) is built and waits for the player's review.
+Next: [Phase 3f.2](progress-log/phase-3f.2.md), then 3g, 3g.1, 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a and 4b, in the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md) and [Phase 3f.1](progress-log/phase-3f.1.md) are built and wait for the player's review.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 
