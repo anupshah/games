@@ -29,8 +29,12 @@ Write a memorable opening phrase, a reply, a contrasting passage and a
 varied return. Let the music breathe with the glide. Try soft plucked or
 bell-like notes, warm sustained harmony and a light pulse. Choose the
 combination that feels curious, calm and adventurous over the 2.1 ocean.
+Consider whether an original, gentle tension motif can support low air; the
+player raised this during 2.1 as a future music idea. Keep the standalone air
+effect clear with music off and avoid making the ocean threatening.
 Listen to at least two complete cycles and check how a short replay feels.
-Leave the countdown flourish and screen animation to 2.3.
+Preserve the short event cues developed in 2.1. Leave countdown screen
+animation and final audiovisual alignment to 2.3.
 
 Use native Web Audio and the existing context. Add independent, persistent
 Music and Sound controls. Respect previously muted players. Test every

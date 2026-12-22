@@ -1,0 +1,314 @@
+import assert from 'node:assert/strict';
+import { existsSync, readFileSync } from 'node:fs';
+import test from 'node:test';
+import { sounds } from '../audio.js';
+
+// Lifecycle/automation checks only. These cannot judge the sound of a mix.
+class Param {
+  events = [];
+  setValueAtTime(...args) { this.events.push(['set', ...args]); }
+  linearRampToValueAtTime(...args) { this.events.push(['linear', ...args]); }
+  exponentialRampToValueAtTime(...args) { this.events.push(['exponential', ...args]); }
+  setTargetAtTime(...args) { this.events.push(['target', ...args]); }
+  cancelScheduledValues(...args) { this.events.push(['cancel', ...args]); }
+  cancelAndHoldAtTime(...args) { this.events.push(['hold', ...args]); }
+}
+class Context {
+  static instances = [];
+  currentTime = 0;
+  sampleRate = 1000;
+  state = 'running';
+  nodes = [];
+  buffers = 0;
+  constructor() { Context.instances.push(this); }
+  destination = {};
+  resume() { return Promise.resolve(); }
+  close() { return Promise.resolve(); }
+  createBuffer(channels, length) {
+    this.buffers++;
+    return {getChannelData: () => new Float32Array(length)};
+  }
+  decodeAudioData() {
+    this.decoded = (this.decoded ?? 0) + 1;
+    return Promise.resolve({duration: 11, sampleRate: 1000, getChannelData: () => new Float32Array([0, 1, 0])});
+  }
+  node(source = false) {
+    const node = {
+      gain: new Param(), frequency: new Param(), Q: new Param(), pan: new Param(),
+      connected: false, source,
+      connect: target => { node.connected = true; return target; },
+      disconnect: () => { node.connected = false; },
+      start: (when, offset) => { node.started = when ?? this.currentTime; node.offset = offset; },
+      stop: when => { node.ends = when ?? this.currentTime; }
+    };
+    this.nodes.push(node);
+    return node;
+  }
+  createGain() { return this.node(); }
+  createStereoPanner() { return this.node(); }
+  createBiquadFilter() { return this.node(); }
+  createBufferSource() { return this.node(true); }
+  createOscillator() { return this.node(true); }
+  advance(seconds) {
+    this.currentTime += seconds;
+    for (const n of this.nodes) {
+      if (n.ends <= this.currentTime && !n.ended) {
+        n.ended = true;
+        n.onended?.();
+      }
+    }
+  }
+  get active() { return this.nodes.filter(n => n.connected).length; }
+}
+const settle = () => new Promise(done => setTimeout(done));
+async function setup() {
+  globalThis.fetch = () => Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()});
+  globalThis.window = {AudioContext: Context};
+  const game = {sound: true, phase: 'playing'};
+  const audio = sounds(game);
+  audio.unlock();
+  await settle();
+  return {audio, game, context: Context.instances.at(-1)};
+}
+
+test('one context and reusable buffers, one ocean graph across repeated updates; depth controls only gains', async () => {
+  const {audio, context} = await setup();
+  audio.update(0, 0, .016, false);
+  const count = context.nodes.length;
+  const contexts = Context.instances.length;
+  for (let i = 0; i < 300; i++) audio.update(30, 0, .016, false);
+  assert.equal(context.nodes.length, count);
+  const targets = context.nodes.flatMap(n => n.gain.events.filter(e => e[0] === 'target'));
+  assert.ok(targets.some(e => Math.abs(e[1] - .3285) < 1e-9));
+  assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
+  audio.unlock();
+  assert.equal(context.buffers, 1);
+  assert.equal(context.decoded, 19);
+  assert.equal(Context.instances.length, contexts);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2); // The reused master and ocean levels only.
+});
+
+test('rapid catches are capped and every transient disconnects, including future notes', async () => {
+  const {audio, context} = await setup();
+  for (let i = 0; i < 80; i++) audio.fish();
+  const notes = context.nodes.filter(n => n.source && n.ends > .04);
+  assert.equal(notes.length, 4);
+  audio.urgent(6);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('an interrupted breath fades out', async () => {
+  const {audio, context} = await setup();
+  audio.breath();
+  const [source] = context.nodes.filter(n => n.source);
+  context.advance(.4);
+  audio.endBreath();
+  assert.ok(source.ends <= .43 + 1e-9);
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('the urgent sound plays once, joins at the right moment and stops at the surface', async () => {
+  const {audio, context} = await setup();
+  const beats = () => context.nodes.filter(n => n.source);
+  for (let i = 0; i < 100; i++) audio.urgent(10 - i / 120);
+  assert.equal(beats().length, 1);
+  assert.ok(beats()[0].offset < .01);
+  audio.calm();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+  audio.urgent(9);
+  assert.ok(Math.abs(beats()[1].offset - 1.001) < 1e-9);
+  audio.mute();
+  context.advance(.1);
+  audio.unlock();
+  audio.urgent(8.8);
+  assert.ok(Math.abs(beats()[2].offset - 1.201) < 1e-9);
+});
+
+test('mute, resume and replay discard old layers without accumulating nodes or stale cues', async () => {
+  const {audio, game, context} = await setup();
+  for (let dive = 0; dive < 12; dive++) {
+    audio.unlock();
+    audio.update(15, 0, .1, true);
+    audio.update(15, 1.2, .1, true);
+    audio.nose();
+    audio.dive();
+    audio.stream(.5, -1);
+    audio.fish();
+    audio.breath();
+    audio.urgent(3);
+    game.phase = 'paused';
+    audio.mute();
+    const created = context.nodes.length;
+    audio.update(20, 2, 40, true);
+    audio.stream(.5, 1);
+    audio.fish();
+    assert.equal(context.nodes.length, created);
+    context.advance(1);
+    assert.equal(context.active, 2);
+    game.phase = 'playing';
+  }
+  game.sound = false;
+  audio.unlock();
+  const created = context.nodes.length;
+  for (const name of ['fish', 'urgent', 'count', 'plunge', 'dive', 'nose', 'breath']) audio[name]();
+  audio.stream(1, 0);
+  audio.update(15, 5, 40, true);
+  assert.equal(context.nodes.length, created);
+});
+
+test('whales require submerged open water and stroke cues use the mesh power phase', async () => {
+  const {audio, context} = await setup();
+  audio.update(2, 0, 50, false);
+  const created = context.nodes.length;
+  audio.update(2, .14, 1, false);
+  assert.equal(context.nodes.length, created);
+  audio.update(2, .15, 1, false);
+  assert.ok(context.nodes.length > created);
+  context.advance(1);
+  const baseline = context.active;
+  audio.update(12, .16, 1, true);
+  assert.ok(context.active > baseline);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('audio unavailable, constructor denied and resume refused leave gameplay usable', async () => {
+  globalThis.window = {};
+  const game = {sound: true, phase: 'playing'};
+  const audio = sounds(game);
+  audio.unlock();
+  audio.update(1, 0, 1, false);
+  audio.fish();
+  audio.mute();
+  window.AudioContext = class { constructor() { throw Error('unavailable'); } };
+  audio.unlock();
+  window.AudioContext = class extends Context { resume() { return Promise.reject(Error('denied')); } };
+  audio.unlock();
+  await Promise.resolve();
+  audio.mute();
+});
+
+
+test('welcome surf starts without gameplay sounds and shares its ocean with countdown and play', async () => {
+  const {audio, game, context} = await setup();
+  game.phase = 'ready';
+  audio.update(1.65, 0, 40, false);
+  const created = context.nodes.length;
+  for (const name of ['fish', 'urgent', 'breath', 'plunge', 'dive', 'nose', 'count']) audio[name]();
+  audio.stream(1, 0);
+  assert.equal(context.nodes.length, created);
+  assert.ok(context.active > 1);
+  game.phase = 'countdown';
+  audio.update(1.65, 0, 1, false);
+  assert.equal(context.nodes.length, created);
+  game.phase = 'playing';
+  audio.update(1.65, 0, 0, false);
+  assert.equal(context.nodes.length, created);
+  game.phase = 'paused';
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('countdown plays one sound on each second, then the plunge once play starts', async () => {
+  const {audio, game, context} = await setup();
+  game.phase = 'countdown';
+  for (const remaining of [3, 2, 1]) {
+    const previous = context.nodes.length;
+    audio.count(remaining);
+    const sources = context.nodes.slice(previous).filter(n => n.source);
+    assert.deepEqual(sources.map(n => n.started), [context.currentTime]);
+    context.advance(1);
+  }
+  const before = context.nodes.length;
+  audio.plunge();
+  assert.equal(context.nodes.length, before);
+  game.phase = 'playing';
+  audio.plunge();
+  assert.equal(context.nodes.slice(before).filter(n => n.source).length, 1);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
+test('saved mute prevents creating welcome audio until the player enables sound', () => {
+  globalThis.window = {AudioContext: Context};
+  const game = {sound: false, phase: 'ready'};
+  const audio = sounds(game), contexts = Context.instances.length;
+  audio.unlock();
+  audio.update(0, 0, 1, false);
+  assert.equal(Context.instances.length, contexts);
+  game.sound = true;
+  audio.unlock();
+  assert.equal(Context.instances.length, contexts + 1);
+  audio.update(0, 0, 1, false);
+  audio.mute();
+  Context.instances.at(-1).advance(.1);
+  assert.equal(Context.instances.at(-1).active, 2);
+});
+
+test('a passing stream uses one loop, follows the turtle and stops when left behind', async () => {
+  const {audio, context} = await setup();
+  const created = context.nodes.length;
+  for (let i = 0; i < 100; i++) audio.stream(i / 100 || .01, i / 100 - .5);
+  const [source] = context.nodes.slice(created).filter(n => n.source);
+  assert.equal(context.nodes.length, created + 3);
+  assert.equal(source.loop, true);
+  assert.equal(source.loopEnd - source.loopStart, 4);
+  assert.equal(source.ends, undefined);
+  audio.stream(0, 0);
+  context.advance(1);
+  assert.equal(context.active, 2);
+});
+
+test('fizz plays once on each rise to the surface', async () => {
+  const {audio, context} = await setup();
+  const rises = depth => {
+    const before = context.nodes.filter(n => n.source).length;
+    audio.update(depth, 0, .016, false);
+    return context.nodes.filter(n => n.source).length - before;
+  };
+  rises(1);
+  assert.equal(rises(1), 0);
+  assert.equal(rises(5), 0);
+  assert.equal(rises(1.2), 1);
+  assert.equal(rises(.9), 0);
+  rises(5);
+  assert.equal(rises(1), 1);
+});
+
+test('sounds that fail to load stay silent and leave the rest working', async () => {
+  const {audio, context} = await setup();
+  globalThis.fetch = () => Promise.reject(Error('offline'));
+  const game = {sound: true, phase: 'playing'}, silent = sounds(game);
+  silent.unlock();
+  await settle();
+  for (const name of ['fish', 'plunge', 'dive', 'nose']) silent[name]();
+  silent.stream(1, 0);
+  silent.update(5, 0, .1, false);
+  silent.mute();
+  const later = Context.instances.at(-1);
+  assert.equal(later.decoded, undefined);
+  globalThis.fetch = () => Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()});
+  silent.unlock();
+  silent.unlock();
+  await settle();
+  silent.unlock();
+  assert.equal(later.decoded, 19);
+  assert.notEqual(Context.instances.at(-1), context);
+  audio.mute();
+});
+
+test('every sound the game asks for is in the sounds folder', () => {
+  const source = readFileSync(new URL('../audio.js', import.meta.url), 'utf8');
+  const names = [...source.match(/const names = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
+  assert.equal(names.length, 19);
+  for (const name of names) assert.ok(existsSync(new URL(`../sounds/${name}.m4a`, import.meta.url)), name);
+});

@@ -220,5 +220,5 @@ export function turtle(scene, solid) {
     }
     return p.bob;
   }
-  return { body, pose, nose };
+  return { body, pose, nose, get stroke() { return phase; } };
 }

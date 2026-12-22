@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { position } from './fish.js';
+import { eachBubble } from './streams.js';
 import { smooth, step, swell } from './swim.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
@@ -57,7 +58,7 @@ export function effects(scene,solid) {
 
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:48},()=>({life:0}));
+  const pool = Array.from({length:72},()=>({life:0}));
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -86,12 +87,12 @@ export function effects(scene,solid) {
           gl_FragColor = vec4(.78,.97,1.,alpha*(.06+.62*rim+shine)*(1.-smoothstep(.95,1.,r)));
         }
       }`
-  }),pool.length);
+  }),pool.length+180);
   sparks.layers.set(1);
   sparks.frustumCulled = false;
   school.count = sparks.count = 0;
   scene.add(sparks);
-  let next = 0, trail = 0;
+  let next = 0, trail = 0, breath = 0;
   function emit(x,y,z,vx,vy,vz,star) {
     const life = star ? .5 : 1.6+Math.random();
     Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,
@@ -103,6 +104,8 @@ export function effects(scene,solid) {
       emit(x,y,z,Math.cos(a)*2,Math.sin(a)*2+1,Math.sin(a*2),true);
     }
   }
+  // Match the recordings of a diver breathing out, which last about 2 s.
+  function breatheOut() { breath = 1.7; }
   function advance(swim,body,time,diving) {
     if (diving) trail = .55;
     if (trail>0 && Math.random()<step*19) {
@@ -111,6 +114,13 @@ export function effects(scene,solid) {
       emit(body.x+side*c,body.y-.08,body.z+side*s,s+side*2,.5,-c,false);
     }
     trail -= step;
+    if (breath>0 && Math.random()<step*(4+8*breath)) {
+      const s = Math.sin(swim.heading), c = Math.cos(swim.heading), ahead = .4*Math.cos(swim.pitch);
+      const side = (Math.random()-.5)*.09;
+      emit(body.x+s*ahead+side*c,body.y+.4*Math.sin(swim.pitch)+.03,body.z-c*ahead+side*s,
+        2.6*s+side*5*c,.55+Math.random()*.3,-2.6*c+side*5*s,false);
+    }
+    breath -= step;
     for (const p of pool) {
       if (p.life<=0) continue;
       p.life -= step;
@@ -124,7 +134,7 @@ export function effects(scene,solid) {
       if (p.y>=swell(p.x,p.z,time)) p.life = 0;
     }
   }
-  function draw(shoal,swim,time) {
+  function draw(shoal,swim,time,streams) {
     school.count = 0;
     for (const f of shoal.nearby) {
       if (Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth)>38) continue;
@@ -142,11 +152,17 @@ export function effects(scene,solid) {
       transform.matrix.setPosition(p.x,p.y,p.z);
       sparks.setMatrixAt(sparks.count++,transform.matrix);
     }
+    if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
+      if (sparks.count>=pool.length+180) return;
+      transform.matrix.makeScale(size,alpha,0);
+      transform.matrix.setPosition(x,y,z);
+      sparks.setMatrixAt(sparks.count++,transform.matrix);
+    });
     sparks.instanceMatrix.needsUpdate = true;
   }
   function reset() {
-    trail = 0;
+    trail = breath = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,catchFish,reset};
+  return {draw,advance,breatheOut,catchFish,reset};
 }

@@ -115,8 +115,23 @@ aside {
 [data-warning=up] #reserve { color: #ffe370; }
 [data-warning=urgent] {
   & #reserve { color: #ff956b; }
-  & #notice { background: #9c2c11; border: 2px solid #ffdc90; border-radius: 10px; }
   & .gauge { background: repeating-linear-gradient(115deg,#783327 0 4px,#4c2131 4px 8px); }
+}
+/* The panel throbs with the heartbeat, which stays under three beats a second. */
+[data-warning]:not([data-warning='']) #notice {
+  margin-top: 14px;
+  padding: .45em .9em;
+  font-size: clamp(22px, 3.6dvh, 32px);
+  font-weight: 900;
+  background: color-mix(in oklab, #c9170f calc(var(--alarm) * 100%), #cf6200);
+  border: 3px solid #ffe3a3;
+  border-radius: 18px;
+  box-shadow: 0 0 calc(8px + 26px * var(--throb)) color-mix(in oklab, #ff3b1f calc(var(--alarm) * 100%), #ffa62b);
+  transform-origin: top;
+  scale: calc(1 + .16 * var(--alarm));
+  @media (prefers-reduced-motion: no-preference) {
+    scale: calc(1 + .16 * var(--alarm) + .1 * var(--throb));
+  }
 }
 #cue { position: absolute; inset: 32% 0 auto; font-size: min(18vw,13dvh); font-weight: 950; text-shadow: 0 4px 8px #003654; }
 main[data-phase]:not([data-phase=ready]) {

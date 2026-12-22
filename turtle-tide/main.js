@@ -3,14 +3,15 @@ import { water } from './water.js';
 import { heading } from './outcrops.js';
 import { reef } from './reef.js';
 import { turtle } from './turtle.js';
-import { Air, exhaleDuration } from './air.js';
+import { Air } from './air.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
 import { bindHUD } from './hud.js';
 import { Shoal } from './fish.js';
 import { effects } from './effects.js';
-import { swell, advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, smooth, speed, step, swimmer } from './swim.js';
+import { passing } from './streams.js';
+import { swell, advance, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, drag, sandDepth, smooth, speed, step, swimmer } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -42,6 +43,7 @@ const fx = effects(scene,sea.solid);
 let air = new Air();
 let shoal = new Shoal();
 let countdown = 0, afterBreak = false;
+let plunging = false, noseIn = 6;
 function save(key,value) {
   try { localStorage.setItem(key,String(value)); } catch { /* Optional preferences. */ }
 }
@@ -51,7 +53,7 @@ if (!study) {
       sound:localStorage.getItem('turtleTideSound')!=='false'});
   } catch { /* Keep in-memory scores when local storage is blocked. */ }
 }
-bindHUD(game,study);
+const warn = bindHUD(game,study);
 const ready = !params.has('at');
 let held = params.has('hold');
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -93,6 +95,7 @@ function transition(phase,values={}) {
   last = undefined;
   remainder = 0;
   intervals.length = 0;
+  if (!['ready','playing','countdown'].includes(phase)) audio.mute();
   game.update({cue:'',...values,phase});
 }
 
@@ -137,10 +140,11 @@ function start() {
   air = new Air();
   shoal = new Shoal();
   fx.reset();
+  noseIn = 6;
   transition('countdown',{score:0,air:30,breathing:false,warning:'',reason:'',
     seconds:afterBreak ? 600 : game.seconds,cue:'3'});
   countdown = 3;
-  audio.count();
+  audio.count(3);
 }
 
 function pause() {
@@ -171,9 +175,15 @@ document.querySelector('#pause').onclick = pause;
 document.querySelector('#sound').onclick = ()=>{
   game.update({sound:!game.sound});
   save('turtleTideSound',game.sound);
-  if (game.sound) audio.unlock();
+  if (!study && game.sound && ['ready','playing','countdown'].includes(game.phase)) audio.unlock();
   else audio.mute();
 };
+function welcomeAudio(event) {
+  if (!study && game.phase==='ready' && event.target.id!=='sound') audio.unlock();
+}
+if (!study && game.sound) audio.unlock();
+window.addEventListener('pointerdown',welcomeAudio);
+window.addEventListener('keydown',welcomeAudio);
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
   if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -288,7 +298,7 @@ function draw() {
   place();
   if (showFish) {
     shoal.locate(swim);
-    fx.draw(shoal,swim,time);
+    fx.draw(shoal,swim,time,!study);
   }
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
@@ -329,14 +339,23 @@ function simulate(horizontal,vertical) {
   if (diving) {
     audio.endBreath();
     audio.dive();
+    noseIn = Math.max(noseIn,5);
   }
-  if (air.age===step) audio.exhale();
-  if (air.age===exhaleDuration) audio.inhale();
-  if (air.warning==='urgent' && (game.warning!=='urgent' || air.level===3)) audio.urgent();
+  // Keep the low air warning clear.
+  noseIn -= step;
+  if (noseIn<=0 && swim.depth>1.5 && !air.warning) {
+    fx.breatheOut();
+    audio.nose();
+    noseIn = 8+Math.random()*7;
+  }
+  if (air.age===step) audio.breath();
+  if (air.warning) audio.urgent(air.level);
+  else audio.calm();
   game.update({air:Math.ceil(air.level*10)/10,warning:air.warning,
     breathing:air.breathing && air.age<1});
   shoal.advance(swim,time,catchFish);
-  fx.advance(swim,player.body.position,time,diving);
+  fx.advance(swim,player.body.position,time,diving || plunging);
+  plunging = false;
 }
 
 function frame(now) {
@@ -356,10 +375,14 @@ function frame(now) {
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
       greeting = Math.min(1,countdown*1.18);
-      if (!countdown) enterPlay();
+      if (!countdown) {
+        enterPlay();
+        audio.plunge();
+        plunging = true;
+      }
       else if (Math.ceil(countdown)!==previous) {
         game.update({cue:String(Math.ceil(countdown))});
-        audio.count();
+        audio.count(Math.ceil(countdown));
       }
     } else if (swimming()) {
       greeting = Math.max(0,greeting-dt*1.18);
@@ -375,6 +398,12 @@ function frame(now) {
     }
   }
   draw();
+  if (!study && swimming()) {
+    const {near,side} = passing(swim);
+    audio.stream(near,side);
+  }
+  if (air.warning) warn(air.level);
+  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18);
   measure(interval);
 }
 requestAnimationFrame(frame);

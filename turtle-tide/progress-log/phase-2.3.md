@@ -26,7 +26,9 @@ Review the approved face and chase views, the 2.1 sound palette and the
 line a child can understand. Keep Swim easy to spot and steering obvious.
 
 Animate 3, 2, 1, Swim! with buoyant, readable numerals, a few rising
-bubbles and a short musical answer that fits the theme. Synchronise the
+bubbles and an answer that fits the theme. Start with the existing 2.1
+watery countdown gestures and their small musical accents; review them
+with the 2.2 score before changing the approved sound character. Synchronise the
 three beats with the existing free countdown and camera turn. Show Swim!
 on the first playable step. Let a held arrow or drag work immediately.
 Keep the countdown sounds useful with music off and the visuals clear
