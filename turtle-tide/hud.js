@@ -1,4 +1,5 @@
 import { capacity } from './air.js';
+import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
 
 const element = id=>document.getElementById(id);
@@ -92,7 +93,10 @@ export function bindHUD(game,study) {
     element('fill').style.transform = 'scaleX('+value/capacity+')';
   });
   game.watch('energy',value=>{
-    element('energy').setAttribute('aria-valuenow',Math.round(value*100));
+    const shown = Math.round(value*100);
+    element('power').value = shown;
+    element('energy').setAttribute('aria-valuenow',shown);
+    element('energy').dataset.level = shown>=plenty ? 'good' : shown>=short ? 'fair' : 'low';
     element('charge').style.transform = 'scaleX('+value+')';
   });
   game.watch('warning',value=>{

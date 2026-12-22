@@ -237,7 +237,7 @@ for (const music of [false, true]) for (const sound of [false, true]) {
     globalThis.fetch = url => { fetched.push(url); return Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()}); };
     globalThis.window = {AudioContext: Context};
     const contexts = Context.instances.length;
-    const game = {phase: 'playing', music, sound, warning: '', breathing: false}, audio = sounds(game);
+    const game = {watch() {}, phase: 'playing', music, sound, warning: '', breathing: false}, audio = sounds(game);
     audio.unlock();
     await settle();
     assert.equal(Context.instances.length - contexts, Number(music || sound));
@@ -277,7 +277,7 @@ for (const music of [false, true]) for (const sound of [false, true]) {
 
 test('music waits through the countdown and stays silent once the window loses focus', async () => {
   globalThis.window = {AudioContext: Context};
-  const game = {phase: 'ready', music: true, sound: false, warning: '', breathing: false}, audio = sounds(game);
+  const game = {watch() {}, phase: 'ready', music: true, sound: false, warning: '', breathing: false}, audio = sounds(game);
   audio.unlock();
   const context = Context.instances.at(-1);
   const play = seconds => {

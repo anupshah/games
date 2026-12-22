@@ -70,9 +70,12 @@ let encounters = company();
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
-const {values,dives,save} = study ? {} : preferences();
+const {values,dives,save,remember} = study ? {} : preferences();
 const log = study ? null : diveLog(dives,save);
-if (values) game.update(values);
+if (values) {
+  game.update(values);
+  remember(game);
+}
 const warn = bindHUD(game,study);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
@@ -115,7 +118,6 @@ function transition(phase,values={}) {
   last = undefined;
   remainder = 0;
   intervals.length = 0;
-  if (!['ready','playing','countdown'].includes(phase)) audio.mute();
   // Record a dive however it ends. A pause doesn't end it.
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
@@ -130,7 +132,6 @@ function clock() {
   if (status.expired) {
     const phase = status.breakComplete ? 'rested' : 'break';
     if (phase!==game.phase) {
-      audio.mute();
       transition(phase,{seconds,reason:'session'});
       return;
     }
@@ -191,6 +192,7 @@ function pause() {
     if (session.pause()) transition('paused',{next:log.next(game.score)});
     else clock();
   }
+  // Leaving the game, or a cancelled countdown, is quiet until the next tap.
   audio.mute();
 }
 
@@ -214,13 +216,8 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
-for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic']]) {
-  document.getElementById(name).onclick = ()=>{
-    game.update({[name]:!game[name]});
-    save(key,game[name]);
-    if (['ready','playing','countdown'].includes(game.phase)) audio.unlock();
-    else audio.mute();
-  };
+for (const name of ['sound','music']) {
+  document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
 function welcomeAudio(event) {
   if (!study && game.phase==='ready' && !event.target.closest?.('.audio')) audio.unlock();

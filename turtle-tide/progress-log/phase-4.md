@@ -8,6 +8,13 @@
 
 **GPT-6.3 Astra · high** · [Back to checklist](../PLAN.md#phase-checklist)
 
+**Added on 2026-12-22** - The player asked for these after playing Phase 2.4. They're ideas to try, and extend the tasks below.
+- **Movement in the shallows** - Small waves carry everything back and forth together: the turtle, fish, plants and sand. It's strongest near the beach and fades out in deeper water.
+- **Currents to ride** - Visible streams further out. Swimming with one is faster and energy fades more slowly. Swimming against one is slower and uses more energy.
+- **Limits** - A current never takes energy below 20 and never slows the climb to air. Keep the strongest ones away from animals, whose warnings are only tested up to 5 m/s.
+- **Effort** - Music and flippers follow the effort value from Phase 3c. A turtle riding a current swims in a relaxed way, and one swimming against it works harder.
+- **Hints** - One short line when it helps, such as "Ride the current to save energy!" near a stream or "Catch fish for energy" when it's low. Each one appears only a couple of times ever.
+
 **Copy only the text in the box below.** The session will read and update the Phase 4 tasks in this file.
 
 ```text
@@ -48,6 +55,9 @@ versioning, merge, push and deployment for later.
 - [ ] Let a dolphin pod overtake at a safe distance beside the turtle. Show it alongside before its foamy wake crosses the path. Only visible crossing dolphins can hit the turtle. Never hit the player from behind.
 - [ ] Blend in stronger, more frequent corrective strokes when resisting a physical current. Ease back into the normal rhythm without resetting the stroke. Check that passive guiding streams leave the stroke alone.
 - [ ] Include drift in route checks. Cap displacement, keep upward control and leave recovery space. Reduce camera motion independently of physics.
+- [ ] Add the shared movement in the shallows, for the turtle and everything around it.
+- [ ] Add currents to ride, with their effect on speed and energy, and check them against the animals and the climb.
+- [ ] Add the hints, each with a limit on how often it appears.
 
 **Pass when** the player can predict and counter a push, including when circling a reef, and the stroke returns smoothly to cruising. A wake alone cannot force a collision or deny air.
 

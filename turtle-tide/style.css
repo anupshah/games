@@ -36,6 +36,7 @@ h1 {
   & svg { color: #a5fff2; filter: drop-shadow(0 2px 3px #004361); }
   & b { font-weight: 1000; color: #a5fff2; }
   & li:first-child b { color: #d3ff70; }
+  & li b.speed { color: #ffa8b4; }
   & li:first-child svg { width: 1.6em; fill: #ffcf35; stroke: none; }
   & circle { fill: #193d4d; }
 }
@@ -141,22 +142,22 @@ aside {
   flex-direction: column;
   gap: 4px;
 }
-#reserve, #energy { display: flex; align-items: center; max-width: 260px; }
-#reserve {
+/* Oxygen and energy share one bar, so they can be read the same way. */
+.bar {
+  display: flex;
   flex-direction: column;
   justify-content: center;
-  height: 44px;
-  padding: 0 .85em;
   gap: 4px;
-  color: #74fdeb;
-}
-#energy {
-  height: 30px;
-  gap: .4em;
+  max-width: 260px;
+  height: 40px;
   padding: 0 .85em;
+}
+#reserve { color: #74fdeb; }
+#energy {
   color: #c4f550;
-  font-size: .9em;
-  & svg { width: .95em; flex-shrink: 0; fill: currentColor; }
+  &[data-level=fair] { color: #ffbe45; }
+  &[data-level=low] { color: #ff9d94; }
+  & svg { width: .85em; fill: currentColor; vertical-align: -.1em; }
 }
 #charge { transition: transform .4s ease-out; }
 .reading { width: 100%; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
@@ -263,15 +264,16 @@ main[data-phase=met] {
 }
 @keyframes arrive { from { opacity: 0; } }
 /* Side by side, the bars leave a short screen's height for the water. */
+@media (min-width: 700px), (min-width: 540px) and (max-height: 500px) {
+  .meters { flex-direction: row; gap: inherit; }
+  .bar { flex: 1; height: 44px; }
+}
 @media (min-width: 700px) {
   #depth::before { content: '≈ '; }
-  .meters { flex-direction: row; gap: inherit; }
-  #reserve, #energy { flex: 1; }
-  #energy { height: 34px; margin-block: 5px; }
 }
 @media (max-width: 360px) {
   aside { padding-inline: 6px; }
-  #reserve, #energy { padding-inline: 9px; }
+  .bar { padding-inline: 9px; }
   .reading { font-size: .9em; }
   .catch { padding-inline: .4em; }
 }
