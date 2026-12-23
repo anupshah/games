@@ -36,7 +36,6 @@ export function preferences(storage = () => localStorage) {
       values[name] = caught(met) ? Math.min(warning.lessons,met) : 0;
     }
     values.sound = storage().getItem('turtleTideSound')!=='false';
-    values.tilt = storage().getItem('turtleTideTilt')==='true';
     const music = storage().getItem('turtleTideMusic');
     // A player who muted the game before it had music starts with music off.
     values.music = music===null ? values.sound : music!=='false';
@@ -46,7 +45,7 @@ export function preferences(storage = () => localStorage) {
   // Save a setting however it gets changed. Call this once `values` is in the
   // game's state.
   function remember(game) {
-    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['tilt','turtleTideTilt'],['practice','turtleTidePractice'],['asked','turtleTideAsked'],
+    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['practice','turtleTidePractice'],['asked','turtleTideAsked'],
       ['jellyfish','turtleTideJellyfish'],['shark','turtleTideSharks']]) {
       let first = true;
       game.watch(name,on=>{

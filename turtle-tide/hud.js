@@ -44,12 +44,6 @@ export function bindHUD(game,study) {
     drag:'<svg viewBox="0 0 24 34" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M12 14v16m-7-7 7 7 7-7"/></svg> Drag down',
     tilt:'<svg viewBox="0 0 44 32" aria-hidden="true"><path d="M3 28 12 9h15l-8 19z"/><path d="M27 3q15 3 9 21m-7-6 7 6 5-8"/></svg> Tilt towards you'
   };
-  // Why tilting isn't on, for a player who asked for it.
-  const reasons = {
-    insecure:'Tilting needs an address that starts with https. Drag to steer instead.',
-    none:'This device can’t feel tilting. Drag to steer instead.',
-    refused:'Tilting isn’t allowed here. Drag to steer instead.'
-  };
   const rest = seconds=>'Rest your flippers. Swim again in '+format(seconds);
   let target = 0, pop;
   element('look').hidden = !study;
@@ -61,22 +55,12 @@ export function bindHUD(game,study) {
     element(name).setAttribute('aria-pressed',on);
     element(name).textContent = label+(on ? ' on' : ' off');
   });
-  const way = element('way'), untilted = element('untilted');
-  function explain() {
-    way.textContent = !game.tilt ? 'Drag to steer. Up dives, down rises.'
-      : 'Tilt to steer. Away dives, towards you rises.\nHold it how you like, then '+(game.phase==='paused' ? 'carry on.' : 'swim.');
-  }
+  // The other way to steer shows only where the phone can feel it.
   game.watch('tilt',on=>{
-    element('drag').setAttribute('aria-pressed',!on);
-    element('tilt').setAttribute('aria-pressed',on);
-    explain();
-  });
-  game.watch('untilted',why=>{
-    untilted.textContent = reasons[why] ?? '';
-    untilted.hidden = !why;
+    element('tilt').hidden = !on;
+    element('way').textContent = on ? 'Drag up or tilt away to dive.\nDrag down or tilt towards you to rise.' : 'Drag to steer. Up dives, down rises.';
   });
   game.watch('phase',phase=>{
-    explain();
     if (phase==='countdown') target = game.best;
     menu.dataset.phase = phase;
     menu.hidden = !screens[phase];

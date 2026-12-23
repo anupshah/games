@@ -55,9 +55,10 @@ const settle = () => new Promise(done => setTimeout(done));
 let games = 0;
 // `sensor` is false for a device without one, and `answer` is what the player says
 // when an iPhone asks. `silent` has the sensor but never a reading.
+// `coarse` is a phone or tablet, and `touch` is anything with a touchscreen.
 // `lock` is what happens when the page asks the screen not to turn: it's 'granted',
 // 'refused', or missing altogether. `wake` is the same for keeping the screen on.
-async function load({saved = {}, secure = true, sensor = true, answer, silent = false, coarse = true, lock = 'refused', wake = 'granted'} = {}) {
+async function load({saved = {}, secure = true, sensor = true, answer, silent = false, coarse = true, touch = coarse, lock = 'refused', wake = 'granted'} = {}) {
   const elements = new Map(), frames = [], events = {}, data = new Map(Object.entries(saved));
   const phone = {hold: 50, right: 0, away: 0, screen: 0, asked: 0, locks: 0, tries: 0, fixed: '', lights: []};
   const element = () => {
@@ -116,7 +117,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
   Object.assign(globalThis, {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener: (name, run) => (events[name] ??= []).push(run), hidden: false},
-    matchMedia: query => ({matches: query.includes('coarse') && coarse}), location: {search: ''}, innerWidth: 390, innerHeight: 844,
+    matchMedia: query => ({matches: query.includes('any-pointer: coarse') ? touch : query.includes('coarse') && coarse}), location: {search: ''}, innerWidth: 390, innerHeight: 844,
     devicePixelRatio: 1, localStorage: store(data), sessionStorage: store(session), isSecureContext: secure,
     screen: {orientation},
     requestAnimationFrame: run => frames.push(run),
@@ -148,7 +149,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
       events.visibilitychange.forEach(run => run());
       await settle();
     },
-    chosen: () => ['drag', 'tilt'].filter(name => get(name).attributes['aria-pressed'] === 'true').join(),
+    offered: () => get('tilt').hidden ? 'Drag' : 'Drag or Tilt',
     listening: () => !!events.deviceorientation?.length,
     saved: name => data.get(name),
     phase: () => get('main').dataset.phase,
@@ -196,38 +197,24 @@ test('dragging up dives and down rises, and the keys still do the same as ever',
   assert.ok(game.moved(.5)[0] > .4);
 });
 
-test('dragging is the first choice, and the last choice is saved', async () => {
-  let game = await load();
-  assert.deepEqual([game.get('steering').hidden, game.chosen(), game.listening()], [false, 'drag', false]);
-  await game.begin();
-  still(game.moved(.5, {right: 25}));
-  game.phone.right = 0;
-  await game.tap('pause');
-  await game.tap('tilt');
-  assert.equal(game.chosen(), 'tilt');
-  assert.match(game.get('way').textContent, /^Tilt to steer.*carry on/s);
-  assert.equal(game.saved('turtleTideTilt'), 'true');
-  await game.tap('play');
-  game.run(.5);
-  assert.ok(game.moved(1, {right: 20})[0] > .8);
-  assert.ok(game.moved(1, {right: 0, away: 20})[1] > 1.5);
-  // It's on from the start next time, with no more taps.
-  game = await load({saved: {turtleTideTilt: 'true'}});
-  assert.equal(game.chosen(), 'tilt');
-  await game.begin();
-  assert.ok(game.moved(1, {right: -20})[0] < -.8);
-  await game.tap('pause');
-  await game.tap('tilt'); // Choosing it again changes nothing.
-  assert.equal(game.chosen(), 'tilt');
-  await game.tap('drag');
-  assert.deepEqual([game.chosen(), game.saved('turtleTideTilt'), game.listening()], ['drag', 'false', false]);
-  assert.match(game.get('way').textContent, /^Drag to steer. Up dives, down rises.$/);
-  await game.tap('play');
-  still(game.moved(.5));
+test('dragging and tilting both work, with nothing to choose, whatever was saved before', async () => {
+  for (const saved of [{}, {turtleTideTilt: 'true'}, {turtleTideTilt: 'false'}]) {
+    const game = await load({saved});
+    assert.deepEqual([game.get('steering').hidden, game.offered(), game.listening()], [false, 'Drag or Tilt', true]);
+    assert.match(game.get('way').textContent, /^Drag up or tilt away to dive/);
+    await game.begin();
+    assert.ok(game.moved(1, {right: 20})[0] > .8);
+    assert.ok(game.moved(1, {right: 0, away: 20})[1] > 1.5);
+    game.moved(.5, {away: 0});
+    game.pointer('down', 1, 200, 500);
+    game.pointer('move', 1, 200, 430);
+    assert.ok(game.moved(1)[1] > 2);
+    assert.equal(game.saved('turtleTideTilt'), saved.turtleTideTilt);
+  }
 });
 
 test('however the phone is held as a dive starts, or carries on after a pause, is level', async () => {
-  const game = await load({saved: {turtleTideTilt: 'true'}});
+  const game = await load();
   Object.assign(game.phone, {hold: 20, right: -8});
   await game.begin();
   still(game.moved(1));
@@ -241,28 +228,94 @@ test('however the phone is held as a dive starts, or carries on after a pause, i
 });
 
 test('a finger wins over tilting once it moves, and a resting thumb doesn’t', async () => {
-  const game = await load({saved: {turtleTideTilt: 'true'}});
+  const game = await load();
   await game.begin();
   game.phone.right = 20;
   game.pointer('down', 1, 40, 600);
   assert.ok(game.moved(1)[0] > .8);
+  // Even a thumb that slips a little and lifts leaves tilting as it was.
+  game.pointer('move', 1, 48, 600);
+  game.pointer('up', 1);
+  assert.ok(game.moved(1)[0] > .8);
   game.pointer('down', 2, 300, 600);
   game.pointer('move', 2, 230, 600);
   assert.ok(game.moved(1)[0] < -.8);
-  // Straight on while the finger is back in the middle.
-  game.pointer('up', 2);
-  game.pointer('move', 1, 100, 600);
-  game.pointer('move', 1, 40, 600);
-  still(game.moved(.5));
-  game.pointer('up', 1);
-  assert.ok(game.moved(1)[0] > .8);
   // Keys win over both.
+  game.press('ArrowRight');
+  assert.ok(game.moved(1)[0] > .8);
+});
+
+test('after a drag it swims straight however the phone is held, until a clear tilt', async () => {
+  const game = await load();
+  await game.begin();
+  game.pointer('down', 1, 200, 500);
+  game.pointer('move', 1, 260, 500);
+  game.moved(1, {right: 18, away: -14});
+  game.pointer('up', 1);
+  still(game.moved(1));
+  // Hands that move about a little don't steer.
+  for (const [right, away] of [[13, -14], [21, -9], [18, -18], [14, -12]]) still(game.moved(.4, {right, away}));
+  game.moved(1, {right: 18, away: -14});
+  assert.ok(game.moved(1, {right: 38})[0] > .7);
+  // Then even a small tilt counts, as if nobody had dragged.
+  game.moved(.6, {right: 18});
+  Object.assign(body, {x: 80, z: -110}); // Back in open water, or a reef turns it.
+  assert.ok(game.moved(1, {right: 26})[0] > .2);
+});
+
+test('someone who drags isn’t steered by the phone in the next dive either', async () => {
+  const game = await load();
+  await game.begin();
+  game.pointer('down', 1, 200, 500);
+  game.pointer('move', 1, 260, 500);
+  game.run(.2);
+  await game.tap('pause'); // With the finger still down.
+  await game.tap('play');
+  game.run(1);
+  still(game.moved(.5, {right: 6}));
+  still(game.moved(.5, {right: 0, away: -6}));
+});
+
+test('lifting a finger never gets in the way of rising when oxygen is low', async () => {
+  const game = await load();
+  await game.begin();
+  body.depth = 25;
+  game.drain(9.9);
+  game.pointer('down', 1, 200, 400);
+  game.pointer('move', 1, 200, 470);
+  // They tilt towards them as well, then let go.
+  assert.ok(game.moved(.5, {away: -12})[1] < -2);
+  game.pointer('up', 1);
+  assert.ok(game.moved(.5)[1] < -2);
+  // Leaning away while dragging doesn't dive once the finger lifts.
+  const other = await load();
+  await other.begin();
+  body.depth = 25;
+  other.drain(9.9);
+  other.pointer('down', 1, 200, 400);
+  other.pointer('move', 1, 200, 470);
+  other.moved(.5, {away: 15});
+  other.pointer('up', 1);
+  still(other.moved(.5));
+  // A small tilt towards them is then enough to rise.
+  assert.ok(other.moved(1, {away: 7})[1] < -1);
+});
+
+test('a laptop with a touchscreen isn’t steered by its own tilt while the keys are in use', async () => {
+  const game = await load({coarse: false, touch: true});
+  await game.begin();
+  still(game.moved(1, {right: 20}));
   game.press('ArrowLeft');
-  assert.ok(game.moved(1)[0] < -.8);
+  game.moved(.5);
+  game.release('ArrowLeft');
+  still(game.moved(1, {right: 0}));
+  // Without a touchscreen, nothing listens at all.
+  const computer = await load({coarse: false});
+  assert.deepEqual([computer.listening(), computer.offered()], [false, 'Drag']);
 });
 
 test('turning the phone round in a dive keeps its level, and it steers as before', async () => {
-  const game = await load({saved: {turtleTideTilt: 'true'}});
+  const game = await load();
   await game.begin();
   const turning = page();
   let time = 0, now = 0;
@@ -289,84 +342,63 @@ test('turning the phone round in a dive keeps its level, and it steers as before
   }
 });
 
-test('an iPhone is asked once, straight from the tap, and yes turns it on', async () => {
+test('an iPhone is asked once, straight from the tap on Swim, and yes turns tilting on', async () => {
   const game = await load({answer: 'granted'});
-  assert.equal(game.phone.asked, 0);
-  game.get('tilt').onclick();
+  game.run(3);
+  assert.deepEqual([game.phone.asked, game.listening(), game.offered()], [0, false, 'Drag or Tilt']);
+  game.get('play').onclick();
   assert.equal(game.phone.asked, 1); // Before anything else could use up the tap.
+  game.get('play').onclick(); // A second tap while it's asking.
+  assert.deepEqual([game.phone.asked, game.phase()], [1, 'ready']);
   await game.settle();
-  assert.equal(game.chosen(), 'tilt');
-  await game.begin();
-  assert.equal(game.phone.asked, 1);
+  assert.equal(game.phase(), 'countdown');
+  while (game.phase() === 'countdown') game.frame();
+  game.run(1.5);
   assert.ok(game.moved(1, {right: 20})[0] > .8);
+  await game.tap('pause');
+  await game.tap('play');
+  assert.equal(game.phone.asked, 1);
 });
 
 for (const answer of ['denied', 'throw']) {
-  test(`dragging carries on with no more questions after an iPhone says no (${answer})`, async () => {
+  test(`after an iPhone says no, only Drag is shown, with no more questions (${answer})`, async () => {
     const game = await load({answer});
-    await game.tap('tilt');
-    assert.equal(game.chosen(), 'drag');
-    assert.match(game.get('untilted').textContent, /isn’t allowed/);
-    assert.equal(game.get('untilted').hidden, false);
     await game.begin();
+    assert.deepEqual([game.offered(), game.listening()], ['Drag', false]);
+    still(game.moved(.5, {right: 25}));
     game.pointer('down', 1, 200, 500);
     game.pointer('move', 1, 260, 500);
     assert.ok(game.moved(1)[0] > .8);
-    assert.equal(game.phone.asked, 1);
+    game.pointer('up', 1);
+    still(game.moved(.5));
     await game.tap('pause');
-    assert.ok(game.get('untilted').hidden, 'It was said once, and not again.');
+    assert.match(game.get('way').textContent, /^Drag to steer. Up dives, down rises.$/);
+    await game.tap('play');
+    await game.tap('pause');
+    await game.tap('finish');
+    await game.begin();
+    assert.equal(game.phone.asked, 1);
   });
 }
 
-test('a saved choice asks an iPhone again on Swim, and the dive starts whatever the answer', async () => {
-  for (const answer of ['granted', 'denied']) {
-    const game = await load({answer, saved: {turtleTideTilt: 'true'}});
+test('without a sensor, or on a page that isn’t secure, only Drag is shown and it works', async () => {
+  // A laptop with a touchscreen has the event, and sends one with nothing in it.
+  for (const how of [{sensor: false}, {silent: true}, {secure: false}, {silent: true, answer: 'granted'}]) {
+    const game = await load(how);
+    game.send({beta: null, gamma: null});
+    await game.begin();
     game.run(1);
-    assert.deepEqual([game.phone.asked, game.listening()], [0, false]);
-    game.get('play').onclick();
-    game.get('play').onclick(); // A second tap while it's asking.
-    assert.deepEqual([game.phone.asked, game.phase()], [1, 'ready']);
-    await game.settle();
-    assert.equal(game.phase(), 'countdown');
-    assert.equal(game.saved('turtleTideTilt') ?? 'true', String(answer === 'granted'));
-    while (game.phase() === 'countdown') game.frame();
-    game.run(1);
-    assert.equal(game.moved(1, {right: 20})[0] > .8, answer === 'granted');
+    assert.equal(game.offered(), 'Drag', JSON.stringify(how));
+    game.pointer('down', 1, 200, 500);
+    game.pointer('move', 1, 200, 430);
+    assert.ok(game.moved(1)[1] > 2);
+    game.pointer('up', 1);
+    still(game.moved(.5));
   }
 });
 
-test('without a sensor, choosing Tilt goes back to Drag and says why', async () => {
-  let game = await load({sensor: false, saved: {turtleTideTilt: 'true'}});
-  assert.deepEqual([game.chosen(), game.get('untilted').hidden], ['drag', true]);
-  await game.tap('tilt');
-  assert.equal(game.chosen(), 'drag');
-  assert.match(game.get('untilted').textContent, /can’t feel tilting/);
-  await game.tap('drag');
-  assert.equal(game.get('untilted').hidden, true);
-  // A laptop with a touchscreen has the event, and sends one with nothing in it.
-  game = await load({silent: true});
-  await game.tap('tilt');
-  game.send({beta: null, gamma: null});
-  game.run(1);
-  assert.equal(game.chosen(), 'tilt');
-  game.run(1.5);
-  assert.deepEqual([game.chosen(), game.listening()], ['drag', false]);
-  assert.match(game.get('untilted').textContent, /can’t feel tilting/);
-});
-
-test('on a page that isn’t secure, choosing Tilt says why, and dragging works', async () => {
-  const game = await load({secure: false});
-  await game.tap('tilt');
-  assert.equal(game.chosen(), 'drag');
-  assert.match(game.get('untilted').textContent, /starts with https/);
-  await game.begin();
-  game.pointer('down', 1, 200, 500);
-  game.pointer('move', 1, 200, 430);
-  assert.ok(game.moved(1)[1] > 2);
-});
-
-for (const how of ['drag', 'tilt']) test(`the screen stays on from the countdown until a pause or the end (${how})`, async () => {
-  const game = await load({saved: {turtleTideTilt: String(how === 'tilt')}});
+for (const sensor of [false, true]) test(`the screen stays on from the countdown until a pause or the end, ${sensor ? 'with' : 'without'} a sensor`, async () => {
+  const game = await load({sensor});
   await game.settle();
   assert.equal(game.phone.locks, 0);
   await game.tap('play');
@@ -412,14 +444,13 @@ test('a quick pause while the phone is still answering never leaves the screen o
   assert.deepEqual([game.phase(), game.phone.locks], ['countdown', 1]);
 });
 
-test('the screen can only be stopped from turning while tilting in a dive', async () => {
+test('the screen can only be stopped from turning in a dive, where tilting works', async () => {
+  const dragging = await load({lock: 'granted', sensor: false});
+  await dragging.begin();
+  assert.equal(dragging.phone.fixed, '');
   const game = await load({lock: 'granted'});
+  assert.equal(game.phone.fixed, '');
   await game.begin();
-  assert.equal(game.phone.fixed, '');
-  await game.tap('pause');
-  await game.tap('tilt');
-  assert.equal(game.phone.fixed, '');
-  await game.tap('play');
   assert.equal(game.phone.fixed, 'portrait-primary');
   await game.tap('pause');
   assert.equal(game.phone.fixed, '');
@@ -437,7 +468,7 @@ test('a phone that refuses to stay on or stay put plays just the same', async ()
   const wrong = [], note = error => wrong.push(error);
   process.on('unhandledRejection', note);
   for (const [lock, wake] of [['refused', 'refused'], ['', '']]) {
-    const game = await load({saved: {turtleTideTilt: 'true'}, lock, wake});
+    const game = await load({lock, wake});
     await game.begin();
     await game.settle();
     assert.equal(game.phone.lockTries, lock ? 1 : undefined, 'It only asks once in each dive.');
@@ -476,13 +507,19 @@ test('the low oxygen warning shows the way to drag or tilt, and is unchanged for
   game.run(.1);
   assert.deepEqual(game.warning(), ['Taking a breath', '']);
 
-  const phone = await load({saved: {turtleTideTilt: 'true'}});
+  const phone = await load();
   await phone.begin();
   phone.drain(9.9);
   phone.run(.1);
   assert.deepEqual(phone.warning(), ['↑ Swim up for air', 'Tilt towards you']);
-  // A phone player who hasn't steered yet is shown how to drag.
-  const fresh = await load();
+  // After a drag it shows how to drag, and so does a phone that can't feel tilting.
+  phone.pointer('down', 1, 200, 500);
+  phone.pointer('move', 1, 260, 500);
+  phone.run(.1);
+  phone.pointer('up', 1);
+  phone.run(.1);
+  assert.deepEqual(phone.warning(), ['Swim up for air', 'Drag down']);
+  const fresh = await load({sensor: false});
   await fresh.begin();
   fresh.drain(9.9);
   fresh.run(.1);
@@ -491,9 +528,10 @@ test('the low oxygen warning shows the way to drag or tilt, and is unchanged for
 
 test('from the deepest water, a drag or tilt reaches air as soon as a key does, even half way', async t => {
   // Seconds of oxygen left at the surface, starting a second after the warning.
-  async function left(rise, saved = {}) {
-    const game = await load({saved});
+  async function left(rise, first = () => {}) {
+    const game = await load();
     await game.begin();
+    first(game);
     body.depth = maxDepth;
     game.drain(9.9);
     game.run(1);
@@ -501,14 +539,20 @@ test('from the deepest water, a drag or tilt reaches air as soon as a key does, 
     while (!air.breathing && air.level) game.frame();
     return air.level;
   }
-  const saved = {turtleTideTilt: 'true'}, pull = y => game => {
+  const pull = y => game => {
     game.pointer('down', 1, 200, 400);
     game.pointer('move', 1, 200, 400+y);
   };
   const key = await left(game => game.press('ArrowDown'));
   const others = {
     drag: await left(pull(60)), 'half a drag': await left(pull(32)),
-    tilt: await left(game => { game.phone.away = -20; }, saved), 'half a tilt': await left(game => { game.phone.away = -10.5; }, saved)
+    tilt: await left(game => { game.phone.away = -20; }), 'half a tilt': await left(game => { game.phone.away = -10.5; }),
+    'half a tilt after dragging': await left(game => { game.phone.away = -10.5; }, game => {
+      pull(-20)(game);
+      game.run(.2);
+      game.pointer('up', 1);
+      game.run(.2);
+    })
   };
   t.diagnostic(`left with a key ${key.toFixed(2)} s, ` + Object.entries(others).map(([name, s]) => `${name} ${s.toFixed(2)} s`).join(', '));
   assert.ok(key > 5);

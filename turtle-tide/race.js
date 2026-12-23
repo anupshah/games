@@ -66,6 +66,17 @@ export const groups = {
   leaving:1.6, // Swimming off.
   apart:.075 // Between one fish and the next as they're caught.
 };
+// What makes the groups easier to reach with a finger or by tilting. None of it
+// happens with keys.
+export const easier = {
+  reach:.5, // A group is caught from this much further away.
+  wide:14, // The most degrees the way turns, instead of `groups.wide`, on the narrowest screens,
+  high:1.8, // and the most it climbs or dives.
+  drift:1.6, // How fast a group swims towards a turtle that would only just miss it, in metres a second,
+  miss:2, // if it would miss by up to this much more than the reach,
+  close:12, // once it's this close.
+  most:1.2 // It never goes further than this from its place.
+};
 // The big swirling tower of fish. Each of its fish is caught on its own.
 export const ball = {
   fish:180,
@@ -169,6 +180,7 @@ export class Race {
   caught = 0; // Fish caught in this race.
   way = 0; // The bearing of the furthest group ahead, which is where the turtle is likely to go.
   #random; #clock = 0; #next; #few; #trial; #count = 0; #check = 0; #alone = 0; #after = 0;
+  #hand = false; #narrow = 0;
   #ball = 0; #danger = false; #meet = null; #facing = 0; #over = 0; #last = null;
 
   // `trial` brings a rainbow fish early, for trying it. If it's the kind of
@@ -233,7 +245,12 @@ export class Race {
   // is false when an animal or a diver is about. `animals` are the ones in this
   // race. `on` hears 'found', then 'start', and 'fish' with what was
   // caught and whether it was one mouthful of a ball.
-  advance(body,time,{air,score,calm,alone,singles=[],animals=[]},on) {
+  // `hand` is true for a finger or tilting, and `narrow` is how narrow the screen is,
+  // from 0 to 1.
+  advance(body,time,{air,score,calm,alone,singles=[],animals=[],hand=false,narrow=0},on) {
+    this.#hand = hand;
+    this.#narrow = hand ? narrow : 0;
+    if (hand && calm && this.rush) this.#drift(body,animals);
     this.#clock += step;
     this.#alone = alone ? this.#alone+step : 0;
     this.#after = Math.max(0,this.#after-step);
@@ -395,13 +412,14 @@ export class Race {
     const time = this.windup+(this.left || lasts), crossing = animals.filter(m=>from(body,m).ahead>-3);
     const to = crossing.length && this.#meet ? turned(Math.atan2(this.#meet.x-start.x,start.z-this.#meet.z)-start.heading)
       : due ? this.#open(start) : 0;
-    const most = due || crossing.length ? danger.wide : groups.wide;
+    const limit = (usual,least)=>usual+(least-usual)*this.#narrow;
+    const most = due || crossing.length ? danger.wide : limit(groups.wide,easier.wide);
     const towards = Math.abs(to)>Math.PI/2 && crossing.length ? 0 : clamp(to,-angle(groups.wide),angle(groups.wide));
     for (let i=0; i<18; i++) {
       // Look wider and nearer if there are reefs in the way.
       const wide = angle(most)*(1+i/14), closer = 1-.3*i/18;
       const p = this.#point(start,start.heading+towards+wide*(2*random()-1),closer*between(last ? groups.gap : groups.first,random()),
-        groups.high,groups.depth);
+        limit(groups.high,easier.high),groups.depth);
       if (from(body,p).away/pace.speed>time+groups.late) continue;
       if (!roomFor(p,groups.room,p.depth) || !clearLine(start,p) || i<12 && crowded(p,singles,groups.single)) continue;
       if (crossing.some(m=>crosses(m,p)) || this.shoals.some(s=>s.ball && Math.hypot(s.x-p.x,s.z-p.z)<ball.radius+3)) continue;
@@ -416,7 +434,24 @@ export class Race {
     return groups.sizes[0][0];
   }
 
+  // Bring the next group a little nearer to where a straight swim would pass it.
+  #drift(body,animals) {
+    for (const s of this.shoals) {
+      const {ahead,side,away} = from(body,s);
+      if (s.ball || s.leaving || ahead<1 || away>easier.close) continue;
+      const down = s.depth-body.depth, miss = Math.hypot(side,down);
+      if (miss<groups.reach*.5 || miss>groups.reach+easier.reach+easier.miss) continue;
+      s.home ??= {x:s.x,z:s.z,depth:s.depth};
+      const by = -easier.drift*step/miss, cos = Math.cos(body.heading), sin = Math.sin(body.heading);
+      const p = {x:s.x+by*side*cos,z:s.z+by*side*sin,depth:s.depth+by*down};
+      if (Math.hypot(p.x-s.home.x,p.z-s.home.z,p.depth-s.home.depth)>easier.most) continue;
+      if (p.depth<groups.depth[0] || p.depth>deepest(p)-.6 || !roomFor(p,groups.room,p.depth) || animals.some(m=>crosses(m,p))) continue;
+      for (const moved of [s,...s.fish]) Object.assign(moved,p);
+    }
+  }
+
   #school(body,time,on) {
+    const reached = groups.reach+(this.#hand ? easier.reach : 0);
     // Look along the whole way since the last mouthful, not only where it ended.
     const bite = this.#bite(body);
     for (const s of [...this.shoals]) {
@@ -424,9 +459,9 @@ export class Race {
       const {ahead,side,away} = from(body,s);
       if (s.ball) {
         if (bite && Math.hypot(s.x-body.x,s.z-body.z)<ball.radius*3) this.#eat(s,bite,time,on);
-      } else if (away<groups.reach+3) {
+      } else if (away<reached+3) {
         const fish = s.fish.map(f=>({f,...f.at(time)}));
-        if (fish.some(({x,y,z})=>Math.hypot(x-body.x,y+body.depth,z-body.z)<=groups.reach)) {
+        if (fish.some(({x,y,z})=>Math.hypot(x-body.x,y+body.depth,z-body.z)<=reached)) {
           this.shoals.splice(this.shoals.indexOf(s),1);
           this.#check = 0;
           this.#take(fish,false,on);
@@ -435,7 +470,7 @@ export class Race {
       }
       // Leave one that's behind the turtle, or that it has turned away from.
       const circle = body.speed/(turnRate*body.agile);
-      const missed = away>groups.aside || Math.hypot(ahead,Math.abs(side)-circle)<circle-groups.reach;
+      const missed = away>groups.aside || Math.hypot(ahead,Math.abs(side)-circle)<circle-reached;
       const lost = ahead<-2 || !s.ball && missed && Math.abs(side)>ahead*Math.tan(angle(60));
       s.lost = lost ? s.lost+step : 0;
       if (s.bitten) s.bitten += step;
