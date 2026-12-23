@@ -15,8 +15,21 @@ const effectsLevel = .55;
 const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
 const mouthfuls = .42; // How loud one mouthful of a ball of fish is, next to one fish.
+const clicking = .75, whistling = .17; // How loud a dolphin's clicks and whistles are beside the turtle.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
+
+// The clicks of a pod of dolphins, as [clicks a second at the start and the end, seconds, pitch].
+// They click slowly to look round, and faster as they close in on something, until it's a creak.
+const trains = [[7, 15, 1.3, 1], [11, 30, 1.2, .86], [16, 62, 1.1, 1.1], [26, 130, .95, .92], [70, 210, .6, 1.05]];
+// Their whistles, as [when, pitch] points. Each dolphin has one of its own and repeats it.
+const whistles = [
+  [[0, 2500], [.16, 4100], [.30, 3100], [.46, 4700]],
+  [[0, 3600], [.12, 2700], [.34, 5000]],
+  [[0, 2900], [.10, 4300], [.20, 3000], [.30, 4500], [.40, 3200], [.52, 4900]],
+  [[0, 5000], [.25, 3300], [.42, 3900]],
+  [[0, 2300], [.5, 4900]]
+];
 
 // Each transient owns its graph until onended. The three ocean loops run only
 // during audible play.
@@ -26,6 +39,8 @@ const idle = 5; // Seconds of silence before the browser's audio is turned off, 
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
+  let clicksIn = 0, whistleIn = .6;
+  const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
   const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
@@ -326,6 +341,69 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
+  // One run of clicks. Each is a few thousandths of a second long, so a whole run is made once and
+  // played again, and not built from a sound for every click.
+  function trainOf(n) {
+    if (clicks[n]) return clicks[n];
+    const [from, to, long, pitch] = trains[n], {sampleRate} = context, buffer = context.createBuffer(1, Math.ceil(sampleRate * long), sampleRate);
+    const samples = buffer.getChannelData(0), ring = Math.ceil(sampleRate * .004);
+    for (let at = 0; at < long - .005;) {
+      const t = at / long, start = Math.floor(at * sampleRate), loud = Math.min(1, t * 6, (1 - t) * 5) * between(.75, 1);
+      for (let i = 0; i < ring; i++) {
+        const s = i / sampleRate;
+        samples[start + i] += loud * Math.exp(-s * 1500) * Math.min(1, i / 3) * (.75 * Math.sin(2 * Math.PI * 4300 * pitch * s) + .35 * Math.sin(2 * Math.PI * 7100 * pitch * s));
+      }
+      at += 1 / (from * (to / from) ** t) * between(.94, 1.06);
+    }
+    return clicks[n] = buffer;
+  }
+  // One of the pod, on its own side.
+  function caller(kind, limit, level, side) {
+    const v = voice(kind, limit), pan = context.createStereoPanner();
+    v.gain.gain.value = level;
+    v.gain.disconnect();
+    v.gain.connect(pan).connect(effects);
+    pan.pan.value = clamp(side + between(-.45, .45), -1, 1) * .75;
+    v.nodes.push(pan);
+    return v;
+  }
+  // A pod of dolphins, all talking at once. `near` runs from 0 to 1. The nearer they are, the more
+  // of them there are to hear, and the faster they click. It stops for anything the player has to
+  // listen for.
+  function pod(near, side, dt, danger) {
+    if (near < .02) {
+      clicksIn = whistleIn = 0;
+      return;
+    }
+    if (!playing() || game.warning || danger) {
+      for (const kind of ['clicks', 'whistle']) for (const v of live(kind)) v.stop();
+      return;
+    }
+    const share = (.25 + .75 * near) * (game.breathing ? .5 : 1), now = context.currentTime;
+    if ((clicksIn -= dt) <= 0) {
+      clicksIn = between(.75, 1.25) * (1.15 - .85 * near);
+      const n = Math.min(trains.length - 1, Math.floor(near * 3 + Math.random() * 2.2)), source = context.createBufferSource();
+      const v = caller('clicks', 5, clicking * share, side);
+      source.buffer = trainOf(n);
+      source.playbackRate?.setValueAtTime(between(.9, 1.12), now);
+      source.connect(v.gain);
+      startSource(v, source, now, trains[n][2] / .88);
+    }
+    if ((whistleIn -= dt) <= 0) {
+      whistleIn = between(.7, 1.5) * (2 - 1.35 * near);
+      const line = whistles[Math.floor(Math.random() * whistles.length)], high = between(.88, 1.1), long = line.at(-1)[0] * between(.9, 1.2);
+      const v = caller('whistle', 3, whistling * share, side);
+      for (const [harmonic, level] of [[1, 1], [2, .16]]) {
+        const source = context.createOscillator(), gain = context.createGain(), slow = long / line.at(-1)[0];
+        source.frequency.setValueAtTime(line[0][1] * high * harmonic, now);
+        for (const [at, pitch] of line.slice(1)) source.frequency.exponentialRampToValueAtTime(pitch * high * harmonic, now + at * slow);
+        envelope(gain.gain, now, long + .05, level, .06);
+        source.connect(gain).connect(v.gain);
+        v.nodes.push(gain);
+        startSource(v, source, now, long + .05);
+      }
+    }
+  }
   function score(depth, effort, race, drift, danger) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
@@ -378,7 +456,7 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, wake, endBreath, update, chorus,
+    unlock, mute, wake, endBreath, update, chorus, pod,
     restartMusic() { music?.restart(); },
     // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {
@@ -467,7 +545,7 @@ export function sounds(game, theme) {
     urgent(left) {
       if (!playing() || live('urgent').length) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
-      for (const kind of ['animal', 'diver']) for (const v of live(kind)) v.stop();
+      for (const kind of ['animal', 'diver', 'clicks', 'whistle']) for (const v of live(kind)) v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },
     calm() {
@@ -497,6 +575,14 @@ export function sounds(game, theme) {
       if (!v) return;
       if (kind === 'whale') wash(v, 620, 240, context.currentTime, 1.5, .8, .07, .6);
       else wash(v, 1500, 700, context.currentTime, .45, 1.3, .02, .7);
+    },
+    // A dolphin diving back in after a leap.
+    splash(kind, side = 0, distance = 30) {
+      const v = animal(side, distance);
+      if (!v) return;
+      const now = context.currentTime;
+      wash(v, 900, 300, now, .7, 1.1, .015, .6);
+      wash(v, 2600, 900, now + .05, .9, .45, .08, .7);
     },
     // A diver breathing `way`, 'in' or 'out', which is quiet until they're close.
     scuba(way, side = 0, distance = 10) {

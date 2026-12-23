@@ -1,3 +1,4 @@
+import { beats, bend as arching, body as bottlenose } from './dolphin.js';
 import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
@@ -44,8 +45,7 @@ const trying = {quick:3, far:16, drift:5, ahead:5, aside:5, turn:.3, angle:[70,9
 export const animals = {
   jellyfish:{danger:true, below:3.2, speed:.1, angle:90, lead:0, depth:[3.2,24], group:3, space:7, room:6, sight:34,
     body:[[0,0,.72],[0,-.95,.38],[0,-1.75,.32],[0,-2.45,.26],[0,-3,.2]]},
-  dolphin:{below:.4, speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34,
-    body:[[.7,0,.2],[0,0,.27],[-.65,0,.17]]},
+  dolphin:{below:.4, speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34, body:bottlenose},
   shark:{danger:true, below:.8, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
     body:[[1.9,-.07,.27],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
   whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:length/2, body:humpback}
@@ -102,6 +102,7 @@ function locate(group,m) {
     m.depth -= rise(m.beat);
   }
   if (kind==='whale') m.beat = m.phase+m.age*rate;
+  if (kind==='dolphin') m.beat = m.phase+m.age*2*Math.PI*beats(animals.dolphin.speed);
   m.pitch = kind==='jellyfish' ? 0 : -Math.atan((level(u+.1)-level(u-.1))/.2);
   return m;
 }
@@ -119,6 +120,7 @@ export function spheres(kind,m,visit,like) {
       radius *= move.width;
     }
     if (kind==='whale') up += bend(ahead,m.beat ?? 0);
+    if (kind==='dolphin') up += arching(ahead,m.beat ?? 0,m.effort ?? 1,m.arch ?? 0);
     const far = size*(ahead*flat-up*climb);
     side *= size;
     visit(m.x+sin*far+cos*side,m.depth-size*(ahead*climb+up*flat),m.z-cos*far+sin*side,radius*size,i);
@@ -157,6 +159,7 @@ export class Encounters {
   gentle = false; // True in a player's first dive.
   divers = ()=>[]; // Set to where the divers near a place will be in so many seconds, so that a dangerous animal keeps away from them.
   whales = false; // Set while other whales are about, because there's only ever one group of them.
+  pod = false; // Set when a whole pod of dolphins has its own visits, so that two or three never cross as well.
   friend = false; // Set while a harmless shark is about, so that a dangerous one never joins it.
   #random; #next = 0; #retry = 0; #last; #only; #breed; #sharks; #soon; #drift;
 
@@ -268,7 +271,7 @@ export class Encounters {
   // if nothing fits. A first dive only has the kinds the player has already met and the next one.
   begin(body,air,fish=[]) {
     if (this.hold || !this.#settled(body,air)) return false;
-    const {order} = pacing, fresh = this.gentle ? order[this.met] : undefined, random = this.#random;
+    const order = this.pod ? pacing.order.filter(kind=>kind!=='dolphin') : pacing.order, fresh = this.gentle ? order[this.met] : undefined, random = this.#random;
     const known = (this.gentle ? order.slice(0,this.met) : order).filter(kind=>kind!==this.#last)
       .map(kind=>[random()-(animals[kind].danger ? pacing.risky : 0),kind]).sort(([a],[b])=>a-b).map(([,kind])=>kind);
     const kinds = (this.#only ? [this.#only] : [fresh,...known]).filter(kind=>kind && !(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
