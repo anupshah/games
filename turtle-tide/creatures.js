@@ -1,11 +1,12 @@
 import { animals } from './encounters.js';
 import { sway } from './jellyfish.js';
-import { ease, mix, pool, sculpt } from './sculpt.js';
+import { smooth } from './sand.js';
+import { mix, pool, sculpt } from './sculpt.js';
 
 const dark = [.035,.05,.07], shine = [1.5,1.5,1.5];
 // Pale below and dark above, as sea animals are, with a soft edge between.
 const shaded = (back,side,belly,low=-.55,high=.35)=>(p,v)=>
-  v<low ? belly : v<high ? mix(belly,side,ease(low,low+.35,v)) : mix(side,back,ease(high,high+.45,v));
+  v<low ? belly : v<high ? mix(belly,side,smooth(low,low+.35,v)) : mix(side,back,smooth(high,high+.45,v));
 
 function eyes(s,x,y,z,size) {
   for (const side of [-1,1]) {
@@ -28,7 +29,7 @@ function whiteShark() {
   s.fin([0,.1,1.88],[0,1.12,2.5],.5,.09,.035,grey,.14,6);
   s.fin([0,.06,1.88],[0,-.84,2.38],.46,.09,.035,grey,.12,6);
   for (const side of [-1,1]) {
-    s.fin([side*.33,-.16,-.86],[side*1.52,-.82,.02],.78,.13,.05,(p)=>mix(grey,tip,ease(1.05,1.4,Math.abs(p[0]))),.2,7);
+    s.fin([side*.33,-.16,-.86],[side*1.52,-.82,.02],.78,.13,.05,(p)=>mix(grey,tip,smooth(1.05,1.4,Math.abs(p[0]))),.2,7);
     s.fin([side*.17,-.28,.62],[side*.44,-.46,.92],.34,.07,.022,grey,.05,3);
   }
   eyes(s,.232,.085,-1.83,.036);
@@ -78,7 +79,7 @@ function whale() {
     [-6.05,-.22,.12,.06],[-5.85,-.2,.52,.26],[-5.4,-.13,.85,.52],[-4.7,-.05,1.12,.82],[-3.8,0,1.34,1.12],
     [-2.7,0,1.48,1.36],[-1.4,.02,1.5,1.45],[0,.04,1.36,1.36],[1.3,.08,1.08,1.12],[2.5,.12,.76,.84],
     [3.6,.16,.47,.56],[4.5,.19,.28,.36],[5.2,.2,.17,.22],[5.7,.2,.1,.1]
-  ],30,(p,v)=>p[2]<.6 ? shaded(back,flank,belly,-.42,.0)(p,v) : shaded(back,flank,mix(belly,flank,ease(.6,3.4,p[2])),-.7,-.1)(p,v));
+  ],30,(p,v)=>p[2]<.6 ? shaded(back,flank,belly,-.42,.0)(p,v) : shaded(back,flank,mix(belly,flank,smooth(.6,3.4,p[2])),-.7,-.1)(p,v));
   s.fin([0,1.0,1.5],[0,1.52,2.15],1.1,.2,.09,back,.12,4);
   for (const side of [-1,1]) {
     s.fin([side*.08,.2,5.25],[side*2.05,.24,6.0],1.35,.22,.075,back,.42,7);
@@ -102,8 +103,8 @@ function jellyfish() {
     return b ? [p,p.map((n,k)=>(9*(n+b[k])-a[k]-c[k])/16)] : [p];
   });
   s.tube(rings.map(([r,y])=>[[0,y,0],[Math.max(.01,r),0,0],[0,0,Math.max(.01,r)]]),32,(p,v,t)=>{
-    const a = Math.atan2(p[2],p[0]), petal = ease(.55,1,Math.cos(a*8))*ease(.05,.25,t)*ease(.62,.4,t);
-    return mix(mix(violet,rim,ease(.38,.62,t)),pale,petal*.55).map(n=>n*(t>.7 ? .62 : 1));
+    const a = Math.atan2(p[2],p[0]), petal = smooth(.55,1,Math.cos(a*8))*smooth(.05,.25,t)*smooth(.62,.4,t);
+    return mix(mix(violet,rim,smooth(.38,.62,t)),pale,petal*.55).map(n=>n*(t>.7 ? .62 : 1));
   });
   // Four ruffled arms under the bell.
   for (let i=0; i<4; i++) {

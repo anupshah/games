@@ -1,5 +1,25 @@
 import * as THREE from 'three';
 
+// A mesh from its corners, the faces that join them and a colour for each corner.
+export function surface(points,faces,colours) {
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  if (colours) geometry.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
+  geometry.setIndex(faces);
+  geometry.computeVertexNormals();
+  return geometry;
+}
+
+// Send only the part of a buffer that's drawn to the graphics card. Asking for none
+// of it would send it all.
+export function send(count,...attributes) {
+  if (count) for (const attribute of attributes) {
+    attribute.clearUpdateRanges();
+    attribute.addUpdateRange(0,count*attribute.itemSize);
+    attribute.needsUpdate = true;
+  }
+}
+
 // Build one mesh from tubes with elliptical cross-sections. Animals face -Z.
 // Colours are stored on the vertices, so each animal is a single draw.
 export function sculpt() {
@@ -48,22 +68,11 @@ export function sculpt() {
       return [[x,y,z-l*Math.cos(a)],[w*r,0,0],[0,h*r,0]];
     }),sides,paint);
   }
-  function geometry() {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-    g.setAttribute('color',new THREE.Float32BufferAttribute(colours,3));
-    g.setIndex(faces);
-    g.computeVertexNormals();
-    return g;
-  }
-  return {tube,body,fin,ball,geometry,get count() { return points.length/3; }};
+  const geometry = ()=>surface(points,faces,colours);
+  return {tube,body,fin,ball,geometry};
 }
 
 export const mix = (a,b,t)=>a.map((n,k)=>n+(b[k]-n)*t);
-export const ease = (a,b,x)=>{
-  const t = Math.min(1,Math.max(0,(x-a)/(b-a)));
-  return t*t*(3-2*t);
-};
 
 // A pool of one animal. `sway` is GLSL that moves point p using `beat`, the
 // phase of its stroke, and `effort`, which each animal can use as it likes.

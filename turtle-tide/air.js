@@ -1,3 +1,4 @@
+import { lowAir } from './heartbeat.js';
 import { step } from './swim.js';
 
 export const capacity = 90; // Seconds.
@@ -20,7 +21,7 @@ export class Air {
   get warning() {
     if (this.breathing) return '';
     if (this.#remaining <= 6 / step) return 'urgent';
-    if (this.#remaining <= 10 / step) return 'up';
+    if (this.#remaining <= lowAir / step) return 'up';
     return '';
   }
 

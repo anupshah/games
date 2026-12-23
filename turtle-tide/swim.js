@@ -1,18 +1,22 @@
 import { channels, channelsNear, nearestChannel, nearestPlace, onBank } from './areas.js';
-import { banks, buildBank, reefPeriod } from './banks.js';
+import { banks, buildBank } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
 import { reefLimit, reefTop } from './reef-places.js';
-import { clamp, sandDepth, sandHeight, smooth } from './sand.js';
+import { clamp, near, sandDepth, sandHeight, smooth } from './sand.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
 // Study starts are placed at this speed, so it doesn't follow energy.
 export const speed = 3.4;
 export const turnRate = Math.PI/3;
-export { reefPeriod };
-export const cameraReach = 3.44;
 export const maxDepth = 30;
 export const step = 1 / 120;
-export { clamp, sandDepth, sandHeight, smooth };
+export { clamp, near, sandDepth, sandHeight, smooth };
+
+// Where a point is from the turtle: ahead, to the right, below and how far in all.
+export function from(body,p,heading=body.heading) {
+  const dx = p.x-body.x, dz = p.z-body.z, down = p.depth-body.depth, sin = Math.sin(heading), cos = Math.cos(heading);
+  return {ahead:dx*sin-dz*cos, side:dx*cos+dz*sin, down, away:Math.hypot(dx,dz,down)};
+}
 
 // Shared with the displaced water mesh. Finer ripples only perturb its normal.
 export const waves = [[.085, .63, -.44, 1.17], [.062, -.38, -.93, -1.41], [.032, 1.39, .82, 1.8]];
@@ -32,10 +36,6 @@ export function depthLimit(distance) {
 export const deepest = ({x,z}) => Math.min(depthLimit(-z), reefLimit(x,z));
 // The depth of the sand, or of the coral on a wide reef.
 export const bottom = (x,z) => Math.min(sandDepth(-z), reefTop(x,z));
-
-// The opening occurs once. The later reef returns farther out. The switch to
-// the nearest visit is halfway across the empty stretch of blue.
-export function reefOrigin(z) { return nearestChannel(-z).origin; }
 
 // Bridge narrow notches between neighbours on the same wall. A
 // swimmer could nose into these but wouldn't have room to turn.
@@ -151,6 +151,12 @@ export function guideOffset(distance, offset, right) {
   return offset*(1-.55*split) + side*(right ? 13 : -1.6)*split;
 }
 
+// The nose lifts as the turtle comes up for air, whatever its slope was.
+function pitchAt(slope, depth) {
+  const lift = smooth(.8, 0, depth);
+  return slope*(1-lift) + .27*lift;
+}
+
 // Course time and offset only locate study starts. Once underway the guide
 // has no influence on the turtle or camera.
 export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = heading(distance,6)) {
@@ -177,7 +183,7 @@ export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = 
   depth = Math.min(depth,deepest({x,z}));
   // `agile` is how many times more sharply it turns, for a race.
   return { x, z:-distance, depth, speed, agile:1, heading:bearing, yaw:bearing,
-    turn:0, avoid:0, push:0, pitch:.27*smooth(.8,0,depth) };
+    turn:0, avoid:0, push:0, pitch:pitchAt(0,depth) };
 }
 // The full rate up or down, in metres a second.
 export function verticalRate(depth, vertical) {
@@ -204,9 +210,8 @@ export function advance(body, horizontal, vertical, dt) {
   const change = vertical * dive * verticalRate(body.depth,vertical) * dt;
   // Settle the last millimetre instead of approaching the limit forever.
   const depth = change > 0 && room < .001 ? limit : clamp(body.depth + change, 0, limit);
-  const lift = smooth(.8, 0, depth);
   const incline = clamp((body.depth - depth) / dt * .135,-.5,.56);
-  body.pitch += ((incline * (1 - lift) + lift * .27) - body.pitch) * (1 - Math.exp(-8*dt));
+  body.pitch += (pitchAt(incline,depth) - body.pitch) * (1 - Math.exp(-8*dt));
   body.depth = depth;
 }
 
@@ -218,8 +223,7 @@ export function ascend(body, countdown) {
   const start = 2.9, t = clamp((countdown-surfaced)/(start-surfaced),0,1);
   body.depth = startDepth*smooth(0,1,t);
   const climb = startDepth*6*t*(1-t)/(start-surfaced);
-  const lift = smooth(.8,0,body.depth);
-  body.pitch = climb*.135*(1-lift) + .27*lift;
+  body.pitch = pitchAt(climb*.135,body.depth);
   return clamp(surfaced-countdown,0,1);
 }
 
@@ -239,6 +243,22 @@ export function bodyHeight(depth, time, nose, bob = 0) {
   return -depth + lift*breath + (1-lift)*bob;
 }
 
+// What the camera shows depends on how narrow the screen is, from 0 on a sideways
+// phone to 1 on an upright one. `view` is its height in degrees, and `back` is how far
+// behind the turtle the camera is.
+export const cameraReach = 3.44;
+export function lens(aspect) {
+  const narrow = smooth(1.08,.43,aspect);
+  return {narrow, view:59+22*narrow, back:2.32+(cameraReach-2.32)*narrow};
+}
+// `tilt` runs from 0 to 1 as the player looks up.
+export const cameraAngle = tilt => -.41+1.18*tilt;
+export function cameraPitch(narrow, rise, trail, tilt, pitch, greeting = 0) {
+  // Looking up during a steep dive brings the nose close to the bottom edge.
+  const dive = smooth(0,-.4,pitch);
+  return Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting
+    + (.046+.075*narrow-.11*dive)*tilt;
+}
 export function cameraRise(cameraZ, y, desired, cameraX) {
   // Leave room for dunes and the curvature of the slope along the boom.
   const floor = cameraX===undefined ? sandDepth(-cameraZ) : bottom(cameraX,cameraZ);

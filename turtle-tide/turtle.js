@@ -2,6 +2,7 @@ import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
 import { bill, chin, floor, hinge, lower, palate, smile, upper, widest } from './beak.js';
 import { gliding, motion, strokeSeconds } from './motion.js';
+import { surface } from './sculpt.js';
 import { smooth } from './swim.js';
 
 // Paint the vertebral, side and marginal scutes in plan view. A pale growth
@@ -93,11 +94,7 @@ function sheet(shape, [[x,y,z],[w,h,l]], under = false, across = 56, along = 24)
       index.push(...under ? [n,n+1,m,n+1,m+1,m] : [n,m,n+1,n+1,m,m+1]);
     }
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-  geometry.setIndex(index);
-  geometry.computeVertexNormals();
-  return geometry;
+  return surface(points,index);
 }
 
 const gasping = 6.2; // How fast its mouth opens and closes, in radians a second: about a breath a second.
@@ -163,19 +160,20 @@ export function turtle(scene, solid) {
     tone = mix(tone,vec3(1.36,.6,.66),.78*cheek);
     spots *= 1.-.7*cheek;
   `;
+  const brain = [[0,.011,-.081],[.194,.166,.221]];
   const crown = skin(`
     vec2 cell = uv*2.6 + .26*texture2D(ripple,uv*.62).rg;
     cell.x += .5*floor(cell.y);
     float scale = 1.-smoothstep(.25,.53,length(fract(cell)-.5));
     tone *= 1.+(.04-.14*scale)*smoothstep(.1,.55,local.y);
-    ${cheeks([0,.011,-.081],[.194,.166,.221])}
+    ${cheeks(...brain)}
   `, { flush });
   // Leave room for the mouth under the front of the head, inside the beak.
   const skull = deform(new THREE.SphereGeometry(1,96,64), (x,y,z) => {
     const front = smooth(-.04,-.3,z), low = front*smooth(0,-.35,y);
     return [x*(1-.2*low),y+(Math.max(y,-.25)-y)*front,z*(1-.2*low)];
   });
-  ellipsoid(head,crown,0,.011,-.081,.194,.166,.221,skull);
+  ellipsoid(head,crown,...brain[0],...brain[1],skull);
   // A pale plate of horn covers the front of the snout, below the nostrils.
   const snout = [[0,-.015,-.19],[.139,.084,.139]];
   const muzzle = skin(`
@@ -234,7 +232,7 @@ export function turtle(scene, solid) {
   const iris = paint('#e8ab50');
   const sparkle = paint('#fffef2','colour = pigment;');
   // Each lid is a cap that rolls down over the eye, with a dark edge.
-  const lids = [], frowns = [];
+  const brows = [];
   const cap = new THREE.SphereGeometry(1,24,12,0,Math.PI*2,0,Math.PI/2);
   const rim = new THREE.TorusGeometry(1,.07,6,32);
   const fins = [];
@@ -256,10 +254,9 @@ export function turtle(scene, solid) {
     ellipsoid(lid,brow,0,0,0,1,1,1,cap);
     ellipsoid(lid,dark,0,0,0,1,1,1,rim).rotation.x = Math.PI/2;
     socket.add(lid);
-    lids.push({lid,side});
     // A ridge above the eye. Its inner end lifts when the turtle is worn out.
     const frown = ellipsoid(socket,ridge,0,0,0,1,1,1);
-    frowns.push({frown,side});
+    brows.push({lid,frown,side});
     ellipsoid(head,dark,.036*side,.006,-.299,.009,.008,.007);
 
     for (const rear of [false,true]) {
@@ -293,14 +290,13 @@ export function turtle(scene, solid) {
 
   const nose = new THREE.Vector3(), lips = new THREE.Vector3();
   let phase, lastTime;
-  // `mood` is the turtle's effort. Without it, every stroke is a normal one.
+  // `mood` is the turtle's effort.
   function pose(swim, time, greeting, breath = 0, mood) {
     // Slow the greeting without jumping to a different stroke on Swim.
-    const slow = 1-.4*greeting, stroke = mood?.stroke;
+    const slow = 1-.4*greeting, {stroke,look:worn,lids} = mood;
     // The sweep and the glide each have their own rate, so a tired turtle can
     // glide for longer. The flippers are still where one changes to the other.
-    const rate = slow*(!stroke ? 1/strokeSeconds
-      : phase-Math.floor(phase)<gliding ? gliding/stroke.sweep : (1-gliding)/stroke.glide);
+    const rate = slow*(phase-Math.floor(phase)<gliding ? gliding/stroke.sweep : (1-gliding)/stroke.glide);
     phase = lastTime === undefined ? time*slow/strokeSeconds : phase+(time-lastTime)*rate;
     lastTime = time;
     const p = motion(swim,phase,greeting,time,mood);
@@ -311,15 +307,13 @@ export function turtle(scene, solid) {
     head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
     head.position.x = p.headOut;
     head.position.y = .032+p.headLift;
-    const worn = mood?.look ?? 0, gasp = worn*(.65+.35*Math.sin(time*gasping));
+    const gasp = worn*(.65+.35*Math.sin(time*gasping));
     flush.value = worn;
-    for (const {lid,side} of lids) {
-      lid.visible = mood?.lids>.01;
-      lid.rotation.x = 1-1.9*(mood?.lids ?? 0);
+    for (const {lid,frown,side} of brows) {
+      lid.visible = lids>.01;
+      lid.rotation.x = 1-1.9*lids;
       // Level at first, then lower at the outside, which looks upset.
       lid.rotation.z = side*(.25-1.05*worn);
-    }
-    for (const {frown,side} of frowns) {
       frown.visible = worn>.01;
       frown.position.set(-.012*side,.05+.028*worn,-.02);
       frown.scale.set(.05,.009*worn+.001,.022);

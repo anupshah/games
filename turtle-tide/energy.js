@@ -1,4 +1,4 @@
-import { clamp } from './swim.js';
+import { clamp, near } from './swim.js';
 
 // Energy runs from 0 to 1. Every value that sets how it feels is here.
 export const starting = .4;
@@ -14,8 +14,10 @@ export const settling = 1; // Seconds for most of a change in speed.
 export const plenty = 35;
 export const short = 25; // Amber from here, and soft red below it.
 
+// How far above resting a level is, from 0 to 1.
+export const above = level => clamp((level-resting)/(1-resting),0,1);
 export function pace(level) {
-  return slowest + (fastest-slowest)*clamp((level-resting)/(1-resting),0,1)**curve;
+  return slowest + (fastest-slowest)*above(level)**curve;
 }
 
 export class Energy {
@@ -27,7 +29,7 @@ export class Energy {
   // `full` holds it at the top, for a race.
   advance(dt,full=false) {
     this.level = full ? 1 : resting + (this.level-resting)*Math.exp(-dt/fade);
-    this.speed += (pace(this.level)-this.speed)*(1-Math.exp(-dt/settling));
+    this.speed = near(this.speed,pace(this.level),dt,settling);
     return this.speed;
   }
 }

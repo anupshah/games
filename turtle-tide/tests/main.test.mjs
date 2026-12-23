@@ -215,7 +215,7 @@ function company(t, kind, ahead = 12) {
       seen.place = false;
       this.current = {kind, side: 1, yaw, sin, cos, seen: false, notice: 0, path: {top: Infinity, length: Infinity, at: () => depth},
         x: body.x+sin*ahead, z: body.z-cos*ahead, members: [{travel: 0, along: 0, across: 0, lower: 0, phase: 0,
-          pace: 1, age: 0, seen: 0, visible: false, distance: Infinity, closing: true, offsets: null, touching: false}]};
+          pace: 1, age: 0, seen: 0, visible: false, distance: Infinity, closing: true, offsets: null}]};
     }
     return advance.call(this, body, ...rest);
   };

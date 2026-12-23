@@ -3,6 +3,10 @@ import { add } from './dives.js';
 import { warning } from './danger.js';
 import { asking } from './effort.js';
 
+// What's saved for each value in the game's state.
+const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
+  asked:'turtleTideAsked', jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks'};
+
 const caught = value=>Number.isSafeInteger(value) && value>0;
 function list(text) {
   try { return JSON.parse(text).filter(caught).reduce(add,[]); } catch { return []; }
@@ -20,38 +24,37 @@ export function preferences(storage = () => localStorage) {
   }
   // Another tab may have added a dive since this one was opened.
   const latest = ()=>{ try { return list(storage().getItem('turtleTideDives')); } catch { return []; } };
+  // Anything that isn't a proper count is 0.
+  function count(name,most) {
+    const saved = Number(storage().getItem(keys[name]));
+    return caught(saved) ? Math.min(most,saved) : 0;
+  }
   try {
-    const best = Number(storage().getItem('turtleTideBest'));
+    const best = count('best',Infinity);
     dives = latest();
     // The best is saved during a dive and the list at the end. Add a best from
     // before the list existed, or from a dive cut short by closing the tab.
-    if (caught(best) && !(dives[0]>=best)) {
+    if (best && !(dives[0]>=best)) {
       dives = add(dives,best);
       save('turtleTideDives',JSON.stringify(dives));
     }
     values.best = dives[0] ?? 0;
     // Someone who caught plenty before there was a guide doesn't need one.
-    const practice = storage().getItem('turtleTidePractice');
-    values.practice = practice===null ? (values.best>=guiding.enough ? guiding.enough : 0)
-      : caught(Number(practice)) ? Math.min(guiding.enough,Number(practice)) : 0;
-    const asked = Number(storage().getItem('turtleTideAsked'));
-    values.asked = caught(asked) ? Math.min(asking.dives,asked) : 0;
-    for (const [name,key] of [['jellyfish','turtleTideJellyfish'],['shark','turtleTideSharks']]) {
-      const met = Number(storage().getItem(key));
-      values[name] = caught(met) ? Math.min(warning.lessons,met) : 0;
-    }
-    values.sound = storage().getItem('turtleTideSound')!=='false';
-    const music = storage().getItem('turtleTideMusic');
+    values.practice = storage().getItem(keys.practice)===null && values.best>=guiding.enough ? guiding.enough
+      : count('practice',guiding.enough);
+    values.asked = count('asked',asking.dives);
+    for (const name of ['jellyfish','shark']) values[name] = count(name,warning.lessons);
+    values.sound = storage().getItem(keys.sound)!=='false';
+    const music = storage().getItem(keys.music);
     // A player who muted the game before it had music starts with music off.
     values.music = music===null ? values.sound : music!=='false';
     // Save it now, so changing Sound later leaves Music alone.
-    if (music===null) save('turtleTideMusic',values.music);
+    if (music===null) save(keys.music,values.music);
   } catch { /* Keep the defaults. */ }
   // Save a setting however it gets changed. Call this once `values` is in the
   // game's state.
   function remember(game) {
-    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['practice','turtleTidePractice'],['asked','turtleTideAsked'],
-      ['jellyfish','turtleTideJellyfish'],['shark','turtleTideSharks']]) {
+    for (const [name,key] of Object.entries(keys)) {
       let first = true;
       game.watch(name,on=>{
         if (!first) save(key,on);

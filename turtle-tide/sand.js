@@ -4,6 +4,8 @@ export function smooth(a, b, x) {
   const t = clamp((x - a) / (b - a), 0, 1);
   return t * t * (3 - 2 * t);
 }
+// Ease a value towards a target. `time` is the seconds for most of the change.
+export const near = (value, target, dt, time) => value + (target - value) * (1 - Math.exp(-dt / time));
 
 export function sandDepth(d) {
   return 5.2 + .031 * Math.max(0, d - 21) ** 2;

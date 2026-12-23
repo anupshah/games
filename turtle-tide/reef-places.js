@@ -1,7 +1,7 @@
-import { channelsNear, onBank, placesNear } from './areas.js';
+import { channelsNear, middle, onBank, placesNear } from './areas.js';
 import { banks } from './banks.js';
 import { kinds, reefShape, skirt } from './coral-reef.js';
-import { center, randomSource } from './outcrops.js';
+import { center, chance } from './outcrops.js';
 
 // Where the wide reefs are. Each depends only on its own place on the chart, so
 // it's always there on a return. Distances are in metres.
@@ -12,6 +12,7 @@ export const siting = {
   along:210, // One reef for each stretch of shelf this long.
   lagoon:125, // One patch, or none, for each square of sand this wide behind the shelf.
   bare:.3, // How many of those squares have none.
+  from:-130, // Where the deep water starts.
   deep:216, // One mount, or none, for each square of deep water this wide.
   empty:.15, // How many of those are left out on purpose.
   away:9, // Clear water between a mount and the pillars.
@@ -20,13 +21,7 @@ export const siting = {
 export const [headland,terrace,garden,mount] = kinds.keys();
 const sight = 58; // A reef is out of sight this far past its edge.
 
-function chance(...parts) {
-  let n = 2027;
-  for (const part of parts) n = Math.imul(n^part,16777619)^(n>>>13);
-  const random = randomSource(1+(n>>>1)%2147483646);
-  random();
-  return random;
-}
+const seed = 2027;
 const reach = kinds.map(({box:[left,back,right,front]})=>Math.max(...[left,right].flatMap(x=>[back,front].map(z=>Math.hypot(x,z)))));
 const footprint = 36; // A mount is this wide from its middle where the turtle can go.
 
@@ -35,13 +30,13 @@ function open(x,z,room) {
   for (const k of banks.keys()) for (const place of placesNear(k,{x,z},room+20)) {
     if (Math.hypot(place.x-x,place.z-z)<place.radius+room) return false;
   }
-  return channelsNear(-z,60+room).every(({origin})=>Math.hypot(x-center(105),z+origin+105)>room+26);
+  return channelsNear(-z,60+room).every(({origin})=>Math.hypot(x-center(middle),z+origin+middle)>room+26);
 }
 
 function along(n) {
   if (n===0) return {k:headland,x:siting.first.x,z:0,yaw:0};
   if (n===-1) return {k:terrace,x:siting.beside.x,z:0,yaw:0};
-  const random = chance(n,5), x = (n<0 ? siting.beside.x+(n+1)*siting.along : siting.first.x+n*siting.along)+24*(random()-.5);
+  const random = chance(seed,n,5), x = (n<0 ? siting.beside.x+(n+1)*siting.along : siting.first.x+n*siting.along)+24*(random()-.5);
   // A headland reaches out to the first line of banks, so it needs a gap in them.
   const gap = random()<.6 && [-52,-66,-78].every(z=>open(x,z,17));
   return {k:gap ? headland : terrace,x,z:0,yaw:0};
@@ -49,17 +44,17 @@ function along(n) {
 function lagoon(i,j) {
   if (j<0) return null;
   if (!i && !j) return {k:garden,...siting.behind,yaw:.6};
-  const random = chance(i,j,17);
+  const random = chance(seed,i,j,17);
   const x = siting.behind.x+(i+.42*(random()-.5))*siting.lagoon, z = siting.behind.z+(j+.42*(random()-.5))*siting.lagoon;
   return random()<siting.bare ? null : {k:garden,x,z,yaw:random()*2*Math.PI};
 }
 function deep(i,j) {
   if (j<0) return null;
-  const random = chance(i,j,31);
+  const random = chance(seed,i,j,31);
   if (random()<siting.empty) return null;
   // Keep to the middle of the square, so that two never meet.
   for (let tries=0; tries<40; tries++) {
-    const x = (i+.64*(random()-.5))*siting.deep, z = -130-(j+.18+.64*random())*siting.deep;
+    const x = (i+.64*(random()-.5))*siting.deep, z = siting.from-(j+.18+.64*random())*siting.deep;
     if (Math.abs(x-center(-z))>siting.course && open(x,z,footprint+siting.away)) return {k:mount,x,z,yaw:random()*2*Math.PI};
   }
   return null;
@@ -93,7 +88,7 @@ export function reefsNear({x,z},range) {
     for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('lagoon',a,b,lagoon));
   }
   if (z<-80+range) {
-    const i = Math.round(x/siting.deep), j = Math.floor((-130-z)/siting.deep), most = squares(mount,70,siting.deep);
+    const i = Math.round(x/siting.deep), j = Math.floor((siting.from-z)/siting.deep), most = squares(mount,70,siting.deep);
     for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('deep',a,b,deep));
   }
   return found;

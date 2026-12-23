@@ -38,9 +38,10 @@ h1:focus { outline: none; } /* It's only focused for screen readers. */
   & b { font-weight: 1000; color: #a5fff2; }
   & li:first-child b { color: #d3ff70; }
   & li b.speed { color: #ffa8b4; }
-  & li:first-child svg { width: 1.6em; fill: #ffcf35; stroke: none; }
-  & circle { fill: #193d4d; }
+  & li:first-child svg { width: 1.6em; }
 }
+#goals li:first-child svg, .catch svg { fill: #ffcf35; stroke: none; }
+#goals circle, .catch circle { fill: #193d4d; }
 .start { position: absolute; bottom: max(env(safe-area-inset-bottom), 9%); width: 100%; }
 p { margin: 1.15em auto 0; font-size: clamp(14px, 2dvh, 18px); font-weight: 700; }
 #controls, #info {
@@ -149,14 +150,17 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {
+  --top: max(10px, env(safe-area-inset-top));
+  --left: max(10px, env(safe-area-inset-left));
+  --right: max(10px, env(safe-area-inset-right));
+  --tall: 44px; /* The bars in the top row. */
   pointer-events: none;
-  padding: max(10px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 0 max(10px,env(safe-area-inset-left));
+  padding: var(--top) var(--right) 0 var(--left);
 }
 .instruments {
   display: flex;
   align-items: flex-start;
   gap: clamp(4px,1.5vw,12px);
-  --tall: 44px;
   font-size: clamp(14px,4vw,17px);
   & .pill { display: flex; align-items: center; justify-content: center; height: var(--tall); padding: 0 .75em; }
   & button.pill { width: var(--tall); padding: 0; flex-shrink: 0; pointer-events: auto; }
@@ -220,30 +224,32 @@ aside {
 #fill, #charge, #drain { height: 100%; background: currentColor; transform-origin: left; border-radius: inherit; }
 .catch {
   gap: .3em;
-  & svg { width: 1.5em; fill: #ffcf35; stroke: none; }
-  & circle { fill: #193d4d; }
+  & svg { width: 1.5em; }
 }
 #notice, #stats, #hint { width: fit-content; padding: .4em 1em; margin: 8px auto; }
 #notice:empty, #stats:empty, #hint:empty { display: none; }
-/* How long a race lasts, with a rainbow edge. The number beats for the last five
+/* Everything about a race has a rainbow edge. */
+#race, #hint[data-from=treat] {
+  border: 3px solid transparent;
+  background: linear-gradient(#003252, #002e49) padding-box,
+    linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff 84%, #ff8fb1) border-box;
+}
+/* How long a race lasts. The number beats for the last five
    seconds. */
 #race {
   width: min(210px, 50vw);
   margin: 8px auto 0;
   padding: .1em .9em .55em;
-  border: 3px solid transparent;
-  background: linear-gradient(#003252, #002e49) padding-box,
-    linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff 84%, #ff8fb1) border-box;
   font-size: clamp(19px, 2.8dvh, 25px);
   font-weight: 850;
   & .gauge { height: 8px; }
   & #left { display: inline-block; font-size: 1.7em; line-height: 1.12; font-weight: 1000; color: #ffe77a; }
   & #drain { background: linear-gradient(90deg, #ff8fb1, #ffd45e, #8dff9a, #6fe3ff); }
-  &[data-last]:not([data-last='']) #left { color: #ff9d7a; }
-  [data-warning]:not([data-warning='']) & { opacity: .55; }
-  @media (prefers-reduced-motion: no-preference) {
-    &[data-last]:not([data-last='']) #left { animation: beat 1s ease-out infinite; }
+  &[data-last]:not([data-last='']) #left {
+    color: #ff9d7a;
+    @media (prefers-reduced-motion: no-preference) { animation: beat 1s ease-out infinite; }
   }
+  [data-warning]:not([data-warning='']) & { opacity: .55; }
 }
 @keyframes beat { from { scale: 1.35; } 45% { scale: 1; } }
 /* The guide's words match its bubble. */
@@ -254,12 +260,7 @@ aside {
   text-wrap: balance;
   white-space: pre-line;
   &[data-from=guide] { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
-  &[data-from=treat] {
-    max-width: 24em;
-    border: 3px solid transparent;
-    background: linear-gradient(#003252, #002e49) padding-box,
-      linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff 84%, #ff8fb1) border-box;
-  }
+  &[data-from=treat] { max-width: 24em; }
   &[data-from=danger] {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
@@ -418,15 +419,17 @@ aside {
   font-size: min(30vw,21dvh);
   line-height: 1;
   &[data-cue='Swim!'] { top: 24%; font-size: min(21vw,19dvh); }
-  [data-racing]:not([data-racing='']) & { top: 34%; }
-  /* The numbers stay above the words by the turtle, which move away for "Go!". */
-  [data-racing]:not([data-racing='']) &:is([data-cue='3'], [data-cue='2'], [data-cue='1']) {
-    top: 25%;
-    @media (min-width: 700px) { top: 16%; }
-    @media (max-height: 500px) { font-size: 17dvh; }
+  [data-racing]:not([data-racing='']) & {
+    top: 34%;
+    /* The numbers stay above the words by the turtle, which move away for "Go!". */
+    &:is([data-cue='3'], [data-cue='2'], [data-cue='1']) {
+      top: 25%;
+      @media (min-width: 700px) { top: 16%; }
+      @media (max-height: 500px) { font-size: 17dvh; }
+    }
+    @media (orientation: portrait) { &[data-cue='Go!'] { top: 39%; } }
   }
   &[data-cue='Go!'] { font-size: min(24vw,20dvh); }
-  @media (orientation: portrait) { [data-racing]:not([data-racing='']) &[data-cue='Go!'] { top: 39%; } }
   &[data-cue^=You] { top: 22%; font-size: min(11.5vw,13dvh); white-space: nowrap; }
   & b {
     display: block;
@@ -523,11 +526,11 @@ main[data-phase=met] {
      so leave the middle clear for them. */
   #race, #hint:is([data-from=treat], [data-from=danger]) {
     position: absolute;
-    top: calc(max(10px, env(safe-area-inset-top)) + 52px);
+    top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
-  #race { right: max(10px, env(safe-area-inset-right)); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=danger]) { left: max(10px, env(safe-area-inset-left)); max-width: 46vw; }
+  #race { right: var(--right); width: min(200px, 26vw); }
+  #hint:is([data-from=treat], [data-from=danger]) { left: var(--left); max-width: 46vw; }
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {

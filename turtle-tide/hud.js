@@ -150,6 +150,7 @@ export function bindHUD(game,study) {
     const last = cues.lastElementChild;
     last?.classList.add('leaving');
     last?.setAttribute('aria-hidden',true);
+    last?.addEventListener('animationend',event=>{ if (event.target===last) last.remove(); }); // Or it would bob unseen.
     if (!cue) return;
     const beat = document.createElement('div');
     beat.className = 'beat';

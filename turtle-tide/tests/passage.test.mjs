@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { channels, channelsNear, nearestChannel } from '../areas.js';
 import { center, outcrops } from '../outcrops.js';
 import {
-  advance, cameraReach, cameraTrail, guideOffset, maxDepth, reefOrigin,
+  advance, cameraReach, cameraTrail, guideOffset, maxDepth,
   speed, step, swimmer, turnRate
 } from '../swim.js';
 
@@ -36,7 +36,7 @@ test('both quarter turns allow 51 m straight swims and an exact return to the or
     assert.equal(body.depth,1.65);
     swim(body,.25,1);
     swim(body,18);
-    assert.equal(reefOrigin(body.z),0);
+    assert.equal(nearestChannel(-body.z).origin,0);
     assert.ok(Math.hypot(body.x-pillar.x,body.z-pillar.z)<22);
   }
 });
@@ -76,7 +76,7 @@ test('circle the same pillar clockwise and anticlockwise, including where the re
         advance(body,-side,0,step);
         const delta = bearing()-before;
         loop += Math.atan2(Math.sin(delta),Math.cos(delta));
-        assert.equal(reefOrigin(body.z),lap);
+        assert.equal(nearestChannel(-body.z).origin,lap);
         const r = Math.hypot(body.x-pillar.x,body.z+lap-pillar.z);
         assert.ok(r>pillar.radius+1.2 && r<6.1);
         assert.equal(body.depth,6);

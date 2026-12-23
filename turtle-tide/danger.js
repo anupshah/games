@@ -1,5 +1,5 @@
 import { animals } from './encounters.js';
-import { clamp, step } from './swim.js';
+import { clamp, from, near, step } from './swim.js';
 
 // Every value that sets when the player hears about a dangerous animal, and how
 // near it counts as, is here. Distances are in metres and times in seconds.
@@ -20,8 +20,6 @@ export const words = {
   shark:'Watch out! A shark!\nSwim around it',
   race:'Watch out! A shark!' // There's less time to read in a race.
 };
-
-const ahead = (body,m)=>(m.x-body.x)*Math.sin(body.heading)-(m.z-body.z)*Math.cos(body.heading);
 
 // Watches the current group of animals for one the player should steer around.
 export class Danger {
@@ -49,7 +47,7 @@ export class Danger {
     this.words = target && this.#said!=='-' ? this.#said : '';
     if (target) this.kind = group.kind;
     const wanted = target ? clamp((reach-target.distance)/(reach-warning.touching),0,1) : 0;
-    this.near += (wanted-this.near)*(1-Math.exp(-step/(wanted>this.near ? warning.rise : warning.fall)));
+    this.near = near(this.near,wanted,step,wanted>this.near ? warning.rise : warning.fall);
     if (!target && this.near<.004) {
       this.near = 0;
       this.kind = '';
@@ -64,7 +62,7 @@ export class Danger {
     let least = Infinity;
     this.target = null;
     for (const m of members) {
-      if (ahead(body,m)<-warning.passed) continue;
+      if (from(body,m).ahead<-warning.passed) continue;
       if (!stays(m) && !(m.distance<=reach && (m.visible || m.distance<=warning.close))) continue;
       const cost = m.distance-(m===was ? 3 : 0);
       if (cost<least) [this.target,least] = [m,cost];

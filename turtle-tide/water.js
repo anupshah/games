@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { randomSource } from './outcrops.js';
 import { waves } from './swim.js';
 
 // A seamless height field. Store its slopes too, so fine ripples don't need
@@ -6,11 +7,10 @@ import { waves } from './swim.js';
 function ripples() {
   const n = 256;
   const height = new Float32Array(n*n);
-  let seed = 17;
+  const random = randomSource(17);
   const mix = (a,b,t) => a + (b-a)*t*t*(3-2*t);
   for (const cells of [4, 8, 16, 32, 64]) {
-    const lattice = Float32Array.from({ length: cells*cells }, () =>
-      (seed = seed * 16807 % 2147483647) / 2147483647 - .5);
+    const lattice = Float32Array.from({ length: cells*cells }, () => random()-.5);
     const at = (x,y) => lattice[x % cells + (y % cells)*cells];
     for (let i = 0; i < n*n; i++) {
       const u = i%n * cells/n, v = Math.floor(i/n) * cells/n;
@@ -46,6 +46,9 @@ const common = `
       + texture2D(ripple, uv.yx*3. + time*vec2(-.027,.012)).gr - 1.;
   }
 `;
+
+// How much of anything the water hides, by how many metres away it is.
+export const haze = far => `.034*${far}+.00144*${far}*${far}`;
 
 // Project a single animated light field onto every surface and into the
 // water column. R = fine caustics, G = clusters of focused sunlight.
@@ -144,7 +147,7 @@ const ocean = common + `
     #ifdef CREATURE
       shafts *= .45;
     #endif
-    float haze = .034*dist+.00144*dist*dist;
+    float haze = ${haze('dist')};
     #ifdef REEF
       // Clear the approach without changing the blue beyond the next pillars.
       haze *= mix(.24,1.,smoothstep(21.,34.,dist));

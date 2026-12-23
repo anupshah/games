@@ -2,8 +2,9 @@ import * as THREE from 'three';
 import { nearestPlace, onBank } from './areas.js';
 import { banks } from './banks.js';
 import { center, randomSource } from './outcrops.js';
-import { ease, mix, pool, sculpt } from './sculpt.js';
+import { mix, pool, sculpt } from './sculpt.js';
 import { clamp, roomFor, sandDepth, sandHeight, smooth, speed } from './swim.js';
+import { haze } from './water.js';
 
 // Everything here is scenery and does no harm. The turtle bumps gently into the
 // divers, and the rest keeps out of its way.
@@ -62,7 +63,7 @@ function octopus() {
     const a = (i+.5)*Math.PI/4, c = Math.cos(a), n = Math.sin(a), long = .72+.16*Math.sin(i*2.7);
     s.tube(Array.from({length:12},(_,k)=>{
       const t = k/11, w = .062*(1-t)**.8+.006, r = .05+long*t, bend = .30*t*t*Math.sin(i*1.9);
-      const y = .11+.13*Math.sin(Math.min(1,t*2.2)*Math.PI)*(1-t)-.13*t+.10*ease(.75,1,t);
+      const y = .11+.13*Math.sin(Math.min(1,t*2.2)*Math.PI)*(1-t)-.13*t+.10*smooth(.75,1,t);
       return [[r*c-bend*n,y,r*n+bend*c],[-w*n,0,w*c],[0,w,0]];
     }),7,(p,v)=>v<-.35 ? pale : skin);
   }
@@ -102,7 +103,7 @@ function shadows(scene,uniforms) {
       }`,
     fragmentShader:`varying vec2 v; varying float far;
       void main() {
-        float haze = .034*far+.00144*far*far;
+        float haze = ${haze('far')};
         gl_FragColor = vec4(.02,.17,.25,.46*smoothstep(1.,.25,length(v))*exp(-haze));
       }`
   }),3);
@@ -130,7 +131,7 @@ export function raysNear({x,z}) {
 function rayAt({x,z,phase,turn},time,r=6) {
   const a = phase+turn*time*.51/r;
   const px = x+r*Math.sin(a), pz = z-r*Math.cos(a);
-  return {x:px,z:pz,y:sandHeight(px,pz)+.30+.06*Math.sin(time*.4+phase),yaw:a+turn*Math.PI/2,roll:-.09*turn,phase};
+  return {x:px,z:pz,y:sandHeight(px,pz)+.30+.06*Math.sin(time*.4+phase),yaw:a+turn*Math.PI/2,roll:-.09*turn};
 }
 
 // Where a bank's octopus sits, if it has one.
@@ -224,7 +225,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
   const transform = new THREE.Object3D();
   let out, last = 0, sighting = null, nextDivers, dive, people = [];
 
-  function stage(swim,time,random,force,close) {
+  function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
     for (const s of [side,-side]) {
       const h = swim.heading, sin = Math.sin(h), cos = Math.cos(h), out = force ? 1.5 : close ? 0 : scenery.clear+3*random();
@@ -236,7 +237,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
       // They swim on for a minute or more, so leave them deep enough water all the way.
       const shore = z-Math.cos(yaw)*64;
       if (!force && (sandDepth(-z)<depth+4 || sandDepth(-shore)<depth+2 || ![0,8,16,24,32].every(room))) continue;
-      return {x,z,yaw,depth,pair,start:time,force};
+      return {x,z,yaw,depth,pair,force};
     }
     return null;
   }
@@ -322,7 +323,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
         nextDivers = time+(soon ? 10 : scenery.divers[1]);
       }
       if (!sighting && (look==='diver' || quiet && time>nextDivers)) {
-        sighting = stage(swim,time,randomSource(1+(seed*31+Math.floor(time))%2147483646),look==='diver',soon);
+        sighting = stage(swim,randomSource(1+(seed*31+Math.floor(time))%2147483646),look==='diver',soon);
         if (!sighting) nextDivers = time+4;
       }
       if (sighting) {

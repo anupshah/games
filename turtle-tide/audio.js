@@ -1,7 +1,8 @@
 import { lowAir } from './heartbeat.js';
+import { hz } from './instruments.js';
 import { createMusic } from './music.js';
+import { clamp } from './sand.js';
 
-const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
 const between = (low, high) => low + Math.random() * (high - low);
 
 // Short recordings, trimmed and adjusted, except for the fish and flippers,
@@ -120,8 +121,9 @@ export function sounds(game, theme) {
     param.cancelScheduledValues(context.currentTime);
     param.setTargetAtTime(0, context.currentTime, .006);
   }
+  const live = kind => [...voices].filter(v => v.kind === kind && !v.stopped);
   function voice(kind, limit = 1) {
-    const same = [...voices].filter(v => v.kind === kind && !v.stopped);
+    const same = live(kind);
     if (same.length >= limit) same[0].stop();
     const gain = context.createGain();
     gain.connect(effects);
@@ -194,7 +196,7 @@ export function sounds(game, theme) {
     v.gain.gain.value = 1 / effectsLevel;
     source.connect(v.gain);
     startSource(v, source, context.currentTime, clip.buffer.duration - start, start);
-    return true;
+    return v;
   }
   const pick = (name, count) => `${name}-${1 + Math.floor(Math.random() * count)}`;
   function endStream() {
@@ -205,7 +207,7 @@ export function sounds(game, theme) {
     for (const source of v.sources) source.stop(now + .6);
   }
   function endBreath() {
-    for (const v of voices) if (v.kind === 'breath') v.stop();
+    for (const v of live('breath')) v.stop();
   }
   function mute() {
     muteEffects();
@@ -292,11 +294,11 @@ export function sounds(game, theme) {
   function score(depth, effort, race, drift, danger) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
-    else if (game.music && ['ready', 'playing'].includes(game.phase)) {
-      music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort,
-        game.phase === 'playing' ? race : -1, game.phase === 'playing' ? drift : 0,
-        // Oxygen and a breath come first.
-        game.phase === 'playing' && !game.warning && !game.breathing ? danger : undefined);
+    else if (game.music && audible()) {
+      const volume = game.warning ? .5 : game.breathing ? .6 : 1, hush = !!game.warning;
+      if (game.phase !== 'playing') music.play(volume, hush, 0, effort);
+      // Oxygen and a breath come first.
+      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger);
     }
   }
   function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger) {
@@ -375,14 +377,15 @@ export function sounds(game, theme) {
     // One mouthful of a ball of fish. These come many times a second, so each is
     // quieter, and more can overlap before one is cut short.
     mouthful() {
-      if (playing() && play('mouthful', pick('fish', 3), 6)) [...voices].at(-1).gain.gain.value = mouthfuls / effectsLevel;
+      const v = playing() && play('mouthful', pick('fish', 3), 6);
+      if (v) v.gain.gain.value = mouthfuls / effectsLevel;
     },
     // A few high notes that rise as the rainbow fish is caught. They fit every chord.
     rainbow() {
       if (!playing()) return;
       const v = voice('rainbow'), now = context.currentTime;
       [84, 89, 91, 96, 101].forEach((note, i) => {
-        const pitch = 440 * 2 ** ((note - 69) / 12), when = now + i * .085;
+        const pitch = hz(note), when = now + i * .085;
         tone(v, pitch, pitch, when, 1.1, .11, 'sine', .008);
         tone(v, pitch * 2, pitch * 2, when, .5, .025, 'sine', .008);
       });
@@ -394,7 +397,7 @@ export function sounds(game, theme) {
       if (!playing() || !game.music) return;
       const v = voice('sparkle'), now = context.currentTime+.1;
       [96, 103, 101, 108, 103, 113, 108, 115].forEach((note, i) => {
-        const pitch = 440 * 2 ** ((note - 69) / 12), when = now + i * .065;
+        const pitch = hz(note), when = now + i * .065;
         tone(v, pitch, pitch, when, .55, .15, 'sine', .004);
         tone(v, pitch * 2.76, pitch * 2.76, when, .12, .025, 'sine', .003);
       });
@@ -427,13 +430,13 @@ export function sounds(game, theme) {
     // Call this on every step while air is low. The heartbeat and panting build
     // to the moment air runs out, so after a pause it picks up where `left` puts it.
     urgent(left) {
-      if (!playing() || [...voices].some(v => v.kind === 'urgent' && !v.stopped)) return;
+      if (!playing() || live('urgent').length) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
-      for (const v of voices) if (v.kind === 'animal') v.stop();
+      for (const v of live('animal')) v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },
     calm() {
-      for (const v of voices) if (v.kind === 'urgent' && !v.stopped) {
+      for (const v of live('urgent')) {
         v.stop();
         hush(1, .5);
       }

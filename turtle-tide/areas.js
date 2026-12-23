@@ -1,5 +1,5 @@
 import { banks, buildBank, reefPeriod } from './banks.js';
-import { center, outcrops, randomSource } from './outcrops.js';
+import { center, chance } from './outcrops.js';
 
 // The reefs around the start keep the places they have always had. Farther out,
 // each bank has one place in every period, moved, turned and sometimes left out.
@@ -12,14 +12,6 @@ const course = 34; // Keep this far from the suggested route.
 const deepest = 3.5; // The most a bank is lowered.
 const seed = 7;
 
-function chance(...parts) {
-  let n = seed;
-  for (const part of parts) n = Math.imul(n^part,16777619)^(n>>>13);
-  const random = randomSource(1+(n>>>1)%2147483646);
-  random();
-  return random;
-}
-
 // The reef from the opening returns along the route at uneven intervals. The
 // second kind has a wider channel, lower walls and its pillar on the left.
 export const channels = [
@@ -29,14 +21,14 @@ export const channels = [
 const visits = [{origin:0,kind:0}];
 function visit(n) {
   while (visits.length<=n) {
-    const last = visits.at(-1), random = chance(visits.length,99);
+    const last = visits.at(-1), random = chance(seed,visits.length,99);
     // The route repeats every 108 m, so each reef still lines up with it.
     const origin = last.origin+108*(visits.length===1 ? 3 : 2+Math.floor(random()*3));
     visits.push({origin,kind:visits.length===1 || random()<.5 ? 1-last.kind : last.kind});
   }
   return visits[n];
 }
-const middle = 105;
+export const middle = 105; // From where a channel starts to its middle.
 export function channelsNear(distance,range) {
   const found = [];
   for (let n=0; visit(n).origin+middle-range<distance; n++) {
@@ -44,13 +36,18 @@ export function channelsNear(distance,range) {
   }
   return found;
 }
+// Thousands of motes ask for this on every frame, and nearly all are by the same one.
+let recent = visits[0];
 export function nearestChannel(distance,kind) {
+  // They're at least 216 m apart, so within half of that no other can be nearer.
+  if (kind===undefined && Math.abs(recent.origin+middle-distance)<108) return recent;
   let best;
   for (let n=0; !best || visit(n).origin<=distance+1000; n++) {
     const {origin} = visit(n);
     if (kind!==undefined && visit(n).kind!==kind) continue;
     if (!best || Math.abs(origin+middle-distance)<Math.abs(best.origin+middle-distance)) best = visit(n);
   }
+  if (kind===undefined) recent = best;
   return best;
 }
 
@@ -71,7 +68,7 @@ function propose(k,i,j) {
     const bank = banks[k], x = bank.x+i*reefPeriod, z = bank.z+j*reefPeriod;
     const place = {bank,k,i,j,x,z,yaw:0,lower:0,radius:radii[k]};
     if (Math.abs(x)<=home.x && z>=home.z) return {...place,rank:2};
-    const random = chance(k,i,j), rank = random();
+    const random = chance(seed,k,i,j), rank = random();
     place.x += drift*(2*random()-1);
     place.z = Math.min(-68,z+drift*(2*random()-1));
     place.yaw = random()*2*Math.PI;
