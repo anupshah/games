@@ -356,18 +356,14 @@ export function tank(renderer,sea,landscape,player) {
     }
   }
 
-  // The palm tree by itself, on nothing, for the compass.
-  function picture(canvas) {
-    const {width,height} = canvas, target = new THREE.WebGLRenderTarget(width,height), eye = new THREE.PerspectiveCamera(17.5,width/height,1,30);
-    const pixels = new Uint8Array(4*width*height), image = new ImageData(width,height), alone = new THREE.Scene(), tree = new THREE.Mesh(palmTree(true),leaf);
-    tree.position.y = .3; // Clear of the water.
-    alone.add(tree);
-    eye.position.set(.2,3,7.5);
-    eye.lookAt(.2,1.36,0);
+  // Something by itself, on nothing, for the compass.
+  function picture(canvas,thing,eye) {
+    const {width,height} = canvas, target = new THREE.WebGLRenderTarget(width,height);
+    const pixels = new Uint8Array(4*width*height), image = new ImageData(width,height);
     uniforms.tank.value = model.murk;
     renderer.setRenderTarget(target);
     renderer.setClearColor(0,0);
-    renderer.render(alone,eye);
+    renderer.render(thing,eye);
     renderer.setRenderTarget(null);
     renderer.setClearColor(0,1);
     uniforms.tank.value = 0;
@@ -375,12 +371,35 @@ export function tank(renderer,sea,landscape,player) {
     for (let y=0; y<height; y++) image.data.set(pixels.subarray(4*width*(height-1-y),4*width*(height-y)),4*width*y);
     canvas.getContext('2d').putImageData(image,0,0);
     target.dispose();
+  }
+
+  function beach(canvas) {
+    const eye = new THREE.PerspectiveCamera(17.5,canvas.width/canvas.height,1,30), alone = new THREE.Scene(), tree = new THREE.Mesh(palmTree(true),leaf);
+    tree.position.y = .3; // Clear of the water.
+    alone.add(tree);
+    eye.position.set(.2,3,7.5);
+    eye.lookAt(.2,1.36,0);
+    picture(canvas,alone,eye);
     tree.geometry.dispose();
   }
 
+  // The turtle from straight above, facing up.
+  function above(canvas,swim) {
+    const {body} = player, home = body.parent, alone = new THREE.Scene(), eye = new THREE.PerspectiveCamera(12,1,1,30);
+    eye.up.set(0,0,-1);
+    eye.position.set(0,10,0);
+    eye.lookAt(0,0,0);
+    alone.add(body);
+    player.pose({...swim,x:0,z:-400,depth:8,heading:0,yaw:0,turn:0,pitch:0},0,0,0,calm);
+    body.position.set(0,0,0);
+    picture(canvas,alone,eye);
+    home.add(body);
+  }
+
   // Draws a map with one of everything while the game loads, so that the first pause is as quick as the rest.
-  function prepare(swim,compass) {
-    picture(compass);
+  function prepare(swim,turtle,palm) {
+    above(turtle,swim);
+    beach(palm);
     const looks = ['start',...landscape.rows.slice(1).map((_,k)=>'channel/'+k),...landscape.offshore.map((_,k)=>'bank/'+k),...kinds.map(k=>k.name)];
     const {width,height} = charting, spots = looks.map((look,i)=>({look,x:40+48*(i%6),y:40+45*Math.floor(i/6)}));
     draw(document.createElement('canvas'),{width,height,spots,turtle:{x:width/2,y:height/2,turn:0},shallows:150},{x:60,y:height-10},1,swim,0);

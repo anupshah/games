@@ -76,7 +76,11 @@
     </div>
     <div id="notice" class="pill" role="status"></div>
     <div id="hint" class="pill" role="status"></div>
-    <div id="compass" aria-hidden="true"><div><canvas width="240" height="215"></canvas></div></div>
+    <div id="compass" aria-hidden="true">
+      <svg viewBox="0 0 100 100"><circle class="face" cx="50" cy="50" r="36"/><path class="ahead" d="M50 50 38 19.3A33 33 0 0 1 62 19.3Z"/><g class="rim"><circle class="sea" cx="50" cy="50" r="36"/><circle class="sand" cx="50" cy="50" r="36" pathLength="360"/><circle class="marks" cx="50" cy="50" r="36" pathLength="360"/></g></svg>
+      <canvas class="turtle" width="240" height="240"></canvas>
+      <canvas class="beach" width="240" height="215"></canvas>
+    </div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>

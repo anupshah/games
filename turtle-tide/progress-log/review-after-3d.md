@@ -99,7 +99,7 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
 - **A quick review after each small group of phases** - Later on 2026-12-23 the player asked whether a review after every big phase used too many tokens, and suggested leaving it until after a cluster of phases. It did: the review of the compass, whales and sharks took more of the usage limit than building the detailed map. Two or three phases at a time also keeps each review small, because the first one had grown too large.
-- **The groups** - 3h.2, 3i.2, 3h.3, 3h.4, the new jellyfish sound and 3i.3. Then 3i.4 and 3i.5. Then 3j, 3k and 3l. Then 4a, 4c and 5. Then 5a, 5c and 5d. Then 4b, before 5b moves the files. The coordinator still reads, tests and plays every phase before committing it.
+- **The groups** - 3h.2, 3i.2, 3h.3, 3h.4, 3h.5, the new jellyfish sound and 3i.3. Then 3i.4 and 3i.5. Then 3j, 3k and 3l. Then 4a, 4c and 5. Then 5a, 5c and 5d. Then 4b, before 5b moves the files. The coordinator still reads, tests and plays every phase before committing it.
   - The agent that runs it uses medium effort, not high, because the player wants reviews to use less of the limit.
   - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
   - It runs once the coordinator has checked and committed the group's last phase, and before the next group starts. Its fixes get their own commit.
@@ -483,3 +483,11 @@ This is [Phase 3h.4](phase-3h.4.md), straight after the 3D map.
 > Another tweak: when swimming up to the humpback, when nearer its head, perhaps for a few seconds can swim at the same speed so a chance to look at it - maybe it's mouth opens slightly (important to get mouth shape correct - compare to photos on the web of how it should look). Maybe eye can wink or head can turn toward turtle slightly on approach. Else it is over too quick.
 
 This is [Phase 3i.6](phase-3i.6.md). A different LLM may build it in its own copy while the other phases go on.
+
+## Distance on the map, and choosing where to go (2026-12-23)
+
+> The map is better - seems very close to shore, everything. Maybe I didn't go far enough out - would it have made the shore line thinner if that had happened, and each reef/wall I passed even smaller, to get a sense of that distance.
+>
+> Idea for future phase: also show on map where some things like wrecks, whales, etc are - could be far too busy though. Maybe instead an interactive things like where do you want to go - you choose, and it charts a course, and asks if you would like to go there; when in the game, the compass is replaced by some kind of navigation aide (or map stays to help). There's much more to this and may not be worth doing at the moment.
+
+The first is [Phase 3h.5](phase-3h.5.md), straight after the round compass. The second is an idea for later, written up as [Phase 3m](phase-3m.md) and not scheduled.
