@@ -1,13 +1,25 @@
 import { channelsNear, onBank, placesNear } from './areas.js';
 import { banks } from './banks.js';
 import { reach } from './catching.js';
-import { center, randomSource } from './outcrops.js';
+import { center, chance, randomSource } from './outcrops.js';
 import { openWater, smooth } from './swim.js';
 
 // A trail belongs to its chart position. Only its small neighbourhood lives
 // in memory. Neither the renderer's reef origins nor elapsed time are IDs.
 const sector = 36;
 const range = 70; // 38 m draw radius plus the half-diagonal of a sector.
+// Loose trails in the open water between one channel of rock and the next, for someone
+// who swims straight on. There are fewer than near the reefs, so the sea still feels
+// open. Distances are in metres.
+export const loose = {
+  every:43, // From one to the next.
+  fish:5,
+  apart:2.2, // Between one fish and the next.
+  wide:7, // How far to the side of a straight swim they start.
+  depth:[3.5,8.5],
+  from:200, // From where a channel starts to the first.
+  until:78 // The last is this far past the start of the next channel.
+};
 function neighbourhood(column,row) {
   const fish = [];
   const x = column*sector, z = row*sector;
@@ -51,6 +63,10 @@ function neighbourhood(column,row) {
       return [center(d)-1,-origin-d,6+23.5*Math.sin(t*Math.PI)];
     });
   }
+  if (Math.abs(x)<110) for (const {d,n} of openStretches(-z)) {
+    const {line,depth} = looseTrail(n,d);
+    trail('open/'+n,loose.fish,(i,t)=>[line(i),-d-i*loose.apart,depth+.7*Math.sin(t*Math.PI)]);
+  }
   banks.forEach((bank,k)=>{
     for (const place of placesNear(k,{x,z},100)) for (const side of [1,-1]) {
       trail([bank.seed,place.i,0-place.j,side].join('/'),side===1 ? 12 : 18,(i,t)=>[
@@ -60,6 +76,32 @@ function neighbourhood(column,row) {
     }
   });
   return fish;
+}
+
+// Where the loose trails near a distance start, leaving out the channels themselves.
+function openStretches(distance) {
+  const found = [], first = Math.max(0,Math.floor((distance-range-20)/loose.every));
+  for (let n=first; n*loose.every<distance+range; n++) {
+    const d = n*loose.every;
+    if (d<loose.from || channelsNear(d,300).some(({origin})=>d-origin>loose.until && d-origin<loose.from)) continue;
+    found.push({d,n});
+  }
+  return found;
+}
+// Each crosses the way of someone who swims straight out from the start. It tries a few
+// places until every fish has open water.
+const trails = new Map();
+function looseTrail(n,d) {
+  if (trails.has(n)) return trails.get(n);
+  const random = chance(5081,n);
+  let found;
+  for (let tries=0; tries<12 && !found; tries++) {
+    const side = random()<.5 ? -1 : 1, from = side*loose.wide*random(), slope = -side*(.1+.35*random())*loose.apart;
+    const depth = loose.depth[0]+(loose.depth[1]-loose.depth[0])*random(), line = i=>from+slope*i;
+    if (Array.from({length:loose.fish},(_,i)=>({x:line(i),z:-d-i*loose.apart,depth:depth+.7})).every(openWater)) found = {line,depth};
+  }
+  trails.set(n,found ??= {line:()=>0,depth:5});
+  return found;
 }
 
 // The fish around a place, wherever the turtle is.
