@@ -11,6 +11,9 @@ export const between = ([a, b], t) => a + (b - a) * t;
 // The same angle, from -PI to PI.
 export const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 
+// How much of anything the water hides, by how many metres away it is and by that squared.
+export const hides = [.034,.00144];
+
 export function sandDepth(d) {
   return 5.2 + .031 * Math.max(0, d - 21) ** 2;
 }

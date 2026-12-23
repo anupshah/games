@@ -19,7 +19,7 @@ let current, last = performance.now(), left = 0, breath = 0, trip = 0;
 for (const item of tunes) {
   const {name, about, sections, tempo} = item.theme, row = document.createElement('li');
   const heading = document.createElement('h2'), text = document.createElement('p'), info = document.createElement('small');
-  item.game = {phase: 'playing', sound: true, music: false, warning: '', breathing: false};
+  item.game = {phase: 'playing', sound: true, music: false, warning: '', breathing: false, watch() {}};
   item.audio = sounds(item.game, item.silent ? undefined : item.theme);
   item.row = row;
   item.button = document.createElement('button');

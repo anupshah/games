@@ -2,7 +2,7 @@ import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { cameraAngle, cameraPitch, cameraRise, clamp, from, lens, roomFor, sandDepth, smooth, step } from './swim.js';
-import { bend, body as humpback, rate } from './whale.js';
+import { bend, body as humpback, length, rate } from './whale.js';
 
 // Every value that sets when the animals appear and how they behave is here.
 // Distances are in metres and times in seconds.
@@ -48,12 +48,13 @@ export const animals = {
     body:[[.7,0,.2],[0,0,.27],[-.65,0,.17]]},
   shark:{danger:true, below:.8, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
     body:[[1.9,-.07,.27],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
-  whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:7, body:humpback}
+  whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:length/2, body:humpback}
 };
 // Both sharks swim and behave in the same way, so there's one rule to learn. The body above is
 // the great white's, and a tiger shark is slimmer.
 const slim = {body:[[1.85,0,.17],[1.4,0,.3],[.7,0,.38],[0,0,.32],[-.7,.02,.12]]};
 export const breeds = ['white','tiger'];
+export const turnOf = n=>breeds[Math.abs(Math.round(n))%2]; // They take turns.
 export const bodyOf = (kind,{breed}={})=>(breed==='tiger' ? slim : animals[kind]).body;
 const kindOf = name=>breeds.includes(name) ? 'shark' : name==='whales' ? 'whale' : animals[name] && name;
 // For more chance of room in a race, it can also cross this many degrees to either
@@ -300,10 +301,9 @@ export class Encounters {
     return {x:group.x,z:group.z,yaw:group.yaw};
   }
 
-  // The two sharks take turns.
   #bring(group) {
     if (group.kind==='shark') {
-      group.breed = this.#breed || breeds[Math.abs(Math.round(this.#sharks++))%2];
+      group.breed = this.#breed || turnOf(this.#sharks++);
       for (const m of group.members) m.breed = group.breed;
     }
     this.current = group;

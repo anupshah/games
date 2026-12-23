@@ -58,6 +58,14 @@ Ready for the turtle's box:
 
 ## Progress log
 
+### 2026-12-23 · Quick review
+
+This covers the compass and the map, between 19149bc and 7100136. The rest of the review is in [Phase 3i.1](phase-3i.1.md#2026-12-23--quick-review).
+
+**No bugs found.** I read all of `compass.js`, `homeward.js`, `chart.js` and `map.js`, and where the rest of the game uses them. That included damaged or full storage, a second tab, a pause, a replay and the screens where the compass has to be hidden.
+
+I played a pause with the map in the finished build, and it's right. No tidying was done here, because the next phase changes the map.
+
 ### 2026-12-23 · Built, waiting for the player
 
 #### The compass

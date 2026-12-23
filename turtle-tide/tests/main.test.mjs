@@ -483,6 +483,13 @@ test('a far-off shark is never about with another animal, and there is only one 
     type.prototype.advance = function(...args) { const touched = advance.apply(this, args); keep(this, args[0]); return touched; };
     t.after(() => { type.prototype.advance = advance; });
   }
+  // There's no reef here for the harmless shark, so check that it's told to wait.
+  const cruise = ReefShark.prototype.advance;
+  ReefShark.prototype.advance = function(body, dt, danger) {
+    if (far?.kind && far.kind !== 'humpbacks' && !this.shark) assert.ok(danger);
+    return cruise.call(this, body, dt, danger);
+  };
+  t.after(() => { ReefShark.prototype.advance = cruise; });
   // In a real dive the two are seldom wanted at once, so here the usual animals are due all the time.
   const {gap, gentle, missed, quiet} = pacing;
   Object.assign(pacing, {gap: [1, 1], gentle: [1, 1], missed: 1, quiet: 5});
@@ -524,6 +531,25 @@ test('a first dive is gentle, and the ones after it are not', async t => {
   game.run(1);
   begin(game);
   game.run(1);
+  assert.equal(live.gentle, false);
+});
+
+test('a dive that ends with a break counts as the first one too', async t => {
+  let live;
+  const {advance} = Encounters.prototype;
+  Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
+  t.after(() => { Encounters.prototype.advance = advance; });
+  const game = await load();
+  begin(game);
+  game.run(3);
+  assert.equal(live.gentle, true);
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  game.skip(60_000);
+  game.frame();
+  begin(game);
+  game.run(3);
   assert.equal(live.gentle, false);
 });
 

@@ -179,7 +179,7 @@ export function reefShark() {
     return v<-.18 ? white : v<.12+.30*band ? mix(white,pale,smooth(-.18,.05,v)*(1-band)) : mix(pale,tan,smooth(.1+.3*band,.36+.3*band,v));
   });
   // Every fin ends in black, with a pale patch below it.
-  const tipped = (root,tip,black1=.62)=>p=>{
+  const tipped = (root,tip,black1)=>p=>{
     const long = Math.hypot(...tip.map((n,k)=>n-root[k])), t = Math.hypot(...p.map((n,k)=>n-root[k]))/long;
     return t>black1 ? black : mix(tan,white,smooth(.12,black1-.12,t));
   };

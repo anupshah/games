@@ -10,6 +10,12 @@ export function surface(points,faces,colours) {
   return geometry;
 }
 
+// Add a shader's own variables to a material, given as the lines that declare them.
+export function declare(material,vertex,fragment) {
+  material.vertexShader = vertex+'\n'+material.vertexShader;
+  material.fragmentShader = fragment+'\n'+material.fragmentShader;
+}
+
 // Send only the part of a buffer that's drawn to the graphics card. Asking for none
 // of it would send it all.
 export function send(count,...attributes) {

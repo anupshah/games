@@ -2,7 +2,7 @@ import { nearestPlace } from './areas.js';
 import { banks } from './banks.js';
 import { along, overReef, roundPillars } from './circuits.js';
 import { chance } from './outcrops.js';
-import { reefsNear } from './reef-places.js';
+import { chanceOn, reefsNear } from './reef-places.js';
 import { rocksAround } from './swim.js';
 
 // Pairs of divers who belong to a bank of pillars or a wide reef, and swim slowly round it.
@@ -15,8 +15,7 @@ export const diving = {
   depth:[4.5,9], // and how deep.
   speed:.75,
   apart:2.3, // Between the two of a pair.
-  most:8, // The most in the water at once,
-  few:4 // and on a slow phone.
+  most:8 // The most in the water at once. There are hardly ever more than 4, and leaving one out would show.
 };
 const spread = [.66,.5,.36]; // How far out over a reef they swim, if there's room for it.
 
@@ -37,11 +36,10 @@ function wayRound(place) {
 }
 
 // Every diver in sight. Where they are depends only on the place, the dive's `seed` and the time.
-export function diversNear(swim,time,seed=1,most=diving.most) {
-  const found = [];
-  function visit(place,...key) {
-    if (found.length>=most || Math.hypot(place.x-swim.x,place.z-swim.z)>(place.radius ?? place.reach)+diving.seen) return;
-    const random = chance(seed%9973,...key);
+export function diversNear(swim,time,seed=1) {
+  const found = [], own = seed%9973;
+  function visit(place,random) {
+    if (found.length>=diving.most || Math.hypot(place.x-swim.x,place.z-swim.z)>(place.radius ?? place.reach)+diving.out+diving.seen) return;
     if (random()>diving.some) return;
     const way = wayRound(place);
     if (!way) return;
@@ -53,8 +51,8 @@ export function diversNear(swim,time,seed=1,most=diving.most) {
   }
   banks.forEach((_,k)=>{
     const place = nearestPlace(k,swim);
-    if (place) visit(place,k,place.i,place.j,3);
+    if (place) visit(place,chance(own,k,place.i,place.j,3));
   });
-  for (const place of reefsNear(swim,diving.seen)) visit(place,...[...place.id].map(c=>c.charCodeAt(0)));
+  for (const place of reefsNear(swim,diving.seen)) visit(place,chanceOn(place,own));
   return found;
 }

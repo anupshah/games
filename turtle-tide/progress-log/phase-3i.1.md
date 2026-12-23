@@ -109,6 +109,61 @@ The addresses below work on any preview of this build. Start each one with the p
 
 ## Progress log
 
+### 2026-12-23 · Quick review
+
+This covers what changed between 19149bc and 03c0165, apart from the compass and the map. Those are in [Phase 3h.1](phase-3h.1.md#2026-12-23--quick-review).
+
+#### Bugs
+
+- **A pair of divers could vanish in plain view on a slow phone.** Only the first four divers found were drawn at low quality. When another pair came into range, one already on the screen could disappear, as near as 16 m. Now everyone in range is drawn. More than four are in range at fewer than 1 in 100 places.
+- **The dive after a break was gentle again.** A first dive that ended because the ten minutes were up didn't count as one, so the next dive had few dangers again.
+- **The reef shark could arrive while a big shark was in the distance.** The far-off shark then left, but both showed for a few seconds. The reef shark waits now.
+- **A diver could appear or vanish at 42 m, not 44.** The check on each reef left out how far outside it they swim.
+- **On the danger music page, "Swim past" often stopped before the shark arrived.** It played the first slow notes and ended, in 3 of 5 tries. The player listens to the slow start on this page, so they may have heard it cut short.
+- **On the same page, the jellyfish slider played the shark's notes at its lowest setting.** It's silent there now.
+- **The page for comparing tunes opens again.** It needed the same empty `watch` that the danger page has. This one is older than these changes. The danger page itself never had that error.
+
+#### Loading time
+
+**The new build isn't slower.** Each number is the middle of 6 loads, from opening the page to the first picture, in milliseconds. The two builds took turns at 844 x 390 on this Mac.
+
+| | 7100136 | 03c0165 |
+| --- | --- | --- |
+| Normal game, shaders new to the browser | 2,023 | 2,064 |
+| `?meet=white`, shaders new to the browser | 2,287 | 2,299 |
+| Normal game, shaders already kept | 498 | 529 |
+| `?meet=white`, shaders already kept | 450 | 447 |
+
+- **The bodies** of the new animals add about 15 ms to a normal game. `?meet=white` only builds the shark it shows.
+- **Nearly all the wait is for shaders**, and there are 87 in a normal game against 85.
+- **The blank page** was probably the hidden browser pane. It ran only 2 or 3 frames in 1.5 seconds, and nothing is drawn until a frame runs. So these times come from copies that ran their frames from a timer.
+
+#### Tidying
+
+None of this changes the game. "Checked" below says how that was tested.
+
+- **A fading whale or far-off shark takes about half the light-shaft work to draw.** Its shader worked out the same shafts of light twice for each pixel. I counted this from the shader and haven't timed it.
+- **Numbers that were written in two places are now in one:** how much the water hides, how long a whale is, whose turn it is of the two sharks, and the rule that no dangerous animal comes near a whale or a distant shark.
+- **`declare` in `sculpt.js` adds a shader's own variables.** Five animals each did that by hand.
+- **Hand-written sums now use `between`, `near` and `chanceOn`**, which the game already had.
+- **Code that nothing used is gone,** mostly left over from when far-off whales were drawn like the far-off sharks.
+
+Left alone:
+
+- **The whale song** could be made with 6 oscillators for each phrase, not 32 or more. The player has approved how it sounds, and I can't check by ear that it would stay the same.
+- **A plainer whale for far off** would have fewer triangles, but it could look different.
+- **Two short fades in `audio.js`** are alike, but they stop for different reasons and at different speeds.
+- **`chart.js` and `map.js`**, because the next phase changes the map.
+
+#### Checked
+
+- **All 556 tests pass.** Two of them are new, for the divers and the break. The far-off shark test also checks that the reef shark waits.
+- **The animals move exactly as they did before the tidying.** I compared about 3 million values from 20 simulated dives, and 1.2 million more for the far-off animals.
+- **The pictures are the same too.** I compared 82 frames from before and after, with whales, all three sharks, the octopus, divers and jellyfish. All but three matched exactly. Two are reef shark frames next to each other. I measured one, and a single pixel's blue was one step different. The third has jellyfish, and there the bubbles had moved, which also happens between two runs of the same build.
+- **I played the finished build in the browser**, with no page or shader errors: beside the whales, into a great white, a replay, an octopus getting away, a race, a breath with 9 seconds of oxygen left, and a pause with the map and carrying on. A script pressed the keys and ran the frames, because the browser pane was hidden.
+- **Both themes pages open and play.**
+- **Not checked:** a phone, anything by ear, or how smoothly it runs at normal speed.
+
 ### 2026-12-23 - Second round, waiting for the player
 
 Each line is a finished step. The tests passed after each one.

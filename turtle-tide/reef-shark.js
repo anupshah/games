@@ -1,7 +1,7 @@
 import { along, overReef } from './circuits.js';
 import { inView } from './encounters.js';
 import { chanceOn, reefsInSight } from './reef-places.js';
-import { clamp, smooth, turned } from './sand.js';
+import { between, clamp, near, smooth, turned } from './sand.js';
 import { clearance, deepest, from, roomFor } from './swim.js';
 
 // A blacktip reef shark, which is small and harmless. It cruises round a wide reef for a
@@ -59,8 +59,7 @@ export class ReefShark {
     m.clear = clamp(m.clear+(m.leaving ? -dt/(danger ? cruising.hurry : cruising.fades) : dt/cruising.fades),0,1);
     if (m.leaving && !m.clear) {
       this.shark = null;
-      const [least,most] = cruising.rest;
-      this.#wait = this.#soon ? 4 : least+(most-least)*m.own;
+      this.#wait = this.#soon ? 4 : between(cruising.rest,m.own);
       return;
     }
     this.#swim(m,body,dt);
@@ -85,9 +84,9 @@ export class ReefShark {
       }
     }
     if (!best) return;
-    const [least,longest] = cruising.stays, {own} = best;
+    const {own} = best;
     this.#visits++;
-    this.shark = {...best,speed:cruising.speed,age:0,stays:least+(longest-least)*own,clear:0,phase:own*6.28,beat:0,leaving:false};
+    this.shark = {...best,speed:cruising.speed,age:0,stays:between(cruising.stays,own),clear:0,phase:own*6.28,beat:0,leaving:false};
   }
 
   #swim(m,body,dt) {
@@ -117,14 +116,14 @@ export class ReefShark {
     }
     wanted += m.dodge;
     m.yaw += clamp(turned(wanted-m.yaw),-1,1)*Math.min(1,cruising.turn*(1+1.4*fear)*dt);
-    m.speed += (cruising.speed+(cruising.quick-cruising.speed)*fear-m.speed)*(1-Math.exp(-4*dt));
+    m.speed = near(m.speed,between([cruising.speed,cruising.quick],fear),dt,.25);
     m.x += Math.sin(m.yaw)*m.speed*dt;
     m.z -= Math.cos(m.yaw)*m.speed*dt;
     const p = {x:m.x+Math.sin(m.yaw)*1.5,z:m.z-Math.cos(m.yaw)*1.5}, lift = away<far ? clamp((m.depth-body.depth)*2+.4,-1,1)*fear : 0;
     const depth = clamp(next.depth+1.4*lift,1.3,Math.max(1.3,Math.min(deepest(m),deepest(p))-.15)), was = m.depth;
     // It can always rise as fast as a reef does, so it never goes into the coral.
     m.depth = Math.min(m.depth+clamp(depth-m.depth,-1.5*m.speed*dt,1.6*dt),Math.max(1,deepest(m)));
-    m.pitch += (Math.atan2(was-m.depth,m.speed*dt)-m.pitch)*(1-Math.exp(-4*dt));
+    m.pitch = near(m.pitch,Math.atan2(was-m.depth,m.speed*dt),dt,.25);
     m.beat += dt*(3.4+2.3*m.speed);
   }
 }
