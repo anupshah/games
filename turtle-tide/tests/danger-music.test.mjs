@@ -16,8 +16,8 @@ function dive(seconds, how = () => ({}), {music: from, context = new Context()} 
   const begun = context.currentTime, before = context.nodes.length;
   let most = 0;
   for (let i = 0; i < Math.round(seconds / FRAME); i++) {
-    const {near = 0, kind = near ? 'shark' : '', since = -1, hush = false, volume = 1, drift = 0} = how(i * FRAME);
-    music.play(volume, hush, 5, .5, since, drift, {near, kind});
+    const {near = 0, kind = near ? 'shark' : '', since = -1, hush = false, volume = 1, drift = 0, coming} = how(i * FRAME);
+    music.play(volume, hush, 5, .5, since, drift, {near, kind, coming});
     context.advance(FRAME);
     most = Math.max(most, context.nodes.filter(n => n.source && n.connected).length);
   }
@@ -26,7 +26,7 @@ function dive(seconds, how = () => ({}), {music: from, context = new Context()} 
 }
 const key = n => `${n.started.toFixed(4)}/${n.frequency.value}/${n.detune.value}`;
 function extra(seconds, how) {
-  const danger = dive(seconds, how), plain = dive(seconds, t => ({...how(t), near: 0, kind: ''}));
+  const danger = dive(seconds, how), plain = dive(seconds, t => ({...how(t), near: 0, kind: '', coming: 0}));
   const left = new Map();
   for (const n of plain.notes) left.set(key(n), (left.get(key(n)) ?? 0) + 1);
   const added = danger.notes.filter(n => {
@@ -100,6 +100,26 @@ test('the pairs take turns, with a lot of space at first, then less and less, an
   }
   const heard = low(extra(8, () => ({near: .3})).added).map(n => n.pitch);
   heard.forEach((pitch, i) => assert.equal(pitch, pair[i % 2]));
+});
+
+test('a shark on its way starts slowly and quietly before the warning, then builds up', () => {
+  // As at a middling speed: four seconds before it warns, then five and a half until it gets there.
+  const how = t => ({near: Math.max(0, Math.min(1, (t - 4) / 5.5)), kind: t < 4 ? '' : 'shark', coming: Math.min(1, t / 4)});
+  const {added, context} = extra(9.5, how), at = firsts(added), gaps = at.slice(1).map((t, i) => t - at[i]);
+  assert.ok(at[0] < .2 && gaps[0] > 2.4 && gaps[1] > 1.5 && gaps[1] < gaps[0] && Math.min(...gaps) < .45, `${gaps}`);
+  assert.ok(at.filter(t => t < 4).length >= 2);
+  // It gets louder at every pair, never all at once.
+  for (let t = .1; t < 9.5; t += .1) {
+    const [was, now] = [how(t), how(t + .1)].map(({near, coming}) => strength('bows', near, coming));
+    assert.ok(now >= was && now - was < .06, `${t.toFixed(1)}: ${was} to ${now}`);
+  }
+  assert.ok(strength('bows', 0, .05) < strength('bows', 1) / 3);
+  const front = context.nodes.find(n => n.gain.value === 1 && n.gain.events.length).gain.events.map(([, value]) => value);
+  front.slice(1).forEach((value, i) => assert.ok(value <= front[i] && front[i] - value < .15));
+  // It isn't in a race, and one that turns away before the warning leaves the tune as it was.
+  assert.equal(extra(6, t => ({coming: 1, since: t})).added.length, 0);
+  const gone = extra(12, t => ({coming: t < 3 ? t / 4 : Math.max(0, .75 - (t - 3))}));
+  assert.ok(gone.missing === 0 && gone.added.every(n => n.started < gone.begun + 4.1));
 });
 
 test('a danger that rushes in cuts the rest short', () => {

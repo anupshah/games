@@ -845,6 +845,33 @@ test('a player who stays in one place still meets the other animals', ()=>{
   assert.ok(found.size>=3, [...found].join());
 });
 
+test('trying the whales soon brings one up close however the turtle swims, and never a danger', t=>{
+  const place = {x:-220,z:-580,depth:6,heading:2,yaw:2};
+  const styles = {straight:()=>0, 'round and round':()=>1, weaving:time=>Math.sign(Math.sin(time*.8)),
+    'turning now and then':(time,s)=>{
+      if (time>=s.until) Object.assign(s,{until:time+.5+3*s.next(),way:[-1,1,1,-1,0][Math.floor(s.next()*5)]});
+      return s.way;
+    }};
+  for (const [name,steer] of Object.entries(styles)) for (const speed of speeds) {
+    const waits = [];
+    for (let seed=1; seed<=12; seed++) {
+      const e = new Encounters(seed,'whales'), body = Object.assign(swimmer(),{...place,speed}), s = {until:0,way:0,next:random(seed)};
+      let met = Infinity;
+      for (let i=0; i<steps(75) && met===Infinity; i++) {
+        advance(body,steer(i*step,s),0,step);
+        assert.equal(e.advance(body,full),undefined);
+        assert.ok(!e.current || e.current.kind==='whale');
+        if (e.current?.members.some(m=>m.visible && m.distance<18)) met = i*step;
+      }
+      waits.push(met);
+      assert.equal(e.enter('shark',body,full,[],2),false);
+    }
+    waits.sort((a,b)=>a-b);
+    t.diagnostic(`${name} at ${speed} m/s: within 18 m and in view after ${waits[6].toFixed(0)} s, at most ${waits.at(-1).toFixed(0)} s`);
+    assert.ok(waits[6]<20 && waits.at(-1)<75);
+  }
+});
+
 test('great whites and tiger sharks take turns, and one can be asked for by name', ()=>{
   const {body} = situation('shark',slowest,2);
   const bred = (only,seed)=>{

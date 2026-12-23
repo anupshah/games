@@ -5,6 +5,8 @@ import { smooth } from './sand.js';
 // pushes where a player sees it. Change both. Distances are in metres.
 export const length = 14; // From the tip of its jaw to the notch in its tail.
 export const rate = 1.45; // Radians a second, which is one beat of the tail every 4.3 seconds.
+// How much of the usual haze there is in front of one, so that its outline shows from far off.
+export const clearing = .28;
 const swing = 1.5; // How far the tail goes up and down from the middle.
 const from = -2.6, to = 8.4; // Behind the middle, where the bend starts and where it would be at its full swing.
 const lag = .24; // Each metre further back follows this much later, in radians.
@@ -24,5 +26,5 @@ export const sway = `
 // Spheres inside it, as in encounters.js: ahead, up, radius and how far to the right.
 export const body = [
   [6.3,-.72,.5],[5,-.72,.98],[3.4,-.66,1.32],[1.7,-.52,1.45],[-.1,-.4,1.33],[-1.8,-.14,.95],[-3.4,.03,.55],[-4.9,.1,.3],[-6.3,.16,.16],
-  ...[-1,1].flatMap(side=>[[2,-1.35,.42,side*1.7],[1,-1.75,.36,side*2.75],[-.2,-2.1,.28,side*3.75],[-6.4,.18,.16,side*.9],[-6.9,.19,.14,side*1.8]])
+  ...[-1,1].flatMap(side=>[[1.45,-1.4,.42,side*1.7],[.45,-1.8,.38,side*2.75],[-.75,-2.12,.32,side*3.75],[-6.4,.18,.16,side*.9],[-6.9,.19,.14,side*1.8]])
 ];

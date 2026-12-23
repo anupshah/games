@@ -3,15 +3,16 @@ import { lasts, windup } from '../race.js';
 
 const element = id => document.getElementById(id);
 const versions = [
-  {name: 'Shark', kind: 'shark', about: 'Two low notes, again and again. They get faster, louder and heavier, but stay on the same two notes. This is the one in the game.'},
+  {name: 'Shark', kind: 'shark', about: 'Two low notes, again and again. They start slowly and quietly, then get faster, louder and heavier, but stay on the same two notes. This is the one in the game.'},
   {name: 'Shark, creeping upwards', kind: 'creeping', about: 'The same, but the pair climbs by two semitones on the way from far to near. This one is only here, to compare.'},
   {name: 'Jellyfish', kind: 'jellyfish', about: 'The same two low notes as an electric buzz, with crackles and small zaps. It has no drums.'},
   {name: 'Shark in a race', kind: 'shark', race: true, about: 'Low pairs and drums join the race music, on its beat. The race starts again when it ends.'}
 ];
 const approach = 6, inRace = 4; // Seconds for an animal to reach the turtle.
+const lead = 4; // A shark is heard coming for this long first.
 const game = {phase: 'playing', sound: true, music: true, warning: '', breathing: false, watch() {}};
 const audio = sounds(game);
-let current, last = performance.now(), near = 0, raced = 0, passing = -1, left = 0, breath = 0;
+let current, last = performance.now(), near = 0, coming = 0, raced = 0, passing = -1, left = 0, breath = 0;
 
 for (const item of versions) {
   const row = document.createElement('li'), words = document.createElement('div');
@@ -38,6 +39,7 @@ function show() {
 }
 function move(value) {
   near = value;
+  coming = near ? 1 : 0;
   element('near').value = Math.round(100 * near);
 }
 function settle() {
@@ -61,6 +63,7 @@ function start(item) {
 }
 element('near').oninput = () => {
   passing = -1;
+  coming = 1;
   near = Number(element('near').value) / 100;
 };
 for (const button of document.querySelectorAll('[data-near]')) button.onclick = () => {
@@ -83,8 +86,14 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 function pass(dt) {
   if (passing < 0) return;
   passing += dt;
-  const reach = current.race ? inRace : approach;
-  move(passing < reach ? .95 * passing / reach : .95 * Math.exp((reach - passing) / .7));
+  const early = current.race || current.kind === 'jellyfish' ? 0 : lead;
+  if (passing < early) {
+    move(0);
+    coming = passing / lead;
+    return;
+  }
+  const reach = early + (current.race ? inRace : approach);
+  move(passing < reach ? .95 * (passing - early) / (reach - early) : .95 * Math.exp((reach - passing) / .7));
   if (near < .004) {
     move(0);
     passing = -1;
@@ -119,6 +128,6 @@ setInterval(() => {
   // A few seconds of Golden trail between races.
   raced = (raced + dt) % (windup + lasts + 6);
   const since = current.race && raced < windup + lasts ? raced : -1;
-  audio.update(breath ? .5 : 6, 0, dt, false, .5, since, element('tired').checked ? 1 : 0, {near, kind: near ? current.kind : ''});
+  audio.update(breath ? .5 : 6, 0, dt, false, .5, since, element('tired').checked ? 1 : 0, {near, kind: near ? current.kind : '', coming});
 }, 40);
 show();

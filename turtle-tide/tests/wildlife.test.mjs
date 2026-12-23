@@ -16,7 +16,7 @@ const three = `
   export class BufferGeometry { setAttribute(name, {array}) { this[name] = array; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }
   export class PlaneGeometry { rotateX() { return this; } }
   export class ShaderMaterial {}
-  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt() {} }
+  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.material = paint; this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt() {} }
   export class Color {}
   export class Frustum { setFromProjectionMatrix() {} intersectsSphere() {} }
   export class Matrix4 { multiplyMatrices() {} }
@@ -27,7 +27,8 @@ registerHooks({
     return name === 'three' ? {url: 'data:text/javascript,'+encodeURIComponent(three), shortCircuit: true} : next(name, context);
   }
 });
-const {denOf, Lookout, raysNear, reefDen, scenery, wildlife} = await import('../wildlife.js');
+const {hiding, Lookout} = await import('../octopus.js');
+const {denOf, raysNear, reefDen, wildlife} = await import('../wildlife.js');
 const {crabAt, crabsNear, scuttle} = await import('../crabs.js');
 const {sculpt} = await import('../sculpt.js');
 
@@ -109,7 +110,7 @@ test('an octopus slips down before one at another den comes up', () => {
   assert.deepEqual([life.home, life.out], [one, 1]);
   turtle.x = 21;
   const seen = [];
-  for (let i = 0; i < 60*5; i++) {
+  for (let i = 0; i < 60*7; i++) {
     const was = {home: life.home, out: life.out};
     life.advance(two, turtle, dt, out);
     assert.ok(Math.abs(life.out-was.out) < .05);
@@ -118,11 +119,39 @@ test('an octopus slips down before one at another den comes up', () => {
   assert.ok(seen.length === 1 && seen[0] < .05);
   assert.ok(life.home.x === two.x && life.out === 1);
   // One that's already out of sight doesn't hold up the next.
-  turtle.x = two.x+scenery.den+15;
+  turtle.x = two.x+hiding.seen+15;
   life.advance({x: turtle.x+5, z: 0}, turtle, dt, out);
   assert.ok(life.home.x === turtle.x+5 && life.out === 1);
   life.advance(null, turtle, dt, out);
   assert.equal(life.out, 0);
+});
+
+test('an octopus that has somewhere to go jets away from the turtle, and otherwise curls up and sinks', () => {
+  const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: [{x: 3, z: 10, y: -9}, {x: 0, z: -9, y: -10}, {x: 40, z: -60, y: -9}]};
+  const visit = (home, turtle) => {
+    const life = new Lookout(), wants = () => Math.hypot(home.x-turtle.x, home.z-turtle.z) > hiding.shy, poses = [];
+    for (let i = 0; i < 60*12; i++) {
+      turtle.z = Math.max(5, turtle.z-4*dt);
+      life.advance(home, turtle, dt, wants);
+      poses.push({...life.pose, out: life.out, jet: life.jet});
+    }
+    return poses;
+  };
+  const away = visit(home, {x: 0, z: 14}), still = visit({...home, perches: []}, {x: 0, z: 14});
+  for (const poses of [away, still]) for (const [i, p] of poses.entries()) if (i && poses[i-1].out > .02) {
+    const was = poses[i-1];
+    // It's always the same size, and every movement is smooth.
+    assert.equal(p.scale, home.scale);
+    assert.ok(Math.hypot(p.x-was.x, p.y-was.y, p.z-was.z) < .16 && Math.abs(p.effort-was.effort) < .06 && Math.abs(p.pitch-was.pitch) < .08);
+  }
+  // Away over the coral, with its arms out behind, to the perch on the far side.
+  assert.ok(away.some(p => p.jet > .85 && p.effort < -.85 && p.pitch > 1));
+  assert.ok(away.every(p => p.z < .01 && p.out > .02 || p.out <= .02));
+  const last = away.findLast(p => p.out > .02);
+  assert.ok(Math.hypot(last.x, last.z+9) < .1 && last.effort > .9 && last.y < -10-.8*hiding.deep*home.scale);
+  // Its arms are in and its colour has changed before it sinks.
+  assert.ok(still.every(p => p.jet === 0 && p.x === 0 && (p.y > home.y-.02 || p.effort > .5)));
+  assert.ok(still.at(-1).out === 0 && still.at(-1).y < home.y-1);
 });
 
 test('divers near the shore never swim into the sand', t => {

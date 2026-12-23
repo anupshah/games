@@ -476,6 +476,40 @@ test('the links for the harmless shark and the animals far off bring them soon, 
   }
 });
 
+test('a far-off shark is never about with another animal, and there is only one group of whales', async t => {
+  let near, far, body, families = 0, sharks = 0, others = 0, turns = 0, last;
+  for (const [type, keep] of [[Encounters, (e, b) => { near = e; body = b; }], [Faraway, f => { far = f; }]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { const touched = advance.apply(this, args); keep(this, args[0]); return touched; };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  // In a real dive the two are seldom wanted at once, so here the usual animals are due all the time.
+  const {gap, gentle, missed, quiet} = pacing;
+  Object.assign(pacing, {gap: [1, 1], gentle: [1, 1], missed: 1, quiet: 5});
+  t.after(() => Object.assign(pacing, {gap, gentle, missed, quiet}));
+  for (const link of ['?guide=1&seed=2', '?guide=1&seed=5', '?try=whale&guide=1&seed=3', '?try=humpbacks&guide=1&seed=4', ...[1, 2, 3, 4, 5, 6, 7, 8].map(seed => `?try=farshark&guide=1&seed=${seed}`)]) {
+    const game = await load(link);
+    begin(game);
+    game.run(1);
+    Object.assign(body, {x: -220, z: -580, depth: 8, heading: 2, yaw: 2});
+    for (let time = 0; time < 240 && game.phase() === 'playing'; time += .05) {
+      game.frame();
+      const group = near.current;
+      if (far.kind === 'humpbacks') families++;
+      if (/whale|humpbacks/.test(link)) assert.ok((!group || group.kind === 'whale') && ['', 'humpbacks'].includes(far.kind));
+      assert.ok(!group || far.kind !== 'humpbacks' || group.kind !== 'whale');
+      const distant = !!far.kind && far.kind !== 'humpbacks', now = distant ? 'shark' : group ? 'other' : last;
+      if (distant) sharks++;
+      if (group && !far.kind) others++;
+      assert.ok(!distant || !group, `${link}: a far-off ${far.kind} with a ${group?.kind}`);
+      if (last && now !== last) turns++;
+      last = now;
+    }
+  }
+  t.diagnostic(`${families} frames with a family of whales, ${sharks} with a far-off shark and ${others} with something nearer, which took turns ${turns} times`);
+  assert.ok(families > 1000 && sharks > 1000 && others > 1000 && turns > 8);
+});
+
 test('a first dive is gentle, and the ones after it are not', async t => {
   const {advance} = Encounters.prototype;
   let live;

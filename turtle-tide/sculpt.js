@@ -23,28 +23,49 @@ export function send(count,...attributes) {
 // Build one mesh from tubes with elliptical cross-sections. Animals face -Z.
 // Colours are stored on the vertices, so each animal is a single draw.
 export function sculpt() {
-  const points = [], colours = [], faces = [];
-  // Each section is [centre, across, up], where the last two are half-axes.
-  function tube(sections,sides,paint) {
-    const first = points.length/3, drawn = faces.length;
-    sections.forEach(([c,a,b],s)=>{
-      for (let i=0; i<sides; i++) {
-        const t = i*2*Math.PI/sides, u = Math.cos(t), v = Math.sin(t);
-        const p = c.map((n,k)=>n+a[k]*u+b[k]*v);
-        points.push(...p);
-        colours.push(...(typeof paint==='function' ? paint(p,v,s/(sections.length-1)) : paint));
-        if (!s) continue;
-        const j = first+(s-1)*sides+i, k = first+(s-1)*sides+(i+1)%sides;
-        faces.push(j,k,j+sides,k,k+sides,j+sides);
-      }
-    });
+  const points = [], colours = [], marks = [], faces = [];
+  // A colour can have two more numbers. The first is for the animal's own shader: how much of a
+  // shark's jaw's turn this point makes, or how far round a whale's side it is. The second is 1
+  // where the colour is final and nothing is to be painted over it.
+  function add(p,colour) {
+    points.push(...p);
+    colours.push(...colour.slice(0,3));
+    marks.push(colour[3] ?? 0,colour[4] ?? 0);
+    return points.length/3-1;
+  }
+  // Join rings of points, each the same size, and close both ends.
+  function loft(rings,look) {
+    const first = points.length/3, drawn = faces.length, sides = rings[0].length;
+    rings.forEach((ring,s)=>ring.forEach((p,i)=>{
+      add(p,look(p,s,i));
+      if (!s) return;
+      const j = first+(s-1)*sides+i, k = first+(s-1)*sides+(i+1)%sides;
+      faces.push(j,k,j+sides,k,k+sides,j+sides);
+    }));
     const end = points.length/3-sides;
     for (let i=1; i<sides-1; i++) faces.push(first,first+i+1,first+i,end,end+i,end+i+1);
-    // Light comes from the way the faces point, which depends on which way round
-    // the half-axes go. Turn them over if they'd point into the animal.
-    const way = sections.at(-1)[0].map((n,k)=>n-sections[0][0][k]), [,a,b] = sections[Math.floor(sections.length/2)];
-    const out = way[0]*(a[1]*b[2]-a[2]*b[1])+way[1]*(a[2]*b[0]-a[0]*b[2])+way[2]*(a[0]*b[1]-a[1]*b[0]);
+    // Light comes from the way the faces point, which depends on which way round the
+    // rings go. Turn them over if they'd point into the animal.
+    const middle = rings[Math.floor(rings.length/2)], way = rings.at(-1)[0].map((n,k)=>n-rings[0][0][k]);
+    let out = 0;
+    middle.forEach((a,i)=>{
+      const b = middle[(i+1)%sides], [p,q] = [a,b].map(c=>c.map((n,k)=>n-middle[0][k]));
+      out += way[0]*(p[1]*q[2]-p[2]*q[1])+way[1]*(p[2]*q[0]-p[0]*q[2])+way[2]*(p[0]*q[1]-p[1]*q[0]);
+    });
     if (out<0) for (let i=drawn; i<faces.length; i+=3) [faces[i],faces[i+1]] = [faces[i+1],faces[i]];
+  }
+  // Each section is [centre, across, up], where the last two are half-axes.
+  function tube(sections,sides,paint) {
+    const turn = i=>i*2*Math.PI/sides;
+    loft(sections.map(([c,a,b])=>Array.from({length:sides},(_,i)=>{
+      const u = Math.cos(turn(i)), v = Math.sin(turn(i));
+      return c.map((n,k)=>n+a[k]*u+b[k]*v);
+    })),(p,s,i)=>typeof paint==='function' ? paint(p,Math.sin(turn(i)),s/(sections.length-1)) : paint);
+  }
+  // A few loose faces: the corners, a colour for each, and three corners to a face.
+  function patch(corners,colour,joins) {
+    const at = corners.map((p,i)=>add(p,Array.isArray(colour[0]) ? colour[i] : colour));
+    faces.push(...joins.map(i=>at[i]));
   }
   // Sections as [z, y, half width, half height].
   function body(sections,sides,paint) {
@@ -68,8 +89,26 @@ export function sculpt() {
       return [[x,y,z-l*Math.cos(a)],[w*r,0,0],[0,h*r,0]];
     }),sides,paint);
   }
-  const geometry = ()=>surface(points,faces,colours);
-  return {tube,body,fin,ball,geometry};
+  function geometry() {
+    const made = surface(points,faces,colours);
+    if (marks.some(Boolean)) made.setAttribute('marks',new THREE.Float32BufferAttribute(marks,2));
+    return made;
+  }
+  return {loft,tube,patch,body,fin,ball,geometry};
+}
+
+// A smooth line through some rows of numbers. Give it a value of the first number for the rest.
+export function through(rows) {
+  const last = rows.length-1;
+  const slope = (i,n)=>{ const a = rows[Math.max(0,i-1)], b = rows[Math.min(last,i+1)]; return (b[n]-a[n])/(b[0]-a[0]); };
+  return at=>{
+    const after = rows.findIndex(r=>r[0]>at), k = after<0 ? last-1 : Math.max(0,after-1), a = rows[k], b = rows[k+1];
+    const wide = b[0]-a[0], t = (at-a[0])/wide;
+    return a.slice(1).map((_,i)=>{
+      const n = i+1;
+      return (1+2*t)*(1-t)**2*a[n]+t*(1-t)**2*wide*slope(k,n)+t*t*(3-2*t)*b[n]+t*t*(t-1)*wide*slope(k+1,n);
+    });
+  };
 }
 
 export const mix = (a,b,t)=>a.map((n,k)=>n+(b[k]-n)*t);

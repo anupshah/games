@@ -14,7 +14,7 @@ export const nudging = {
 };
 // How the camera keeps out of a whale: how far it stays from its skin, how soon it starts to come
 // in, and the closest it comes to the turtle.
-const boom = {skin:.2, ease:6, least:.9, steps:14};
+const boom = {skin:.4, ease:6, least:.9, steps:14};
 // A diver swimming level, as spheres: ahead, up, radius.
 export const person = {body:[[.8,.05,.16],[.4,.04,.24],[0,.02,.22],[-.5,0,.17],[-1,0,.14]]};
 
@@ -22,8 +22,12 @@ export const person = {body:[[.8,.05,.16],[.4,.04,.24],[0,.02,.22],[-.5,0,.17],[
 export function parts(kind,m,like) {
   const found = [];
   spheres(kind,m,(x,depth,z,radius)=>found.push({x,depth,z,radius,yaw:m.yaw}),like);
-  // The body is one smooth shape from end to end. Fins stand apart from it.
-  (like?.body ?? bodyOf(kind,m)).forEach(([,,,side],i,all)=>{ found[i].joins = !side && i+1<all.length && !all[i+1][3]; });
+  // The body is one smooth shape from end to end, and so is each long fin. A fin stands apart
+  // from the body and from the fins behind it.
+  (like?.body ?? bodyOf(kind,m)).forEach(([ahead,,,side=0],i,all)=>{
+    const [next,,,over=0] = all[i+1] ?? [];
+    found[i].joins = i+1<all.length && Math.sign(side)===Math.sign(over) && (!side || ahead-next<2);
+  });
   return found;
 }
 
