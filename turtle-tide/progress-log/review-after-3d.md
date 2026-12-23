@@ -94,12 +94,12 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 ## Rules for the run
 
 - **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, a second version of the danger music (in the 3g.1 file), 3f.3 (drag and tilt together, and easier racing on a phone), 3g.2 (a code review), 3i, 3h.1, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, a second version of the danger music (in the 3g.1 file), 3f.3 (drag and tilt together, and easier racing on a phone), 3g.2 (a code review), 3i, 3h.1, 3i.1, 3h.2 (a more detailed map), 3i.2, 3i.3, 3i.4 (big gentle animals), 3i.5 (a shipwreck and a submarine), 3j, 3k, 3l (things to find), 4a, 5, 5a, 5c (fishing nets and ships), 5d (fast courses), 4b, 5b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
 - **A quick review after each big phase** - The player asked for this on 2026-12-23, because the first review had grown so large. It replaces the later reviews planned after 3i.3, 5a and 4b.
-  - The big phases are 3i, 3i.1, 3i.2, 3i.3, 3k, 4a, 5a and 4b. The review also covers any smaller phase finished since the last one, such as 3h.1, 3j or 5.
+  - The big phases are 3i, 3i.1, 3i.2, 3i.3, 3i.4, 3i.5, 3k, 3l, 4a, 5a, 5c, 5d and 4b. The review also covers any smaller phase finished since the last one, such as 3h.1, 3j or 5.
   - The agent that runs it uses medium effort, not high, because the player wants reviews to use less of the limit.
   - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
   - It runs once the coordinator has checked and committed the phase, and before the next phase starts. Its fixes get their own commit.
@@ -108,7 +108,7 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - **Reviews in small parts** - On 2026-12-23 the player asked for the code review to "work in small parts and save the findings after each one. Check that every subagent really finished, and rerun any that stopped at a limit. Don't treat an empty result as a pass." The steps are in [Phase 3g.2](phase-3g.2.md), and apply to the later reviews too.
 - **Side by side when it's safe** - On 2026-12-23 the player asked not to waste a usage limit that's about to reset. So work that doesn't change the same files can run at the same time, in its own copy of the project or as research that only adds a new file. Phases that change the same code still go one at a time. Measure frame times again when nothing else is running.
 - **If a session can't be started** - Also on 2026-12-23: "If the app won't let you start a session, use a subagent for that phase instead. Same brief, one at a time. If one is cut off by a limit, check what it finished and carry on from there. Don't wait for me."
-- **Effort** - On 2026-12-23 the player asked that sessions don't use high effort when they don't need it. So the phone fixes, 3g.1, 3h.1 and 3j run at medium, and 5 runs on Sonnet 5.6 at medium. The rest stay at high. If a medium phase fails the coordinator's checks, the fix can use high. 4b still needs extra high, and waits until the player has tried 4a and raised the coordinator's own effort.
+- **Effort** - On 2026-12-23 the player asked that sessions don't use high effort when they don't need it. So the phone fixes, 3g.1, 3h.1, 3h.2 and 3j run at medium, and 5 runs on Sonnet 5.6 at medium. The rest stay at high. If a medium phase fails the coordinator's checks, the fix can use high. 4b still needs extra high, and waits until the player has tried 4a and raised the coordinator's own effort.
 - The decision about a child diver's voice waits for the final report. Build nothing for it.
 - For 5, use the penalties proposed in its plan and keep them easy to change.
 - Keep one list of what to play, newest phase first. Give it to the player at the end, or whenever they ask.
@@ -391,3 +391,64 @@ Phase 3i left out a harmless reef shark, because a shark has always meant danger
 The game has a great white and a tiger shark, and both keep their warning. It has no bull shark. [Phase 3i.1](phase-3i.1.md) adds the reef shark, because it already works on the other sharks.
 
 In the same message, about the quick reviews: "If review takes lots of context each time ensure it uses medium effort instead of high". They already ran at medium, and that's now in the rules above.
+
+## A more detailed map (2026-12-23)
+
+The player tried the map from Phase 3h.1:
+
+> Map idea is nice - when paused, looking at full map, can it be made a bit more detailed - the icons in the map are a bit too simplistic compared to the details in the game, so creates a bit of a disconnect. A little "You are here" could be nice too - like a speech bubble pointing to the turtle
+
+This is [Phase 3h.2](phase-3h.2.md). It comes after the second round of 3i.1 and its quick review, and before 3i.2. The player hasn't said yet whether the map can replace the two goals on the pause screen.
+
+## Whales, the great white and the octopus (2026-12-23)
+
+The player tried commit `da824e0`, the first build of Phase 3i.1:
+
+> I used Whale up close link but instead (as in a pleasant surprise) I saw lots of great white which is great - their mouths should be open showing rows of teeth - their mouths were closed which is not realistic. Bulk was better though.
+>
+> Great white danger music - good - should start a bit slower (closer to the way JAWS does) and then build up.
+>
+> Whale up close - they weren't very close, mostly light silhouttes - and they suddenly vanished, not even fade away. I can't tell if they were far away (must have been because of their expected size, but they swim slowly so turtle should be able to catch up an maybe come close to the face - then you can the details. Just part of the barnacled face and mouth would show, but of course if you swim from behind to the side to do that then you see the other details - worth researching properly what a humpback looks like.
+>
+> I saw a large octopus on top of a reef which was cool, but it just shrunk in size while still - I presume to hide, but it had no octopus movement like you should expect.
+
+The player confirmed that this was the whale link (`?try=whale`). A simulation of 24 dives for each way of swimming explains it. A turtle that swims straight out meets the detailed whale every time. One that keeps turning rarely gets within 33 m of it, and mostly sees the far-off animals, which that link doesn't limit: about as many great whites and tiger sharks together as whales. Those are pale and can't be reached. The only shark that link can bring close is one that crosses a race.
+
+The fixes are in [Phase 3i.1](phase-3i.1.md#second-round-after-the-players-comments).
+
+Later the same day, after swimming straight out on the same link:
+
+> Whale up close I now see
+>
+> I notice on different links sometimes distant silhouette group of humpback whales would just vanish which is odd.
+>
+> THe reef shark looked too tiny unless I am getting confused with nursing shark - larger ones that are around reefs that looks scary at first site (mouth open with rows of teeth, just larger than human) but are actually not?
+>
+> Other ideas:
+>
+> * When doing submarine, also do shipwrecks
+> * Giant whaleshark
+> * How do we make game more exciting - more rainbow fish? More challenges? That needs thought
+
+- **The whales that vanish** - The cause is known, and it's in the second round of [Phase 3i.1](phase-3i.1.md#second-round-after-the-players-comments).
+- **The bigger shark** - The description fits the sand tiger shark, which is called the grey nurse shark in Australia and the ragged-tooth shark in South Africa. It's in [Phase 3i.4](phase-3i.4.md) with the whale shark. The blacktip reef shark is the right size for its kind, so it stays as it is.
+- **Submarine and shipwrecks** - No submarine was in the plan before this. Both are in [Phase 3i.5](phase-3i.5.md).
+- **More exciting** - The coordinator's proposal is in [Phase 3l](phase-3l.md). The player has agreed to it.
+
+## Nets, ships and fast courses (2026-12-23)
+
+About the far-off whales:
+
+> Its also bigger/similar size to the one you get close to, so proportions are wrong. If they are in the distance then they should be smaller, but also appear in the distance, not in front of the humpback that you can get close to!
+
+About a small yellow research submarine with lights and a friendly pilot:
+
+> Yes, I had mentioned it a long time ago - but exactly that - yellow research one with lights and pilot! Maybe couple of research robot arms out front (bent rather than extended)
+
+About the challenges, the ocean book, different races and rare surprises in [Phase 3l](phase-3l.md):
+
+> Yes, build those after the what is this boxes
+>
+> Other dangers could be fishing nets that you have to avoid - large fishing ships putting in huge nets (a real risk for turtles) and maybe propeller/hull of ships to avoid also. But some of these could be particular obstacle courses - high speed, currents, challenges, more points or fish, faster music etc. This keeps older kids/young teenagers engaged.
+
+The nets and ships are in [Phase 5c](phase-5c.md), and the courses in [Phase 5d](phase-5d.md).

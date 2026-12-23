@@ -122,13 +122,9 @@ const ocean = common + `
       + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
   }
 
-  // March only to this fragment. Opaque geometry writes depth, so even a
-  // close flipper cuts the integration short. Use wider footprints far away.
-  vec3 immerse(vec3 colour) {
-    vec3 dir = world-cameraPosition;
-    float dist = length(dir);
-    vec3 ray = dir/dist;
-    float reach = min(30., dist);
+  // March only this far. Opaque geometry writes depth, so even a close
+  // flipper cuts the integration short. Use wider footprints far away.
+  vec3 beams(vec3 ray, float reach) {
     vec2 start = projection(cameraPosition);
     vec2 travel = projection(ray)*reach;
     float count = economy ? 14. : 28.;
@@ -143,7 +139,14 @@ const ocean = common + `
       light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
     }
     float scatter = .34 - .18*max(ray.y,0.);
-    vec3 shafts = light * scatter * stepSize * vec3(.58,.92,.91);
+    return light * scatter * stepSize * vec3(.58,.92,.91);
+  }
+
+  vec3 immerse(vec3 colour) {
+    vec3 dir = world-cameraPosition;
+    float dist = length(dir);
+    vec3 ray = dir/dist;
+    vec3 shafts = beams(ray,min(30.,dist));
     #if defined(CREATURE) || defined(FAINT)
       shafts *= .45;
     #endif
@@ -154,7 +157,9 @@ const ocean = common + `
     #endif
     #ifdef CREATURE
       // Show a large animal's outline well before the turtle reaches it.
-      #ifdef DANGER
+      #if defined(WHALE)
+        haze *= clearing;
+      #elif defined(DANGER)
         // A player has to see a dangerous one in time to steer away at a race's speed.
         haze *= mix(.13,1.,smoothstep(38.,66.,dist));
       #else
@@ -162,12 +167,20 @@ const ocean = common + `
       #endif
     #endif
     #ifdef FAINT
-      // One of these can come and go in the blue, wherever it is.
-      haze = mix(9.,haze*clearing,shown);
+      haze *= clearing;
     #endif
     float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);
     result += (1.-exp(-shafts)) * (1.-result) * smoothstep(0.,6.,dist);
+    #if defined(FAINT) || defined(WHALE)
+      // One of these can come and go in the blue, wherever it is. It's mixed with the open water
+      // behind it, light and all, or the last of it would be a dark outline.
+      if (shown<1.) {
+        vec3 open = blue(ray);
+        open += (1.-exp(-beams(ray,30.))) * (1.-open);
+        result = mix(open,result,shown);
+      }
+    #endif
     // Subtle spatial dithering for the long blue gradients.
     float grain = fract(52.982*fract(dot(gl_FragCoord.xy, vec2(.06711,.005838))));
     return result + (grain-.5)/255.;

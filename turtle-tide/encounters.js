@@ -28,6 +28,11 @@ export const pacing = {
   meets:30, // for this long after it starts.
   shy:1.1 // Metres a second at most while it's nearby and out of view.
 };
+// For trying the whales, one that's further off than `far` hurries by up to `quick` times
+// its speed and turns towards the turtle, so a player who keeps turning meets it too. It goes by
+// the way the turtle has been going over the last `drift` seconds, up to `ahead` seconds on, and
+// aims `aside` metres to one side. It can come in on any of these bearings.
+const trying = {quick:3, far:16, drift:5, ahead:5, aside:5, turn:.3, angle:[70,95,45,120,20]};
 // `speed` stays below the turtle's slowest, so nothing can chase it. `angle` is
 // the bearing it comes in on, from 0 for head-on to 90 for straight across.
 // `lead` is how far past the turtle's line it is as a straight swim meets it.
@@ -42,7 +47,7 @@ export const animals = {
   dolphin:{below:.4, speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34,
     body:[[.7,0,.2],[0,0,.27],[-.65,0,.17]]},
   shark:{danger:true, below:.8, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
-    body:[[1.9,0,.24],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
+    body:[[1.9,-.07,.27],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
   whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:7, body:humpback}
 };
 // Both sharks swim and behave in the same way, so there's one rule to learn. The body above is
@@ -50,7 +55,7 @@ export const animals = {
 const slim = {body:[[1.85,0,.17],[1.4,0,.3],[.7,0,.38],[0,0,.32],[-.7,.02,.12]]};
 export const breeds = ['white','tiger'];
 export const bodyOf = (kind,{breed}={})=>(breed==='tiger' ? slim : animals[kind]).body;
-const kindOf = name=>breeds.includes(name) ? 'shark' : animals[name] && name;
+const kindOf = name=>breeds.includes(name) ? 'shark' : name==='whales' ? 'whale' : animals[name] && name;
 // For more chance of room in a race, it can also cross this many degrees to either
 // side of the turtle's way, and come in on these bearings.
 const crossing = {turn:[0,8,-8], angle:[62,50,75]};
@@ -103,7 +108,7 @@ function locate(group,m) {
 // The world position of each sphere in an animal, or in any `body` like theirs.
 export function spheres(kind,m,visit,like) {
   const body = like?.body ?? bodyOf(kind,m);
-  const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw), climb = Math.sin(m.pitch), flat = Math.cos(m.pitch);
+  const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw), climb = Math.sin(m.pitch), flat = Math.cos(m.pitch), size = m.scale ?? 1;
   body.forEach(([ahead,up,radius,side=0],i)=>{
     if (kind==='jellyfish') {
       const move = trail(m.beat ?? 0,up);
@@ -113,8 +118,9 @@ export function spheres(kind,m,visit,like) {
       radius *= move.width;
     }
     if (kind==='whale') up += bend(ahead,m.beat ?? 0);
-    const far = ahead*flat-up*climb;
-    visit(m.x+sin*far+cos*side,m.depth-ahead*climb-up*flat,m.z-cos*far+sin*side,radius,i);
+    const far = size*(ahead*flat-up*climb);
+    side *= size;
+    visit(m.x+sin*far+cos*side,m.depth-size*(ahead*climb+up*flat),m.z-cos*far+sin*side,radius*size,i);
   });
 }
 
@@ -149,11 +155,12 @@ export class Encounters {
   tilt = 0; // 1 while the player is looking up.
   gentle = false; // True in a player's first dive.
   divers = ()=>[]; // Set to where the divers near a place will be in so many seconds, so that a dangerous animal keeps away from them.
+  whales = false; // Set while other whales are about, because there's only ever one group of them.
   friend = false; // Set while a harmless shark is about, so that a dangerous one never joins it.
-  #random; #next = 0; #retry = 0; #last; #only; #breed; #sharks;
+  #random; #next = 0; #retry = 0; #last; #only; #breed; #sharks; #soon; #drift;
 
   // `only` limits a dive to one kind of animal, or one breed of shark, and starts
-  // early, for trying it.
+  // early, for trying it. `whales` brings one soon however the turtle swims.
   constructor(seed=1,only) {
     this.seed = seed;
     this.#random = randomSource(1+Math.abs(Math.round(seed)*48271%2147483646));
@@ -161,7 +168,8 @@ export class Encounters {
     this.#only = kindOf(only);
     this.#breed = breeds.includes(only) ? only : '';
     this.#sharks = seed;
-    this.#next = this.#only ? 12 : pacing.quiet;
+    this.#soon = only==='whales';
+    this.#next = this.#soon ? 3 : this.#only ? 12 : pacing.quiet;
   }
 
   get progress() { return clamp((this.gentle ? 0 : pacing.begun)+(this.clock-pacing.quiet)/pacing.build,0,1); }
@@ -170,6 +178,7 @@ export class Encounters {
   // kind of dangerous animal the turtle has touched, or undefined.
   advance(body,air,fish=[],on=()=>{}) {
     this.clock += step;
+    if (this.#soon) this.#follow(body);
     const group = this.current;
     if (!group) {
       if (this.clock>=this.#next && this.clock>=this.#retry && !this.begin(body,air,fish)) this.#retry = this.clock+.5;
@@ -181,7 +190,8 @@ export class Encounters {
       const was = m.offsets, away = m.distance;
       let visible = false, distance = Infinity, touching = false;
       // Slow down for a turtle that can't see it, so nothing swims in from the side.
-      const calm = !m.visible && m.distance<20 && m.closing ? Math.min(1,pacing.shy/speed) : 1;
+      const calm = !m.visible && m.distance<20 && m.closing ? Math.min(1,pacing.shy/speed)
+        : this.#soon && m.distance>trying.far && this.#seek(group,m,body) ? trying.quick : 1;
       m.pace += (calm-m.pace)*(1-Math.exp(-2.5*step));
       const before = m.travel;
       m.travel += speed*m.pace*step;
@@ -214,7 +224,7 @@ export class Encounters {
     }
     group.apart = group.members.some(m=>m.closing) ? 0 : group.apart+step;
     // A race's animal crosses once, so the turtle never comes back to it later.
-    const done = group.racing && group.seen || group.members[0].age>pacing.stay || group.apart>pacing.lost;
+    const done = group.racing && group.seen || !this.#soon && group.members[0].age>pacing.stay || group.apart>pacing.lost;
     const gone = near>sight+6 || near>pacing.behind && group.members.every(m=>from(body,m).ahead<-pacing.behind);
     const hidden = gone && done && !group.members.some(m=>m.visible);
     if (near>pacing.leave || hidden) {
@@ -227,7 +237,30 @@ export class Encounters {
 
   // Whether the player could deal with an animal now.
   #settled(body,air) {
-    return this.tilt<=.1 && air.level>=pacing.air && !air.breathing && !body.avoid && Math.abs(body.turn)<=.7;
+    const ready = air.level>=pacing.air && !air.breathing;
+    return ready && (this.#soon || this.tilt<=.1 && !body.avoid && Math.abs(body.turn)<=.7);
+  }
+
+  // Which way the turtle is going overall, and how fast.
+  #follow({x,z,heading,speed}) {
+    const d = this.#drift ??= {x,z,east:Math.sin(heading)*speed,south:-Math.cos(heading)*speed}, share = 1-Math.exp(-step/trying.drift);
+    d.east += ((x-d.x)/step-d.east)*share;
+    d.south += ((z-d.z)/step-d.south)*share;
+    Object.assign(d,{x,z});
+  }
+
+  // Turn a whale that's being tried a little towards the turtle, where there's room. Returns
+  // false once it's going away.
+  #seek(group,m,body) {
+    if (m.travel>0 && !m.closing || !this.#drift) return false;
+    const {east,south} = this.#drift, on = Math.min(trying.ahead,m.distance/animals.whale.speed/trying.quick);
+    const x = body.x+east*on+group.cos*trying.aside*group.side-m.x, z = body.z+south*on+group.sin*trying.aside*group.side-m.z;
+    const turn = Math.atan2(x*group.cos+z*group.sin,x*group.sin-z*group.cos);
+    const yaw = group.yaw+clamp(turn,-trying.turn*step,trying.turn*step), sin = Math.sin(yaw), cos = Math.cos(yaw);
+    if (![8,16,24,32].every(far=>roomFor({x:m.x+sin*far,z:m.z-cos*far},animals.whale.room,m.depth+animals.whale.below))) return true;
+    m.travel = Math.min(m.travel,-4); // It stays level until it's met the turtle.
+    Object.assign(group,{yaw,sin,cos,x:m.x-sin*m.travel,z:m.z+cos*m.travel});
+    return true;
   }
 
   // Start one if there is room. Try each side, then the other kinds, and leave the water open
@@ -237,10 +270,11 @@ export class Encounters {
     const {order} = pacing, fresh = this.gentle ? order[this.met] : undefined, random = this.#random;
     const known = (this.gentle ? order.slice(0,this.met) : order).filter(kind=>kind!==this.#last)
       .map(kind=>[random()-(animals[kind].danger ? pacing.risky : 0),kind]).sort(([a],[b])=>a-b).map(([,kind])=>kind);
-    const kinds = (this.#only ? [this.#only] : [fresh,...known]).filter(kind=>kind && !(this.friend && kind==='shark'));
-    const side = random()<.5 ? -1 : 1;
-    for (const kind of kinds) for (const way of [side,-side]) {
-      const group = this.plan(kind,body,way,fish);
+    const kinds = (this.#only ? [this.#only] : [fresh,...known]).filter(kind=>kind && !(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
+    const side = random()<.5 ? -1 : 1, {east,south} = this.#drift ?? {};
+    const mover = this.#soon ? {...body,heading:Math.atan2(east,-south),speed:Math.hypot(east,south)} : body;
+    for (const kind of kinds) for (const angle of this.#soon ? trying.angle : [animals[kind].angle]) for (const way of [side,-side]) {
+      const group = this.plan(kind,mover,way,fish,angle);
       if (!group) continue;
       this.#bring(group);
       this.#last = kind;
@@ -255,7 +289,7 @@ export class Encounters {
   // turtle is likely to take. Returns where it will cross that way and
   // its bearing, or false.
   enter(kind,body,air,fish,notice,way=body.heading) {
-    if (this.current || this.friend || !this.#settled(body,air)) return false;
+    if (this.current || this.friend || this.#soon || !this.#settled(body,air)) return false;
     const side = this.#random()<.5 ? -1 : 1;
     let group;
     for (const turn of crossing.turn) for (const angle of crossing.angle) for (const start of [side,-side]) {
@@ -282,13 +316,14 @@ export class Encounters {
     const yaw = body.heading+Math.PI+side*angle*Math.PI/180;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
     const ahead = [Math.sin(body.heading),-Math.cos(body.heading)];
-    const closing = Math.hypot(body.speed*ahead[0]-a.speed*sin,body.speed*ahead[1]+a.speed*cos);
+    const pace = a.speed*(this.#soon ? trying.quick : 1);
+    const closing = Math.hypot(body.speed*ahead[0]-pace*sin,body.speed*ahead[1]+pace*cos);
     const time = (pacing.range+(a.long ?? 0))/closing, reach = body.speed*time;
     const group = {kind,side,yaw,sin,cos,path:course(kind,depth),seen:false,racing:false,notice:0,apart:0,
       x:body.x+ahead[0]*reach,z:body.z+ahead[1]*reach,members:[]};
     const count = this.#only ? a.group : 1+Math.floor((a.group-.01)*this.progress*(.5+.5*random()));
     for (let i=0; i<count; i++) {
-      const m = {travel:a.lead-a.speed*time,along:0,across:0,lower:0,phase:random()*6.28,
+      const m = {travel:a.lead-pace*time,along:0,across:0,lower:0,phase:random()*6.28,
         pace:1,age:0,seen:0,visible:false,distance:Infinity,closing:true,offsets:null};
       if (kind==='jellyfish') {
         // Spread a group across the way ahead, with wide gaps between them.

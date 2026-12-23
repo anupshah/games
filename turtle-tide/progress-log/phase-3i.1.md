@@ -53,18 +53,184 @@ The sharks were told apart in pictures by the agent that built them. Whether a c
 
 The addresses below work on any preview of this build. Start each one with the preview link.
 
-- [ ] **Do the humpbacks look and sound right?** Open `/turtle-tide.html?try=humpbacks`, press Swim and go straight on. A mother, her calf and another whale fade in far ahead, usually within half a minute. Listen with headphones or a speaker. Nobody who built this can hear, so the song has only been measured.
+- [ ] **Can you catch the whales, and do they stay?** Open `/turtle-tide.html?try=humpbacks`, press Swim and go straight on. A mother, her calf and another whale come out of the haze far ahead after a few seconds. Follow them, swim along the mother's side and up to her face. None should vanish while you can see it.
+- [ ] **Do they sound right?** Use the same link. Listen with headphones or a speaker. Nobody who built this can hear, so the song has only been measured.
 - [ ] **Is the song too loud, too quiet or annoying?** Stay near them for a minute or two. One number changes it.
-- [ ] **Is the near whale real enough?** Open `/turtle-tide.html?try=whale`. Swim alongside it, then into its tail and its head. It should push the turtle gently aside, and the camera should never go inside it.
+- [ ] **Is the near whale real enough?** Open `/turtle-tide.html?try=whale`. It usually comes within about 15 seconds, whichever way you swim, and only whales come. Look at its face close up. Then swim alongside it, then into its tail and its head. It should push the turtle gently aside, and the camera should never go inside it.
+- [x] **Are the great white's mouth and teeth right?** The player likes the mouth. Asked whether the shark is exciting or too scary up close, they said it's fine for now.
+- [ ] **Does the shark's music start slowly enough?** Open `/turtle-tide.html?try=white` with the sound on. The first notes are quiet and about 3 seconds apart, just before the warning. Nobody who built this can hear it.
+- [ ] **Does the octopus move like one?** Open `/turtle-tide.html?try=octopus` and swim straight on. It should push off and jet away to the right, then hide.
 - [ ] **Is the great white bulky enough?** Open `/turtle-tide.html?try=white`, then `/turtle-tide.html?try=tiger`. Can a child say which is which?
 - [ ] **Does the reef shark feel friendly?** Open `/turtle-tide.html?try=reefshark`, press Swim and go straight on over the reef. It comes into view after a few seconds. Try to catch it. There's no warning, and touching it does nothing but nudge.
 - [ ] **Does a child stay calm about it, and still avoid the big ones?** This is the main risk of having a harmless shark.
 - [ ] **Are the divers a nice surprise?** Open `/turtle-tide.html?try=diver`, or `/turtle-tide.html?rainbow` for a race. About half of the races have a pair in view.
 - [ ] **Are there too many dangers, or too few?** Play two ordinary dives with `/turtle-tide.html`. The first dive after opening the page with no saved dives is the gentle one.
 - [ ] **Do the distant sharks look good, or worrying?** Open `/turtle-tide.html?try=farshark`. They have no warning because they fade away long before the turtle gets there.
-- [ ] **Is it still smooth on the Samsung Galaxy A16?** Try `/turtle-tide.html?try=whale` and `/turtle-tide.html?try=reefshark` there.
+- [ ] **Is it still smooth on the Samsung Galaxy A16?** Try `/turtle-tide.html?try=humpbacks`, close beside all three whales, and `/turtle-tide.html?try=reefshark` there.
+
+## Second round, after the player's comments
+
+**Opus 5.6 · high** · Work solo. [The player's words](review-after-3d.md#whales-the-great-white-and-the-octopus-2026-12-23).
+
+**What the player asked for**
+
+- **An open mouth with rows of teeth** on the great white. They like its bulk, so keep that.
+- **Danger music that starts slower**, closer to how Jaws does it, and then builds up. They like the rest of it.
+- **Whales the turtle can catch up with** - Swimming from behind, along the side and up to the barnacled face, with more detail to see the closer it gets.
+- **No whale that suddenly vanishes.**
+- **Proper research** on what a humpback looks like.
+- **An octopus that moves like one** when it hides. It only shrinks at the moment.
+
+**Choices made by the coordinator** (the player can change them)
+
+- **One kind of humpback** - A whale seen far off is the same one the turtle can reach. It gets clearer as the turtle gets nearer, and swims slowly enough to be caught by a turtle with low energy. It only goes by swimming off into the haze or out of view, never by fading while a player is looking at it from nearby. The calf stays close to its mother.
+- **Why they vanish now** - There are two causes. `faraway.js` ends a group while it's in full view, after 42 seconds or as soon as the turtle gets within about 31 m. In simulated chases, every one went while the player was looking at it. Then `water.js` turns `shown` into haze with `mix(9.,haze*clearing,shown)`, and because the haze is exponential, most of the whale has gone by the time `shown` is .75. A fade that takes 3.5 seconds in the code looks as if it takes about one. The reef shark and the far-off sharks fade the same way, so fix it for them too.
+- **Size and distance** - The player saw far-off whales that looked as big as the near one, and in front of it. All of them are drawn 14 m long, but the far ones start 51 m away and the near one starts up to 61 m away. In 24 simulated dives, 8 had both in view at once, and in all 8 the far ones were nearer to the turtle. A far-off whale has to look small, pale and well behind anything near, and there's only ever one group of humpbacks about at a time.
+- **The face** - Look at photographs and reliable descriptions of a humpback's head from the side, the front, above and below, without saving any. Check the knobs, where the barnacles grow, the mouth line, the eye, the throat grooves and the double blowhole, then compare the model with them from each of those sides. Up close, a phone should show the face and part of the mouth filling the view.
+- **Safe to be near** - The nudge and the camera still work next to the head, the flippers and the tail, and the turtle can always reach air. No dangerous animal comes while the turtle is alongside a whale.
+- **The great white's mouth** - Slightly open as it cruises, with rows of white triangular teeth that can be made out when the warning shows, and a little wider when it's near. No blood and no biting. The tiger shark's mouth is open a little too, with less showing. The reef shark's stays closed.
+- **The music** - The first pairs of notes are slow and far apart, then they get closer together and louder as the shark gets nearer. Keep the two notes, and keep it original. It can start quietly a little before the warning if that gives it time to build. The jellyfish and race music stay as they are.
+- **The octopus** - It never changes size. It gathers in its arms, changes colour to match the coral and flows down out of sight, or pushes off and jets away with its arms trailing behind. Its arms curl and move while it sits. Check how a real one does this first.
+- **The try links** - `?try=whale` and `?try=humpbacks` only bring whales, near or far, with no sharks. The player tried `?try=whale`, kept turning, and never met the detailed whale, so it has to come soon however the turtle swims. Add `?try=octopus`.
+- **Sharks far off** - The player enjoyed seeing lots of great whites, so keep them in ordinary dives. Their mouths are open too.
+
+**Tasks**
+
+- [x] Let the turtle catch up with a humpback and swim alongside it to its face, and test that from behind, from the side and at low energy.
+- [x] Fix the whales that vanish, and test that none can do it in view.
+- [x] Test that no far-off animal is ever nearer than one the turtle can reach, and that whales look the right size for how far off they are.
+- [x] Rework the humpback from proper references, and look at it up close on both phone shapes.
+- [x] Open the great white's mouth and add its rows of teeth.
+- [x] Start the shark's music slowly and build it up, and measure the timing from far to near.
+- [x] Give the octopus real movement.
+- [x] Fix the try links.
+- [x] Repeat the fairness runs, the frame times and all the tests.
+- [ ] Player review.
 
 ## Progress log
+
+### 2026-12-23 - Second round, waiting for the player
+
+Each line is a finished step. The tests passed after each one.
+
+- **14:15, the whale links** - `?try=whale` and `?try=humpbacks` bring no sharks, jellyfish or dolphins, even in a race. They start in more open water. The whale hurries while it's far off and turns towards the turtle, so it's within 18 m and in view after about 8 to 15 seconds, however the turtle swims. The longest wait was 46 seconds, for one that kept turning at random.
+- **14:25, the far-off whales** - The family of humpbacks swims slowly on, and the turtle can catch it. It never fades while a player could see it. It goes only when it's off the screen for 3 seconds and at least 28 m away, or lost in the haze about 90 m off.
+  - **One group at a time** - The whale that crosses the turtle's way and the family are never about together. All of them use the detailed model, so nothing swaps as the turtle gets nearer.
+  - **Size and distance** - The family starts 72 m off instead of 51 m. A whale further off than 58 m is drawn at 58 m and smaller, because the sea's own colour starts at 65 m.
+  - **The fade** - `shown` now changes how much can be seen after the haze is worked out, so half shown looks like half. This covers the reef shark and the far-off sharks too.
+  - **Catching up** - In 16 simulated swims, the slowest turtle swam from behind, along the mother's side and to her face in about 43 seconds, and 45 at most. The nudge and the camera work for the family too.
+  - **Dangers** - None starts while the family is within 40 m, or while there's a shark in the distance. A distant shark stays 24 seconds at most, so that it doesn't hold the others up for long.
+  - **Looked at** - One swim at 844 x 390 in the browser, from far off to beside the mother's head, with no page errors.
+
+- **14:35, the octopus** - It's in a new file, `octopus.js`, and never changes size.
+  - **Sitting out** - Its arms curl and uncurl slowly, and one at a time lifts off and feels about.
+  - **Hiding** - Its colour changes to match the coral, its arms coil in, and then it sinks into a gap.
+  - **Getting away** - When the turtle comes within 7 m, it pushes off backwards with its arms streaming behind, squeezing its body for each jet, and settles on another coral 4 to 16 m away and hides there. If there's nowhere to go, it hides where it is. The body leading and the arms trailing are from [Wikipedia](https://en.wikipedia.org/wiki/Octopus).
+  - **The link** - `?try=octopus` starts near one that's out. Swim straight on and it gets away to the right.
+  - **Looked at** - The escape at 844 x 390, and each pose from the side.
+- **14:40, the shark's music** - The first pairs are quiet and about 3 seconds apart, and start 3 to 5 seconds before the warning. They're 1.5 seconds apart as it warns and .35 as the shark arrives. At 3.4 m/s the pairs came 3.0, 1.9, 1.5, .8, .6, .6, .4 and .3 seconds apart.
+  - **Measured, not heard** - Without the other music, the danger theme's level rises about fortyfold over ten seconds. The largest jump between two samples is the same as without a shark, so there's no sign of a click.
+  - **Unchanged** - The two notes, the jellyfish and race music, and everything from about halfway in.
+
+- **14:55, the sharks' mouths** - Each of the big two has a mouth cut under its head, with a jaw that turns, dark inside, thin dull-pink gums and white triangular teeth. There's no blood and no biting.
+  - **Shape** - The player thought the great white's jaw stuck out too far, so both mouths were rebuilt from photographs. The 15:52 entry below has the shape they have now.
+  - **Far-off sharks** - Their mouths are open too, with fewer teeth. The reef shark's stays closed.
+
+- **15:00, the humpback** - Rebuilt after looking at photographs of real ones, without saving any: [a mother and calf from the side](https://commons.wikimedia.org/wiki/File:Humpback_whale_with_her_calf.jpg), [one from below](https://commons.wikimedia.org/wiki/File:Humpback_Whale_Underwater_(37209287981).jpg), [a head out of the water](https://commons.wikimedia.org/wiki/File:MBNMS_humpback_whale_spy_hop_with_seabird_(49040810861).jpg), [the top of a snout](https://commons.wikimedia.org/wiki/File:Humpback_Whale_(Megaptera_novaeangliae)_(16868219296).jpg) and [the blowholes](https://commons.wikimedia.org/wiki/File:Humpback_Whale_(Megaptera_novaeangliae)_Blowholes_-_June_28,_2014.jpg).
+  - **Head** - A long flat wedge now, not a dome. The lower lip stands out past the upper jaw, and the mouth is a real groove that turns down to the eye.
+  - **Eye** - Low, just behind the corner of the mouth, with a lid and folds of skin round it. It's bigger than in life so that a child can find it.
+  - **Knobs and barnacles** - Knobs in rows on the snout, along the lower lip and at the tip. Smaller barnacles on the chin, along the jaw and under the throat, and almost none on the body.
+  - **Throat, blowholes and flippers** - Grooves that follow the jaw and spread out under the throat, two blowholes behind a raised guard, and scalloped flippers a little further back.
+  - **Nudge and camera** - The areas that touch match the new body. Each flipper is one long shape now, so nothing slips between its parts. The camera stays .4 m from the skin, up from .2, because it was brushing the knobs.
+  - **Looked at** - The model from eight sides. In the game, the family and the mother's face from in front and from the side at 844 x 390 and 390 x 844, and a push against her face, flipper and tail.
+  - **Triangles** - 25,000 for each whale, up from 20,000 for the near one in the first build. All the whales use this model, so `humpback(false)` has gone.
+
+- **15:35, the fades, the fairness runs and the frame times**
+  - **Fades** - Looking at them in the game showed a fault. The last of an animal was a dark outline, because it was mixed with the water's blue but not with the sunlight in it. It's now mixed with both, so nothing is left to see at 2%. The reef shark, a far-off shark and the family were each looked at through a fade at 844 x 390. The reef shark was made to leave close up, to see the worst case.
+  - **Far-off sharks** - One is only a few millimetres long on a phone, so its open mouth can't really be made out.
+  - **The test for them** - A far-off shark and another animal are never about together, because each waits for the other. The test now has both due all the time in 12 dives, where they took turns 16 times. It fails if that rule is taken out.
+  - **Dangers near whales** - I tried 25 m in place of 40 m to get more dangers back. A player beside the whales then had a warning up about 6 times as long, so it stays at 40 m.
+
+- **15:52, the sharks' mouths again** - The player thought the great white's lower jaw stuck out too far, and asked for it to be compared with photographs. They were right. The mouth line sloped down towards its corner, so the jaw was a thin slab hanging under the head. In every photograph the corner is level with the front of the mouth or higher, so the jaw is a deep wedge that runs on into the throat.
+
+  **What photographs of great whites show** - All are on Wikimedia Commons, and none was saved. Sharks lunging at bait were left out. Distances are compared with the distance from the tip of the snout to the eye, and were judged by eye from the side views.
+  - **From the side** - [1](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730744390%29.jpg), [2](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814914326761%29.jpg), [3](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730828607%29.jpg), [4](https://commons.wikimedia.org/wiki/File:Carcharodon_carcharias.jpg), [5](https://commons.wikimedia.org/wiki/File:White_Shark_in_Guadalupe_Island_2013-05-31_01-20.jpg), [6](https://commons.wikimedia.org/wiki/File:White_shark_%28cropped%29.jpg), [7](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730701969%29.jpg), [8](https://commons.wikimedia.org/wiki/File:Great_White_Shark_Displaying_a_Bite_Wound_from_Another_Shark.jpg), [9](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730707169%29.jpg), [10, a preserved pup in a museum](https://commons.wikimedia.org/wiki/File:Albino_Great_white_shark_pup_South_Africa_3.jpg).
+  - **Three-quarters** - [1](https://commons.wikimedia.org/wiki/File:Guadalupe_Island_Great_White_Shark_Face_On.jpg), [2](https://commons.wikimedia.org/wiki/File:Guadalupe_Island_Great_White_Shark_Underwater_Tourism.jpg), [3](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730719119%29.jpg), [4](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730762278%29.jpg), [5](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814917026802%29.jpg).
+  - **From the front** - [1](https://commons.wikimedia.org/wiki/File:Whiteshark-TGoss1.jpg), [2](https://commons.wikimedia.org/wiki/File:Great_white_shark_south_africa.jpg), [3](https://commons.wikimedia.org/wiki/File:Great_White_Shark_%2814730719040%29.jpg).
+
+| | Photographs | Now |
+| --- | --- | --- |
+| Where the mouth starts, behind the snout | .75 to 1.4 | .74 |
+| Where its corner is, behind the snout | 1.6 to 2.05, so well behind the eye | 1.56 |
+| Gap while cruising | .12 to .2, and .3 to .45 in the two widest | .2, and .32 when it's near |
+| Height of a tooth | .07 to .13, at most about as big as the eye | .09 |
+
+  - **Throat and cheek** - One smooth white curve from the chin to the belly. The skin stretches round the corner of the mouth, with at most a short crease. The tip of the jaw is tucked behind the front of the upper lip.
+  - **Teeth** - The lower ones are narrower and show the most. The upper ones are broad triangles, partly hidden by the lip. Thin pale gums show, and only inside the lip.
+  - **From the front** - A wide, shallow curve with a broad, deep chin under it.
+
+  **What's in the game**
+  - **Great white** - The head, jaw and throat are one skin, with the mouth cut into it. The jaw opens 7 degrees as it cruises and 11 when it's near, and tucks back as it drops. There are 26 smaller teeth across, in two rows. Its bulk hasn't changed.
+  - **Where the mouth is** - It starts and ends about as far forward as any in the photographs. I tried the corner further back first, and it came too close to the gills on this body.
+  - **Tiger shark** - Photographs of six show a blunter snout and a mouth that starts closer to its tip, almost shut as they cruise, with hardly any teeth showing: [1](https://commons.wikimedia.org/wiki/File:Tiger_Shark.jpg), [2](https://commons.wikimedia.org/wiki/File:Tigershark.JPG), [3](https://commons.wikimedia.org/wiki/File:Tigershark3.jpg), [4](https://commons.wikimedia.org/wiki/File:Tiger_shark.jpg), [5](https://commons.wikimedia.org/wiki/File:Tiger_Shark_At_Tigerbeach_Bahamas_%28149044369%29.jpeg), [6, with its mouth open](https://commons.wikimedia.org/wiki/File:Scarface-tigershark.jpg). It opens 3 degrees, and 6 when it's near, with one row of small teeth. That's a bit more than in life, so that the teeth can be seen.
+  - **Danger area** - It hasn't moved. The open jaw now stands at most .10 m outside it, down from .20 m. Two higher places for the front of it covered the jaw less well.
+  - **Looked at** - Both sharks close up from the side, three-quarters, in front and slightly below, cruising and at the widest, and the far-off versions at their one opening. In a dive at 844 x 390 and 390 x 844, at 20, 6 and 3 m, and in the `?meet=` view.
+
+- **15:58, less of a smile, and duller teeth** - The player said the great white looked a bit smiley, and that the teeth were too white and something round the mouth had too much contrast.
+  - **The smile** - The corners were the highest points of the mouth. The upper lip is now nearly flat, and turns down at the corners, as it does in the photographs. The corners are 5 cm below the front of the upper lip, which is a little lower than in the photographs. The jaw is still deep from the side.
+  - **What's left of it** - From straight in front the lower lip still curves up at the sides, because the jaw is open. Real ones look like that too.
+  - **The colours** - The teeth are a dull off-white, darker at the root, and the upper ones are darker still, as if in the lip's shadow. The inside is a dark grey-brown where it was nearly black, and the gums are paler. I tried a redder inside and took it out, because it could look like blood.
+  - **Tiger shark** - It has the same colours, and its corners turn down slightly.
+  - **Can the teeth still be made out?** - At 844 x 390, each one shows at 3 m. At 6 m they're a jagged row.
+  - **The player's answer** - They looked at the new close-ups and said they were good, so keep the great white's mouth as it is.
+  - **Checked** - The same close-ups and dives as at 15:52, all taken again. The danger area fits as before, and all 554 tests pass.
+
+**How often dangers come** - From 160 made-up dives of 5 minutes for each number, with both builds measured the same way. Dangers are about a tenth rarer than in the first build, and only because of the time spent near whales. Shorter gaps, and whales that come less often, made no clear difference, so `pacing` hasn't changed.
+
+| Times seen in 5 minutes | First build, first dive | Now, first dive | First build, later | Now, later |
+| --- | --- | --- | --- | --- |
+| All dangers | 1.89 | 1.75 | 3.19 | 2.88 |
+| Family of humpbacks | 2.03 | 2.36 | 1.86 | 2.46 |
+| Whale crossing the turtle's way | .34 | .19 | .30 | .21 |
+| Dolphins | .53 | .44 | .51 | .39 |
+| Far-off sharks | 1.34 | 1.28 | 1.11 | 1.13 |
+| Reef shark | 1.23 | 1.18 | 1.20 | 1.16 |
+
+**Fairness** - 160 dives of 5 minutes for each of nine kinds of player: keys, a phone and a slow child, who steer away in a first or a later dive, or who ignore every warning.
+
+- **Players who steer away** - 3,838 dangers and 2,430 warnings, with 1 touch, 6.8 seconds after its warning.
+- **Players who ignore warnings** - 2,312 dangers and 1,475 warnings, with 9 touches.
+- **Everyone** - Nothing dangerous came within 3 m without a warning. The shortest warning before a touch was 5.4 seconds. No dive ran out of air.
+- **Together** - The reef shark was never seen with a dangerous shark, and a far-off shark was never about with any other animal. No danger came within 7 m of a diver.
+- **Beside the whales** - Players who keep chasing the family had a warning for 22 of the 22,900 seconds they were within 10 m of it. Those were dangers that had set off before the turtle got there.
+
+**Frame times** - Compared with da824e0 on this Mac at 844 x 390, in turn, waiting for the graphics to finish. These can't be compared with the first build's table below, because the script is different.
+
+| Dive | da824e0 | Now |
+| --- | --- | --- |
+| Open water, `?try=white`, high | 5.1 and 5.1 ms | 5.2 and 5.1 ms |
+| Far out, `?try=map`, high | 6.0 and 6.2 ms | 6.0 and 6.4 ms |
+| Over a reef, `?try=reef`, high | 11.8 and 12.5 ms | 13.1 and 11.5 ms |
+| Over a reef, low | 8.4 and 8.0 ms | 8.0 and 8.8 ms |
+| Beside a whale, high | 5.3 and 5.3 ms | 3.6 and 3.5 ms |
+| Beside a whale, low | 3.3 and 3.6 ms | 2.1 and 1.9 ms |
+
+- **Beside a whale** isn't quite like for like. The link starts in more open water now, with less reef in view.
+- **Draw calls** - At most 98 over a reef and 61 elsewhere, the same in both.
+- A phone hasn't been tried.
+
+**Sound, measured only**
+
+- **The shark's music** - The level goes from .006 for the first pairs to .078 at its nearest, and never jumps.
+- **The song near the family** - Its loudest half-second is .040, which is about the level of the tune. Together they're .063, against .058 without the song.
+
+**Tests** - All 554 pass.
+
+**Something older that's broken** - The listening page, `turtle-tide/listening/`, stops with `game.watch is not a function` as it opens. `audio.js` needs a `watch` that the page's stand-in game doesn't have. Neither file has changed in this round, and this round was told to leave the page alone.
+
+**New file for Phase 6 to cache** - `octopus.js`.
+
+**Preview** - `/tmp/tide-r2-mouth-64914` on port 64914, a copy of the uncommitted work on top of da824e0. Every file answered on the Wi-Fi address with curl.
 
 ### 2026-12-23 - Built, waiting for the player
 

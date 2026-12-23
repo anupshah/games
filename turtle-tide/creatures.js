@@ -1,10 +1,10 @@
 import { animals } from './encounters.js';
-import { humpback } from './humpback.js';
+import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
 import { smooth } from './sand.js';
 import { mix, pool, sculpt } from './sculpt.js';
-import { eyes, reefShark, tigerShark, whiteShark } from './sharks.js';
-import { rate, sway as fluking } from './whale.js';
+import { eyes, jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
+import { clearing, rate, sway as fluking } from './whale.js';
 
 // Pale below and dark above, as sea animals are, with a soft edge between.
 const shaded = (back,side,belly,low=-.55,high=.35)=>(p,v)=>
@@ -61,9 +61,22 @@ const skin = `
   float mottle = texture2D(ripple,local.xz*.21+local.y*.11).b;
   vec3 hide = tint*(.90+.20*mottle);
 `;
+// Turns a shark's jaw about its hinge. `effort` is how near it is, from 0 to 1, and the jaw
+// opens wider as it comes.
+const gape = ({hinge:[y,z],open:[less,more]})=>`
+  float turned = marks.x*mix(${less.toFixed(3)},${more.toFixed(3)},effort);
+  vec2 jaw = p.yz-vec2(${y.toFixed(3)},${z.toFixed(3)});
+  p.yz += vec2(jaw.x*(cos(turned)-1.)+jaw.y*sin(turned),jaw.y*(cos(turned)-1.)-jaw.x*sin(turned));
+  own = marks.y;
+`;
+// Its gums and teeth keep their own colours, and are bright enough to make out in the shade under its head.
+const bared = `
+  if (own>.5) hide = tint;
+  colour = own>.5 ? mix(lit(hide),hide,.55) : lit(hide);
+`;
 // A great white holds the front of its body stiff and swings its tail. More of a tiger shark bends.
-const stiff = `p.x += .40*smoothstep(.1,2.7,p.z)*sin(beat-1.*p.z)*effort - .02*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
-const loose = `p.x += .36*smoothstep(-.3,2.9,p.z)*sin(beat-1.2*p.z)*effort - .04*sin(beat)*(1.-smoothstep(-2.2,-.6,p.z));`;
+const stiff = gape(jaws.white)+`p.x += .40*smoothstep(.1,2.7,p.z)*sin(beat-1.*p.z) - .02*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
+const loose = gape(jaws.tiger)+`p.x += .36*smoothstep(-.3,2.9,p.z)*sin(beat-1.2*p.z) - .04*sin(beat)*(1.-smoothstep(-2.2,-.6,p.z));`;
 const looks = {
   white:[whiteShark,skin+`
     // White below a sharp line, which wanders along the side.
@@ -75,13 +88,10 @@ const looks = {
     float gill = abs(fract((local.z+1.60)*11.)-.5);
     float gills = step(-1.60,local.z)*step(local.z,-1.14)*step(-.24,local.y)*step(local.y,.12)*step(.2,abs(local.x));
     hide *= 1.-.5*gills*smoothstep(.2,.05,gill);
-    float mouth = abs(local.y+.13+.52*smoothstep(-2.2,-1.45,local.z)-.10*smoothstep(.12,.0,abs(local.x)));
-    hide *= 1.-.68*smoothstep(.022,.007,mouth)*step(local.z,-1.70)*step(-2.19,local.z);
     // Pale scratches round the snout.
     float scratch = abs(fract(local.y*9.+local.z*3.+.3*sin(local.z*21.))-.5);
     hide += .10*smoothstep(.06,.0,scratch)*smoothstep(-1.5,-2.0,local.z)*step(line+.03,local.y);
-    colour = lit(hide);
-  `,stiff,1,3.6],
+  `+bared,stiff,1,3.6],
   tiger:[tigerShark,skin+`
     // Dark bars down the back and sides, which fade out over a cream belly.
     float side = smoothstep(-.27,-.02,local.y);
@@ -92,10 +102,7 @@ const looks = {
     float gill = abs(fract((local.z+1.24)*11.)-.5);
     float gills = step(-1.24,local.z)*step(local.z,-.8)*step(-.2,local.y)*step(local.y,.08)*step(.2,abs(local.x));
     hide *= 1.-.4*gills*smoothstep(.2,.05,gill);
-    float mouth = abs(local.y+.10+.16*(local.z+1.9));
-    hide *= 1.-.6*smoothstep(.02,.006,mouth)*step(local.z,-1.52);
-    colour = lit(hide);
-  `,loose,1,3.1],
+  `+bared,loose,1,3.1],
   dolphin:[dolphin,skin+`
     float smile = abs(local.y+.045-.34*max(0.,local.z+.93)*step(local.z,-.8));
     hide *= 1.-.42*smoothstep(.009,.003,smile)*step(local.z,-.8)*step(-1.2,local.z)*step(.02,abs(local.x));
@@ -105,25 +112,42 @@ const looks = {
     colour += .10*exp(min(0.,world.y)*.1)*pow(max(0.,dot(normalize(norm),normalize(normalize(sun)+normalize(cameraPosition-world)))),18.);
   `,`p.y += .15*smoothstep(-.3,1.25,p.z)*sin(beat-1.6*p.z)*effort - .02*sin(beat);`,3,7],
   whale:[humpback,skin+`
-    // Grooves run from the chin to the navel.
-    float around = atan(local.x,-(local.y+.34)), low = smoothstep(1.32,1.08,abs(around))*step(abs(local.x),1.52);
-    float groove = abs(fract(around*8.+.12*sin(local.z*1.3))-.5);
-    float throat = smoothstep(.9,-.2,local.z)*low*step(-6.75,local.z);
-    hide *= 1.-.55*throat*smoothstep(.24,.06,groove);
-    // The mouth, which turns down below the eye.
-    float lip = abs(local.y+.47-.06*(local.z+6.6)+.42*smoothstep(-4.3,-3.1,local.z)), jaw = step(local.z,-3.15)*step(.1,abs(local.x))*step(abs(local.x),1.5);
-    hide *= 1.-.7*smoothstep(.055,.02,lip)*jaw;
-    // Pale rings where barnacles have dropped off, and long scratches.
-    vec2 cell = local.zy*(1.25+.2*sign(local.x))+sign(local.x)*.37, own = floor(cell);
-    float chance = fract(sin(dot(own,vec2(12.99,78.23)))*43758.5);
-    vec2 middle = .3+.4*vec2(chance,fract(chance*17.));
-    float ring = abs(length(fract(cell)-middle)-.06-.11*fract(chance*71.));
-    float side = step(.4,abs(local.x))*step(abs(local.x),1.55)*(1.-low)*smoothstep(-6.2,-5.,local.z);
-    hide = mix(hide,vec3(.50,.55,.56),.55*side*step(chance,.26)*smoothstep(.035,.012,ring));
-    float scratch = abs(fract(local.y*2.3+.42*local.z+.2*sin(local.z*1.7))-.5);
-    hide = mix(hide,vec3(.45,.50,.52),.35*side*smoothstep(.022,.006,scratch)*smoothstep(.55,.75,texture2D(ripple,local.zy*.11).b));
+    if (own<.5) {
+      // Grooves run back from the chin, below the smooth side of the jaw, to the navel. They go by
+      // how far round from the lip they are, so they spread out as the jaw widens.
+      float wander = .05*sin(local.z*1.1)+.03*sin(local.z*2.7+side_of*2.);
+      float place = (around+.8*around*around)*8.5+wander, groove = abs(fract(place)-.5);
+      float throat = smoothstep(.30,.40,around)*smoothstep(1.2,.1,local.z+.8*around)*smoothstep(-6.95,-6.6,local.z);
+      float clear = 1.-smoothstep(.15,.42,fwidth(place)); // Too fine to draw from further off.
+      hide *= 1.-throat*mix(.13,.62*smoothstep(.17,.04,groove)-.10*smoothstep(.25,.5,groove),clear);
+      // The shade under the edge of the upper jaw.
+      hide *= 1.-.75*step(around,0.)*smoothstep(-.13,-.02,around)*smoothstep(-3.0,-3.3,local.z);
+      // Folds in the skin round the eye.
+      vec2 eye = (local.zy-vec2(${eye.z.toFixed(3)},${eye.y.toFixed(3)}))*vec2(1.,1.35);
+      float away = length(eye), lid = step(.6,abs(local.x))*smoothstep(.62,.30,away);
+      hide *= 1.-(.42-.25*smoothstep(-.05,.2,eye.y))*lid*smoothstep(.022,.006,abs(abs(away-.31)-.055+.02*sin(atan(eye.y,eye.x)*3.)));
+      // Two blowholes, closer together in front.
+      float slit = abs(abs(local.x)-.055-.30*smoothstep(-3.78,-3.30,local.z)*.62);
+      float hole = step(around,-.55)*smoothstep(-3.80,-3.72,local.z)*smoothstep(-3.26,-3.36,local.z);
+      hide *= 1.-.85*hole*smoothstep(.030,.012,slit);
+      // Pale rings where barnacles have dropped off, mostly on the jaw, and long scratches.
+      vec2 cell = local.zy*(1.9+.2*side_of)+side_of*.37, seat = floor(cell);
+      float chance = fract(sin(dot(seat,vec2(12.99,78.23)))*43758.5);
+      vec2 middle = .3+.4*vec2(chance,fract(chance*17.));
+      float ring = abs(length(fract(cell)-middle)-.08-.10*fract(chance*71.));
+      float flank = step(.35,abs(local.x))*step(abs(local.x),1.55)*(1.-throat)*step(-6.8,local.z)*(1.-lid);
+      float often = mix(.10,.44,smoothstep(-2.6,-4.2,local.z)*step(0.,around));
+      hide = mix(hide,vec3(.52,.58,.60),.6*flank*step(chance,often)*smoothstep(.045,.015,ring));
+      float scratch = abs(fract(local.y*2.3+.42*local.z+.2*sin(local.z*1.7))-.5);
+      hide = mix(hide,vec3(.45,.50,.52),.35*flank*smoothstep(.022,.006,scratch)*smoothstep(.55,.75,texture2D(ripple,local.zy*.11).b));
+    }
     colour = lit(hide);
-  `,fluking,1,rate],
+  `,`
+    shown = effort;
+    around = marks.x;
+    own = marks.y;
+    side_of = sign(p.x);
+  `+fluking,4,rate],
   jellyfish:[jellyfish,`
     float edge = 1.-abs(dot(normalize(norm),normalize(cameraPosition-world)));
     colour = mix(lit(tint),tint*(.80+.30*edge),.62);
@@ -154,10 +178,12 @@ const plain = `colour = lit(tint*(.92+.16*texture2D(ripple,local.xz*.21+local.y*
 const stroking = `shown = effort; p.xy += stroke.xy*smoothstep(stroke.z,stroke.w,p.z)*sin(beat-lag*p.z);`;
 const faint = {
   reef:{shape:reefShark, clearing:.36, stroke:[.155,0,-.35,.95], lag:3.6, rate:6.6, size:1},
-  humpbacks:{shape:()=>humpback(false), clearing:.23, stroke:[0,1.5,-2.6,8.4], lag:.24, rate, size:3},
   white:{shape:()=>whiteShark(false), clearing:.25, stroke:[.40,0,.1,2.7], lag:1, rate:2.6, size:1},
   tiger:{shape:()=>tigerShark(false), clearing:.25, stroke:[.36,0,-.3,2.9], lag:1.2, rate:2.4, size:1}
 };
+
+const lost = [56,44]; // A whale crossing the turtle's way comes out of the haze, and goes, between these distances.
+const wide = [17,6]; // A shark's mouth opens from its cruising width to its widest between these distances.
 
 // Each kind has a small pool and is drawn only while one is about. Building one
 // takes a moment, so a real dive calls prepare() before it starts.
@@ -168,6 +194,17 @@ export function creatures(scene,solid) {
     if (!pools.has(name)) {
       const made = pool(scene,solid,shape(),size,paint,sway), {material} = made.mesh;
       if (animals[name in animals ? name : 'shark'].danger) material.defines.DANGER = 1;
+      if (name==='whale') {
+        material.defines.WHALE = 1;
+        material.uniforms.clearing = {value:clearing};
+        const parts = 'varying float shown, own, around, side_of;\n';
+        material.vertexShader = 'attribute vec2 marks;\n'+parts+material.vertexShader;
+        material.fragmentShader = parts+'uniform float clearing;\n'+material.fragmentShader;
+      }
+      if (name in jaws) {
+        material.vertexShader = 'attribute vec2 marks;\nvarying float own;\n'+material.vertexShader;
+        material.fragmentShader = 'varying float own;\n'+material.fragmentShader;
+      }
       if (name==='jellyfish') {
         material.uniforms.calm = calm;
         // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
@@ -191,7 +228,7 @@ export function creatures(scene,solid) {
     }
     return pools.get(key);
   }
-  // The harmless ones that main.js keeps apart from the encounters: `reef`, or a kind from
+  // The harmless ones that main.js keeps apart from the encounters: `reef`, or a shark from
   // faraway.js. Each member has a `clear` from 0 to 1.
   function show(name,members,time=0) {
     if (!members.length && !pools.has('faint/'+name)) return;
@@ -202,9 +239,14 @@ export function creatures(scene,solid) {
     }
     animals.done();
   }
-  // `still` is for reduced motion.
-  function draw(group,time,still) {
+  // `still` is for reduced motion. `whales` are the ones from faraway.js.
+  function draw(group,time,still,whales=[]) {
     for (const name of Object.keys(looks)) pools.get(name)?.clear();
+    if (whales.length) {
+      const found = poolOf('whale');
+      for (const m of whales) if (m.clear) found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,phase:m.beat,effort:m.clear,scale:m.scale});
+      found.done();
+    }
     if (!group) return;
     calm.value = still;
     const name = group.kind==='shark' ? group.breed ?? 'white' : group.kind, animals = poolOf(name), rate = looks[name][4];
@@ -212,7 +254,8 @@ export function creatures(scene,solid) {
       // A jellyfish squeezes in step with the area that stings, and needs only a number of its
       // own. A whale's tail keeps in step with the part of it that nudges.
       const jelly = name==='jellyfish';
-      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.beat ?? m.phase+time*rate,effort:jelly ? m.phase : 1});
+      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.beat ?? m.phase+time*rate,
+        effort:jelly ? m.phase : name==='whale' ? smooth(...lost,m.distance) : name in jaws ? smooth(...wide,m.distance) : 1});
     }
     animals.done();
   }

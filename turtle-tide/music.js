@@ -287,17 +287,20 @@ export function createMusic(context, output, theme = tune) {
     level(volume, .02, next - .02);
   }
   // The danger theme plays over the tune, on a clock of its own, or joins a race on
-  // the race's. `near` and `kind` are the ones in danger.js.
+  // the race's. `near`, `kind` and `coming` are the ones in danger.js.
   let threat, share = 1;
-  function approach({near, kind}, since) {
-    const wanted = near ? beneath(since >= 0 ? 'race' : kind, near) : 1;
+  function approach({near, kind, coming}, since) {
+    // A race has no slow start, because there isn't time for one.
+    if (since >= 0) coming = 0;
+    if (!near && coming) kind = 'shark';
+    const wanted = near || coming ? beneath(since >= 0 ? 'race' : kind, near, coming) : 1;
     if (wanted !== share && (Math.abs(wanted - share) > .01 || wanted === 1)) {
       share = wanted;
       front.gain.setTargetAtTime(share, context.currentTime, .15);
     }
-    if (!near) return threat?.stop(.1);
+    if (!near && !coming) return threat?.stop(.1);
     threat ??= createDangerMusic(context, output, impulse);
-    if (since < 0) return threat.play(kind, near);
+    if (since < 0) return threat.play(kind, near, coming);
     return (...beat) => threat.join(kind, near, ...beat);
   }
   return {

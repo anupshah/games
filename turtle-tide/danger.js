@@ -9,6 +9,7 @@ export const warning = {
   above:28, // An animal above a turtle on its way up counts from as far off as this, because the turtle gets there so soon.
   passed:1.5, // It ends once the animal is this far behind the turtle.
   grace:.6, // It carries on this long after the animal goes out of view.
+  lead:20, // The music for a shark starts this far before the warning would, very quietly, so it has time to build.
   touching:1.1, // `near` is 1 from here in.
   rise:.25, // How quickly `near` follows a danger that's coming closer,
   fall:.7, // and how quickly it clears.
@@ -25,6 +26,7 @@ export const words = {
 // Watches the current group of animals for one the player should steer around.
 export class Danger {
   near = 0; // How near the danger is: 0 for none, and up to 1 as it reaches the turtle.
+  coming = 0; // How near a shark is to being warned about, from 0 to 1, for its music.
   kind = ''; // 'shark' or 'jellyfish' from when it warns until `near` is back to 0.
   target = null; // The animal to point at, while the warning lasts.
   words = '';
@@ -48,6 +50,11 @@ export class Danger {
       this.#said = learnt[group.kind]>=warning.lessons ? '-'
         : group.racing ? words.race : group.kind==='jellyfish' && group.members.length>1 ? words.bunch : words[group.kind];
     }
+    // Only for one that's swimming closer and hasn't been warned about, so it never starts again behind the turtle.
+    const next = risky && group.kind==='shark' && !group.racing && !this.#said ? group.members.filter(m=>m.closing && from(body,m).ahead>0) : [];
+    const early = target ? (this.coming>0 ? 1 : 0) : clamp(1-(Math.min(...next.map(m=>m.distance))-reach)/warning.lead,0,1);
+    this.coming = near(this.coming,early,step,early>this.coming ? warning.rise : warning.fall);
+    if (!early && this.coming<.01) this.coming = 0;
     this.words = target && this.#said!=='-' ? this.#said : '';
     if (target) this.kind = group.kind;
     const wanted = target ? clamp((reach-target.distance)/(reach-warning.touching),0,1) : 0;

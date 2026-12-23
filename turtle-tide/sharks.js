@@ -1,5 +1,5 @@
 import { smooth } from './sand.js';
-import { mix, sculpt } from './sculpt.js';
+import { mix, sculpt, through } from './sculpt.js';
 
 // Three sharks, facing -Z, from measured proportions where there are any. The great white
 // and the tiger shark end a dive. The blacktip reef shark is harmless, and has to look
@@ -14,15 +14,124 @@ export function eyes(s,x,y,z,size) {
   }
 }
 
+// A big shark's mouth, from photographs of real ones. It's a slit under the head, from `front` back
+// to its corners at `back`. `lip` and `low` are how high it is at each, and it bows up by `bow` in
+// between. The corners are its lowest points, or the shark looks as if it's smiling. `hinge` is
+// where the jaw turns. It's behind all the skin that moves, or the throat would swing up as the chin
+// goes down, and above the mouth, so that the chin tucks back under the snout. The jaw turns by the
+// first of `open`, in radians, as the shark cruises, and by the second as it comes near.
+// creatures.js turns it on the graphics card.
+export const jaws = {
+  white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19]},
+  tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]}
+};
+const inside = [.17,.125,.14], gum = [.55,.46,.47], tooth = [.80,.80,.74];
+
+// How much of the jaw's turn a point under the mouth makes. `deep` is how far down it is, from 0 at
+// the lip to 1 at the bottom. The lip stays put at the corners, and the throat gives for a little way
+// behind them, so the skin is all one piece.
+const give = ({back},z,deep)=>smooth(0,.30,back+.42*deep-z);
+
+// A shark's body with its mouth cut into the underside of its head. The far-off version has the jaw
+// already open, because its shader doesn't move it.
+function bite(s,sections,sides,paint,mouth,{rows,count,tall},fine) {
+  const {front,back,lip,low,bow,hinge,open} = mouth, at = through(sections);
+  const cut = z=>{ const t = Math.min(1,Math.max(0,(z-front)/(back-front))); return lip+(low-lip)*t**3+bow*Math.sin(Math.PI*t); };
+  // How far round the body the lip is. In front of the mouth, the head goes all the way round.
+  const edge = z=>{ const [y,,h] = at(z); return z<=front ? -Math.PI/2 : Math.asin(Math.max(z<back ? -1 : -.96,Math.min(-.05,(cut(z)-y)/h))); };
+  const on = (z,a)=>{ const [y,w,h] = at(z); return [w*Math.cos(a),y+h*Math.sin(a),z]; };
+  const turn = ([x,y,z],share)=>{
+    if (fine || !share) return [x,y,z];
+    const c = Math.cos(open[0]*share), q = Math.sin(open[0]*share), up = y-hinge[0], far = z-hinge[1];
+    return [x,hinge[0]+up*c+far*q,hinge[1]+far*c-up*q];
+  };
+  const half = Math.round(sides/2), steps = fine ? 16 : 5;
+  const along = Array.from({length:steps+1},(_,i)=>front+(back-front)*(i/steps)**1.5);
+  const zs = sections.map(q=>q[0]), rings = [...zs.filter(z=>z<front-.03),...along,...[.07,.15,.25,.36,.48].map(n=>back+n),...zs.filter(z=>z>back+.53)];
+  const corners = [], colours = [], joins = [];
+  const add = (p,colour)=>corners.push(p)&&colours.push(colour)&&corners.length-1;
+  const coat = (p,z)=>{ const [y,,h] = at(z); return typeof paint==='function' ? paint(p,(p[1]-y)/h) : paint; };
+  const face = (a,b,c)=>{ if (a!==b && b!==c && c!==a) joins.push(a,b,c); };
+  // Over the head from one lip to the other, and then under the jaw. The two share their edges
+  // except along the mouth. Points keep to the same lines along the body, and stop at the lip.
+  const grid = rings.map(z=>{
+    const e = edge(z), bottom = at(z)[0]-at(z)[2], top = [], under = [];
+    const place = (list,a,was,share)=>{ const p = on(z,a); list.push(a===was ? list.at(-1) : add(turn(p,share),[...coat(p,z),fine ? share : 0,0])); };
+    let was;
+    for (let i=0; i<=2*half; i++) {
+      const a = Math.min(Math.PI-e,Math.max(e,(i/half-.5)*Math.PI));
+      if (i===2*half && z<=front) top.push(top[0]);
+      else place(top,a,was,0);
+      was = a;
+    }
+    was = undefined;
+    if (z>=front) for (let i=0; i<=half; i++) {
+      const a = Math.max(Math.PI-e,Math.min(2*Math.PI+e,(1+i/half)*Math.PI)), down = cut(z)-on(z,a)[1];
+      if (z>=back && a===Math.PI-e) under.push(top.at(-1));
+      else if (z>=back && a===2*Math.PI+e) under.push(top[0]);
+      else place(under,a,was,give(mouth,z,Math.min(1,Math.max(0,down/Math.max(.001,cut(z)-bottom)))));
+      was = a;
+    }
+    return {top,under};
+  });
+  grid.forEach((ring,k)=>{
+    if (!k) return;
+    for (const side of ['top','under']) for (let i=1; i<ring[side].length && grid[k-1][side].length; i++) {
+      const [a,b,c,d] = [grid[k-1][side][i-1],grid[k-1][side][i],ring[side][i-1],ring[side][i]];
+      face(a,b,c);
+      face(b,d,c);
+    }
+  });
+  const nose = grid[0].top, end = [...grid.at(-1).top,...grid.at(-1).under.slice(1)];
+  for (let i=2; i<nose.length; i++) face(nose[0],nose[i],nose[i-1]);
+  for (let i=2; i<end.length; i++) face(end[0],end[i-1],end[i]);
+  s.patch(corners,colours,joins);
+
+  // Round the lip, from one corner to the other.
+  const halfway = Array.from({length:25},(_,i)=>back+(front+.004-back)*(1-(1-i/24)**2));
+  const line = [...halfway.map(z=>[1,z]),...halfway.toReversed().map(z=>[-1,z])].map(([side,z])=>[side*on(z,edge(z))[0],cut(z),z]), far = [0];
+  for (let i=1; i<line.length; i++) far.push(far[i-1]+Math.hypot(line[i][0]-line[i-1][0],line[i][2]-line[i-1][2]));
+  // Each place has the way along the lip and the way into the mouth.
+  const total = far.at(-1), place = d=>{
+    const k = Math.min(line.length-1,Math.max(1,far.findIndex(f=>f>=d))), t = (d-far[k-1])/(far[k]-far[k-1]);
+    const p = mix(line[k-1],line[k],t), way = line[k].map((n,j)=>(n-line[k-1][j])/(far[k]-far[k-1]));
+    const inner = Math.sign(way[2]*-p[0]-way[0]*(back-p[2])) || 1;
+    return {p,way,into:[way[2]*inner,0,-way[0]*inner]};
+  };
+  // Inside, pale gums run back from each lip to something dark, so nobody can see out of the
+  // other side.
+  const within = [[0,0,0],[0,.04,.012],[0,.06,.0],[1,.06,.0],[1,.04,-.008],[1,0,0]], pale = [.45,.75,0,0,.9,1], around = 40;
+  const wet = Array.from({length:around+1},(_,i)=>place(total*i/around)), pocket = [];
+  for (let i=1; i<=around; i++) for (let k=1; k<within.length; k++) {
+    const a = (i-1)*within.length+k-1, b = a+within.length;
+    pocket.push(a,a+1,b,a+1,b+1,b);
+  }
+  s.patch(wet.flatMap(({p,into})=>within.map(([moves,deep,up])=>turn(p.map((n,k)=>n+into[k]*deep+(k===1 ? up : 0)),moves*give(mouth,p[2],0)))),
+    wet.flatMap(({p})=>within.map(([moves],k)=>[...mix(inside,gum,pale[k]),fine ? moves*give(mouth,p[2],0) : 0,1])),pocket);
+  for (const moves of [0,1]) for (let row=0; row<rows; row++) for (let i=0; i<count; i++) {
+    const t = (i+.5+(moves+row)%2*.5)/count;
+    if (Math.abs(2*t-1)>.94) continue;
+    // The lower ones are narrower, and lean out a little. The upper ones are in the lip's shadow.
+    const {p,way,into} = place(t*total), wide = total/count*(moves ? .34 : .46), share = moves*give(mouth,p[2],0);
+    const long = tall*(1-.6*Math.abs(2*t-1)**2)*(row ? .8 : 1)*(1+.14*Math.sin(i*2.4+moves)), sign = moves ? 1 : -1;
+    const set = (along,rise,deep)=>{
+      const q = p.map((n,k)=>n+way[k]*along+into[k]*(deep+.014+.026*row));
+      q[1] += rise*sign;
+      return turn(q,share);
+    };
+    s.patch([set(-wide,.001,0),set(wide,.001,0),set(0,long,(moves ? -.12 : .15)*long),set(0,long*.3,-.008)],[.72,.72,1,.88].map(lit=>[...tooth.map(n=>n*lit*(row ? .82 : 1)*(moves ? 1 : .84)),fine ? share : 0,1]),[0,3,2,3,1,2,0,1,3]);
+  }
+}
+
 // A thick, heavy body, 4.8 m long, with a cone for a nose, an upright fin and a tail like a
 // half moon. Its fins are small next to its body, which is most of what makes it look bulky.
 export function whiteShark(fine=true) {
   const s = sculpt(), grey = [.23,.28,.33], tip = [.09,.12,.16], white = [.95,.97,.96], sides = fine ? 30 : 10;
-  s.body([
+  bite(s,[
     [-2.4,.03,.02,.02],[-2.35,.025,.085,.075],[-2.24,.015,.16,.14],[-2.08,.0,.245,.215],[-1.86,-.015,.33,.31],[-1.55,-.03,.42,.41],
     [-1.2,-.04,.485,.50],[-.85,-.045,.52,.55],[-.45,-.04,.525,.555],[-.05,-.03,.505,.535],[.35,-.01,.44,.475],[.75,.02,.335,.37],
     [1.1,.045,.225,.25],[1.4,.06,.15,.145],[1.62,.07,.125,.085],[1.8,.075,.085,.07],[1.95,.08,.04,.05]
-  ],sides,fine ? grey : (p,v)=>v<-.15 ? white : grey);
+  ],sides,fine ? grey : (p,v)=>v<-.15 ? white : grey,jaws.white,{rows:fine ? 2 : 1,count:fine ? 26 : 14,tall:.046},fine);
   s.fin([0,.40,-.40],[0,1.01,.06],.66,.13,.075,grey,.12,fine ? 8 : 3);
   s.fin([0,.26,1.0],[0,.40,1.14],.17,.05,.02,grey,.02,3);
   s.fin([0,-.17,1.06],[0,-.30,1.2],.16,.05,.02,grey,.02,3);
@@ -40,11 +149,11 @@ export function whiteShark(fine=true) {
 // A slimmer body with a wide, blunt head, a small fin and a long top to its tail.
 export function tigerShark(fine=true) {
   const s = sculpt(), olive = [.43,.49,.40];
-  s.body([
+  bite(s,[
     [-2.06,.0,.15,.07],[-2.02,.0,.27,.13],[-1.9,.0,.36,.205],[-1.68,.0,.405,.275],[-1.35,.0,.415,.335],
     [-.95,.0,.41,.385],[-.45,.0,.385,.39],[.05,.01,.33,.345],[.55,.03,.245,.265],[1.0,.05,.17,.19],
     [1.4,.07,.11,.13],[1.75,.09,.08,.095],[2.05,.12,.045,.065]
-  ],fine ? 26 : 10,fine ? olive : (p,v)=>v<-.35 ? [.95,.93,.82] : Math.sin(p[2]*13.2)>.3 ? [.2,.24,.2] : olive);
+  ],fine ? 26 : 10,fine ? olive : (p,v)=>v<-.35 ? [.95,.93,.82] : Math.sin(p[2]*13.2)>.3 ? [.2,.24,.2] : olive,jaws.tiger,{rows:1,count:fine ? 28 : 14,tall:.026},fine);
   s.fin([0,.31,-.28],[0,.74,.12],.62,.15,.045,olive,.10,fine ? 5 : 3);
   s.fin([0,.17,1.0],[0,.36,1.2],.3,.08,.02,olive,.04,3);
   s.fin([0,-.08,1.06],[0,-.26,1.26],.26,.07,.02,olive,.04,3);

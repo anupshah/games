@@ -22,7 +22,7 @@ Read [the draft words, pictures and sounds](research-animal-facts.md) first. The
 - **Opening it pauses the dive** - Oxygen, animals and the session timer all stop. Closing it counts 3, 2, 1.
 - **Never in the way** - No box during low oxygen, a race, or while a dangerous animal is close enough to need dodging. Show one at a time, for animals that are easy to see.
 - **Not too often** - Each kind offers its box the first few times. After that a child can find it again in a list of animals they've met, from the pause and start screens.
-- **Start with** - The turtle, a diver, jellyfish, shark, dolphin, whale, stingray and gold fish. Each entry is data in one file, so Phase 5 can add litter without new code.
+- **Start with** - The turtle, a diver, jellyfish, great white shark, tiger shark, blacktip reef shark, grey nurse shark, whale shark, dolphin, humpback whale, octopus, stingray and gold fish. The player asked on 2026-12-23 that the blacktip reef shark has one. The boxes of the harmless sharks say that they leave people and turtles alone, once that has been checked. The facts for the blacktip reef shark and the octopus still need finding. The grey nurse shark and whale shark are in [the research](research-big-animals-and-ships.md), and the rest are in [the first research](research-animal-facts.md). Each entry is data in one file, so Phase 5 can add litter without new code.
 - **Coral bleaching** - The player asked for this on 2026-12-22, and wants the box only where there's some bleached coral, because one at every reef would be too busy. Now and then a healthy reef has a small patch of white coral with fewer fish around it. Only that patch offers a box. It says that coral turns white when the sea gets too warm, that this is happening to many reefs around the world, and that bleached coral is still alive and can recover if the water cools in time. Check it against a reliable source. Keep the patches rare and in fixed places, with one that can be found in an early dive. All the other coral stays colourful.
 - **Two or three short sentences each** - Check every fact against a reliable source, and record it. Be truthful about danger without being frightening.
 - **Pictures** - Use only ones whose licence allows it, such as Wikimedia Commons pictures in the public domain or under CC BY. Keep small copies in the project so they work offline, and show the credit. Record the source, author and licence of each.
@@ -32,6 +32,7 @@ Read [the draft words, pictures and sounds](research-animal-facts.md) first. The
 
 ## Phase 3k tasks
 
+- [ ] Find and check facts for the blacktip reef shark and the octopus.
 - [ ] Add the box, and the line that follows the animal without jitter at both phone sizes.
 - [ ] Add the panel, with its pictures, words, credit and link.
 - [ ] Pause and return safely, including after the page was closed.
