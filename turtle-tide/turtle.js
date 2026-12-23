@@ -330,7 +330,7 @@ export function turtle(scene, solid) {
       if (rear) {
         fin.rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
       } else {
-        const up = side===friend?.side ? p.wave : 0, keep = 1-up;
+        const up = side===friend?.flipper ? p.wave : 0, keep = 1-up;
         fin.rotation.set(p.twist*keep-.35*up, side*(p.sweep*keep+.28*up) - .12*p.steer,
           side*(p.elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
       }
