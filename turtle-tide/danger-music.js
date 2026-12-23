@@ -3,8 +3,8 @@ import { hz, overtones } from './instruments.js';
 import { smooth } from './sand.js';
 
 // An original theme for a dangerous animal nearby: two low notes, one then another just
-// above it that sounds off key against it. At first there's near silence between the
-// pairs. As the animal gets nearer they come faster, with less and less space, and more
+// above it that sounds off key against it. They take turns in one steady pulse, slow and
+// quiet at first. As the animal gets nearer it quickens and gets heavier, and more
 // joins in underneath. The pair never climbs. It's for low strings and drums. A
 // jellyfish has the same music further back, with the electricity from electricity.js over it.
 //
@@ -14,18 +14,15 @@ import { smooth } from './sand.js';
 // Nearness runs from 0 to 1, as in danger.js.
 export const loud = .85; // All of it, next to Golden trail.
 export const pair = [43, 44];
-// Seconds from the first note of a pair to the second, and from there to the next pair.
-// `slow` is how many times longer they are at the very start, when a shark is still on its way.
-const hunting = {apart: [.56, .16], rest: [1.75, .15], slow: [1.7, 1.55]};
+// Seconds from each note to the next, whichever of the two it is. `slow` is how many times
+// longer that is at the very start, when a shark is still on its way.
+const hunting = {beat: [1.24, .162], slow: 1.6};
 export const themes = {
   shark: {...hunting, creep: 0},
   creeping: {...hunting, creep: 2}, // Only on the listening page. It rises this many semitones from far to near.
-  jellyfish: {...hunting, slow: [1, 1], creep: 0, back: .5, electric: true}, // `back` is how loud its music is next to a shark's.
-  electricity: {...hunting, slow: [1, 1], creep: 0, back: 0, electric: true} // Only on the listening page. It has no music.
+  jellyfish: {...hunting, slow: 1, creep: 0, back: .5, electric: true}, // `back` is how loud its music is next to a shark's.
+  electricity: {...hunting, slow: 1, creep: 0, back: 0, electric: true} // Only on the listening page. It has no music.
 };
-// Every third pair is followed by a longer rest, and the one before it by a shorter
-// one, so the pairs never settle into an even beat.
-export const limp = [1, .8, 1.5];
 // What's left of the music underneath, once the danger is `by` near.
 export const under = {
   shark: {left: .05, by: .2}, creeping: {left: .05, by: .2}, jellyfish: {left: .08, by: .2},
@@ -37,8 +34,21 @@ export const parts = {
 };
 export const levels = {bows: .5, low: .5, rough: .2, drum: .8, growl: .1};
 const faint = .45; // How loud a part is when it starts to be heard, for the ones that are there from the start.
-const softer = .8; // The first note of a pair, next to the second.
+// How the two notes of a pair are played. In the pulse they ring for the same time and
+// weigh nearly the same, or it would sound uneven. In a race they lean on the second.
+// Each drum is its pitch as it's struck and once it settles, its level and its length.
+const playing = {
+  pulse: {
+    softer: .9, length: [gap => gap * .85 + .19, gap => gap * .85 + .19],
+    drums: [[[165, 98, .5, .34], [330, 200, .26, .2]], [[110, 49, .54, .34], [220, 104, .3, .2]]]
+  },
+  race: {
+    softer: .8, length: [gap => gap * 1.15 + .12, gap => gap * 1.8 + .12],
+    drums: [[[165, 98, .4, .24], [330, 200, .16, .12]], [[110, 49, .6, .5], [220, 104, .36, .28]]]
+  }
+};
 const early = {level: .6, under: .6}; // How loud a shark's first pairs are next to the ones as it warns, and what's left of the music by then.
+const slowing = 1.4; // Each gap can be at most this many times the one before, so the pulse winds down as a shark leaves.
 const lookahead = .25;
 const opening = .08; // The first note waits for anything from before a pause to end.
 const rise = .25; // It comes in gently, because the danger can still be very near after a pause or a breath.
@@ -54,14 +64,11 @@ const between = ([far, close], near) => far * (close / far) ** near;
 // `coming` is how close a shark is to being warned about, from 0 to 1, as in danger.js. It only
 // matters before the warning and just after it.
 const start = (near, coming) => (1 - coming) * (1 - smooth(0, .15, near));
-const slower = (kind, part, near, coming) => themes[kind].slow[part] ** start(near, coming);
 export const strength = (part, near, coming = near ? 1 : 0) => {
   const grown = smooth(...parts[part], near);
   return parts[part][0] ? grown : (near || coming) && (faint + (1 - faint) * grown) * (1 - (1 - early.level) * start(near, coming));
 };
-export const apart = (kind, near, coming = 1) => between(themes[kind].apart, near) * slower(kind, 0, near, coming);
-// The rest after pair number `n`.
-export const rest = (kind, near, n = 0, coming = 1) => between(themes[kind].rest, near) * limp[n % limp.length] * slower(kind, 1, near, coming);
+export const beat = (kind, near, coming = 1) => between(themes[kind].beat, near) * themes[kind].slow ** start(near, coming);
 export const pitches = (kind, near) => pair.map(note => note + themes[kind].creep * near);
 // How loud the other music should be.
 export const beneath = (kind, near, coming = 0) =>
@@ -87,7 +94,9 @@ export function createDangerMusic(context, output, impulse) {
   };
   const left = seat(-.35), centre = seat(0), right = seat(.35);
   const sources = new Set();
-  let running = false, paired = false, first = 0, second = 0, count = 0, written = 0, electricity;
+  let running = false, paired = false, last = 0, reached = 0, written = 0, electricity;
+  // `turn` is which note of the pair is next, and `phase` is how far it is from the last one to there, from 0 to 1.
+  let turn = 0, phase = 1, spent = Infinity; // `spent` is the last gap.
 
   function begin(source, when, length, offset, ...rest) {
     sources.add(source);
@@ -136,8 +145,8 @@ export function createDangerMusic(context, output, impulse) {
     gain.linearRampToValueAtTime(0, when + length);
   };
 
-  function drum(big, when, level) {
-    for (const [from, to, share, length] of big ? [[110, 49, .6, .5], [220, 104, .36, .28]] : [[165, 98, .4, .24], [330, 200, .16, .12]]) {
+  function drum(parts, when, level) {
+    for (const [from, to, share, length] of parts) {
       note(centre, from, when, length, 'sine', 0, (gain, source) => {
         source.frequency.setValueAtTime(from, when);
         source.frequency.exponentialRampToValueAtTime(to, when + .09);
@@ -145,9 +154,10 @@ export function createDangerMusic(context, output, impulse) {
       });
     }
   }
-  // One note of a pair. `off` is the second one, which is longer and heavier.
-  function bow(notes, off, near, when, gap, share, coming) {
-    const pitch = notes[Number(off)], length = gap * (off ? 1.8 : 1.15) + .12, attack = .06 - .042 * near;
+  // One note of a pair. `off` is the second one.
+  function bow(how, notes, off, near, when, gap, share, coming) {
+    const {softer, length: lengths, drums} = playing[how];
+    const pitch = notes[Number(off)], length = lengths[Number(off)](gap), attack = .06 - .042 * near;
     const level = part => levels[part] * strength(part, near, coming) * share * (off ? 1 : softer);
     const play = (part, timbre, players, flutter) => {
       const loudness = level(part);
@@ -159,10 +169,11 @@ export function createDangerMusic(context, output, impulse) {
     play('low', bowed, [[left, -12, .5, 5], [right, -12, .5, -5]]);
     play('rough', rasp, [[left, 0, .5, -16], [right, 0, .5, 14]], 31);
     const beat = level('drum');
-    if (beat > .0005) drum(off, when, beat);
+    if (beat > .0005) drum(drums[Number(off)], when, beat);
     // Both notes held together, so they grind against each other.
-    const growl = level('growl');
-    if (off && growl > .0005) notes.forEach((held, n) => note(n ? right : left, hz(held), when, .9, rasp, 0, swell(growl, when, .9)));
+    // In the pulse it comes with each note, at half the level, so neither of them lingers.
+    const growl = level('growl') * (how === 'pulse' ? .5 : 1);
+    if ((off || how === 'pulse') && growl > .0005) notes.forEach((held, n) => note(n ? right : left, hz(held), when, .9, rasp, 0, swell(growl, when, .9)));
   }
   const back = kind => themes[kind].back ?? 1;
   function spark(kind, near, from, to) {
@@ -181,21 +192,30 @@ export function createDangerMusic(context, output, impulse) {
       if (themes[kind].electric) coming = 1; // Only a shark is heard on its way.
       const now = context.currentTime, until = now + lookahead;
       if (!running) {
-        count = 0;
-        second = -Infinity;
-        first = now + opening;
-        open(first - .02);
+        turn = 0;
+        phase = 1;
+        spent = Infinity;
+        last = -Infinity;
+        reached = now + opening;
+        open(reached - .02);
       }
-      // Worked out again on each frame, so a danger that comes closer cuts the rest short.
-      const due = () => Math.max(first, second + (count ? rest(kind, near, count - 1, coming) : 0));
-      for (let when = due(); when < until; when = due()) {
-        // After a slow frame it carries on from now.
-        if (when < now) when = now + .02;
-        const gap = apart(kind, near, coming), notes = pitches(kind, near);
-        bow(notes, false, near, when, gap, back(kind), coming);
-        bow(notes, true, near, when + gap, gap, back(kind), coming);
-        second = when + gap;
-        count++;
+      // After a slow frame it carries on from now.
+      if (reached < now) reached = now + .02;
+      // The time to the next note is used up at whatever the pace is on each frame. So it
+      // quickens smoothly, and a small shake in how near the danger is evens out.
+      while (reached < until) {
+        const gap = Math.min(beat(kind, near, coming), spent * slowing);
+        const when = reached + (1 - phase) * gap;
+        if (when >= until) {
+          phase += (until - reached) / gap;
+          reached = until;
+          break;
+        }
+        bow('pulse', pitches(kind, near), turn === 1, near, when, gap, back(kind), coming);
+        spent = when - last;
+        last = reached = when;
+        phase = 0;
+        turn = 1 - turn;
       }
       spark(kind, near, Math.max(written, now + .02), until);
       written = until;
@@ -206,20 +226,24 @@ export function createDangerMusic(context, output, impulse) {
         // Leave out what's too soon to follow a pause.
         if (when < context.currentTime + opening) return;
         paired = false;
-        second = -Infinity;
+        last = -Infinity;
+        phase = 1;
         open(when - .02);
       }
       const off = !(i in race.pairs), heard = race.pairs[off ? i - 1 : i];
       const share = heard ? smooth(...heard, near) : 0;
       // Leave out a pair that would run into one from just before the race.
-      if (off ? heard && paired : paired = share > .01 && when > second + .1) {
-        bow(race.chords[name], off, near, when, step * 1.3, share * back(kind));
+      if (off ? heard && paired : paired = share > .01 && when > last + .1) {
+        bow('race', race.chords[name], off, near, when, step * 1.3, share * back(kind));
         // So it goes straight on if the race ends first.
-        second = when + (off ? 0 : step);
-        count = 1;
+        last = when;
+        spent = Infinity;
+        turn = off ? 0 : 1;
+        phase = 0;
       }
+      phase = Math.min(1, phase + step / beat(kind, near));
       spark(kind, near, when, when + step);
-      first = written = when + step;
+      reached = written = when + step;
     },
     // `speed` is how gently, in seconds.
     stop(speed = .012) {

@@ -5,18 +5,22 @@ import { smooth } from './sand.js';
 // strikes again at each peak, never quite on time or equally hard. That gives a rough
 // buzz, with noise over it from the sparks themselves. Loose snaps come in bunches with
 // quiet between them, many small and a few big, and the bigger ones are longer and duller.
+// Now and then there's a clear buzz as well, like a faulty neon light. It's steady where
+// the rest is ragged, which is why it can be told apart from the crackle.
 //
 // Every value that sets how it sounds is here. Where there are two, they're for far and
 // near. Nearness runs from 0 to 1, as in danger.js.
 export const mains = 100; // Peaks a second.
 // When each layer starts to be heard, and when it's at its full level.
-export const layers = {fizz: [0, .7], snap: [0, .8], buzz: [.12, .9], arc: [.3, .95]};
-export const levels = {fizz: .038, snap: .4, buzz: .11, arc: .22};
+export const layers = {fizz: [0, .7], snap: [0, .8], buzz: [.12, .9], arc: [.3, .95], neon: [0, .8]};
+export const levels = {fizz: .038, snap: .4, buzz: .11, arc: .22, neon: .2};
 export const bursts = {snap: [1, 6], arc: [.12, 1.7]}; // How many a second.
 export const bunch = [1.7, 6]; // How many snaps are in a bunch, on average.
 export const brightness = [3200, 7500]; // Higher than this fades, in hertz. Far away sounds duller, and nothing is ever piercing.
+export const pauses = [6.5, 1.7]; // Seconds from the end of one clear buzz to the start of the next, on average.
+export const lasting = [.35, 1.5]; // The shortest and longest of them, in seconds.
 export const most = 14; // How many snaps and arcs can sound at once.
-const faint = .45; // How loud a layer is when it starts to be heard, for the ones that are there from the start.
+const faint = {fizz: .45, snap: .45, neon: .2}; // How loud a layer is when it starts to be heard, for the ones that are there from the start.
 const sides = [-.75, -.4, 0, .4, .75];
 const kinds = 30, slot = .1; // How many different snaps there are, smallest first, and the seconds kept for each.
 const rate = 22050; // Samples a second. There's nothing here above 8 kHz, so more would only be slower to make.
@@ -25,8 +29,10 @@ const slice = 3; // Milliseconds a frame can spend making them, so the game neve
 const between = ([far, close], near) => far * (close / far) ** near;
 export const strength = (layer, near) => {
   const grown = smooth(...layers[layer], near);
-  return layers[layer][0] ? grown : near && faint + (1 - faint) * grown;
+  return layers[layer][0] ? grown : near && faint[layer] + (1 - faint[layer]) * grown;
 };
+// How much of a pause is left before the first clear buzz.
+const first = () => .15 + .5 * Math.random();
 const wait = () => -Math.log(1 - Math.random()); // Until something that happens at random, 1 on average.
 // Many small ones and a few big ones. `rank` runs from 0 for the smallest to 1 for the biggest.
 const size = (rank = Math.random()) => Math.min(1, .12 * (1 - Math.min(rank, .999)) ** -.75);
@@ -125,6 +131,27 @@ const makes = {
     yield;
     // The tallest peaks are rounded off, so no strike is a bang.
     return bright.map((value, i) => 2 * Math.tanh((.73 * value / crisp + .68 * body[i] / full) / 2));
+  },
+  // The same shape at every peak, so its overtones are clear and stronger than its noise.
+  * neon() {
+    const seconds = 5, cycle = rate * 2 / mains, shape = new Float32Array(cycle);
+    // It's weak below about 300 Hz, which a phone can't play, and fades above about 2000, so it doesn't pierce.
+    // The odd ones come from every second peak being weaker.
+    for (let n = 1; n * mains / 2 < 5000; n++) {
+      const pitch = n * mains / 2, level = (n % 2 ? .3 : 1) / (1 + (300 / pitch) ** 4) / (1 + (pitch / 1900) ** 2);
+      for (let i = 0; i < cycle; i++) shape[i] += level * Math.cos(2 * Math.PI * n * i / cycle + n * n * .012);
+    }
+    yield;
+    const track = new Float32Array(seconds * rate), hiss = new Float32Array(track.length), sway = flicker(seconds);
+    for (let i = 0; i < track.length; i++) {
+      track[i] = shape[i % cycle] * (.8 + .2 * sway(i / rate));
+      hiss[i] = (Math.random() * 2 - 1) * Math.abs(Math.cos(Math.PI * mains * i / rate)) ** 6;
+      if (i % 4096 === 0) yield;
+    }
+    yield* tone(hiss, 1000, 4500);
+    const full = average(track), rough = average(hiss);
+    yield;
+    return track.map((value, i) => value / full + .2 * hiss[i] / rough);
   }
 };
 
@@ -142,8 +169,13 @@ export function createElectricity(context, output, room) {
     pan.connect(filter);
     return pan;
   });
+  // The clear buzz comes from one place at a time. Its level follows how near the
+  // jellyfish is even partway through, because it can last longer than the jellyfish stays.
+  const tube = context.createGain(), place = context.createStereoPanner();
+  tube.gain.value = 0;
+  tube.connect(place).connect(filter);
   const buffers = {}, sources = new Set(), charge = {snap: 0, arc: 0};
-  let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0;
+  let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0, pause = first();
 
   // Called on every frame until they're all made. The snaps and the fizz are first, because they're heard first.
   function prepare() {
@@ -215,6 +247,32 @@ export function createElectricity(context, output, room) {
     }
     snap(when, level * 1.3, .8 + .2 * Math.random(), seats[side ? 4 : 0]);
   }
+  // A clear buzz comes on quickly but not at once, and cuts off. About half of them
+  // stutter, as a neon light does when it can't quite stay on. Returns how long it lasts.
+  function neon(when) {
+    const length = lasting[0] + (lasting[1] - lasting[0]) * Math.random() ** 1.4, end = when + length;
+    const gain = begin('neon', tube, when, Math.random() * 4, length);
+    place.pan.setValueAtTime(sides[1 + Math.floor(3 * Math.random())], when);
+    let cuts = Math.random() < .5 ? 1 + Math.floor(3 * Math.random()) : 0;
+    let at = when + .03, level = .7 + .3 * Math.random();
+    gain.setValueAtTime(0, when);
+    gain.linearRampToValueAtTime(level, at);
+    while (at < end - .25) {
+      at += .07 + .16 * Math.random();
+      gain.linearRampToValueAtTime(level, at);
+      level = .7 + .3 * Math.random();
+      if (cuts && at < end - .2) {
+        cuts--;
+        const back = at + .035 + .06 * Math.random();
+        gain.linearRampToValueAtTime(0, at + .008);
+        gain.setValueAtTime(0, back);
+        gain.linearRampToValueAtTime(level, at = back + .01);
+      }
+    }
+    gain.linearRampToValueAtTime(level, end - .015);
+    gain.linearRampToValueAtTime(0, end - .001);
+    return length;
+  }
   // The two sides of the fizz are different parts of the same loop.
   const places = {fizz: [1, 3], buzz: [2]};
   function hold(name, near, when) {
@@ -243,6 +301,12 @@ export function createElectricity(context, output, room) {
       }
       hold('fizz', near, from);
       hold('buzz', near, from);
+      tube.gain.setTargetAtTime(levels.neon * strength('neon', near), context.currentTime, .06);
+      if (near && buffers.neon) {
+        const usual = between(pauses, near);
+        pause -= (to - from) / usual;
+        if (pause < 0) pause = neon(from) / usual + .45 + .55 * Math.min(3, wait());
+      }
       for (const [name, needs, make] of [['snap', 'snaps', burst], ['arc', 'buzz', arc]]) {
         const level = levels[name] * strength(name, near);
         if (!level || !buffers[needs] || !buffers.snaps) continue;
@@ -252,11 +316,13 @@ export function createElectricity(context, output, room) {
     },
     stop(when) {
       for (const {gains} of Object.values(loops)) for (const gain of gains) gain.setTargetAtTime(0, context.currentTime, .012);
+      tube.gain.setTargetAtTime(0, context.currentTime, .012);
       for (const source of sources) source.stop(when);
       sources.clear(); // So that asking again never puts it off.
       loops = {};
       busy = [];
       charge.snap = charge.arc = changes = 0;
+      pause = first();
     }
   };
 }
