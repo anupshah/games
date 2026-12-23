@@ -91,16 +91,16 @@ const sizes = [[charting.width, charting.height], [charting.width, charting.tall
 const everywhere = [-9000, -400, -60, 0, 45, 90, 800, 5000].flatMap(x => [600, 40, 0, -60, -300, -900, -3000, -12000].map(z => ({x, z})));
 
 test('the turtle and every picture fit on a map of any size from anywhere, without covering each other', () => {
-  const {sand, side, top, apart, clear} = charting;
+  const {side, top, apart, clear} = charting;
   const chart = swum(new Chart(plenty), [...line(40, -1500), ...line(200, -900, z => 200+z/4)]);
   for (const [width, height] of sizes) for (const {x, z} of everywhere) {
-    const {turtle, spots, shallows} = chart.view({x, z, heading: x/50}, {width, height}), tag = `${width} ${height} ${x} ${z}`;
+    const {turtle, spots, shallows, sand, size} = chart.view({x, z, heading: x/50}, {width, height}), tag = `${width} ${height} ${x} ${z}`;
     assert.ok(turtle.x >= 2*side && turtle.x <= width-2*side && turtle.y >= top && turtle.y <= height-sand, tag+JSON.stringify(turtle));
     assert.ok(shallows >= -12 && shallows <= height-sand, tag);
     for (const [i, a] of spots.entries()) {
       assert.ok(a.x >= side && a.x <= width-side && a.y >= top && a.y < height-sand+7, tag);
-      assert.ok(Math.hypot(a.x-turtle.x, a.y-turtle.y) > .6*clear, tag+' '+a.id+' is under the turtle');
-      for (const b of spots.slice(i+1)) assert.ok(Math.abs(a.x-b.x) >= apart[0] || Math.abs(a.y-b.y) >= apart[1], tag);
+      assert.ok(Math.hypot(a.x-turtle.x, a.y-turtle.y) > .6*(clear[0]+clear[1]*size), tag+' '+a.id+' is under the turtle');
+      for (const b of spots.slice(i+1)) assert.ok(Math.abs(a.x-b.x) >= apart[0]*size || Math.abs(a.y-b.y) >= apart[1]*size, tag);
     }
   }
 });
@@ -128,7 +128,7 @@ test('the bubble stays inside the map, clear of the turtle, and its tail always 
 });
 
 test('with nothing in the way the bubble is straight above the turtle, and it moves to hide fewer places', () => {
-  const size = here.least, palm = {x: 160, y: 310, w: 22, h: 20}, view = {width: 320, height: 330, turtle: {x: 160, y: 160, turn: 180}, spots: []};
+  const size = here.least, palm = {x: 160, y: 310, w: 22, h: 20}, view = {width: 320, height: 330, size: 1, turtle: {x: 160, y: 160, turn: 180}, spots: []};
   const alone = bubble(view, palm, size);
   assert.ok(Math.abs(alone.x-160) < 1 && alone.y < 130);
   const moved = bubble({...view, spots: [{x: 140, y: alone.y}, {x: 186, y: alone.y}]}, palm, size);
@@ -148,10 +148,35 @@ test('every place is one that the model has a shape for', () => {
 test('the palm tree stays on the beach, and never touches the turtle', () => {
   const chart = new Chart(plenty);
   for (const [width, height] of sizes) for (const {x, z} of everywhere) {
-    const {turtle} = chart.view({x, z, heading: 0}, {width, height}), palm = palmBy({width, height, turtle}), tag = [width, height, x, z].join(' ');
-    assert.ok(palm.x-palm.w > 0 && palm.x+palm.w < width && palm.y+palm.h < height && palm.y-palm.h >= height-charting.sand-2, tag);
+    const view = chart.view({x, z, heading: 0}, {width, height}), {turtle, sand} = view, palm = palmBy(view), tag = [width, height, x, z].join(' ');
+    assert.ok(palm.x-palm.w > 0 && palm.x+palm.w < width && palm.y+palm.h < height && palm.y-palm.h >= height-sand-2, tag);
     assert.ok(Math.abs(palm.x-turtle.x) >= here.turtle+palm.w || palm.y-turtle.y >= here.turtle+palm.h, tag);
   }
+});
+
+test('the further out the turtle is, the smaller the beach, the palm tree and the places are', () => {
+  const chart = new Chart(plenty), maps = z => sizes.map(([width, height]) => {
+    const view = chart.view({x: 0, z, heading: 0}, {width, height});
+    return {...view, palm: palmBy(view)};
+  });
+  for (const [i, near] of maps(-60).entries()) {
+    assert.deepEqual([near.sand, near.size, near.palm.size], [charting.sand, 1, 1], 'close in, nothing has shrunk');
+    const steps = [near, ...[-270, -540, -920].map(z => maps(z)[i])];
+    for (const [n, far] of steps.slice(1).entries()) {
+      assert.ok(far.sand < .8*steps[n].sand && far.palm.w < .8*steps[n].palm.w && far.size < .9*steps[n].size, 'step '+n);
+    }
+    assert.ok(steps[2].size > .55 && steps[3].size > .4, 'places can still be recognised');
+    assert.ok(steps[2].spots.length > steps[1].spots.length, 'more of the way back shows');
+  }
+});
+
+test('they shrink smoothly, and stop before they vanish', () => {
+  const chart = new Chart(), at = z => chart.view({x: 0, z, heading: 0});
+  for (let z = 40; z > -3000; z -= 5) {
+    const a = at(z), b = at(z-5);
+    assert.ok(b.sand <= a.sand && a.sand-b.sand < 1.5 && b.size <= a.size && a.size-b.size < .02, String(z));
+  }
+  assert.ok(at(-9000).sand >= 10 && at(-9000).size > .4);
 });
 
 test('it points the way the turtle faces, with the beach along the bottom', () => {

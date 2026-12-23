@@ -34,7 +34,7 @@
 - [x] Keep it clear of the turtle, the fish arrow, messages, thumbs and the phone's own bar, at 390 x 844, 844 x 390, 320 x 568, 568 x 320 and 1440 x 900.
 - [x] Make sure it agrees with the map: the same beach picture, and the same direction when the game is paused.
 - [x] Remove code that only the line used.
-- [ ] Player review.
+- [x] Player review. "All good" on 2026-12-23. The questions below about a child and particular phones are still open.
 
 **Pass when** the player can say which way the beach is, and whether they've turned half way or all the way round, without pausing.
 

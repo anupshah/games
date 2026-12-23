@@ -41,7 +41,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - [x] Check it with reduced motion, and measure frame times against the Phase 3i.1 build.
 - [x] Say in both questions that you answer by swimming to the hand, and put a soft glow round the open hand.
 - [x] Wave goodbye to the diver the player can see best, with the flipper on that side.
-- [ ] Player review.
+- [x] Player review. "Yes, diver adjustments seem good" on 2026-12-23. No child has tried it yet.
 
 **Pass when** a child smiles at it, and nobody feels that it got in the way of their dive.
 

@@ -43,7 +43,7 @@ This can be built by a different LLM while other phases are being built, in its 
 - [x] Play it from `?try=humpbacks` at 390 x 844 and 844 x 390, coming from behind and from each side.
 - [x] Check that the turtle can always reach air, and is still pushed gently aside when it touches the whale.
 - [x] Compare frame times beside all three whales with the build before.
-- [ ] Player review.
+- [x] Player review. "All good" on 2026-12-23.
 
 **Pass when** the player gets a good look at the whale's face, and feels that it looked back.
 

@@ -74,7 +74,7 @@ The player's words are in [the review](review-after-3d.md#a-3d-map-and-real-elec
 - [x] Player review of the even pulse, the clear buzz and the crackle. All three are approved: "Sounds are great now."
 - [x] Even out the shark's notes in a race.
   - Measured, not heard.
-- [ ] Player review of the shark in a race.
+- [x] Player review of the shark in a race. "All good".
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 
