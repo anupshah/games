@@ -71,34 +71,29 @@ The player's words are in [the review](review-after-3d.md#a-3d-map-and-real-elec
 - [x] Player review of the third version. The crackle is good, but it needs an actual buzz now and then.
 - [x] Add a clear buzz now and then, and leave the crackle alone.
   - Measured, not heard.
-- [ ] Player review of the clear buzz.
+- [x] Player review of the even pulse, the clear buzz and the crackle. All three are approved: "Sounds are great now."
+- [x] Even out the shark's notes in a race.
+  - Measured, not heard.
+- [ ] Player review of the shark in a race.
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 
 ## Waiting for the player
 
-**The even pulse** - http://192.168.1.36:65093/turtle-tide/themes/danger.html
+**The shark in a race** - http://192.168.1.36:65094/turtle-tide/themes/danger.html
 
-1. Play **Shark** and press **Far**, then **Halfway**, then **Very near**. Do the two notes keep one steady rhythm, with no pause before they repeat?
-2. Press **None**, then **Swim past**. Does it speed up smoothly, and is it still slow enough at the start?
-3. Is it still its own piece, or does an even beat make it sound too much like Jaws?
-4. Play **Shark in a race**. Its pairs weren't changed, and they aren't even. Would you like those evened out too?
+Nobody has heard this change, including Claude. It was only measured.
 
-**The clear buzz** - on the same page. Nobody has heard it, including Claude. It was only measured.
-
-1. Untick **Ocean and game sounds**. Play **Jellyfish, electricity only** and press **Very near**. Does an actual buzz come every two or three seconds, and does it sound like electricity?
-2. Press **Far** and listen for half a minute. Does it buzz every four to nine seconds, softly?
-3. Is it too loud, too quiet, too often or not often enough? Is anything piercing, or too sudden for a young child?
-4. Is the crackle still as good as it was?
-5. Tick **Ocean and game sounds** again and play **Jellyfish**. Can you still hear the buzz over the low notes?
-6. Try it on a phone's own speaker. Can you hear the buzz as well as the crackle?
+1. Play **Shark in a race** and press **Halfway**, then **Very near**. Do the two notes keep one steady rhythm now?
+2. Press **None**, then **Swim past**. The notes get heavier as the shark comes, but they can't get faster, because the race keeps its own beat. Can you still tell it's getting closer?
+3. Can you hear all the notes over the race's own drums and bass? The first of each bar is the hardest to hear when the shark is far off.
 
 **Still to try from before**
 
 1. Shut your eyes while someone else plays **Shark** or **Jellyfish** and presses **Swim past**. Can you tell which it is, and hear it getting closer?
-2. Play **Jellyfish in a race** and press **Swim past**. In the game, only sharks come in races for now.
+2. Try the jellyfish on a phone's own speaker. Can you hear the buzz as well as the crackle?
 
-**In the game** - [A jellyfish](http://192.168.1.36:65093/turtle-tide.html?try=jellyfish&guide=1) comes about 25 to 35 seconds after **Swim**.
+**In the game** - [A jellyfish](http://192.168.1.36:65094/turtle-tide.html?try=jellyfish&guide=1) comes about 25 to 35 seconds after **Swim**.
 
 **If it still doesn't sound real**, these recordings are free to use for anything, without credit (Creative Commons 0). Nothing has been downloaded, and nobody here has listened to them.
 
@@ -116,13 +111,13 @@ These are at the top of `danger-music.js`. Where there are two numbers, they're 
 | `beat` | 1.24 to .162 s | Time from each note to the next |
 | `slow` | 1.6, or 1 for a jellyfish | How many times longer that is at the very start |
 | `slowing` | 1.4 | How much longer each gap can be than the one before, as the shark leaves |
-| `playing` | | How long the two notes ring, how much softer the first is, and their drums. The pulse and the race have their own |
+| `playing` | | How long the two notes ring, how much softer the first is, and their drums |
 | `back` | .5 | How loud a jellyfish's notes are next to a shark's |
 | `creep` | 0, or 2 on the listening page | How many semitones the pair climbs |
 | `parts` | | How near the danger is when each part starts, and when it's at its full level |
 | `levels` | | How loud each part is. `rough`, `growl` and `drum` do most to make the shark harsher |
 | `under` | Shark .05, jellyfish .08, race .68 | How much of the other music is left. `by` is how near the danger is by then |
-| `race` | | Which beats the pairs are on, and the two notes for each chord |
+| `race` | | `every` is how many of the race's quick notes there are from each note to the next, and `chords` has the two notes for each chord |
 
 These are at the top of `electricity.js`.
 
@@ -452,3 +447,58 @@ The player said: "Jellyfish crackle is good. There should be occassional actual 
 **Not checked** - How it sounds. A phone, its speaker and its frame times. Safari and Firefox. A real dive.
 
 **Preview** - Port 65093, from `/tmp/turtle-3g1e-65093`. It's 8d0d087 with only these changes and the even pulse. The Wi-Fi address was checked with curl only.
+
+### 2026-12-23 · An even rhythm in a race
+
+The player said: "Sounds are great now. But yes, only shark in the race is a bit odd. Evening out would be good."
+
+**In a race** the two notes take turns every .25 seconds: low, high, low, high, on the first, third, fifth and seventh of the bar's eight quick notes. It's the same from one bar to the next. The jellyfish has the same rhythm.
+
+- **On the race's beat and chords** - The low note still belongs to the race's chord, and the high one is just above it.
+- **Same length and nearly the same weight** - Both ring for .40 seconds. They have the pulse's drums, and the growl comes with both notes.
+- **One speed** - It doesn't double when the shark is very near. That would only last a second or so as a shark goes by, and a change of speed might sound odd again. It gets heavier and rougher instead. Doubling is still possible if the player misses the build.
+- **Going in** - If the shark is already near, the first race note waits until at least .15 seconds after the last one, or .1 if the pulse is very quick. A shark that arrives during the race starts on the low note.
+- **Coming out** - The notes go on over the race's last chord, then slow down or speed up to the pulse. Each gap is at most 1.4 times the one before. For this, `race-music.js` passes on its beat for one more bar. Its own notes are the same.
+
+**Gaps in seconds**
+
+| How near | Set to | Measured from rendered sound, over 10 bars |
+| --- | --- | --- |
+| .05 | .250 | .240 to .265 |
+| .3 | .250 | .235 to .265 |
+| .6 | .250 | .235 to .270 |
+| .95 | .250 | .240 to .260 |
+| A shark that swims past | .250 | .235 to .265 |
+
+The measuring works in steps of .005 seconds, and the notes' own ripples move it a little. The planned gaps are even to within .000001, across every bar and chord of the race.
+
+**At both ends of a race**, with a shark already near. These are planned times, with the race starting at 50 different moments.
+
+| How near | Its own pulse | Every gap going in | Gaps coming out |
+| --- | --- | --- | --- |
+| .1 | 1.01 | .16 to 1.01 | .25, .35, .49, .69, .96, 1.01 |
+| .3 | .67 | .15 to .67 | .25, .35, .49, .67 |
+| .6 | .37 | .15 to .40 | .25, .35, .37 |
+| .95 | .18 | .12 to .35 | .25, .18 |
+
+**Can the notes be heard?** I think so, but the first note of each bar is partly covered. This is how much louder the shark's part is than the race's, averaged over the race. The race's drums and bass weren't changed.
+
+| Place in the bar | First | Third | Fifth | Seventh |
+| --- | --- | --- | --- | --- |
+| .3 near | -6 dB | 3 dB | 1 dB | -2 dB |
+| .3 near, on a phone | -3 dB | 3 dB | 1 dB | -1 dB |
+| .95 near | 2 dB | 10 dB | 9 dB | 5 dB |
+| .95 near, on a phone | 3 dB | 9 dB | 7 dB | 5 dB |
+
+**Checked**
+
+- **Weight** - The high note is .6 to 1.4 dB louder than the low one.
+- **Level** - Next to the last version, a race with a shark is within 1 dB. The shark's own part is 3 to 4 dB louder far off, because there are more notes, and 1 dB quieter very near.
+- **Clipping** - None. The loudest with fish and mouthfuls is .61, and it was .60. The race and shark alone reach .53, up from .43.
+- **Everything else is the same** - A shark swimming past outside a race, a jellyfish, and a race with no danger all match aa4260e to within .0000005.
+- **Tests** - On aa4260e with only these changes, 597 of 598 passed. The one that failed checks how quickly a clear buzz changes level. It allowed .007 seconds, and very rarely one takes .005 just before it ends, which is still too slow to click. The buzz is unchanged, and the test now allows for that. All 24 tests in that file then passed in 60 more runs.
+- **The listening page, played in real time** - No errors. The shark and the jellyfish kept .250 seconds between every note, at halfway and in **Swim past**. Very near, the race ended with .250 and went straight to the pulse's .179. The next race started .318 after the last note.
+
+**Not checked** - How it sounds. A phone. Safari and Firefox. A real dive.
+
+**Preview** - Port 65094, from `/tmp/turtle-3g1f-65094`. It's aa4260e with only these changes. The Wi-Fi address was checked with curl only.

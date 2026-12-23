@@ -34,29 +34,25 @@ export const parts = {
 };
 export const levels = {bows: .5, low: .5, rough: .2, drum: .8, growl: .1};
 const faint = .45; // How loud a part is when it starts to be heard, for the ones that are there from the start.
-// How the two notes of a pair are played. In the pulse they ring for the same time and
-// weigh nearly the same, or it would sound uneven. In a race they lean on the second.
-// Each drum is its pitch as it's struck and once it settles, its level and its length.
+// How the two notes are played. They ring for the same time and weigh nearly the same,
+// or the rhythm would sound uneven. Each drum is its pitch as it's struck and once it
+// settles, its level and its length.
 const playing = {
-  pulse: {
-    softer: .9, length: [gap => gap * .85 + .19, gap => gap * .85 + .19],
-    drums: [[[165, 98, .5, .34], [330, 200, .26, .2]], [[110, 49, .54, .34], [220, 104, .3, .2]]]
-  },
-  race: {
-    softer: .8, length: [gap => gap * 1.15 + .12, gap => gap * 1.8 + .12],
-    drums: [[[165, 98, .4, .24], [330, 200, .16, .12]], [[110, 49, .6, .5], [220, 104, .36, .28]]]
-  }
+  softer: .9, length: gap => gap * .85 + .19,
+  drums: [[[165, 98, .5, .34], [330, 200, .26, .2]], [[110, 49, .54, .34], [220, 104, .3, .2]]]
 };
 const early = {level: .6, under: .6}; // How loud a shark's first pairs are next to the ones as it warns, and what's left of the music by then.
 const slowing = 1.4; // Each gap can be at most this many times the one before, so the pulse winds down as a shark leaves.
 const lookahead = .25;
+const crowded = .6; // The first note in a race waits until this much of the usual gap has gone since the last one before it.
 const opening = .08; // The first note waits for anything from before a pause to end.
 const rise = .25; // It comes in gently, because the danger can still be very near after a pause or a breath.
 
-// In a race it keeps the race's beat, so it can't quicken. It plays more pairs instead,
-// on the beats the race leans on. Each pair starts on a note of the race's chord.
+// In a race it keeps the race's beat, so it can't quicken, but it still gets heavier. The
+// two notes take turns on every second quick note, starting with the low one on the first
+// of each bar. The low one is a note of the race's chord.
 export const race = {
-  pairs: {0: [0, 0], 6: [.2, .45], 3: [.4, .65]}, // The quick note each starts on, and when it's heard, as for `parts`.
+  every: 2, // Quick notes from each note to the next.
   chords: {Dm: [38, 39], Bb: [38, 39], Gm: [38, 39], C: [43, 44], F: [45, 46], Am: [45, 46]}
 };
 
@@ -94,7 +90,7 @@ export function createDangerMusic(context, output, impulse) {
   };
   const left = seat(-.35), centre = seat(0), right = seat(.35);
   const sources = new Set();
-  let running = false, paired = false, last = 0, reached = 0, written = 0, electricity;
+  let running = false, last = 0, reached = 0, written = 0, electricity;
   // `turn` is which note of the pair is next, and `phase` is how far it is from the last one to there, from 0 to 1.
   let turn = 0, phase = 1, spent = Infinity; // `spent` is the last gap.
 
@@ -155,9 +151,9 @@ export function createDangerMusic(context, output, impulse) {
     }
   }
   // One note of a pair. `off` is the second one.
-  function bow(how, notes, off, near, when, gap, share, coming) {
-    const {softer, length: lengths, drums} = playing[how];
-    const pitch = notes[Number(off)], length = lengths[Number(off)](gap), attack = .06 - .042 * near;
+  function bow(notes, off, near, when, gap, share, coming) {
+    const {softer, length: ring, drums} = playing;
+    const pitch = notes[Number(off)], length = ring(gap), attack = .06 - .042 * near;
     const level = part => levels[part] * strength(part, near, coming) * share * (off ? 1 : softer);
     const play = (part, timbre, players, flutter) => {
       const loudness = level(part);
@@ -171,9 +167,9 @@ export function createDangerMusic(context, output, impulse) {
     const beat = level('drum');
     if (beat > .0005) drum(drums[Number(off)], when, beat);
     // Both notes held together, so they grind against each other.
-    // In the pulse it comes with each note, at half the level, so neither of them lingers.
-    const growl = level('growl') * (how === 'pulse' ? .5 : 1);
-    if ((off || how === 'pulse') && growl > .0005) notes.forEach((held, n) => note(n ? right : left, hz(held), when, .9, rasp, 0, swell(growl, when, .9)));
+    // It comes with each note, at half the level, so neither of them lingers.
+    const growl = level('growl') * .5;
+    if (growl > .0005) notes.forEach((held, n) => note(n ? right : left, hz(held), when, .9, rasp, 0, swell(growl, when, .9)));
   }
   const back = kind => themes[kind].back ?? 1;
   function spark(kind, near, from, to) {
@@ -211,7 +207,7 @@ export function createDangerMusic(context, output, impulse) {
           reached = until;
           break;
         }
-        bow('pulse', pitches(kind, near), turn === 1, near, when, gap, back(kind), coming);
+        bow(pitches(kind, near), turn === 1, near, when, gap, back(kind), coming);
         spent = when - last;
         last = reached = when;
         phase = 0;
@@ -225,23 +221,24 @@ export function createDangerMusic(context, output, impulse) {
       if (!running) {
         // Leave out what's too soon to follow a pause.
         if (when < context.currentTime + opening) return;
-        paired = false;
         last = -Infinity;
         phase = 1;
+        spent = Infinity;
         open(when - .02);
       }
-      const off = !(i in race.pairs), heard = race.pairs[off ? i - 1 : i];
-      const share = heard ? smooth(...heard, near) : 0;
-      // Leave out a pair that would run into one from just before the race.
-      if (off ? heard && paired : paired = share > .01 && when > last + .1) {
-        bow('race', race.chords[name], off, near, when, step * 1.3, share * back(kind));
-        // So it goes straight on if the race ends first.
+      const gap = race.every * step, off = i / race.every % 2 === 1;
+      // A shark that arrives during the race starts on the low note. One that was already
+      // here goes straight on, but not on top of its last note.
+      const ready = last === -Infinity ? !off : when > last + crowded * Math.min(spent, gap);
+      if (i % race.every === 0 && ready) {
+        bow(race.chords[name], off, near, when, gap, back(kind));
+        // So it goes straight on, and winds down from this pace, if the race ends first.
         last = when;
-        spent = Infinity;
+        spent = gap;
         turn = off ? 0 : 1;
         phase = 0;
       }
-      phase = Math.min(1, phase + step / beat(kind, near));
+      phase = Math.min(1, phase + step / Math.min(beat(kind, near), spent * slowing));
       spark(kind, near, when, when + step);
       reached = written = when + step;
     },

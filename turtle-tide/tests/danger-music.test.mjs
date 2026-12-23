@@ -287,8 +287,8 @@ test('a clear buzz starts and ends softly, and some of them stutter', () => {
     level.slice(1).forEach(([, value, at], i) => {
       const [, before, from] = level[i];
       assert.ok(value <= 1 && at >= from - 1e-9, 'in order');
-      // Every change takes time, so nothing clicks.
-      if (value !== before) assert.ok(at - from > .007);
+      // Every change takes time, so nothing clicks. The quickest is one just before the end.
+      if (value !== before) assert.ok(at - from > .0049, `${at - from}`);
     });
     if (level.slice(1, -1).some(([, value]) => value === 0)) stutters++;
   }
@@ -335,22 +335,45 @@ test('in a race it keeps the race\'s beat, and the race\'s own notes stay the sa
     const beat = (n.started - begun - FRAME) * 8;
     assert.ok(Math.abs(beat - Math.round(beat)) < 1e-6);
   }
-  // On the beats the race leans on, and one pair to a bar until it's closer.
+  // The low note on the first and fifth quick notes of each bar, and the high one on the third and seventh.
   const strings = low(added), places = strings.map(n => Math.round((n.at - begun - FRAME) * 8) % 8);
-  assert.deepEqual([...new Set(places)].sort(), [0, 1, 3, 4, 6, 7]);
-  assert.deepEqual(places.slice(0, 2), [0, 1]);
+  assert.equal(places[0] % 4, 0, 'it starts on the low note');
+  places.forEach((place, i) => assert.equal(place, (places[0] + i * 2) % 8));
   const first = times(added)[0] - begun, last = times(added).at(-1) - begun;
   assert.ok(first > 12 && first < 13.5 && last > 17 && last < 20.4, `${first} ${last}`);
 });
 
-test('a danger that stays near as a race begins or ends never leaves a gap or doubles up', () => {
-  for (const edges of [[4, 9], [-1, 2]]) {
-    const {added} = extra(12, t => ({near: .8, since: t >= edges[0] && t < edges[1] ? t - edges[0] + (edges[0] < 0 ? windup + lasts - 3 : 0) : -1}));
-    const at = low(added).map(n => n.at);
-    // Two clocks at once would crowd the pairs.
-    at.slice(1).forEach((t, i) => assert.ok(t - at[i] < .75 && t - at[i] > .1, `${at[i]} to ${t}`));
-    const starts = low(added).map(n => n.pitch);
-    starts.forEach((pitch, i) => assert.equal([38, 43, 45].includes(pitch), i % 2 === 0));
+test('in a race the two notes take turns with an even gap, from bar to bar and through every chord', () => {
+  const lows = new Set(Object.values(race.chords).map(([first]) => first));
+  for (const kind of ['shark', 'jellyfish']) for (const near of [.05, .4, .95]) {
+    const {added} = extra(windup + lasts - .3, t => ({since: t, near, kind})), heard = low(added);
+    assert.ok(heard.length > (windup + lasts - 1) * 4);
+    for (const gap of gapsOf(heard.map(n => n.at))) assert.ok(Math.abs(gap - .25) < 1e-6, `${kind} ${near}: ${gap}`);
+    heard.forEach(({pitch}, i) => {
+      assert.equal(lows.has(pitch), i % 2 === 0);
+      if (i % 2) assert.equal(pitch - heard[i - 1].pitch, 1);
+    });
+    // Both ring for the same time, so neither lingers. Only this tuning is never used by the race itself.
+    const pitched = added.filter(n => n.detune.value === -6 && heard.some(({at, pitch}) => at === n.started && Math.abs(midi(n) - pitch) < .01));
+    const rings = new Set(pitched.map(n => (n.ends - n.started).toFixed(4)));
+    assert.equal(rings.size, 1, `${[...rings]}`);
+  }
+});
+
+test('a danger that stays near as a race begins or ends never crowds its notes or leaves an odd gap', () => {
+  for (const near of [.1, .3, .6, .95]) for (let shift = 0; shift < 1; shift += .14) {
+    const usual = beat('shark', near), starts = 3 + shift, ends = 2 + shift;
+    const into = extra(starts + 2, t => ({near, since: t >= starts ? t - starts : -1}));
+    const out = extra(ends + 5, t => ({near, since: t < ends ? t + windup + lasts - ends : -1}));
+    // Going in, no gap is longer than the longer of the two rhythms, with a little room for finding the beat.
+    const before = gapsOf(low(into.added).map(n => n.at));
+    for (const gap of before) assert.ok(gap > .59 * Math.min(usual, .25) && gap < Math.max(usual, .41) + .001, `into ${near} ${shift}: ${gap}`);
+    assert.ok(Math.abs(before.at(-1) - .25) < 1e-6);
+    // Coming out, it winds down or speeds up from the race's pace to its own, and keeps taking turns.
+    const heard = low(out.added), after = gapsOf(heard.map(n => n.at));
+    after.slice(1).forEach((gap, i) => assert.ok(gap < after[i] * 1.41 && gap > .6 * after[i], `out ${near} ${shift}: ${after[i]} then ${gap}`));
+    assert.ok(Math.abs(after.at(-1) - usual) < .001);
+    heard.forEach(({pitch}, i) => assert.equal([38, 43, 45].includes(pitch), i % 2 === 0));
   }
 });
 

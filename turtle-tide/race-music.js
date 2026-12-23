@@ -293,7 +293,9 @@ export function createRaceMusic(context, output, impulse) {
         at++;
         // Skip what a slow frame has already missed.
         if (when < now - .02) continue;
-        if (second < windup + lasts) joined?.(score[second - windup]?.[0] ?? 'Dm', i, when, sixteenth);
+        // It goes on past the last chord, so whatever plays along isn't left without a beat as the
+        // race ends. It keeps the chord before, because its own part is about to take over.
+        joined?.(second < windup ? 'Dm' : score[Math.min(second - windup, lasts - 1)][0], i, when, sixteenth);
         if (second < windup) countIn(second, i, when);
         else if (second < windup + lasts) race(second - windup, i, when);
         else if (!i) finish(when);
