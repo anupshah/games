@@ -6,6 +6,10 @@ export function smooth(a, b, x) {
 }
 // Ease a value towards a target. `time` is the seconds for most of the change.
 export const near = (value, target, dt, time) => value + (target - value) * (1 - Math.exp(-dt / time));
+// Part of the way through a range, by a share from 0 to 1.
+export const between = ([a, b], t) => a + (b - a) * t;
+// The same angle, from -PI to PI.
+export const turned = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function sandDepth(d) {
   return 5.2 + .031 * Math.max(0, d - 21) ** 2;

@@ -86,7 +86,7 @@ function worldRocks(body, range = Infinity) {
 // Refresh after 8 m, leaving another 14 m for the turn, boom and padding. The
 // widest turn is in a race.
 let nearby, lastX = Infinity, lastZ = Infinity;
-function obstacles(body) {
+export function obstacles(body) {
   if (Math.hypot(body.x-lastX,body.z-lastZ)>=8) {
     lastX = body.x;
     lastZ = body.z;

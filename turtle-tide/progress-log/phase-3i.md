@@ -107,7 +107,7 @@ In the same kind of dive, about 2 groups swim along and there's about 1 school a
 
 **Choices made**
 
-- **No reef shark.** The first thing this game teaches about a shark is "Watch out! A shark!". A harmless one would teach a child to ignore the warning, and one with the warning would add a danger, which this phase leaves alone.
+- **No reef shark in this phase.** The player has since asked for one, and [Phase 3i.1](phase-3i.1.md) adds it. The reason for leaving it out was: The first thing this game teaches about a shark is "Watch out! A shark!". A harmless one would teach a child to ignore the warning, and one with the warning would add a danger, which this phase leaves alone.
 - **No gold, orange-gold or yellow fish**, and no glow or arrow on any of them. The clownfish are scarlet and white. Every small fish is shorter than a gold fish.
 - **Tail beats** - 2.6 a second at rest, 4.2 swimming, 6.2 hurrying and 7.6 darting away. Real fish of this size beat at about 3 to 4 a second when cruising and 6 when hurried ([Sánchez-Rodríguez and others, 2023](https://pmc.ncbi.nlm.nih.gov/articles/PMC10492801/)). Above about 8, a screen with 30 frames a second couldn't show them properly.
 - **They keep away when something matters.** The fish that swim along and the schools ahead leave at once, and none come, during a race, low oxygen, a breath, while divers are about, or with a dangerous animal ahead or within 25 m. No new ones come while the arrow to a fish is showing.
@@ -158,3 +158,67 @@ In the same kind of dive, about 2 groups swim along and there's about 1 school a
 #### Coordinator's check
 
 All 494 tests pass. Looked at the reef from the turtle's view at 390 x 844 and 844 x 390, and it's busy near and far. Played a race that starts over the reef (100 fish, 11 m/s), the fish that swim along, a low oxygen breath, a pause, Finish and a replay, with no page errors. The shark warning was easy to read over a coral bank with its fish. The shark itself wasn't in view, so nobody has yet seen one among the reef fish.
+
+### 2026-12-23 · Quick review
+
+This covers only what changed between fa8d453 and 8211673, the way [the rules for the run](review-after-3d.md#rules-for-the-run) describe.
+
+#### Bugs
+
+`/code-review` at medium started one reviewer. It finished, and its record shows it opened every file that changed. It had four findings, and all four are real. I checked each one with a small script before changing anything.
+
+- **Whole groups of fish pop in and out in plain view.** Only the nearest 1,200 fish are drawn (560 at low quality), and a group past that limit came or went at full size. In 14 seconds over the headland, that happened to about 1,400 fish ahead of the turtle, some only 11 m away.
+- **A pause sends away the fish swimming along.** The one frame drawn after pausing told them to leave, so they swam off as soon as the player carried on.
+- **The fish that swim along can go through rock as they leave.** In 60 made-up dives among the banks and channels, 35 of 183 groups had a fish more than 25 cm inside a rock while it could be seen.
+- **An octopus can vanish while it's out.** Only the nearest one is drawn. Halfway between two of them, the first disappeared and the second was suddenly there.
+
+I found one more while measuring how long new reefs take:
+
+- **The first reef out in deep water took 3.4 ms in one frame.** The game looks over every kind of reef as it loads, so nothing slow happens in a dive, but it left out the open water between the ridges.
+
+**All five are fixed**, with a test for each of the first four.
+
+- **Groups shrink away or grow in** over .4 s (`fade` in `reef-fish.js`). There are about as many fish as before on average. In a race there can be up to 1,360 for a moment, where it was 1,200.
+- **A pause changes nothing** for the fish swimming along.
+- **They go round rocks.** In the same 60 dives, none was inside one.
+- **The octopus that's out slips down first**, and then the other comes up.
+- **That slow frame** takes 1.15 ms now. It has no test, because a test of timings isn't reliable.
+
+#### Tidying
+
+`/simplify` started four reviewers (reuse, simplicity, speed, and whether each change is in the right place). All four finished and listed the files they read.
+
+- **Fish out of view aren't drawn any more.** Everything within 30 m used to be sent to the graphics card, even behind the camera. By one reviewer's estimate, about 8 in 10 of those over the headland were out of view on an upright phone. They all still move.
+- **Shared code** - Picking a big coral for a crab or an octopus to sit on, the random numbers that belong to one reef, the loop a school goes round, and two small sums that `race.js` had too. The stingrays and loose gold fish use the store of places in `areas.js`, which empties itself when it gets long.
+- **Simpler** - `companions.js` has one check for a pause where it had five. An octopus's den is kept with its bank. The open water between ridges is worked out with the rest of each reef.
+- **Removed** - Two guesses that a new dive had begun, settings and imports nothing read, and a `fear` value on every fish that only a test read.
+
+I ran the same made-up swims before and after. All 2.9 million positions, turns and sizes of small fish were identical, and so were the crabs, octopuses, stingrays and gold fish.
+
+**Left**
+
+- **Fish turn back as soon as the turtle is out of reach.** An old comment said they calm down slowly, but the code never did that. Changing it would change how they swim, and nobody has complained.
+- **The place of each crest on a bank is worked out in three files.** Sharing it would make many small lists in every frame, for every fish round a bank.
+- **The coral on the pillars and banks is grown twice while the game loads**, the second time only to find the rocks. It costs about 9 ms here, once. Avoiding it means an extra option in two functions that build reefs.
+- **A few smaller savings** in each fish's movement were within the noise, or made the code harder to read.
+
+#### Checked
+
+- **Tests** - All 498 pass, four more than before. Three of the new ones were run on 8211673 and failed there. The one about the octopus couldn't be, because it tests a new class.
+- **Pictures** - Eight still views were the same as 8211673, down to the last pixel. They were the headland (upright on high and low, and sideways), the terrace, a bank, the channel, a mount and one out over deeper water.
+- **Played in the browser** at 844 x 390 with a script pressing the arrow keys - A dive over the reef, a race (148 fish, with no fish swimming along during it), a low oxygen breath, a pause, Finish and replays. One dive ended at a dangerous animal and one ran out of oxygen. There were no page errors, and no shader was made in the middle of a dive.
+- **Places** - In 21 million checks around a moving turtle, no small reef fish on high quality was above the surface, in the sand or in the coral, and none came nearer than 1.88 m. Six of those checks had one inside a rock.
+- **Loose gold fish** - None of the 445 is inside coral or rock. None was missing or doubled as the turtle came and went.
+- **Memory** - It levels off at about 20 MB after three dives of 10 minutes each, from 12 MB at the start. That's without the drawing.
+- **When fish that swim along can come** (`sociable()` in `main.js`) - The rules match the plan.
+
+**Frame times** on this Mac, 8211673 first - 6.2 and 6.2 ms at the headland on high, upright. 16.9 and 16.5 ms in a real dive over it, sideways. The other views went either way by up to 2 ms, so there's no clear difference.
+
+- **Triangles** are 2 to 6% fewer near the wide reefs, and the same at the bank and in the channel.
+- **The small fish** take .08 ms in a middle frame and .31 ms in the slowest 1 in 100, the same as before. The slowest once a dive is under way is 1.1 ms, down from 3.4.
+
+**Not checked** - A phone. The browser pane was hidden, so the test page ran the frames itself, and nobody has watched the groups fade in and out, or an octopus slip down, at full speed. No shark was met among the reef fish.
+
+#### Coordinator's check of the quick review
+
+All 498 tests pass, and I read every change to the code. Played at 844 x 390: over the reef at full speed, the fish that swim along through a pause, a low oxygen breath, Finish and a replay. Then a race that starts over the reef at 390 x 844. No group was seen to pop in or out, and there were no page errors.

@@ -18,6 +18,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - **Sharks and other dangers** - More often, so that the whole sea looks alive.
 - **Bumps** - Touching a whale, a dolphin or a person doesn't end the dive. Phase 3g makes that change.
 - **Realistic whales** - "Whales, depending which ones, will be enourmous, often bulging. So look for realism - humpbacks and others often have barnacles - details matter." This is for the humpbacks and the whale already in the game.
+- **A reef shark** - Added on 2026-12-23, after Phase 3i left it out: "Yes to reef shark. Not all are dangerous so warning is only over big ones like great white, tiger/bull sharks (if they are even in the game. Ok if not)."
 - **A bulkier great white** - "Great White is quite bulky etc". The one from Phase 3g is too slim.
 
 **Choices made by the coordinator** (the player can change them)
@@ -28,6 +29,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - **How often** - Some large animal or diver in view about once every 20 to 30 seconds after the first minute, and a danger to avoid about twice as often as now. Start gently in the first dive. Keep the warnings and the room to dodge from Phase 3g every time, and never have two dangers at once.
 - **Far off is safe** - Distant sharks can cruise past as scenery with no warning, as long as they never come close enough to touch without one.
 - **This replaces a choice in Phase 3i**, which kept the dangerous animals at their present timing.
+- **The reef shark is harmless** - A blacktip reef shark, as the research suggests, because its black fin tips and small size make it easy to tell from the great white and the tiger shark. It cruises around the wide reefs with no warning, arrow or danger music, keeps out of the turtle's way, and never ends a dive, even if they touch. Keep it away while a great white or tiger shark is near, so a child never has to choose between them. There's no bull shark in the game, and this phase doesn't add one.
 - **Divers stay simple here** - [Phase 3i.2](phase-3i.2.md) adds the nuzzle, faces and swimming together.
 - **Speed on a phone** - Distant animals use simple shapes. Check frame times with everything in view. The player will try a Samsung Galaxy A16.
 
@@ -36,6 +38,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - [ ] Add the distant humpbacks and an original song that gets fainter with distance.
 - [ ] Make the existing whale's body and size realistic, with details such as barnacles where that kind of whale has them.
 - [ ] Make the great white bulkier, and check it's still easy to tell from the tiger shark near and far.
+- [ ] Add a harmless blacktip reef shark to the wide reefs, and check that it's easy to tell from the two dangerous sharks near and far.
 - [ ] Bring divers in more often around reefs and pillars, including during a race.
 - [ ] Raise how often sharks and jellyfish come, and add distant ones as scenery.
 - [ ] Repeat the checks on warnings, room to dodge and reaching air, over many simulated dives.

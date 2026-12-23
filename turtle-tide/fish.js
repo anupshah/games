@@ -1,7 +1,8 @@
-import { channelsNear, onBank, placesNear } from './areas.js';
+import { channelsNear, onBank, placesNear, remember } from './areas.js';
 import { banks } from './banks.js';
 import { reach } from './catching.js';
 import { center, chance, randomSource } from './outcrops.js';
+import { between } from './sand.js';
 import { openWater, smooth } from './swim.js';
 
 // A trail belongs to its chart position. Only its small neighbourhood lives
@@ -92,16 +93,15 @@ function openStretches(distance) {
 // places until every fish has open water.
 const trails = new Map();
 function looseTrail(n,d) {
-  if (trails.has(n)) return trails.get(n);
-  const random = chance(5081,n);
-  let found;
-  for (let tries=0; tries<12 && !found; tries++) {
-    const side = random()<.5 ? -1 : 1, from = side*loose.wide*random(), slope = -side*(.1+.35*random())*loose.apart;
-    const depth = loose.depth[0]+(loose.depth[1]-loose.depth[0])*random(), line = i=>from+slope*i;
-    if (Array.from({length:loose.fish},(_,i)=>({x:line(i),z:-d-i*loose.apart,depth:depth+.7})).every(openWater)) found = {line,depth};
-  }
-  trails.set(n,found ??= {line:()=>0,depth:5});
-  return found;
+  return remember(trails,n,()=>{
+    const random = chance(5081,n);
+    for (let tries=0; tries<12; tries++) {
+      const side = random()<.5 ? -1 : 1, from = side*loose.wide*random(), slope = -side*(.1+.35*random())*loose.apart;
+      const depth = between(loose.depth,random()), line = i=>from+slope*i;
+      if (Array.from({length:loose.fish},(_,i)=>({x:line(i),z:-d-i*loose.apart,depth:depth+.7})).every(openWater)) return {line,depth};
+    }
+    return {line:()=>0,depth:5};
+  });
 }
 
 // The fish around a place, wherever the turtle is.

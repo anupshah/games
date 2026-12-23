@@ -1,7 +1,6 @@
 import { onBank } from './areas.js';
 import { reefShape } from './coral-reef.js';
-import { chance } from './outcrops.js';
-import { garden, headland, reefsInSight, terrace } from './reef-places.js';
+import { chanceOn, garden, headland, perch, reefsInSight, terrace } from './reef-places.js';
 import { pick } from './reef-fish.js';
 import { sandHeight, smooth } from './sand.js';
 import { mix, sculpt } from './sculpt.js';
@@ -45,9 +44,9 @@ export const sway = `
 
 // Where a reef's crabs are: one on the sand in front and one on a big round coral.
 function homesOf(place) {
-  const {k,id,yaw} = place;
+  const {k,yaw} = place;
   if (![headland,terrace,garden].includes(k)) return [];
-  const {colonies,kind:{box:[left,back,right,front]},top,sand} = reefShape(k), random = chance(6173,...[...id].map(c=>c.charCodeAt(0))), found = [];
+  const {kind:{box:[left,back,right,front]},top,sand} = reefShape(k), random = chanceOn(place,6173), found = [];
   const bare = (x,z)=>top(x,z)>sand(z)-.05;
   for (let i=0; i<200 && !found.length; i++) {
     const x = left+(right-left)*random(), z = front-(front-back)*random()*(k===garden ? 1 : .2);
@@ -55,11 +54,8 @@ function homesOf(place) {
     const [px,pz] = onBank(place,x,z);
     found.push({x:px,z:pz,yaw:-yaw,sand:true});
   }
-  const heads = colonies.filter(c=>c.size===0 && (c.form==='brain' || c.form==='head') && c.r>1.1 && -c.y<6 && top(c.x,c.z)>-c.y-c.tall-.2);
-  if (heads.length) {
-    const c = heads[Math.floor(random()*heads.length)], [x,z] = onBank(place,c.x,c.z);
-    found.push({x,z,y:c.y+c.tall*.93,yaw:-yaw,sand:false});
-  }
+  const head = perch(place,random,c=>(c.form==='brain' || c.form==='head') && c.r>1.1 && -c.y<6);
+  if (head) found.push({x:head.x,z:head.z,y:head.on.y+head.on.tall*.93,yaw:-yaw,sand:false});
   return found.map((h,i)=>({...h,seed:Math.floor(random()*1000)+i}));
 }
 // One beside the way through the first pillars.

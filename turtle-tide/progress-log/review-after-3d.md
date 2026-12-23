@@ -100,6 +100,7 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
 - **A quick review after each big phase** - The player asked for this on 2026-12-23, because the first review had grown so large. It replaces the later reviews planned after 3i.3, 5a and 4b.
   - The big phases are 3i, 3i.1, 3i.2, 3i.3, 3k, 4a, 5a and 4b. The review also covers any smaller phase finished since the last one, such as 3h.1, 3j or 5.
+  - The agent that runs it uses medium effort, not high, because the player wants reviews to use less of the limit.
   - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
   - It runs once the coordinator has checked and committed the phase, and before the next phase starts. Its fixes get their own commit.
   - Its findings go in the phase's own file, and the rules below about small parts and finished subagents apply.
@@ -380,3 +381,13 @@ The code review found that there are no loose fish straight ahead for about 220 
 > Yes
 
 This is in [Phase 3i](phase-3i.md).
+
+## The reef shark (2026-12-23)
+
+Phase 3i left out a harmless reef shark, because a shark has always meant danger in this game. The player disagreed:
+
+> Yes to reef shark. Not all are dangerous so warning is only over big ones like great white, tiger/bull sharks (if they are even in the game. Ok if not).
+
+The game has a great white and a tiger shark, and both keep their warning. It has no bull shark. [Phase 3i.1](phase-3i.1.md) adds the reef shark, because it already works on the other sharks.
+
+In the same message, about the quick reviews: "If review takes lots of context each time ensure it uses medium effort instead of high". They already ran at medium, and that's now in the rules above.

@@ -255,7 +255,5 @@ const built = [];
 export function reefShape(k) {
   if (built[k]) return built[k];
   const kind = kinds[k], ground = terrain(kind), sand = seabed(kind), colonies = plant(kind,ground,sand);
-  let gaps;
-  return built[k] = {kind,ground,sand,colonies,...limits(kind,ground,sand,colonies),
-    get hollows() { return gaps ??= hollows(kind,ground,sand); }};
+  return built[k] = {kind,ground,sand,colonies,...limits(kind,ground,sand,colonies),hollows:hollows(kind,ground,sand)};
 }

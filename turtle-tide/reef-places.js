@@ -120,6 +120,18 @@ export const reefLimit = (x,z)=>lowest(x,z,'limit');
 // The depth of the highest coral or rock of a reef there.
 export const reefTop = (x,z)=>lowest(x,z,'top');
 
+// Random numbers that belong to one reef. Each use has its own seed.
+export const chanceOn = ({id},seed)=>chance(seed,...[...id].map(c=>c.charCodeAt(0)));
+// One of a reef's biggest corals with no other hanging over it, for an animal to sit
+// on, and where that is in the world.
+export function perch(place,random,suits) {
+  const {colonies,top} = reefShape(place.k);
+  const found = colonies.filter(c=>c.size===0 && suits(c) && top(c.x,c.z)>-c.y-c.tall-.2);
+  if (!found.length) return null;
+  const on = found[Math.floor(random()*found.length)], [x,z] = onBank(place,on.x,on.z);
+  return {on,x,z};
+}
+
 // Open water between a reef's ridges and beside it, in the world, for schools of
 // fish: the depth of the ground there, and of the coral around it.
 export function hollowsOf(place) {

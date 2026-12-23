@@ -1,13 +1,12 @@
 import * as THREE from 'three';
-import { nearestPlace, onBank } from './areas.js';
+import { nearestPlace, onBank, remember } from './areas.js';
 import { banks } from './banks.js';
 import { Companions } from './companions.js';
-import { reefShape } from './coral-reef.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
 import { fishBodies } from './fish-bodies.js';
-import { center, chance, randomSource } from './outcrops.js';
+import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
-import { reefsInSight } from './reef-places.js';
+import { chanceOn, perch, reefsInSight } from './reef-places.js';
 import { mix, pool, sculpt } from './sculpt.js';
 import { clamp, roomFor, sandDepth, sandHeight, smooth, speed } from './swim.js';
 import { haze } from './water.js';
@@ -18,7 +17,8 @@ export const scenery = {
   rays:32, // Metres between places a stingray might be,
   some:.78, // and the share of them that have one.
   seen:38, // It's in sight from this close.
-  octopus:.7, // The share of banks and wide reefs with an octopus.
+  octopus:.7, // The share of banks and wide reefs with an octopus,
+  den:30, // which is in sight from this close.
   divers:[70,150], // Seconds before the first divers, and at least this long between sightings.
   clear:14 // How far to the side of the turtle's way the divers swim.
 };
@@ -109,16 +109,13 @@ function shadows(scene,uniforms) {
 // A stingray belongs to its patch of sand, well away from the first swim.
 const patches = new Map();
 function rayOf(a,b) {
-  const key = a+'/'+b, size = scenery.rays;
-  if (patches.has(key)) return patches.get(key);
-  if (patches.size>2000) patches.clear();
-  const random = randomSource(1+Math.abs((a*83492791 ^ b*19349663)%2147483646));
-  random();
-  const some = random()<scenery.some, x = (a+.5*(random()-.5))*size, z = (b+.5*(random()-.5))*size;
-  const clear = some && z>=-32 && (Math.abs(x)>=34 || z>=24) && roomFor({x,z},9,sandDepth(-z)-1);
-  const ray = clear ? {x,z,phase:random()*6.28,turn:random()<.5 ? -1 : 1} : null;
-  patches.set(key,ray);
-  return ray;
+  return remember(patches,a+'/'+b,()=>{
+    const size = scenery.rays, random = randomSource(1+Math.abs((a*83492791 ^ b*19349663)%2147483646));
+    random();
+    const some = random()<scenery.some, x = (a+.5*(random()-.5))*size, z = (b+.5*(random()-.5))*size;
+    const clear = some && z>=-32 && (Math.abs(x)>=34 || z>=24) && roomFor({x,z},9,sandDepth(-z)-1);
+    return clear ? {x,z,phase:random()*6.28,turn:random()<.5 ? -1 : 1} : null;
+  });
 }
 export function raysNear({x,z}) {
   const found = [], size = scenery.rays, i = Math.round(x/size), j = Math.round(z/size), n = Math.ceil(scenery.seen/size+.25);
@@ -136,29 +133,46 @@ function rayAt({x,z,phase,turn},time,r=6) {
 
 // Where a bank's octopus sits, if it has one.
 export function denOf(place) {
+  if (place.den!==undefined) return place.den;
   const {bank,i,j,lower} = place, random = randomSource(1+Math.abs((bank.seed*7919 ^ (i+50)*104729 ^ (j+50)*1299709)%2147483646));
   random();
-  if (random()>scenery.octopus) return null;
+  if (random()>scenery.octopus) return place.den = null;
   // On the edge of the highest crest, facing out to where the turtle swims.
   const {depths,bend} = bank, n = depths.indexOf(Math.min(...depths)), u = 2*n/(depths.length-1)-1;
   const phase = random()*26, side = random()<.5 ? -1 : 1;
   const [x,z] = onBank(place,(n-(depths.length-1)/2)*4.2,bend*u*u+side*2.7);
-  return {x,z,y:.3-depths[n]-lower,phase,side,yaw:Math.atan2(side*Math.sin(place.yaw),-side*Math.cos(place.yaw))};
+  return place.den = {x,z,y:.3-depths[n]-lower,phase,side,yaw:Math.atan2(side*Math.sin(place.yaw),-side*Math.cos(place.yaw)),scale:2.1};
 }
 
 // An octopus on a wide reef sits on one of its big round corals.
 export function reefDen(place) {
   if (place.den!==undefined) return place.den;
-  const random = chance(4409,...[...place.id].map(c=>c.charCodeAt(0))), some = random()<scenery.octopus;
-  const {colonies,top} = reefShape(place.k), heads = colonies.filter(c=>c.size===0 && c.form!=='table' && c.form!=='plate' && c.r>1 && -c.y<8
-    && top(c.x,c.z)>-c.y-c.tall-.2); // With no other coral hanging over it.
-  if (!some || !heads.length) return place.den = null;
-  const c = heads[Math.floor(random()*heads.length)], [x,z] = onBank(place,c.x,c.z);
-  return place.den = {x,z,y:c.y+c.tall*.86,phase:random()*26,side:1,yaw:random()*6.28,scale:1.5};
+  const random = chanceOn(place,4409), some = random()<scenery.octopus;
+  const head = some && perch(place,random,c=>c.form!=='table' && c.form!=='plate' && c.r>1 && -c.y<8);
+  if (!head) return place.den = null;
+  return place.den = {x:head.x,z:head.z,y:head.on.y+head.on.tall*.86,phase:random()*26,yaw:random()*6.28,scale:1.5};
+}
+
+// Only the octopus at the nearest den is drawn, and `out` is how far out it is, from 0 to 1.
+export class Lookout {
+  home = null; out = 0;
+
+  // `wants` says whether an octopus would be out at a den.
+  advance(nearest,swim,dt,wants) {
+    if (!nearest || !this.home || Math.hypot(this.home.x-swim.x,this.home.z-swim.z)>=scenery.den) {
+      this.home = nearest;
+      this.out = Number(!!nearest && wants(nearest));
+      return;
+    }
+    // One that's out slips down before another comes up.
+    if (this.out<=.02) this.home = nearest;
+    const want = Number(this.home===nearest && wants(this.home));
+    this.out += clamp(want-this.out,-dt*.8,dt*.45);
+  }
 }
 
 export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
-  const small = new ReefFish(), fish = fishBodies(scene,solid,fishes,living.shape);
+  const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape);
   const rays = pool(scene,solid,stingray(),5,`
     float speckle = texture2D(ripple,local.xz*.5).b;
     colour = lit(tint*(.82+.36*speckle));
@@ -186,7 +200,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
   `);
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
-  let company = new Companions(), out, last = 0, sighting = null, nextDivers, dive, people = [];
+  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [];
 
   function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
@@ -225,19 +239,20 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
     reset(seed,soon) { small.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,clear=true,calm=quiet,gold=[]}={}) {
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,clear=true,calm=quiet,gold=[],camera}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
-      for (const p of [fish,rays,den,buddies,crabs]) p.clear();
+      for (const p of [rays,den,buddies,crabs]) p.clear();
+      fish.clear(camera);
       small.advance(swim,time,dt,economy,fish.add);
-      company.advance(swim,time,dt,{clear,calm,gold},fish.add);
+      company.advance(swim,dt,{clear,calm,gold},fish.add);
       fish.done();
       for (const home of crabsNear(swim)) if (Math.hypot(home.x-swim.x,home.z-swim.z)<24) crabs.add(crabAt(home,time,swim));
       crabs.done();
       shade.count = 0;
 
-      let home = null, nearest = 30;
+      let home = null, nearest = scenery.den;
       function visit(lair) {
         const d = lair ? Math.hypot(lair.x-swim.x,lair.z-swim.z) : Infinity;
         if (d<nearest) [home,nearest] = [lair,d];
@@ -265,13 +280,13 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
 
       // It sits out for a while, then slips down among the coral, or sooner if
       // the turtle comes close.
-      if (home) {
-        const cycle = (time+home.phase)%26, close = nearest<4.6;
-        const want = look==='octopus' ? Number(cycle<21) : Number(cycle<15 && !close);
-        out = out===undefined ? want : out+clamp(want-out,-dt*.8,dt*.45);
-        if (out>.02) den.add({x:home.x,z:home.z,y:home.y-.75*(1-smooth(0,1,out)),yaw:home.yaw+.3*Math.sin(time*.2),
-          phase:time*1.5,scale:(home.scale ?? 2.1)*(.25+.75*smooth(0,.8,out))});
-      } else out = undefined;
+      lookout.advance(home,swim,dt,({x,z,phase})=>{
+        const cycle = (time+phase)%26;
+        return look==='octopus' ? cycle<21 : cycle<15 && Math.hypot(x-swim.x,z-swim.z)>=4.6;
+      });
+      const {home:lair,out} = lookout;
+      if (out>.02) den.add({x:lair.x,z:lair.z,y:lair.y-.75*(1-smooth(0,1,out)),yaw:lair.yaw+.3*Math.sin(time*.2),
+        phase:time*1.5,scale:lair.scale*(.25+.75*smooth(0,.8,out))});
       den.done();
 
       if (nextDivers===undefined || dive!==seed) {

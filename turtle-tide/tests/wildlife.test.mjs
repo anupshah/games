@@ -18,13 +18,16 @@ const three = `
   export class ShaderMaterial {}
   export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt() {} }
   export class Color {}
+  export class Frustum { setFromProjectionMatrix() {} intersectsSphere() {} }
+  export class Matrix4 { multiplyMatrices() {} }
+  export class Sphere { center = set; }
   export class Object3D { position = set; rotation = set; scale = set; updateMatrix() {} }`;
 registerHooks({
   resolve(name, context, next) {
     return name === 'three' ? {url: 'data:text/javascript,'+encodeURIComponent(three), shortCircuit: true} : next(name, context);
   }
 });
-const {denOf, raysNear, reefDen, wildlife} = await import('../wildlife.js');
+const {denOf, Lookout, raysNear, reefDen, scenery, wildlife} = await import('../wildlife.js');
 const {crabAt, crabsNear, scuttle} = await import('../crabs.js');
 const {sculpt} = await import('../sculpt.js');
 
@@ -100,6 +103,28 @@ test('most wide reefs have an octopus too, on top of a big coral', () => {
   for (const den of dens) assert.ok(-den.y > 1.2 && -den.y < 9 && Math.abs(-den.y-reefTop(den.x, den.z)) < 1.2, `${-den.y} on coral at ${reefTop(den.x, den.z)}`);
 });
 
+test('an octopus slips down before one at another den comes up', () => {
+  const life = new Lookout(), one = {x: 0, z: 0}, two = {x: 40, z: 0}, turtle = {x: 19, z: 0}, dt = 1/60, out = () => true;
+  life.advance(one, turtle, dt, out);
+  assert.deepEqual([life.home, life.out], [one, 1]);
+  turtle.x = 21;
+  const seen = [];
+  for (let i = 0; i < 60*5; i++) {
+    const was = {home: life.home, out: life.out};
+    life.advance(two, turtle, dt, out);
+    assert.ok(Math.abs(life.out-was.out) < .05);
+    if (life.home.x !== was.home.x) seen.push(was.out);
+  }
+  assert.ok(seen.length === 1 && seen[0] < .05);
+  assert.ok(life.home.x === two.x && life.out === 1);
+  // One that's already out of sight doesn't hold up the next.
+  turtle.x = two.x+scenery.den+15;
+  life.advance({x: turtle.x+5, z: 0}, turtle, dt, out);
+  assert.ok(life.home.x === turtle.x+5 && life.out === 1);
+  life.advance(null, turtle, dt, out);
+  assert.equal(life.out, 0);
+});
+
 test('divers near the shore never swim into the sand', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {}); // The small fish take a while, and don't matter here.
   const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''});
@@ -107,7 +132,7 @@ test('divers near the shore never swim into the sand', t => {
   for (let seed = 1; seed <= 150; seed++) {
     const life = wildlife({add() {}}, material, {}), turtle = {x: 60+seed*.7, z: -40-seed%7*8, heading: Math.PI+(seed%5-2)*.3, depth: 3+seed%6};
     for (let t = 0; t < 95; t += .1) {
-      life.draw(turtle, t, false, {seed, soon: true});
+      life.draw(turtle, t, false, {seed, soon: true, camera: {updateMatrixWorld() {}}});
       for (const p of life.people) {
         assert.ok(p.depth < sandDepth(-p.z)-.5, `seed ${seed}: ${p.depth.toFixed(1)} m deep over ${sandDepth(-p.z).toFixed(1)} m of water`);
         met++;

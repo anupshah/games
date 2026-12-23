@@ -3,7 +3,7 @@ import test from 'node:test';
 import { reach } from '../catching.js';
 import { ahead, Companions, escort, joining } from '../companions.js';
 import { reefTop } from '../reef-places.js';
-import { advance, bottom, from, lens, swimmer } from '../swim.js';
+import { advance, bottom, deepest, from, lens, roomFor, swimmer } from '../swim.js';
 import { wriggle } from '../reef-fish.js';
 
 const open = {x: 0, z: -470, heading: 0, yaw: 0, depth: 5};
@@ -15,7 +15,7 @@ function swim(seed, seconds, {soon = true, rate = 60, speed = 3.6, steer = () =>
   for (let i = 0; i < seconds*rate; i++) {
     const time = i/rate, fish = [];
     for (let k = 0; k < 120/rate; k++) advance(body, steer(time, life), 0, 1/120);
-    life.advance(body, time, 1/rate, say(time, life), (f, size) => fish.push({f, size}));
+    life.advance(body, 1/rate, say(time, life), (f, size) => fish.push({f, size}));
     each(life.group, body, time, fish);
   }
   return life;
@@ -94,6 +94,29 @@ test('they go at once when something matters, and none come', () => {
   assert.ok(last < 6+2.4, `${last}`);
   swim(2, 40, {say: () => ({...calm, clear: false}), each: g => assert.equal(g, null)});
   swim(2, 40, {say: () => ({...calm, calm: false}), each: g => assert.equal(g, null)});
+});
+
+test('a pause leaves them where they are', () => {
+  const life = swim(2, 6), body = Object.assign(swimmer(), open), {fish} = life.group, places = fish.map(f => [f.x, f.z]);
+  // The game draws once more after it's paused, when no time has passed.
+  life.advance(Object.assign(body, {x: open.x, z: open.z-3.6*6}), 0, {...calm, clear: false});
+  assert.equal(life.group.left, 0);
+  assert.deepEqual(fish.map(f => [f.x, f.z]), places);
+});
+
+test('they swim round the pillars and banks, even as they leave', () => {
+  let seen = 0;
+  for (let seed = 1; seed <= 40; seed++) {
+    const start = {x: seed%2 ? 0 : -60+seed*3, z: -90-seed*21, heading: seed, yaw: seed, depth: 3+seed%6};
+    start.depth = Math.min(start.depth, deepest(start));
+    swim(seed, 30, {start, rate: 30, steer: time => .3*Math.sin(time/3), each: (g, body, time, fish) => {
+      for (const {f, size} of fish) if (size > .2) {
+        seen++;
+        assert.ok(roomFor(f, -.25), `seed ${seed} at ${time.toFixed(1)}: one is inside a rock`);
+      }
+    }});
+  }
+  assert.ok(seen > 5000);
 });
 
 test('they stay in the water, clear of the coral and the sand', () => {
