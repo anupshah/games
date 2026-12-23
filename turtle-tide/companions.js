@@ -1,6 +1,7 @@
 import { chance } from './outcrops.js';
-import { apart, flee, join, steer, wriggle } from './reef-fish.js';
-import { bottom, clamp, clearLine, deepest, from, roomFor, smooth } from './swim.js';
+import { apart, around, flee, join, steer, wriggle } from './reef-fish.js';
+import { between } from './sand.js';
+import { bottom, clamp, clearLine, deepest, from, obstacles, roomFor, smooth } from './swim.js';
 
 // Small silver fish out in open water. Some swim along beside the turtle for a while.
 // Others are a school ahead, going the same way but a little slower, which bursts apart
@@ -40,7 +41,6 @@ const going = 2.2; // How long they take to swim out of sight.
 
 // Swimming flat out to keep up, but at a beat that still looks smooth.
 function hurry(f,dt) { f.beat += 2*Math.PI*dt*(wriggle.hurry-f.rate); }
-const between = ([a,b],t)=>a+(b-a)*t;
 
 export class Companions {
   group = null; // The ones about now: `way` is 'beside' or 'ahead'.
@@ -55,35 +55,33 @@ export class Companions {
   // `clear` is false when nothing should be in the way, and they leave at once. `calm`
   // says whether new ones can come. They keep away from `gold`, the fish to catch.
   // `visit` hears about each one and how big it looks.
-  advance(swim,time,dt,{clear=true,calm=true,gold=[]},visit=()=>{}) {
+  advance(swim,dt,{clear,calm,gold},visit=()=>{}) {
+    if (dt) this.#move(swim,dt,clear,calm,gold); // Nothing changes while the game is paused.
+    const g = this.group;
+    if (!g) return;
+    const size = smooth(going,going*.45,g.left)*smooth(0,g.way==='ahead' ? 1.4 : .3,g.age);
+    for (const f of g.fish) visit(f,size);
+  }
+
+  #move(swim,dt,clear,calm,gold) {
     this.#clock += dt;
     const was = this.#was ?? swim, moved = {x:swim.x-was.x,z:swim.z-was.z};
     this.#was = {x:swim.x,z:swim.z};
-    // A new dive starts somewhere else.
-    if (Math.hypot(moved.x,moved.z)>5) this.group = null;
     if (!this.group) {
-      if (dt && clear && calm && this.#clock>=this.#next && !this.#begin(swim,gold)) this.#next = this.#clock+joining.retry;
+      if (clear && calm && this.#clock>=this.#next && !this.#begin(swim,gold)) this.#next = this.#clock+joining.retry;
       if (!this.group) return;
     }
     const g = this.group;
     g.age += dt;
     if (!clear) this.leave();
-    const sin = Math.sin(swim.yaw), cos = Math.cos(swim.yaw), speed = swim.speed;
-    if (dt) {
-      if (g.way==='beside') this.#along(g,swim,moved,dt,sin,cos);
-      else this.#before(g,swim,dt);
-    }
-    const fade = smooth(going,going*.45,g.left);
+    if (g.way==='beside') this.#along(g,swim,moved,dt,Math.sin(swim.yaw),Math.cos(swim.yaw));
+    else this.#before(g,swim,dt);
+    const sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), rocks = obstacles(swim);
     for (const f of g.fish) {
-      if (dt && g.way==='ahead' && !f.off) {
-        const flight = flee(f,swim,speed,Math.sin(swim.heading),Math.cos(swim.heading));
-        if (flight.fear) this.#burst(f,swim);
-      }
-      if (dt) {
-        apart(f,swim);
-        f.depth = clamp(f.depth,.5,Math.max(.6,bottom(f.x,f.z)-.25));
-      }
-      visit(f,fade*smooth(0,g.way==='ahead' ? 1.4 : .3,g.age));
+      if (g.way==='ahead' && !f.off && flee(f,swim,swim.speed,sin,cos).fear) this.#burst(f,swim);
+      for (const rock of rocks) around(f,rock);
+      apart(f,swim);
+      f.depth = clamp(f.depth,.5,Math.max(.6,bottom(f.x,f.z)-.25));
     }
     if (g.left>going) {
       this.group = null;
@@ -105,7 +103,7 @@ export class Companions {
   }
 
   #make(way,count,place) {
-    const fish = join({kind:'silver',way,count,seed:++this.#count*17+Math.floor(this.#random()*900)},0,place);
+    const fish = join({kind:'silver',count,seed:++this.#count*17+Math.floor(this.#random()*900)},0,place);
     this.group = {way,fish,age:0,left:0,turning:0,stays:between(escort.stays,this.#random())};
     return true;
   }
@@ -197,8 +195,7 @@ export class Companions {
 
   // Out to the side it's already on, and never back at the player.
   #burst(f,swim) {
-    if (f.off) return;
-    const sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), across = (f.x-swim.x)*cos+(f.z-swim.z)*sin;
+    const across = from(swim,f).side;
     const side = Math.abs(across)>.2 ? Math.sign(across) : f.n%2 ? 1 : -1, turn = side*(.75+.55*f.a), go = between(ahead.burst,f.b)+.25*swim.speed;
     f.off = [go*Math.sin(swim.heading+turn),go*(f.c-.5)*.8,-go*Math.cos(swim.heading+turn)];
   }

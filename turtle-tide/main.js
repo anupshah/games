@@ -465,7 +465,7 @@ function draw() {
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver',
     quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing,
-    clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby});
+    clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);

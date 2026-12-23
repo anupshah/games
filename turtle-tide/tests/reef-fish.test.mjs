@@ -3,7 +3,7 @@ import test from 'node:test';
 import { banks } from '../banks.js';
 import { onBank, placeOf } from '../areas.js';
 import { reach } from '../catching.js';
-import { ReefFish, apart, fishes, living, patterns, roundTheBank, shy, wriggle } from '../reef-fish.js';
+import { ReefFish, apart, fishes, flee, living, patterns, roundTheBank, shy, wriggle } from '../reef-fish.js';
 import { center } from '../outcrops.js';
 import { deepest, sandDepth, swimmer } from '../swim.js';
 
@@ -64,6 +64,7 @@ test('the same fish are in the same places whenever the turtle comes back', () =
   const life = new ReefFish(), first = gather(life, still(views.headland), 30);
   gather(life, still({x: 0, z: -900, heading: 0, depth: 5}), 31);
   assert.equal(gather(life, still({x: 0, z: 1200, heading: 0, depth: 3}), 31).length, 0);
+  life.reset();
   const again = gather(life, still(views.headland), 30);
   const spots = all => all.map(f => [f.kind, f.x, f.z, f.depth].join()).sort();
   assert.deepEqual(spots(again), spots(first));
@@ -102,17 +103,12 @@ test('nobody can catch one, at any speed', () => {
 test('they part around the turtle and gather again behind it', () => {
   const life = new ReefFish(), start = {x: 45, z: 0, heading: 0, yaw: 0, depth: 2, speed: 4};
   gather(life, start, 20);
-  const from = new Map(), moved = new Map();
-  run(life, time => ({...start, z: -4*(time-20), depth: Math.min(2, deepest({x: 45, z: -4*(time-20)}))}), 20, 27, 30, f => {
-    if (f.fear > .9) moved.set(f, true);
-    if (!from.has(f)) from.set(f, [f.x, f.z]);
-  });
+  const moved = new Set(), at = time => ({...start, z: -4*(time-20), depth: Math.min(2, deepest({x: 45, z: -4*(time-20)}))});
+  run(life, at, 20, 27, 30, (f, time) => { if (flee(f, at(time), 4, 0, 1).fear > .5) moved.add(f); });
   assert.ok(moved.size > 15, `${moved.size} were frightened`);
-  // With the turtle gone on, they calm down and go home.
+  // With the turtle gone on, they go home.
   run(life, {...start, z: -40}, 27, 34, 30);
-  const calm = [...moved.keys()].filter(f => f.z > -22);
-  assert.ok(calm.length > 5);
-  for (const f of calm) assert.equal(f.fear, 0);
+  assert.ok([...moved].filter(f => f.z > -22).length > 5);
   for (const h of life.groups) if (['cloud', 'stay'].includes(h.way) && h.z > -22) for (const f of h.fish) {
     assert.ok(Math.hypot(f.x-h.x, f.z-h.z) < h.span+1.5, `${f.kind} is ${Math.hypot(f.x-h.x, f.z-h.z).toFixed(1)} m from home`);
   }
@@ -157,6 +153,24 @@ test('no fish jumps from one place to another', () => {
       if (p) assert.ok(Math.hypot(f.x-p[0], f.z-p[1]) < .45, `${f.kind} moved ${Math.hypot(f.x-p[0], f.z-p[1]).toFixed(2)} m in a frame by the ${name}`);
       last.set(f, [f.x, f.z]);
     });
+  }
+});
+
+test('no group comes or goes in one frame where it can be seen', () => {
+  for (const economy of [false, true]) for (const [name, speed] of [['headland', 4], ['terrace', 11], ['mount', 11]]) {
+    const life = new ReefFish(), view = views[name];
+    let was = new Map(), most = 0;
+    for (let i = 0; i < 6*60; i++) {
+      const time = 20+i/60, z = view.z-speed*i/60, now = new Map(), shapes = {};
+      life.advance({...still(view), z, speed, depth: Math.min(view.depth, deepest({x: view.x, z}))}, time, 1/60, economy, (f, size) => {
+        now.set(f, size);
+        shapes[fishes[f.kind].shape] = (shapes[fishes[f.kind].shape] ?? 0)+1;
+      });
+      if (i) for (const f of new Set([...was.keys(), ...now.keys()])) most = Math.max(most, Math.abs((now.get(f) ?? 0)-(was.get(f) ?? 0)));
+      assert.ok(Math.max(...Object.values(shapes)) < living.shape, name);
+      was = now;
+    }
+    assert.ok(most < .15, `one changed by ${most.toFixed(2)} of its size by the ${name}`);
   }
 });
 

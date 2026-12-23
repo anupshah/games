@@ -117,9 +117,18 @@ export function fishBodies(scene,solid,kinds,most) {
     return [name,{mesh,all}];
   }));
   const looks = Object.fromEntries(Object.entries(kinds).map(([name,{shape,main,other,pattern}])=>[name,{batch:batches[shape],main,other,design:number[pattern]}]));
+  const view = new THREE.Frustum(), projection = new THREE.Matrix4(), ball = new THREE.Sphere();
   return {
-    clear() { for (const {mesh} of Object.values(batches)) mesh.count = 0; },
+    clear(camera) {
+      for (const {mesh} of Object.values(batches)) mesh.count = 0;
+      camera.updateMatrixWorld();
+      view.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+    },
     add(f,size) {
+      // There are too many to draw the ones that are out of view.
+      ball.center.set(f.x,-f.depth,f.z);
+      ball.radius = f.long;
+      if (!view.intersectsSphere(ball)) return;
       const {batch:{mesh,all:[matrix,colour,second,swim]},main,other,design} = looks[f.kind];
       if (mesh.count>=most) return;
       const i = mesh.count++, scale = f.long*size, m = matrix.array, o = i*16;

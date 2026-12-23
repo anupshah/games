@@ -55,7 +55,7 @@ const footprints = banks.map(bank=>buildBank(bank));
 const radii = footprints.map(rocks=>Math.max(...rocks.map(r=>Math.hypot(r.x,r.z)+r.radius)));
 
 const proposals = new Map(), places = new Map();
-function remember(map,key,make) {
+export function remember(map,key,make) {
   if (map.has(key)) return map.get(key);
   if (map.size>4000) map.clear();
   const value = make();

@@ -1,9 +1,9 @@
-import { channels, channelsNear, middle, nearestPlace, onBank } from './areas.js';
+import { channels, channelsNear, nearestPlace, onBank } from './areas.js';
 import { banks, bankRange, buildBank } from './banks.js';
 import { kinds, reefShape } from './coral-reef.js';
 import { chance, outcrops } from './outcrops.js';
-import { beside, hollowsOf, reefsInSight } from './reef-places.js';
-import { clamp, sandDepth, smooth } from './sand.js';
+import { chanceOn, hollowsOf, reefsInSight } from './reef-places.js';
+import { between, clamp, sandDepth, smooth, turned } from './sand.js';
 
 // The small fish that live on the reefs, the pillars and the banks. They can't be
 // caught, so none is gold or orange-gold. Nothing here draws. Distances are in
@@ -12,7 +12,8 @@ export const living = {
   sight:{high:30, low:24}, // Fish shrink away over the last part of this.
   share:{high:1, low:.6}, // How many of each group are there.
   most:{high:1200, low:560}, // Fish at once,
-  shape:1000, // and the most of any one shape.
+  shape:1200, // and the most of any one shape.
+  fade:.4, // How long a group takes to come or go. There can be a few more than `most` meanwhile.
   every:3.2, // One group for each square of coral this wide.
   school:13, // One school for each square of coral this wide.
   far:15, // Groups further away than this move on every second frame, to save time.
@@ -47,7 +48,7 @@ export const fishes = {
   angel:{shape:'disc', main:[.16,.10,.52], other:[.36,.92,1.1], pattern:'lines', long:[.46,.54], group:[1,2], ways:{stay:1}},
   banner:{shape:'banner', main:[.97,.98,1.0], other:[.07,.07,.12], pattern:'bands', long:[.42,.50], group:[4,7], ways:{stay:1}},
   parrot:{shape:'parrot', main:[.10,.84,.68], other:[1.0,.34,.66], pattern:'scales', long:[.48,.56], group:[2,3], ways:{graze:1}},
-  fusilier:{shape:'slim', main:[.16,.50,1.12], other:[.88,.96,1.0], pattern:'stripe', long:[.36,.44], group:[26,36], ways:{school:1}},
+  fusilier:{shape:'slim', main:[.16,.50,1.12], other:[.88,.96,1.0], pattern:'stripe', long:[.36,.44], group:[26,36]},
   // These are out in open water, in companions.js.
   silver:{shape:'slim', main:[.20,.66,1.15], other:[.95,1.0,1.05], pattern:'stripe', long:[.42,.52]}
 };
@@ -71,12 +72,14 @@ function weigh(weights,t) {
 // they feed or hide, as [x, depth, z, yaw], and `floor` gives the depth of whatever is
 // under a point.
 function haunt(random,kind,way,{x,z,depth,wide,floor,rocks=[],spots=[],path}) {
-  const [least,most] = fishes[kind].group, school = way==='school' && kind!=='fusilier' ? 1.3 : 1;
+  const school = way==='school' && kind!=='fusilier' ? 1.3 : 1;
   // How far any of them goes from there.
   const span = !path ? wide*2+1.5 : path.place ? path.place.radius+3 : path.long+2;
   return {kind,way,x,z,depth,wide,span,floor,rocks,spots,path,seed:Math.floor(random()*9999)+1,face:random()*2*Math.PI,
-    count:Math.round(school*(least+(most-least)*random())),fish:null,owed:0};
+    count:Math.round(school*between(fishes[kind].group,random())),fish:null,owed:0};
 }
+// A loop for a school to go round, turned any way and in either direction.
+const loop = (random,long,across)=>({long,across,turn:random()*Math.PI,way:random()<.5 ? -1 : 1,speed:.9+.5*random()});
 const wayOf = (kind,random)=>weigh(fishes[kind].ways,random());
 
 const cells = [];
@@ -98,13 +101,13 @@ function patchesOf(k) {
 }
 
 function onReef(place) {
-  const {x,z,yaw,k,id} = place, shape = reefShape(k), sin = Math.sin(yaw), cos = Math.cos(yaw), found = [];
+  const {x,z,yaw,k} = place, shape = reefShape(k), sin = Math.sin(yaw), cos = Math.cos(yaw), found = [];
   const floor = (px,pz)=>{
     const u = px-x, v = pz-z;
     return Math.min(shape.top(u*cos-v*sin,u*sin+v*cos),sandDepth(-pz));
   };
   const world = (u,v)=>onBank(place,u,v);
-  const random = chance(9176,...[...id].map(c=>c.charCodeAt(0)));
+  const random = chanceOn(place,9176);
   for (const {home,top:crown,all} of patchesOf(k)) {
     const deep = smooth(15,27,crown);
     if (random()<deep*.75) continue;
@@ -124,8 +127,8 @@ function onReef(place) {
     const h = holes[Math.floor(random()*holes.length)], half = random()<.5;
     const [cx,cz] = half && h ? [h.x,h.z] : world(left+(right-left)*(.25+.5*random()),back+(front-back)*(.12+.76*random()));
     const kind = weigh(schooling,random()), under = floor(cx,cz);
-    found.push(haunt(random,kind,'school',{x:cx,z:cz,floor,depth:Math.max(1.3,Math.min(under,24)-1.3-5*random()**2),wide:1,
-      path:{long:5+5*random(),across:3.2+3*random(),turn:random()*Math.PI,way:random()<.5 ? -1 : 1,speed:.9+.5*random()}}));
+    found.push(haunt(random,kind,'school',{x:cx,z:cz,floor,depth:Math.max(1.3,Math.min(under,24)-1.3-5*random()**2),
+      path:loop(random,5+5*random(),3.2+3*random())}));
   }
   return found;
 }
@@ -161,14 +164,14 @@ function onRocks(random,rocks,ledges,sides=4,clear=()=>true) {
     // And a school that goes round the tall ones.
     const long = rock.radius+1.7, round = Array.from({length:8},(_,n)=>[rock.x+(long+1)*Math.sin(n*.785),rock.z+(long+1)*Math.cos(n*.785)]);
     if (rock.radius>1.6 && random()<.6 && round.every(([x,z])=>clear(x,z))) found.push(haunt(random,weigh(schooling,random()),'school',{x:rock.x,z:rock.z,
-      depth:Math.max(1.5,rock.top+.6+2*random()),wide:1,floor,rocks:near,path:{long,across:long,turn:random()*Math.PI,way:random()<.5 ? -1 : 1,speed:.9+.5*random()}}));
+      depth:Math.max(1.5,rock.top+.6+2*random()),floor,rocks:near,path:loop(random,long,long)}));
   });
   return found;
 }
 
 // The schools that go round a whole bank, in its own axes.
 function roundBank(place,random) {
-  return [0,1,2,3].map(n=>haunt(random,n%2 ? weigh(schooling,random()) : 'fusilier','school',{x:place.x,z:place.z,depth:4,wide:1,floor:()=>Infinity,path:{place,lap:n*1.6}}));
+  return [0,1,2,3].map(n=>haunt(random,n%2 ? weigh(schooling,random()) : 'fusilier','school',{x:place.x,z:place.z,floor:()=>Infinity,path:{place,lap:n*1.6}}));
 }
 
 function piecesOf(build) {
@@ -302,11 +305,11 @@ function head(h,f,time) {
 
 // The fish of one group. `place` puts each where it starts.
 export function join(h,time,place=f=>settle(h,f,time)) {
-  const {long:[least,most]} = fishes[h.kind], fish = [];
+  const fish = [];
   for (let n=0; n<h.count; n++) {
     const a = pick(n+1,h.seed), b = pick(n+17,h.seed+3), c = pick(n+41,h.seed+7);
-    const f = {kind:h.kind,n,a,b,c,long:least+(most-least)*c,x:0,depth:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,bend:0,
-      beat:a*6.28,rate:0,swing:wriggle.swing[0],shade:.88+.24*b,fear:0};
+    const f = {kind:h.kind,n,a,b,c,long:between(fishes[h.kind].long,c),x:0,depth:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,bend:0,
+      beat:a*6.28,rate:0,swing:wriggle.swing[0],shade:.88+.24*b};
     place(f);
     fish.push(f);
   }
@@ -324,7 +327,6 @@ function settle(h,f,time) {
   f.yaw = goal.yaw ?? Math.atan2(f.vx,-f.vz);
 }
 
-const turned = a=>Math.atan2(Math.sin(a),Math.cos(a));
 // Ease one fish towards where it wants to go, turning its body to match. `quick` is
 // how sharply it can change, for each second.
 export function steer(f,vx,vy,vz,dt,quick,yaw,tip=0) {
@@ -336,8 +338,7 @@ export function steer(f,vx,vy,vz,dt,quick,yaw,tip=0) {
   f.depth += f.vy*dt;
   f.z += f.vz*dt;
   const speed = Math.hypot(f.vx,f.vz), all = Math.hypot(speed,f.vy), going = smooth(.12,.45,speed);
-  const want = going || yaw===undefined ? Math.atan2(f.vx,-f.vz) : yaw;
-  const swung = turned((going>0 && yaw!==undefined && going<.5 ? yaw : want)-f.yaw)*(1-Math.exp(-(5+quick)*dt));
+  const swung = turned((yaw!==undefined && going<.5 ? yaw : Math.atan2(f.vx,-f.vz))-f.yaw)*(1-Math.exp(-(5+quick)*dt));
   if (all>.02 || yaw!==undefined) f.yaw += swung;
   f.bend += (clamp(-swung/Math.max(dt,.001)*.03,-.13,.13)-f.bend)*(1-Math.exp(-8*dt));
   f.pitch += ((going>.5 ? clamp(Math.atan2(-f.vy,speed+.2),-.9,.9) : tip)-f.pitch)*(1-Math.exp(-6*dt));
@@ -366,6 +367,14 @@ export function flee(f,swim,speed,sin,cos) {
   return flight;
 }
 
+// Keep a fish out of a rock, by moving it to the side.
+export function around(f,{x,z,radius}) {
+  const dx = f.x-x, dz = f.z-z, d = Math.hypot(dx,dz);
+  if (d>=radius) return;
+  f.x += dx/(d+.01)*(radius-d);
+  f.z += dz/(d+.01)*(radius-d);
+}
+
 // Keep a fish out of the turtle, wherever it was going.
 export function apart(f,swim) {
   const dx = f.x-swim.x, dz = f.z-swim.z, dy = f.depth-swim.depth, d = Math.hypot(dx,dy,dz);
@@ -380,7 +389,7 @@ export function apart(f,swim) {
 
 export class ReefFish {
   groups = []; // The ones near enough to see. Each has its `fish`.
-  #at = null; #look = 0; #all = []; #low = false; #turn = 0;
+  #at = null; #look = 0; #low = false; #turn = 0;
 
   // Look over every kind of reef now, so nothing slow happens in the middle of a dive.
   constructor() { for (const k of kinds.keys()) patchesOf(k); }
@@ -398,19 +407,20 @@ export class ReefFish {
     this.#look -= dt;
     if (!this.#at || this.#look<=0 || this.#low!==economy || Math.hypot(swim.x-this.#at.x,swim.z-this.#at.z)>1.5) this.#gather(swim,time,sight,share,living.most[level]);
     this.#low = economy;
-    const speed = swim.speed ?? 0, sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), near = Math.max(8,2*(shy.near+shy.sooner*speed));
+    const speed = swim.speed, sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), near = Math.max(8,2*(shy.near+shy.sooner*speed));
     // At 30 frames a second, a fish that moved on every other one would look jerky.
     const saving = dt<.025;
     this.#turn ^= 1;
     for (const h of this.groups) {
       const count = Math.ceil(h.fish.length*share), away = Math.hypot(h.x-swim.x,h.z-swim.z)-h.span, close = away<near;
       h.owed += dt;
+      h.seen = clamp(h.seen+(h.going ? -dt : dt)/living.fade,0,1);
       const go = !saving || away<living.far || h.seed%2===this.#turn ? h.owed : 0;
       if (go) h.owed = 0;
       for (let n=0; n<count; n++) {
         const f = h.fish[n];
         if (go) this.#move(h,f,time,go,close,swim,speed,sin,cos);
-        const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = smooth(sight,sight*.8,away);
+        const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = h.seen*smooth(sight,sight*.8,away);
         if (size) visit(f,size);
       }
     }
@@ -419,24 +429,29 @@ export class ReefFish {
   // Wake the groups that have come into sight, nearest first, and forget the ones that
   // have gone.
   #gather(swim,time,sight,share,most) {
+    const fresh = !this.#at; // A dive starts with its fish already there.
     this.#at = {x:swim.x,z:swim.z};
     this.#look = 1;
-    this.#all = places(swim);
     const reach = h=>Math.hypot(h.x-swim.x,h.z-swim.z)-h.span;
     const wanted = [], had = new Set(this.groups);
     let total = 0;
-    for (const [h,away] of this.#all.map(h=>[h,reach(h)]).filter(([h,away])=>away<sight+(had.has(h) ? 4 : 0)).sort((a,b)=>a[1]-b[1])) {
+    for (const [h,away] of places(swim).map(h=>[h,reach(h)]).filter(([h,away])=>away<sight+(had.has(h) ? 4 : 0)).sort((a,b)=>a[1]-b[1])) {
       total += Math.ceil(h.count*share);
       if (total>most) break;
       wanted.push(h);
     }
-    const keep = new Set(wanted);
-    for (const h of had) if (!keep.has(h)) h.fish = null;
+    const keep = new Set(wanted), leaving = [];
+    for (const h of had) {
+      h.going = !keep.has(h);
+      if (!h.going) continue;
+      if (h.seen && reach(h)<sight) leaving.push(h);
+      else h.fish = null;
+    }
     for (const h of wanted) if (!had.has(h)) {
-      Object.assign(h,{fish:join(h,time),owed:0});
+      Object.assign(h,{fish:join(h,time),owed:0,going:false,seen:Number(fresh)});
       for (const f of h.fish) this.#clear(h,f);
     }
-    this.groups = wanted;
+    this.groups = [...wanted,...leaving];
   }
 
   #move(h,f,time,dt,close,swim,speed,sin,cos) {
@@ -453,8 +468,6 @@ export class ReefFish {
         vz += (flight.z-vz)*fear;
       }
     }
-    // Calm down slowly, so it doesn't turn straight back.
-    f.fear = Math.max(fear,f.fear-dt*.7);
     const settled = !fear && d<.35;
     steer(f,vx,vy,vz,dt,fear ? 11 : goal.pace>3 ? 9 : 4.5,settled ? goal.yaw : undefined,settled ? goal.tip : 0);
     this.#clear(h,f);
@@ -467,12 +480,8 @@ export class ReefFish {
     for (const r of h.rocks) {
       const dx = f.x-r.x, dz = f.z-r.z;
       if (f.depth<r.top-.12 || dx*dx+dz*dz>=r.radius*r.radius) continue;
-      const d = Math.hypot(dx,dz);
       if (f.depth<r.top+.5) f.depth = r.top-.12;
-      else {
-        f.x += dx/(d+.01)*(r.radius-d);
-        f.z += dz/(d+.01)*(r.radius-d);
-      }
+      else around(f,r);
     }
     const under = h.floor(f.x,f.z)+(h.way==='dart' ? .45 : h.way==='graze' ? .12 : -.12);
     f.depth = clamp(f.depth,.55,Math.max(.6,Math.min(under,sandDepth(-f.z)-.14)));

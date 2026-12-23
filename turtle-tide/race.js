@@ -1,6 +1,7 @@
 import { reach } from './catching.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
+import { between, turned } from './sand.js';
 import { clamp, clearLine, deepest, from, near, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
 // Every value that sets when a rainbow fish comes and what its race is like is
@@ -110,9 +111,7 @@ export const danger = {
 // The rainbow fish swims ahead during a race, towards the next fish to catch.
 const lead = {away:8.5, close:3, wide:15, high:1.4};
 
-const between = ([a,b],t)=>a+(b-a)*t;
 const angle = degrees=>degrees*Math.PI/180;
-const turned = a=>Math.atan2(Math.sin(a),Math.cos(a));
 // Which way one point is from another.
 const bearing = (a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 
