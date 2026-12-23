@@ -32,6 +32,7 @@ const stubs = {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
+  './tank.js': 'export const tank = () => ({draw() {}, prepare() {}});',
   './compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',

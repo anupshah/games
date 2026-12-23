@@ -123,6 +123,7 @@ function cliffs(scene, solid, opening = false) {
       const planted = forms.includes(kind);
       function instances(geometry) {
         const mesh = new THREE.InstancedMesh(geometry,planted ? growth : material,batch.length);
+        mesh.name = kind;
         mesh.renderOrder = 1;
         group.add(mesh);
         return mesh;
@@ -136,7 +137,7 @@ function cliffs(scene, solid, opening = false) {
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
         }
-        group.userData.gardens.push({near,far,batch});
+        group.userData.gardens.push({kind,near,far,batch});
       } else {
         batch.forEach(({matrix,colour},i) => {
           near.setMatrixAt(i,matrix);
@@ -260,7 +261,7 @@ export function reef(scene, water) {
     }
   };
   const dust = particles(scene,water.uniforms);
-  return (body, time, height, guides, economy) => {
+  function draw(body, time, height, guides, economy) {
     sand(body);
     shallows.visible = Math.abs(body.z+23)<85 && Math.abs(body.x)<85;
     walls.forEach((group,kind) => {
@@ -277,5 +278,6 @@ export function reef(scene, water) {
     });
     wide.settle(body);
     dust(body,time,height,guides,economy);
-  };
+  }
+  return Object.assign(draw,{rows:[shallows,...walls],offshore,wide});
 }

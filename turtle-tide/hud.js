@@ -67,6 +67,7 @@ export function bindHUD(game,study) {
     menu.dataset.phase = phase;
     menu.hidden = !screens[phase];
     hud.hidden = !menu.hidden;
+    map.replaceChildren(); // The picture takes a few megabytes.
     if (menu.hidden) return;
     cues.replaceChildren();
     element('news').textContent = ''; // Or it's read out again after a pause.
@@ -98,7 +99,7 @@ export function bindHUD(game,study) {
     if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   });
   // The phone was turned round.
-  window.addEventListener('resize',()=>{ if (!map.hidden) drawMap(map,game.map); });
+  window.addEventListener('resize',()=>{ if (game.phase==='paused' && !map.hidden) drawMap(map,game.map); });
   game.watch('score',value=>{
     const award = value>Number(score.value);
     score.value = value;

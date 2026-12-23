@@ -17,6 +17,7 @@ import { Homeward } from './homeward.js';
 import { compass } from './compass.js';
 import { Chart, charting, plenty, trial } from './chart.js';
 import { arrow } from './arrow.js';
+import { tank } from './tank.js';
 import { Danger, warning } from './danger.js';
 import { sign } from './sign.js';
 import { clearTrail, nudge, nudging, parts, person } from './nudge.js';
@@ -103,6 +104,7 @@ const study = ['at','hold','still','until','up','study'].some(key=>params.has(ke
 const showFish = !study || params.get('fish')!=='0';
 const game = new GameState();
 const session = study ? null : createSession();
+const model = study ? null : tank(renderer,sea,landscape,player);
 const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 const drawRainbow = rainbowFish(scene,sea.solid);
@@ -301,7 +303,7 @@ function pause() {
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
-    if (session.pause()) transition('paused',{next:log.next(game.score),map:size=>chart.view(swim,size)});
+    if (session.pause()) transition('paused',{next:log.next(game.score),map:{view:size=>chart.view(swim,size),draw:(...where)=>model.draw(...where,swim,time)}});
     else clock();
   }
   // Leaving the game, or a cancelled countdown, is quiet until the next tap.
@@ -320,6 +322,7 @@ if (!study) {
   animals.prepare();
   renderer.compile(scene,camera);
   if (!economy) sea.prepare(renderer,camera);
+  model.prepare(swim,document.querySelector('#compass canvas'));
 }
 if (!ready) start();
 clock();
@@ -419,6 +422,10 @@ window.addEventListener('pageshow',({persisted}) => {
 canvas.addEventListener('webglcontextlost',suspend);
 canvas.addEventListener('webglcontextrestored',() => {
   last = undefined;
+  if (game.phase!=='paused') return;
+  // The map went too. It needs the light from a frame of the dive.
+  draw(0);
+  window.dispatchEvent(new Event('resize'));
 });
 // Optional phone benchmark. Keep frame intervals out of the normal HUD.
 const timings = params.has('stats') ? document.createElement('span') : null;

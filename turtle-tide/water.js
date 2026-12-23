@@ -109,6 +109,7 @@ const ocean = common + `
   uniform vec3 turtle;
   uniform vec3 forwardRay;
   uniform bool economy;
+  uniform float tank;
   varying vec3 world;
   vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
   float caustic(vec3 p) {
@@ -144,6 +145,15 @@ const ocean = common + `
   }
 
   vec3 immerse(vec3 colour) {
+    // Subtle spatial dithering for the long blue gradients.
+    float grain = fract(52.982*fract(dot(gl_FragCoord.xy, vec2(.06711,.005838))));
+    if (tank>0.) {
+      // The model on the pause screen is seen through the top of the water, which takes the red
+      // out first. So whatever is deeper is bluer.
+      float under = max(0.,-world.y);
+      vec3 water = mix(vec3(.04,.66,.76),vec3(.01,.33,.62),smoothstep(.2,3.,under));
+      return mix(colour*exp(-tank*under*vec3(.36,.09,.04)),water,1.-exp(-tank*.27*under)) + (grain-.5)/255.;
+    }
     vec3 dir = world-cameraPosition;
     float dist = length(dir);
     vec3 ray = dir/dist;
@@ -183,8 +193,6 @@ const ocean = common + `
         result = mix(open,result,shown);
       }
     #endif
-    // Subtle spatial dithering for the long blue gradients.
-    float grain = fract(52.982*fract(dot(gl_FragCoord.xy, vec2(.06711,.005838))));
     return result + (grain-.5)/255.;
   }
 `;
@@ -350,7 +358,7 @@ function reflections(scene, uniforms) {
 // Colours are authored directly in display space throughout the study.
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
-    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false } };
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 } };
   const illuminate = lightField(uniforms);
   const {prepare,reflect} = reflections(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };

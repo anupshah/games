@@ -1,11 +1,6 @@
 import { charting } from './chart.js';
 import { clamp } from './sand.js';
 
-// The pictures in pictures/map.webp, in rows. pictures/index.html makes that file from the
-// game's own models, in this order. The strip along the bottom of it is sand.
-export const pictures = ['turtle','headland','terrace','garden','mount','start','channel/0','channel/1',...Array.from({length:10},(_,k)=>'bank/'+k)];
-export const columns = 5, cell = [160,128], sheet = [800,704];
-const drawn = {place:.34, turtle:.41}; // How big they are on the map: its own units for each pixel of the file.
 const covers = [24,17]; // About how far one reaches from its middle, across and up.
 // The words by the turtle.
 export const here = {
@@ -19,10 +14,6 @@ export const here = {
 };
 
 const n = v=>v.toFixed(1);
-function picture(name,{x,y},size,turn = 0) {
-  const k = pictures.indexOf(name), [w,h] = cell;
-  return `<g transform="translate(${n(x)} ${n(y)}) scale(${size}) rotate(${turn})" clip-path="url(#cell)"><use href="#sheet" x="${-(k%columns+.5)*w}" y="${-(Math.floor(k/columns)+.5)*h}"/></g>`;
-}
 
 // How much two boxes overlap, each given by its middle and how far it reaches.
 const shared = (a,b)=>Math.max(0,Math.min(a.x+a.w,b.x+b.w)-Math.max(a.x-a.w,b.x-b.w))*Math.max(0,Math.min(a.y+a.h,b.y+b.h)-Math.max(a.y-a.h,b.y-b.h));
@@ -50,30 +41,26 @@ export function bubble({width,height,turtle,spots},palm,size) {
   return {...best,tail:[[x-dy/far*side,y+dx/far*side],[x+dx*tip,y+dy*tip],[x+dy/far*side,y-dx/far*side]]};
 }
 
-// Draws the map on the pause screen, as large as fits in its element. `chart` works out what's
-// on a map of any size. The picture of the beach and the colours are in the page.
-export function drawMap(element,chart) {
+// Where the palm tree is, and how far it reaches. It's straight across from the turtle, because any
+// part of the beach will do, or to one side of a turtle that's close to the beach.
+export function palmBy({width,height,turtle}) {
+  const aside = turtle.y>height-105 ? (turtle.x<width/2 ? 52 : -52) : 0;
+  return {x:clamp(turtle.x+aside,40,width-40),y:height-27,w:22,h:25,foot:height-10};
+}
+
+// Shows the map on the pause screen, as large as fits in its element. `view` works out what's on a
+// map of any size, and `draw` makes the picture of it. The words go over that, so they're always sharp.
+export function drawMap(element,{view:chart,draw}) {
   const {clientWidth:across = charting.width,clientHeight:up = charting.height} = element;
   const scale = Math.max(.1,Math.min(across/charting.width,up/charting.height));
   const view = chart({width:Math.min(charting.widest,across/scale),height:Math.min(charting.tallest,up/scale)});
-  const {width,height,turtle,spots,shallows,words} = view, shore = height-charting.sand;
-  // The palm tree is straight across from the turtle, because any part of the beach will do.
-  const palm = {x:clamp(turtle.x,40,width-40),y:height-20,w:22,h:20};
+  const {width,height,words} = view;
+  const palm = palmBy(view);
   const size = Math.max(here.least,here.smallest/scale), {x,y,w,h,tail} = bubble(view,palm,size);
-  const pale = Math.min(shallows,shore-20)-22, corners = tail.map(p=>p.map(n).join(' ')).join('L');
-  const waves = (y,high)=>`M-10 ${n(y)}`+`q26 ${-high} 53 0t53 0`.repeat(Math.ceil(width/106)+1);
+  const corners = tail.map(p=>p.map(n).join(' ')).join('L'), fit = `style="width:${n(width*scale)}px;height:${n(height*scale)}px"`;
   element.setAttribute('aria-label','Map. '+words);
-  element.innerHTML = `<svg style="width:${n(width*scale)}px;height:${n(height*scale)}px" viewBox="0 0 ${n(width)} ${n(height)}">
-    <rect width="100%" height="${n(pale)}" fill="url(#deep)"/>
-    <g transform="translate(0 ${n(pale)})"><rect width="100%" height="${n(Math.min(140,height-pale))}" fill="url(#seabed)"/></g>
-    <rect y="${n(pale-.5)}" width="100%" height="${n(shore+12-pale)}" fill="url(#shallows)"/>
-    <path d="${waves(shore+5,9)}V${height+9}H-10Z" fill="url(#sand)"/>
-    <path class="foam" d="${waves(shore+5,9)}"/><path class="foam wet" d="${waves(shore+10,8)}"/>
-    <rect y="${n(shore+12)}" width="100%" height="60" fill="url(#grains)"/>
-    <use href="#beach" x="${n(palm.x)}" y="${n(palm.y)}"/>
-    ${spots.map(s=>picture(s.look,s,drawn.place)).join('')}
-    <use href="#facing" transform="translate(${n(turtle.x)} ${n(turtle.y)}) rotate(${turtle.turn})"/>
-    ${picture('turtle',turtle,drawn.turtle,turtle.turn)}
+  element.innerHTML = `<canvas ${fit}></canvas><svg ${fit} viewBox="0 0 ${n(width)} ${n(height)}">
     <g class="here"><path d="M${corners}Z"/><rect x="${n(x-w)}" y="${n(y-h)}" width="${n(2*w)}" height="${n(2*h)}" rx="${n(h*.8)}"/><path class="inside" d="M${corners}Z"/>
     <text x="${n(x)}" y="${n(y+size*.35)}" font-size="${n(size)}">${here.words}</text></g></svg>`;
+  draw(element.querySelector('canvas'),view,{x:palm.x,y:palm.foot},scale);
 }

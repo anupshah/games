@@ -12,33 +12,6 @@
   </script>
 </head>
 <body>
-  <svg width="0" height="0" aria-hidden="true" class="pictures"><defs>
-    <g id="beach">
-      <circle cx="12.5" cy="-11" r="9.5" fill="#fff3a6" opacity=".45" stroke="none"/><circle cx="12.5" cy="-11" r="6.8" fill="#ffd94a" stroke="#e39a2d" stroke-width="1"/>
-      <path d="M-22 12Q-17 .5 -1 0T22 12Q0 17.5 -22 12Z" fill="#ffe5a8" stroke="#b97f35" stroke-width="1.3"/>
-      <path d="M-20 12.200Q-6 9.5 6 4.500Q17 6.5 21 12Q0 16.6 -20 12.200Z" fill="#e6b96b" stroke="none" opacity=".75"/>
-      <path d="M-5 3.500Q-3 -7 -8 -15L-5.5 -16.500Q.8 -8 .4 3.500Q-2 5 -5 3.500Z" fill="#a8703a" stroke="#5e3817" stroke-width="1"/>
-      <path d="M-4.3 .4Q-2 1.2 .3 .2M-4 -3.200Q-2 -2.6 0 -3.600M-4.4 -6.800Q-2.6 -6.4 -1 -7.600M-5.5 -10.300Q-4 -10.2 -2.7 -11.5" fill="none" stroke="#6e431d" stroke-width=".9"/>
-      <g transform="translate(-6.5 -16)" stroke="#0f5a34" stroke-width=".9">
-        <g fill="#1f8a49"><use href="#frond" transform="rotate(38)"/><use href="#frond" transform="scale(-1 1) rotate(42)"/></g>
-        <g fill="#33b061"><use href="#frond" transform="scale(1.050) rotate(4)"/><use href="#frond" transform="scale(-1 1) rotate(6)"/></g>
-        <g fill="#5fd07a"><use href="#frond" transform="scale(.8) rotate(-38)"/><use href="#frond" transform="scale(-.85 .85) rotate(-32)"/></g>
-      </g>
-      <g fill="#8a4f22" stroke="#4b2a10" stroke-width=".7"><circle cx="-7.8" cy="-13.6" r="1.9"/><circle cx="-4.6" cy="-13.8" r="1.9"/></g>
-      <path d="M11 9.500l1.1 -2.4 1.1 2.4 2.5 .2 -1.9 1.6 .6 2.3 -2.3 -1.2 -2.3 1.2 .6 -2.3 -1.9 -1.600z" fill="#ff8a6b" stroke="#b34a35" stroke-width=".6"/>
-    </g>
-    <path id="frond" d="M0 0Q5 -8.5 16.5 -3.500L13.5 -2.800L15 .6L11.3 -2.300L11.5 2.200L8.2 -1.300L7.4 3L5.3 -.3L3.6 3Z"/>
-    <image id="sheet" href="./turtle-tide/pictures/map.webp" width="800" height="704"/>
-    <clipPath id="cell"><rect x="-78" y="-62" width="156" height="124"/></clipPath>
-    <pattern id="seabed" width="600" height="144" patternUnits="userSpaceOnUse" viewBox="0 512 800 192"><use href="#sheet"/></pattern>
-    <g id="facing"><circle r="34" fill="url(#glow)"/><path d="M0 -14 15 -46Q0 -54 -15 -46Z" fill="url(#beam)" stroke="none"/></g>
-    <radialGradient id="glow"><stop offset=".4" stop-color="#eafff4" stop-opacity=".85"/><stop offset="1" stop-color="#eafff4" stop-opacity="0"/></radialGradient>
-    <linearGradient id="beam" x1="0" x2="0" y1="1" y2="0"><stop stop-color="#fffbd0" stop-opacity=".95"/><stop offset="1" stop-color="#fffbd0" stop-opacity=".6"/></linearGradient>
-    <linearGradient id="deep" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#0a4279"/><stop offset=".55" stop-color="#0c639b"/><stop offset="1" stop-color="#1689b4"/></linearGradient>
-    <linearGradient id="shallows" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#1689b4"/><stop offset=".4" stop-color="#25b0c8" stop-opacity=".8"/><stop offset=".85" stop-color="#5fe0d8" stop-opacity=".35"/></linearGradient>
-    <linearGradient id="sand" x1="0" x2="0" y1="0" y2="1"><stop stop-color="#e3bd78"/><stop offset=".3" stop-color="#f7dda0"/><stop offset="1" stop-color="#efc981"/></linearGradient>
-    <pattern id="grains" width="46" height="24" patternUnits="userSpaceOnUse" stroke="none"><g fill="#c28f49" opacity=".5"><circle cx="5" cy="6" r=".8"/><circle cx="19" cy="15" r=".7"/><circle cx="31" cy="4" r=".6"/><circle cx="40" cy="18" r=".9"/><circle cx="11" cy="21" r=".6"/></g><g fill="#fff6d8"><circle cx="13" cy="10" r=".8"/><circle cx="27" cy="20" r=".7"/><circle cx="36" cy="10" r=".7"/></g></pattern>
-  </defs></svg>
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
@@ -103,7 +76,7 @@
     </div>
     <div id="notice" class="pill" role="status"></div>
     <div id="hint" class="pill" role="status"></div>
-    <div id="compass" aria-hidden="true"><div><svg viewBox="-24 -26 48 43"><use href="#beach"/></svg></div></div>
+    <div id="compass" aria-hidden="true"><div><canvas width="240" height="215"></canvas></div></div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>

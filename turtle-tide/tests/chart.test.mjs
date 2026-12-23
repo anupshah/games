@@ -1,8 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { readFileSync } from 'node:fs';
+import { channels } from '../areas.js';
+import { banks } from '../banks.js';
 import { Chart, charting, describe, placeAt, placesBy, plenty, trial } from '../chart.js';
-import { bubble, cell, columns, here, pictures, sheet } from '../map.js';
+import { kinds } from '../coral-reef.js';
+import { bubble, here, palmBy } from '../map.js';
 import { preferences } from '../preferences.js';
 import { roomFor } from '../swim.js';
 
@@ -115,7 +117,7 @@ test('the bubble stays inside the map, clear of the turtle, and its tail always 
   const chart = new Chart(plenty), few = new Chart(['start']);
   for (const c of [few, chart]) for (const [width, height] of sizes) for (const size of [here.least, 14, 19]) for (const {x, z} of everywhere) for (const heading of [0, 1, 2.4, 4, 5.3]) {
     const view = c.view({x, z, heading}, {width, height}), {turtle} = view, tag = [width, height, size, x, z, heading].join(' ');
-    const b = bubble(view, {x: turtle.x, y: height-20, w: 22, h: 20}, size), [, tip] = b.tail;
+    const b = bubble(view, palmBy(view), size), [, tip] = b.tail;
     assert.ok(b.x-b.w >= here.edge-.01 && b.x+b.w <= width-here.edge+.01 && b.y-b.h >= here.edge-.01 && b.y+b.h <= height-here.edge+.01, tag);
     // The shell and head stay in sight. A flipper can touch it in a corner.
     const near = Math.hypot(Math.max(0, Math.abs(turtle.x-b.x)-b.w), Math.max(0, Math.abs(turtle.y-b.y)-b.h));
@@ -134,12 +136,22 @@ test('with nothing in the way the bubble is straight above the turtle, and it mo
   assert.ok(bubble({...view, turtle: {x: 160, y: 160, turn: 0}}, palm, size).y > 130, 'it leaves the way ahead in sight');
 });
 
-test('every place has its own picture in the file, which is the size map.js says', () => {
-  for (const id of plenty) if (placeAt(id)) assert.ok(pictures.includes(placeAt(id).look), id);
-  for (const id of ['lagoon/0/0', 'shelf/0/0', 'shelf/-1/0', 'deep/0/1']) assert.ok(pictures.includes(placeAt(id).look), id);
-  const file = readFileSync(new URL('../pictures/map.webp', import.meta.url)), at = file.indexOf('VP8X');
-  assert.deepEqual([1+file.readUIntLE(at+12, 3), 1+file.readUIntLE(at+15, 3)], sheet);
-  assert.ok(Math.ceil(pictures.length/columns)*cell[1] < sheet[1], 'there is room for the sand');
+test('every place is one that the model has a shape for', () => {
+  const shapes = new Set(['start', ...channels.map((_, k) => 'channel/'+k), ...banks.map((_, k) => 'bank/'+k), ...kinds.map(k => k.name)]), seen = new Set();
+  for (const id of [...plenty, 'lagoon/0/0', 'shelf/0/0', 'shelf/-1/0', 'deep/0/1']) if (placeAt(id)) {
+    assert.ok(shapes.has(placeAt(id).look), id);
+    seen.add(placeAt(id).look);
+  }
+  assert.equal(seen.size, shapes.size, 'and it has none that are never used');
+});
+
+test('the palm tree stays on the beach, and never touches the turtle', () => {
+  const chart = new Chart(plenty);
+  for (const [width, height] of sizes) for (const {x, z} of everywhere) {
+    const {turtle} = chart.view({x, z, heading: 0}, {width, height}), palm = palmBy({width, height, turtle}), tag = [width, height, x, z].join(' ');
+    assert.ok(palm.x-palm.w > 0 && palm.x+palm.w < width && palm.y+palm.h < height && palm.y-palm.h >= height-charting.sand-2, tag);
+    assert.ok(Math.abs(palm.x-turtle.x) >= here.turtle+palm.w || palm.y-turtle.y >= here.turtle+palm.h, tag);
+  }
 });
 
 test('it points the way the turtle faces, with the beach along the bottom', () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { capacity } from '../air.js';
-import { Chart, trial } from '../chart.js';
+import { Chart, charting, trial } from '../chart.js';
 import { asking } from '../effort.js';
 import { starting } from '../energy.js';
 import { bindHUD } from '../hud.js';
@@ -25,7 +25,7 @@ class Element {
   setAttribute(name, value) { this.attributes[name] = String(value); }
   append(child) { child.parent = this; this.children.push(child); }
   remove() { this.parent.children = this.parent.children.filter(c => c !== this); }
-  replaceChildren() { this.children = []; }
+  replaceChildren() { this.children = []; this.innerHTML = ''; }
   querySelector(name) { return this.children.find(c => c.classes.has(name.slice(1))); }
   animate(frames) {
     const animation = {frames, cancel() { animation.cancelled = true; }};
@@ -131,35 +131,40 @@ test('goals and controls show whenever the player is about to swim', () => {
 });
 
 test('a pause shows the map where the goals were, with words for a screen reader', () => {
-  const {game, get} = page(), chart = new Chart(trial), map = size => chart.view({x: 62, z: -520, heading: 0}, size);
-  game.update({phase: 'paused', map});
+  const {game, get} = page(), chart = new Chart(trial), view = size => chart.view({x: 62, z: -520, heading: 0}, size), drawn = [];
+  game.update({phase: 'paused', map: {view, draw: (canvas, ...what) => drawn.push(what)}});
   assert.ok(!get('map').hidden && get('goals').hidden && !get('controls').hidden && !get('finish').hidden);
-  assert.equal(get('map').attributes['aria-label'], 'Map. '+map().words);
-  assert.match(get('map').innerHTML, /#facing" transform="[^"]*rotate\(0\)/);
-  assert.match(get('map').innerHTML, />You are here<\/text>/);
-  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
-  for (const [, id] of get('map').innerHTML.matchAll(/(?:href="|url\()#([\w-]+)/g)) assert.ok(html.includes(` id="${id}"`), id);
-  // Nothing about the map is left for the next screen to read out.
+  assert.equal(get('map').attributes['aria-label'], 'Map. '+view().words);
+  assert.match(get('map').innerHTML, /<canvas.*>You are here<\/text>/s);
+  const [[{turtle, width, height}, palm]] = drawn;
+  assert.equal(turtle.turn, 0);
+  assert.ok(palm.x > 0 && palm.x < width && palm.y < height && palm.y > height-charting.sand);
+  // Nothing about the map is left for the next screen to read out, or in memory.
   game.update({phase: 'finished'});
-  assert.ok(get('map').hidden && !get('map').attributes['aria-label']);
+  assert.ok(get('map').hidden && !get('map').attributes['aria-label'] && !get('map').innerHTML);
 });
 
 test('the map fills the room it has, and is drawn again when the phone is turned round', () => {
   const {game, get} = page(), sizes = [], chart = new Chart(trial), map = get('map');
-  const drawn = () => map.innerHTML.match(/width:([\d.]+)px;height:([\d.]+)px/).slice(1).map(Number);
+  let drawings = 0;
+  const shown = () => map.innerHTML.match(/<canvas style="width:([\d.]+)px;height:([\d.]+)px/).slice(1).map(Number);
   Object.assign(map, {clientWidth: 352, clientHeight: 363});
-  game.update({phase: 'paused', map: size => { sizes.push(size); return chart.view({x: 62, z: -520, heading: 0}, size); }});
-  assert.deepEqual(drawn(), [352, 363]);
+  game.update({phase: 'paused', map: {view: size => { sizes.push(size); return chart.view({x: 62, z: -520, heading: 0}, size); }, draw: () => drawings++}});
+  assert.deepEqual(shown(), [352, 363]);
   Object.assign(map, {clientWidth: 332, clientHeight: 175});
   window.resize();
-  assert.deepEqual(drawn(), [332, 175]);
+  assert.deepEqual(shown(), [332, 175]);
   assert.ok(Math.abs(sizes[1].width/sizes[1].height-332/175) < .01);
   // The words are never smaller than this on the screen.
   const scale = 332/sizes[1].width, words = Number(map.innerHTML.match(/font-size="([\d.]+)"/)[1]);
   assert.ok(words*scale > 13.9);
-  game.update({phase: 'finished'});
-  window.resize();
-  assert.equal(sizes.length, 2, 'it isn’t drawn while it’s hidden');
+  // Drawing it uses the game's own canvas, so it must never happen in the middle of a dive.
+  for (const phase of ['playing', 'finished']) {
+    game.update({phase});
+    assert.equal(map.innerHTML, '', phase);
+    window.resize();
+    assert.equal(drawings, 2, phase);
+  }
 });
 
 test('Drag or Tilt is shown beside every button that starts a dive, and isn’t a button itself', () => {
