@@ -1225,12 +1225,11 @@ function compassed(t) {
 }
 const places = () => JSON.parse(localStorage.getItem('turtleTidePlaces'));
 
-test('the compass waits for deep water, and hides for low oxygen and the breath but not for swimming along the surface', async t => {
+test('the compass is there from the shallows on, and hides for low oxygen and the breath but not for swimming along the surface', async t => {
   const seen = compassed(t), game = await load('?seed=5');
   begin(game);
-  game.run(6);
   assert.equal(seen.count, 0);
-  game.run(14);
+  game.run(20);
   assert.ok(seen.shown && Math.abs(seen.angle) > 90);
   while (game.phase() === 'playing' && !game.get('aside').dataset.warning) game.frame();
   assert.equal(game.phase(), 'playing');

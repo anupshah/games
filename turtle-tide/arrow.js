@@ -18,7 +18,7 @@ const tiny = 8; // Other fish can be behind it if they look smaller than this, i
 // behind it, and fades out before it changes sides.
 export function arrow(camera) {
   const element = document.getElementById('guide');
-  const above = [document.querySelector('.instruments'),document.getElementById('hint')], below = document.getElementById('compass');
+  const above = [document.querySelector('.instruments'),document.getElementById('hint')], dial = document.getElementById('compass');
   const project = screen(camera);
   let side = 1, home = 1, alpha = 0, stayed = 0, slide = 0, small = 1;
 
@@ -34,12 +34,15 @@ export function arrow(camera) {
     }
     const size = element.clientWidth || 56, half = size/2, reach = half*swell;
     const top = Math.max(...above.map(e=>e.getBoundingClientRect().bottom))+margin;
-    const low = below.style.visibility==='visible' ? below.getBoundingClientRect().top : innerHeight;
     const sin = Math.sin(swim.yaw), cos = Math.cos(swim.yaw);
     const head = project(swim.x+sin*.8,y+.8*Math.sin(swim.pitch),swim.z-cos*.8);
-    // It never covers the turtle's head, its own fish or an animal. Other fish
+    // It never covers the turtle's head, the compass, its own fish or an animal. Other fish
     // matter less the smaller they look.
     const keep = [{x:head.x,y:head.y,size:.24*head.scale}], others = [];
+    if (dial.style.visibility==='visible') {
+      const {left,top,width} = dial.getBoundingClientRect();
+      keep.push({x:left+width/2,y:top+width/2,size:width/2});
+    }
     for (const f of new Set(target ? [target,...fish] : fish)) {
       const at = position(f,time), {near,scale,x,y} = project(at.x,at.y,at.z);
       if (near>.5 && near<42) (f===target ? keep : others).push({x,y,size:(f.radius ?? .36)*scale});
@@ -51,7 +54,7 @@ export function arrow(camera) {
     function beside(side,slide) {
       const {x,y:level} = project(swim.x+cos*1.02*side,y,swim.z+sin*1.02*side);
       return {x:clamp(x+side*reach,reach+margin,innerWidth-reach-margin),
-        y:clamp(level+slide,top+reach,low-reach-margin)};
+        y:clamp(level+slide,top+reach,innerHeight-reach-margin)};
     }
     // How far it would cover something, in its own half widths.
     const over = (at,f)=>Math.max(0,reach+f.size+margin-Math.hypot(f.x-at.x,f.y-at.y))/reach;

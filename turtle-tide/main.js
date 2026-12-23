@@ -303,7 +303,8 @@ function pause() {
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
-    if (session.pause()) transition('paused',{next:log.next(game.score),map:{view:size=>chart.view(swim,size),draw:(...where)=>model.draw(...where,swim,time)}});
+    // The map shows the turtle facing the way the screen and the compass do.
+    if (session.pause()) transition('paused',{next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time)}});
     else clock();
   }
   // Leaving the game, or a cancelled countdown, is quiet until the next tap.
@@ -322,7 +323,7 @@ if (!study) {
   animals.prepare();
   renderer.compile(scene,camera);
   if (!economy) sea.prepare(renderer,camera);
-  model.prepare(swim,document.querySelector('#compass canvas'));
+  model.prepare(swim,document.querySelector('#compass .turtle'),document.querySelector('#compass .beach'));
 }
 if (!ready) start();
 clock();
@@ -709,7 +710,7 @@ function teach() {
   game.update({hint:hints.text,hinting:hints.from});
 }
 
-// Note the reefs and pillars the turtle passes, and which way the shallows are. The compass
+// Note the reefs and pillars the turtle passes, and which way the beach is. The compass
 // waits for anything the player has to read or act on. A turtle can swim home along the surface,
 // so only the breath itself hides it there. "Follow the arrow" must never seem to mean the compass.
 function wayfind() {
@@ -717,8 +718,7 @@ function wayfind() {
     search = charting.every;
     chart.look(swim);
   }
-  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near
-    && !(hints.text && ['guide','friend'].includes(hints.from)));
+  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text);
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
