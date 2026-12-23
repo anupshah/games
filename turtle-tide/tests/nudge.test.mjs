@@ -5,10 +5,11 @@ import { banks } from '../banks.js';
 import { ease } from '../catching.js';
 import { display, shell } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
-import { nudge, nudging, parts, person } from '../nudge.js';
+import { clearTrail, nudge, nudging, parts, person } from '../nudge.js';
 import { randomSource } from '../outcrops.js';
 import { pace } from '../race.js';
-import { advance, depthLimit, roomFor, step } from '../swim.js';
+import { advance, cameraAngle, depthLimit, lens, roomFor, step } from '../swim.js';
+import { bend, body as humpback, length, rate } from '../whale.js';
 
 const steps = seconds => Math.round(seconds/step);
 const sea = {x:-600,z:-1000}; // Open water, with no reef for 100 m.
@@ -27,7 +28,7 @@ const inside = (body,found) => Math.max(...found.map(p=>p.radius+shell-Math.hypo
 const pacesOf = {whale:1.5, dolphin:2.7, diver:.65};
 function meeting(kind,speed,seed) {
   const next = random(seed), yaw = next()*6.28, depth = 6+14*next(), away = next()*6.28, out = 14;
-  const m = {...sea,depth,yaw,pitch:0}, aim = 5*(next()-.5)*(kind==='whale' ? 1 : .3), x = Math.sin(away)*out, z = -Math.cos(away)*out;
+  const m = {...sea,depth,yaw,pitch:0,beat:next()*6.28}, aim = 5*(next()-.5)*(kind==='whale' ? 1 : .3), x = Math.sin(away)*out, z = -Math.cos(away)*out;
   // It starts back along its way, so they arrive together.
   const early = pacesOf[kind]*out/speed;
   const body = swimmer(sea.x-x+Math.cos(away)*aim,sea.z-z+Math.sin(away)*aim,depth+(next()-.5)*(kind==='whale' ? 2 : .5),away,speed);
@@ -36,6 +37,7 @@ function meeting(kind,speed,seed) {
   const swim = () => {
     m.x += Math.sin(m.yaw)*pacesOf[kind]*step;
     m.z -= Math.cos(m.yaw)*pacesOf[kind]*step;
+    m.beat += rate*step;
   };
   return {m,body,next,swim};
 }
@@ -174,4 +176,45 @@ test('the study views still show every animal by name', () => {
     if (breed) assert.equal(group.breed,breed);
   }
   assert.equal(display('fish',swimmer(0,-500,9,0,0),3),null);
+});
+
+test('a whale’s tail nudges wherever it swings, right out to both tips', () => {
+  const level = {...sea, yaw:0, pitch:0, depth:12};
+  let high = -Infinity, low = Infinity;
+  for (let beat=0; beat<6.28; beat+=.2) {
+    const all = parts('whale',{...level,beat});
+    for (const [i,[ahead]] of humpback.entries()) {
+      const p = all[i], up = bend(ahead,beat);
+      if (ahead<-6) [high,low] = [Math.max(high,up),Math.min(low,up)];
+      // A turtle right above each part is pushed away.
+      const body = swimmer(p.x,p.z,p.depth-p.radius-shell-.1,0,slowest);
+      assert.ok(nudge(body,all,false,step)?.press>0, `${ahead}`);
+    }
+  }
+  assert.ok(high>.9 && low<-.9, `the tail goes from ${low.toFixed(1)} to ${high.toFixed(1)}`);
+  assert.ok(Math.max(...humpback.map(([ahead,,radius])=>ahead+radius))>length/2-.4 && Math.min(...humpback.map(([ahead])=>ahead))<-length/2+.4);
+});
+
+test('the camera never goes inside a whale that passes behind the turtle, and moves in smoothly', t => {
+  let least = Infinity, quickest = 0, closest = Infinity;
+  for (const aspect of [390/844,844/390]) for (const speed of speeds.slice(0,2)) for (let seed=1; seed<=40; seed++) {
+    const {m,body,swim} = meeting('whale',speed,seed), {back} = lens(aspect), angle = cameraAngle(0), reach = back*Math.cos(angle), slope = -Math.tan(angle);
+    let was;
+    for (let i=0; i<steps(14); i++) {
+      advance(body,0,0,step);
+      swim();
+      const found = parts('whale',m);
+      nudge(body,found,false,step);
+      if (i%2) continue; // It's drawn 60 times a second.
+      const trail = clearTrail(body,found,reach,slope);
+      assert.ok(trail<=reach && trail>.5);
+      const eye = {x:body.x-Math.sin(body.yaw)*trail,z:body.z+Math.cos(body.yaw)*trail,depth:body.depth-slope*trail};
+      least = Math.min(least,shell-inside(eye,found));
+      closest = Math.min(closest,trail);
+      if (was!==undefined) quickest = Math.max(quickest,Math.abs(trail-was)/step/2);
+      was = trail;
+    }
+  }
+  t.diagnostic(`the camera stays ${(100*least).toFixed(0)} cm from its skin at least and ${closest.toFixed(1)} m from the turtle, and moves in or out at ${quickest.toFixed(0)} m/s at most`);
+  assert.ok(least>.08);
 });

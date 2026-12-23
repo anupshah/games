@@ -3,6 +3,7 @@ import { nearestPlace, onBank, remember } from './areas.js';
 import { banks } from './banks.js';
 import { Companions } from './companions.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
+import { diversNear, diving } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
@@ -19,8 +20,8 @@ export const scenery = {
   seen:38, // It's in sight from this close.
   octopus:.7, // The share of banks and wide reefs with an octopus,
   den:30, // which is in sight from this close.
-  divers:[70,150], // Seconds before the first divers, and at least this long between sightings.
-  clear:14 // How far to the side of the turtle's way the divers swim.
+  divers:[200,240], // Seconds before the first divers in open water, and at least this long between sightings. divers.js has the ones who keep to the reefs.
+  clear:14 // How far to the side of the turtle's way they swim.
 };
 
 const dark = [.04,.06,.08];
@@ -194,7 +195,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     p.xz += .20*reach*reach*vec2(sin(beat*.6+p.z*5.),cos(beat*.5+p.x*5.));
   `);
   const crabs = pool(scene,solid,crab(),4,'colour = mix(lit(tint),tint,.35);',scurry,false);
-  const buddies = pool(scene,solid,diver(),2,'colour = lit(tint);',`
+  const buddies = pool(scene,solid,diver(),diving.most+2,'colour = lit(tint);',`
     float leg = smoothstep(.18,1.4,p.z);
     p.y += .34*leg*sin(beat+(p.x>0. ? 0. : 3.1416)-1.1*p.z);
   `);
@@ -312,12 +313,15 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
         }
         for (let i=0; i<s.pair; i++) {
           const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), back = i*1.7, over = i*1.3;
-          const p = {x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-s.depth-i*.5};
-          people.push({...p,depth:-p.y,yaw:s.yaw,pitch:.05});
-          buddies.add({...p,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,roll:.06*Math.sin(time*.7+i)});
-          // A breath out every few seconds, one diver after the other.
-          if (dt && (time+i*2.3)%4.6<1.1 && Math.random()<dt*16) bubble(p.x+sin*.9,p.y+.02,p.z-cos*.9);
+          const depth = s.depth+i*.5;
+          people.push({x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-depth,depth,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,own:i});
         }
+      }
+      if (!look) people.push(...diversNear(swim,time,seed,economy ? diving.few : diving.most));
+      for (const p of people) {
+        buddies.add({...p,roll:.06*Math.sin(time*.7+p.own)});
+        // A breath out every few seconds, one diver after the other.
+        if (dt && (time+p.own*2.3)%4.6<1.1 && Math.random()<dt*16) bubble(p.x+Math.sin(p.yaw)*.9,p.y+.02,p.z-Math.cos(p.yaw)*.9);
       }
       buddies.done();
     }

@@ -29,7 +29,7 @@ const stubs = {
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
   './audio.js': 'export const sounds = () => new Proxy({}, {get: () => () => {}});'
 };

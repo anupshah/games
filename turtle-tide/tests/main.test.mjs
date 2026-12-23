@@ -4,8 +4,10 @@ import test from 'node:test';
 import { Air, capacity } from '../air.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
+import { Danger } from '../danger.js';
 import { asking, drifting, Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
+import { Faraway } from '../faraway.js';
 import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
@@ -13,6 +15,7 @@ import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
+import { ReefShark } from '../reef-shark.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -36,7 +39,7 @@ const stubs = {
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
   './audio.js': 'export const sounds = () => new Proxy({}, {get: (_, name) => (...args) => globalThis.heard?.(name, ...args)});'
 };
@@ -448,6 +451,46 @@ test('the links for trying an animal bring it into view soon after a dive starts
       live = null;
     }
   }
+});
+
+test('the links for the harmless shark and the animals far off bring them soon, with no warning', async t => {
+  const seen = {}, threats = [];
+  for (const [name, type] of [['tip', ReefShark], ['far', Faraway]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { seen[name] = this; return advance.apply(this, args); };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  const {advance} = Danger.prototype;
+  Danger.prototype.advance = function(...args) { advance.apply(this, args); threats.push(this.near); };
+  t.after(() => { Danger.prototype.advance = advance; });
+  for (const [name, found] of [['reefshark', () => seen.tip?.shark?.clear > .9], ['humpbacks', () => seen.far?.kind === 'humpbacks' && seen.far.members[0].clear > .5],
+    ['farshark', () => seen.far?.kind && seen.far.kind !== 'humpbacks' && seen.far.members[0].clear > .5]]) for (const seed of [1, 2, 3]) {
+    const game = await load(`?try=${name}&guide=1&seed=${seed}`);
+    begin(game);
+    threats.length = 0;
+    let time = 0;
+    while (time < 40 && !found()) { game.frame(); time += .05; }
+    assert.ok(time < 36, `${name}, seed ${seed}: ${time.toFixed(0)} s`);
+    assert.ok(threats.every(near => !near));
+    assert.equal(game.phase(), 'playing');
+  }
+});
+
+test('a first dive is gentle, and the ones after it are not', async t => {
+  const {advance} = Encounters.prototype;
+  let live;
+  Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
+  t.after(() => { Encounters.prototype.advance = advance; });
+  const game = await load('?guide=1&seed=1');
+  begin(game);
+  game.run(1);
+  assert.equal(live.gentle, true);
+  game.press('Escape');
+  game.get('finish').onclick();
+  game.run(1);
+  begin(game);
+  game.run(1);
+  assert.equal(live.gentle, false);
 });
 
 test('the link for trying a reef starts a real dive that soon passes over it', async t => {
@@ -911,7 +954,7 @@ test('a rainbow fish is explained, then 3, 2, 1, Go, a countdown and a clean ret
   assert.equal(game.get('aside').dataset.racing, '');
   assert.ok(seen.body.speed <= fastest && seen.body.agile === 1);
   assert.match(hint(game), new RegExp(`${seen.live.caught} fish!`));
-  game.run(4);
+  game.run(5);
   assert.doesNotMatch(hint(game), /race/);
   assert.ok(game.energy() > 80 && game.energy() < 100);
 });
