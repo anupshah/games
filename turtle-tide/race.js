@@ -24,8 +24,7 @@ export const words = {
   seen:'Catch the rainbow fish for\na boost of fish and speed!',
   race:'Find big schools of fish for more points!', // From the "3, 2, 1", so it moves out of the way as the race starts.
   read:4, // How long that one stays once the race is on.
-  over:3.5, // How long the last one stays.
-  danger:'Watch out! A shark!'
+  over:3.5 // How long the last one stays.
 };
 export const coming = {
   first:[22,32], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.

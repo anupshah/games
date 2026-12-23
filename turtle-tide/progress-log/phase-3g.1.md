@@ -6,7 +6,7 @@
 
 **Goal** - The music tells the player that something dangerous is near, and how near.
 
-**Opus 5.6 · high** · Work solo.
+**Opus 5.6 · medium** · Work solo.
 
 **What the player asked for** (2026-12-22)
 

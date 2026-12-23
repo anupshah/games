@@ -5,8 +5,8 @@ import { center, randomSource } from './outcrops.js';
 import { ease, mix, pool, sculpt } from './sculpt.js';
 import { clamp, roomFor, sandDepth, sandHeight, smooth, speed } from './swim.js';
 
-// Everything here is scenery. None of it can be touched, and it keeps out of
-// the turtle's way.
+// Everything here is scenery and does no harm. The turtle bumps gently into the
+// divers, and the rest keeps out of its way.
 export const scenery = {
   school:26, // Fish in a school. Low quality shows half.
   schools:3, // The most in sight.
@@ -218,16 +218,16 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
   `);
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
-  let out, last = 0, sighting = null, nextDivers, dive;
+  let out, last = 0, sighting = null, nextDivers, dive, people = [];
 
-  function stage(swim,time,random,force) {
+  function stage(swim,time,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
     for (const s of [side,-side]) {
-      const h = swim.heading, sin = Math.sin(h), cos = Math.cos(h), out = force ? 1.5 : scenery.clear+3*random();
+      const h = swim.heading, sin = Math.sin(h), cos = Math.cos(h), out = force ? 1.5 : close ? 0 : scenery.clear+3*random();
       const far = force ? 7 : 36;
       const x = swim.x+sin*far+cos*s*out, z = swim.z-cos*far+sin*s*out;
       // Head gently away from the turtle's way.
-      const yaw = force ? h+Math.PI/2 : h+s*.45, depth = clamp(swim.depth+(force ? 0 : 1),3,18);
+      const yaw = force ? h+Math.PI/2 : h+s*(close ? 1.3 : .45), depth = clamp(swim.depth+(force || close ? 0 : 1),3,18);
       const room = t=>roomFor({x:x+Math.sin(yaw)*t,z:z-Math.cos(yaw)*t},3);
       if (!force && (sandDepth(-z)<depth+4 || ![0,8,16,24,32].every(room))) continue;
       return {x,z,yaw,depth,pair,start:time,force};
@@ -252,10 +252,13 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     },
     // True while divers are near, so no animal arrives at the same time.
     get busy() { return !!sighting; },
-    reset() { sighting = null; nextDivers = undefined; },
-    draw(swim,time,economy,{seed=1,quiet=true,look}={}) {
+    // Where each diver in the water is, for the turtle to bump into.
+    get people() { return people; },
+    reset() { sighting = null; nextDivers = undefined; people = []; },
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
+      people = [];
       for (const p of [fish,rays,den,buddies]) p.clear();
       shade.count = 0;
 
@@ -306,14 +309,14 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
 
       if (nextDivers===undefined || dive!==seed) {
         dive = seed;
-        nextDivers = time+scenery.divers[0];
+        nextDivers = time+(soon ? 10 : scenery.divers[0]);
       }
       if (sighting && !sighting.force && Math.hypot(sighting.x-swim.x,sighting.z-swim.z)>52) {
         sighting = null;
-        nextDivers = time+scenery.divers[1];
+        nextDivers = time+(soon ? 10 : scenery.divers[1]);
       }
       if (!sighting && (look==='diver' || quiet && time>nextDivers)) {
-        sighting = stage(swim,time,randomSource(1+(seed*31+Math.floor(time))%2147483646),look==='diver');
+        sighting = stage(swim,time,randomSource(1+(seed*31+Math.floor(time))%2147483646),look==='diver',soon);
         if (!sighting) nextDivers = time+4;
       }
       if (sighting) {
@@ -327,7 +330,8 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
         }
         for (let i=0; i<s.pair; i++) {
           const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), back = i*1.7, over = i*1.3;
-          const p = aside({x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-s.depth-i*.5},swim,3.4);
+          const p = {x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-s.depth-i*.5};
+          people.push({...p,depth:-p.y,yaw:s.yaw,pitch:.05});
           buddies.add({...p,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,roll:.06*Math.sin(time*.7+i)});
           // A breath out every few seconds, one diver after the other.
           if (dt && (time+i*2.3)%4.6<1.1 && Math.random()<dt*16) bubble(p.x+sin*.9,p.y+.02,p.z-cos*.9);

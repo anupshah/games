@@ -341,6 +341,30 @@ aside {
   40% { opacity: 1; }
   100% { opacity: 0; transform: scale(1.75); }
 }
+/* A road sign's shape, so it doesn't rely on its colour, with a pointer that goes
+   round it. sign.js sets where it is and how big. */
+#danger {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  width: clamp(46px, 6.6dvh, 58px);
+  opacity: 0;
+  overflow: visible;
+  stroke: #2b1500;
+  stroke-width: 5;
+  filter: drop-shadow(0 0 5px #fff6d8cc);
+  & .face, & .pointer path { fill: #ffc02e; }
+  & .pointer { transform-origin: 32px 32px; }
+  & .pointer path { stroke-width: 4; }
+  & .mark { stroke-width: 7.5; }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-calm=''] .face { animation: alert .8s ease-in-out infinite; }
+    &[data-calm=''] .pointer path { animation: poke .8s ease-in-out infinite; }
+  }
+}
+@keyframes alert { 35% { fill: #fff3c4; } }
+@keyframes poke { 35% { transform: translateY(-5px); } }
 /* What the turtle says while it looks back, with a tail that points to its head. */
 #speech {
   position: absolute;

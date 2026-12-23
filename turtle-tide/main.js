@@ -14,18 +14,22 @@ import { preferences } from './preferences.js';
 import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
 import { arrow } from './arrow.js';
+import { Danger, warning } from './danger.js';
+import { sign } from './sign.js';
+import { nudge, nudging, parts, person } from './nudge.js';
+import { reading, timing } from './reading.js';
 import { speech } from './speech.js';
 import { message } from './message.js';
 import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
 import { position, Shoal } from './fish.js';
-import { danger, groups, lasts, Race, view, words } from './race.js';
+import { danger, groups, lasts, Race, view } from './race.js';
 import { rainbowFish } from './rainbow.js';
 import { streaks } from './streaks.js';
 import { effects } from './effects.js';
 import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
-import { display, Encounters, spheres } from './encounters.js';
+import { animals as rules, display, Encounters, spheres } from './encounters.js';
 import { passing } from './streams.js';
 import { sensor } from './sensor.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
@@ -48,9 +52,11 @@ const begins = params.has('energy') ? clamp(Number(params.get('energy'))/100 || 
 const landscape = reef(scene,sea);
 const player = turtle(scene,sea.solid);
 
-// `meet` shows an animal swimming in circles in front of a waiting turtle, and
-// `approach` swims towards it as in a dive, without the ending. `life` goes to
-// one of the other animals. They all have a place of their own to start from.
+// `try` brings one kind of animal, or a diver, early in a real dive. A shark is
+// `white`, `tiger` or `shark` for both in turn. `meet` shows an animal swimming in
+// circles in front of a waiting turtle, and `approach` swims towards it as in a
+// dive, without the ending. `life` goes to one of the other animals. They all have
+// a place of their own to start from.
 const meet = params.get('meet'), approach = params.get('approach'), life = params.get('life');
 // Each has room around it there, whatever the seed.
 if (meet || approach) for (const [key,value] of [['at',meet ? 46 : 75],['x',0],['heading',meet ? 90 : 0],['depth',8]]) {
@@ -72,6 +78,8 @@ if (spot) for (const [key,value] of Object.entries(spot)) if (!params.has(key)) 
 // position instead leaves the ripples, strokes and currents running.
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
+// Animals need deep, open water, so trying one starts there.
+const opening = ()=>params.has('try') && params.get('try')!=='diver' ? Object.assign(swimmer(),{x:80,z:-420,heading:0,yaw:0}) : swimmer();
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
@@ -87,8 +95,7 @@ let energy = new Energy();
 let effort = weary ? new Effort([3,3]) : new Effort();
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 let shoal = new Shoal();
-// A fixed seed repeats the same animals for the same swim. `try` brings one
-// kind of animal early in a real dive.
+// A fixed seed repeats the same animals for the same swim.
 const chosen = Number(params.get('seed'));
 const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || params.get('try'));
 let encounters = company();
@@ -97,6 +104,7 @@ let encounters = company();
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
 let race = treat(), dare = 0;
 let guide = new Guide(), hints = new Hints(), praise = false;
+let threat = new Danger(), taught = null, apart = Infinity;
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
@@ -105,15 +113,15 @@ const log = study ? null : diveLog(dives,save);
 if (values) {
   game.update(values);
   remember(game);
-  // Start the lessons again, for trying the guide and the turtle's words.
-  if (params.has('guide')) game.update({practice:0,asked:0});
+  // Start the lessons again, for trying the guide, the turtle's words and the warnings.
+  if (params.has('guide')) game.update({practice:0,asked:0,jellyfish:0,shark:0});
 }
 const finger = new Finger(), leaning = new Tilt();
 // How the player last steered without tilting, or probably will on this screen.
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
 const warn = bindHUD(game,study);
-const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint'));
+const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -213,7 +221,7 @@ function start() {
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
   if (afterBreak) audio.restartMusic();
-  swim = swimmer();
+  swim = opening();
   greeting = 1;
   air = new Air();
   energy = new Energy();
@@ -226,6 +234,9 @@ function start() {
   guide = new Guide();
   hints = new Hints();
   praise = false;
+  threat = new Danger();
+  taught = null;
+  apart = Infinity;
   reefLife.reset();
   parting = 0;
   fx.reset();
@@ -245,7 +256,7 @@ function pause() {
     afterBreak = false;
     greeting = 1;
     inhaling = 0;
-    swim = swimmer();
+    swim = opening();
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
@@ -423,9 +434,9 @@ function draw() {
     fx.draw(shoal,swim,time,!study,race.fish,[...light,...shining()]);
     rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
   }
-  animals.draw(meet ? display(meet,swim,time) : encounters.current,swim,time);
+  animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches);
   // The older study views stay as they were, without the new animals.
-  if (!study || spot) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,
+  if (!study || spot) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver',
     quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
@@ -506,12 +517,30 @@ function enjoyRace() {
   game.update({race:Math.ceil(race.left),racing:race.windup ? 'ready' : race.left ? 'on' : ''});
 }
 
-// Say so from when it can first be seen until the turtle has passed it.
+// Point out a dangerous animal, and count each lesson once it's been read.
 function beware() {
-  const group = encounters.current;
-  if (!group?.racing) return '';
-  const ahead = m=>(m.x-swim.x)*Math.sin(swim.heading)-(m.z-swim.z)*Math.cos(swim.heading);
-  return group.members.some(m=>m.visible && ahead(m)>-1) ? words.danger : '';
+  threat.advance(swim,encounters.current,game);
+  hints.say('danger',threat.words);
+  const {kind} = threat, group = encounters.current;
+  if (!threat.target || taught===group || hints.from!=='danger' || hints.age<timing.arrive+reading(hints.text)) return;
+  taught = group;
+  if (game[kind]<warning.lessons) game.update({[kind]:game[kind]+1});
+}
+
+// Whales, dolphins and people move the turtle gently aside.
+function brush() {
+  const {current:group} = encounters, found = [], reached = 4;
+  if (group && !rules[group.kind].danger) for (const m of group.members) if (m.distance<reached) found.push(parts(group.kind,m));
+  for (const p of reefLife.people ?? []) if (Math.hypot(p.x-swim.x,p.z-swim.z)<reached) found.push(parts('person',p,person));
+  const met = found.length && nudge(swim,found.flat(),!!air.warning || air.breathing,step);
+  if (met?.press>.5) {
+    if (apart>nudging.again) {
+      const side = (met.x-swim.x)*Math.cos(swim.heading)+(met.z-swim.z)*Math.sin(swim.heading);
+      audio.nudge(clamp(2*side,-1,1));
+      for (let i=0; i<7; i++) fx.bubble(met.x,met.y,met.z);
+    }
+    apart = 0;
+  } else apart += step;
 }
 
 // What a message by the turtle must not cover, besides its head: any animal, and
@@ -558,7 +587,7 @@ function teach() {
   tire(energy.level,clear && !reefLife.busy,step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('treat',race.words);
-  hints.say('danger',beware());
+  beware();
   hints.advance(step,entering || !!air.warning || air.breathing || effort.asks || cheer>0 && !race.on);
   game.update({hint:hints.text,hinting:hints.from});
 }
@@ -634,6 +663,7 @@ function simulate(horizontal,vertical) {
   encounters.hold = reefLife.busy || race.busy;
   encounters.tilt = tilt;
   const touched = encounters.advance(swim,air,shoal.nearby,noticed);
+  brush();
   teach();
   if (!touched) return;
   if (!session.pause()) return clock();
@@ -690,6 +720,7 @@ function frame(now) {
   // The arrow waits for the turtle to face forward again.
   if (game.asking) speak(player.mouth(0));
   if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,Math.min(.1,interval));
+  if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,Math.min(.1,interval));
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval),guide.target,encounters.current);
   if (!study && swimming()) {
     const {near,side} = passing(swim);

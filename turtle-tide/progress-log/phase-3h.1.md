@@ -6,7 +6,7 @@
 
 **Goal** - The turtle always has a sense of where the shallows are, and so does the player.
 
-**Opus 5.6 · high** · Work solo.
+**Opus 5.6 · medium** · Work solo.
 
 **What the player asked for** (2026-12-22)
 

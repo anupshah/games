@@ -32,7 +32,19 @@
 - [x] Handle turning the phone, no sensor, no permission and a page that isn't secure.
 - [x] Change the words on the start screen to match how the player is steering.
 - [x] Test with made-up readings in every position, including low oxygen and a race.
+- [x] Find out why tilting didn't work on the player's phone over https. The phone (Chrome on Android) allows the sensor and sends sensible readings both ways up. Tilt was never turned on: the button says "Tilt steering off", which looks like a message that tilt isn't available.
+- [ ] Replace that button with a clear choice near Swim on a phone: **Drag** or **Tilt**, both visible, with the chosen one marked. Drag stays the first choice, because an iPhone asks for permission before tilting. Offer the same choice when paused.
+- [x] See tilt working on a real phone. The player steered by tilting in Chrome on Android on 2026-12-23.
+- [ ] Stop the screen turning during a dive while tilting, where the browser allows it, and let it turn again on the other screens. From what the coordinator knows, Chrome on Android only allows this in full screen, and Safari on an iPhone doesn't allow it, so check both. Where it isn't allowed and the screen turns, steering must not stop or jump. Don't go full screen without the player choosing it.
+- [ ] Keep the screen on from the countdown until the player pauses or the dive ends, whether they tilt or drag, and let it sleep as usual after that. It dimmed on the player's phone while tilt was off.
 - [ ] Player review on a phone.
+
+**What the player's phone reported** (Chrome on Android over https, 48 seconds of tilting)
+
+- All four directions reached full steering, in portrait and landscape.
+- The screen turned twice in the dive. Each time, the angle at that moment became the new level. After the first turn, the phone was read as leaning towards a dive in 16 of the next 34 readings, taken a second apart, probably because it was still moving when level was set.
+- The screen was kept on from the start of the dive until the pause, so that part works while tilting.
+- The game drew about 47 to 60 frames a second in portrait, and mostly 35 to 60 in landscape.
 
 **Pass when** a player on a phone can follow a line of fish, dive and reach air without thinking about the controls.
 

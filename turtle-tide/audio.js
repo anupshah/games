@@ -420,6 +420,16 @@ export function sounds(game, theme) {
       const call = {whale: song, dolphin: chatter}[kind], v = call && animal(side, distance);
       if (v) call(v);
     },
+    // The turtle brushes against a friendly animal or a person: a soft, low bump
+    // and a little water moving. The octave above is there for phone speakers.
+    nudge(side = 0) {
+      const v = animal(side, 0);
+      if (!v) return;
+      const now = context.currentTime;
+      tone(v, 176, 98, now, .42, .2, 'sine', .035);
+      tone(v, 352, 210, now, .26, .06, 'sine', .035);
+      wash(v, 520, 230, now, .6, .5, .07, .8);
+    },
     blow(kind, side = 0, distance = 30) {
       const v = animal(side, distance);
       if (!v) return;

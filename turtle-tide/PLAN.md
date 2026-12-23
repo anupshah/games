@@ -36,6 +36,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3f.2. Easier steering on a phone](progress-log/phase-3f.2.md#phase-3f2-easier-steering-on-a-phone)
 - [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
 - [ ] [3g.1. Danger music](progress-log/phase-3g.1.md#phase-3g1-danger-music)
+- [ ] [3g.2. Review and tidy the code so far](progress-log/phase-3g.2.md#phase-3g2-review-and-tidy-the-code-so-far)
 - [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
 - [ ] [3h.1. Finding the way](progress-log/phase-3h.1.md#phase-3h1-finding-the-way)
 - [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
@@ -48,6 +49,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency)
 - [ ] [5a. People in the shallows](progress-log/phase-5a.md#phase-5a-people-in-the-shallows)
 - [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
+- [ ] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate)
 
 By default, start with the first unchecked phase unless the refinement order below specifies the next session. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
@@ -128,7 +130,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: [Phase 3g](progress-log/phase-3g.md), then 3g.1, 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a and 4b, in the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md), [Phase 3f.1](progress-log/phase-3f.1.md) and [Phase 3f.2](progress-log/phase-3f.2.md) are built and wait for the player's review.
+Next: [Phase 3g.1](progress-log/phase-3g.1.md), after the phone fixes left in [Phase 3f.2](progress-log/phase-3f.2.md). Then 3g.2, 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b and 5b, in the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md), [Phase 3f.1](progress-log/phase-3f.1.md), [Phase 3f.2](progress-log/phase-3f.2.md) and [Phase 3g](progress-log/phase-3g.md) are built and wait for the player's review.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

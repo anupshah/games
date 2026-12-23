@@ -94,14 +94,16 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 ## Rules for the run
 
 - **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b. Stop before Phase 6, which prepares the game for release.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3g.2 (a code review), 3h, 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
+- **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, with smaller ones after 3i.3, 5a and 4b. Start one only after a usage reset. Balance reuse against tying unrelated things together.
+- **Effort** - On 2026-12-23 the player asked that sessions don't use high effort when they don't need it. So the phone fixes, 3g.1, 3h.1 and 3j run at medium, and 5 runs on Sonnet 5.6 at medium. The rest stay at high. If a medium phase fails the coordinator's checks, the fix can use high. 4b still needs extra high, and waits until the player has tried 4a and raised the coordinator's own effort.
 - The decision about a child diver's voice waits for the final report. Build nothing for it.
 - For 5, use the penalties proposed in its plan and keep them easy to change.
 - Keep one list of what to play, newest phase first. Give it to the player at the end, or whenever they ask.
 - The phase sessions leave their changes uncommitted. The coordinator reads the diff, runs the tests, plays it, then makes one local commit per phase: one line, `Phase <number>: <summary>`, with no body and no trailer.
-- **Pushing** - Don't push yet. The player said yes to pushing after each phase on 2026-12-22, then "Don't push yet" while trying Phase 3f.2. Wait until they say to push. Then only the coordinator pushes, only `codex/turtle-tide`, never by force, and only after checking that nothing private is in it.
+- **Pushing** - On 2026-12-23 the player said yes to pushing everything up to Phase 3f.2, and then each phase as it's committed. The first push is done. Only the coordinator pushes, only `codex/turtle-tide`, never by force, and only after checking that nothing private is in it. Phase sessions never push.
 - Never merge, rebase, deploy, push to `main` or change `worker.js`. Never use git stash, reset, restore, checkout or clean.
 - Leave `turtle-tide/listening` and `progress-log/phase-2.1-sounds` alone. Keep everything in `turtle-tide/sounds`, the low oxygen warning, the opening breath and dive, the water and Golden trail as they are.
 - Don't download or install anything, or use the player's accounts.
@@ -261,3 +263,23 @@ The player opened Phase 3f.2 on a phone, and tilting didn't work because the lin
 > Tilt - yes, not https - can you use https (i usually prefer that) - does the python server support that? even if it comes with warning that I have to say to continue
 
 So previews for the player use https from now on. The coordinator makes these links. Phase sessions still test on localhost.
+
+After trying the https link:
+
+> Tilt still not working (landscape or portait) - and interestingly trying that natural phone screen saver starts to appear - page needs to prevent that if that is allowed. Unsure why tilt not allowed - because untrusted cert?
+
+So the screen should stay on for a whole dive, however the player steers. Both are listed in [Phase 3f.2](phase-3f.2.md).
+
+After running the check page both ways up:
+
+> My phone has auto rotate on so if I rotate too much then orientation changes. Real users will have this also
+
+Once they tapped the tilt button in the pause screen:
+
+> Yes, tilt works now. I had missed that button. So with that, then those other UX things are needed - prevent auto rotation (if that is possible), prevent screen timeout (until paused) if that is possible on devices that have rotation/tilt steering going on etc
+
+Asked whether tilting was too quick, too slow or about right:
+
+> Tilt speed felt about right. it was enjoyable for the short time I tried it
+
+So keep the values in `tilting` in `steering.js` as they are.

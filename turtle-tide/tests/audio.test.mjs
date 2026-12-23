@@ -327,6 +327,35 @@ test('animal sounds follow their side, stop for the low air warning and stay sil
   assert.equal(playing(), 0);
 });
 
+test('a nudge is a short, soft sound of its own, made in code, on the side they touched', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const before = context.nodes.length, {decoded} = context;
+  audio.nudge(1);
+  const made = context.nodes.slice(before);
+  assert.ok(playing() && made.some(n => n.pan.value > .3));
+  assert.equal(context.decoded, decoded);
+  context.advance(1.5);
+  assert.equal(playing(), 0);
+  audio.nudge(-1);
+  assert.ok(context.nodes.some(n => n.pan.value < -.3));
+  // Low oxygen stops it, and keeps it quiet.
+  game.warning = 'low';
+  audio.urgent(10);
+  context.advance(.05);
+  const alarm = playing();
+  audio.nudge(0);
+  assert.equal(playing(), alarm);
+  game.warning = '';
+  audio.calm();
+  context.advance(2);
+  game.sound = false;
+  audio.mute();
+  context.advance(.2);
+  audio.nudge(0);
+  assert.equal(playing(), 0);
+});
+
 test('a whale nearby holds back the distant call', async () => {
   const {audio, context} = await setup();
   context.advance(1);

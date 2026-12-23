@@ -31,8 +31,6 @@ export function bindHUD(game,study) {
     over:['Out of oxygen','Dive again','Good swim! When your oxygen runs low, swim up and stay for one big breath.'],
     met:{
       shark:['Oops, a shark!','Dive again','You bumped into each other, but you’re both fine. Next time, swim deeper or pass behind its tail.'],
-      whale:['Oops, a whale!','Dive again','You bumped into a gentle giant, but you’re both fine. Next time, swim around its tail or underneath.'],
-      dolphin:['Oops, a dolphin!','Dive again','You bumped into each other, but you’re both fine. Next time, let the dolphins pass or duck underneath.'],
       jellyfish:['Oops, a jellyfish!','Dive again','Its tentacles sting, so your turtle swam off for a rest. Next time, steer all the way around them.']
     },
     break:['Time for a break','',''],

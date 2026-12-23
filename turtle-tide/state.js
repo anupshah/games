@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, asked:0, asking:false, sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, snagged:false, practice:0, asked:0, jellyfish:0, shark:0, asking:false, sound:true, music:true,
     tilt:false, untilted:'', steering:'keys'
   };
   #watchers = new Map();
@@ -22,6 +22,9 @@ export class GameState {
   get place() { return this.#values.place; }
   get practice() { return this.#values.practice; }
   get asked() { return this.#values.asked; }
+  // How many times each danger has been explained.
+  get jellyfish() { return this.#values.jellyfish; }
+  get shark() { return this.#values.shark; }
   get asking() { return this.#values.asking; }
   get next() { return this.#values.next; }
   get warning() { return this.#values.warning; }

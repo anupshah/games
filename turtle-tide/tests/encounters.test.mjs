@@ -8,7 +8,7 @@ import { fastest, slowest } from '../energy.js';
 import { center, outcrops, randomSource } from '../outcrops.js';
 import { advance, cameraReach, cameraRise, roomFor, sandDepth, smooth, step, swimmer } from '../swim.js';
 
-const kinds = pacing.order;
+const kinds = pacing.order, dangerous = kinds.filter(kind=>animals[kind].danger);
 const speeds = [slowest, fastest];
 const full = {level:capacity, breathing:false};
 const steps = seconds=>Math.round(seconds/step);
@@ -32,11 +32,12 @@ function staged(group) {
 }
 // The turtle against every sphere, including the path since the last step.
 function contact(kind,m,before) {
+  const sizes = parts(kind,m).map(p=>p.radius);
   return m.offsets.some((now,i)=>{
     const from = before?.[i] ?? now, move = now.map((v,k)=>v-from[k]);
     const length = move[0]**2+move[1]**2+move[2]**2;
     const t = length ? Math.max(0,Math.min(1,-(from[0]*move[0]+from[1]*move[1]+from[2]*move[2])/length)) : 0;
-    return Math.hypot(...from.map((v,k)=>v+t*move[k])) < animals[kind].body[i][2]+shell;
+    return Math.hypot(...from.map((v,k)=>v+t*move[k])) < sizes[i]+shell;
   });
 }
 // One step of a staged encounter. `hit` is any overlap, counted or not. A climb
@@ -251,8 +252,8 @@ function held(kind) {
   const m = group.members[0];
   group.members = [m];
   const travel = kind==='jellyfish' ? m.travel : 0;
-  const e = staged(group), live = e.current.members[0];
-  const reset = seen=>Object.assign(live,{travel, pace:0, seen, offsets:null, distance:Infinity, closing:false});
+  const e = staged(group), live = e.current.members[0], {age} = m;
+  const reset = seen=>Object.assign(live,{travel, age, pace:0, seen, offsets:null, distance:Infinity, closing:false});
   const at = p=>Object.assign(body,{x:p.x,z:p.z,depth:p.depth});
   // Find where it is from a little way off.
   reset(0);
@@ -277,7 +278,7 @@ const gap = (p,q)=>Math.hypot(p.x-q.x,p.depth-q.depth,p.z-q.z);
 
 test('just outside every sphere is safe and just inside is a touch', t=>{
   let checked = 0;
-  for (const kind of kinds) {
+  for (const kind of dangerous) {
     const {found,reset,run} = held(kind);
     for (const [n,part] of found.entries()) {
       let outside = 0;
@@ -296,20 +297,20 @@ test('just outside every sphere is safe and just inside is a touch', t=>{
   t.diagnostic(`${checked} positions checked`);
 });
 
-test('a jump right through an animal between two steps is still caught', ()=>{
+test('a jump right through a shark or a jellyfish is still caught, and a dolphin or a whale never ends a dive', ()=>{
   for (const kind of kinds) {
-    const {found,reset,run} = held(kind);
+    const {found,reset,run} = held(kind), expected = dangerous.includes(kind) ? kind : undefined;
     for (const [n,part] of found.entries()) for (const d of directions) {
       const from = beside(part,d,12), to = beside(part,d,-12);
       reset(2);
       assert.equal(run(from),undefined,`${kind} ${n}`);
-      assert.equal(run(to),kind,`${kind} sphere ${n} through ${d}`);
+      assert.equal(run(to),expected,`${kind} sphere ${n} through ${d}`);
     }
   }
 });
 
 test('a touch only counts after the animal has been in view for long enough', ()=>{
-  for (const kind of kinds) {
+  for (const kind of dangerous) {
     const {body,group} = situation(kind,slowest,3);
     const e = staged({...group, members:[group.members[0]]}), m = e.current.members[0];
     const travel = kind==='jellyfish' ? m.travel : 0;
@@ -329,8 +330,8 @@ test('a touch only counts after the animal has been in view for long enough', ()
     assert.ok(Math.abs(count*step-notice)<=2*step, `${kind} counted after ${count*step}`);
   }
 
-  // A whale is big enough to overlap the turtle while all of it is out of view.
-  const {found,reset,run} = held('whale');
+  // A shark can overlap the turtle from behind while all of it is out of view.
+  const {found,reset,run} = held('shark');
   let hidden;
   for (const part of found) for (let a=0; a<16 && !hidden; a++) {
     const heading = a*Math.PI/8, out = part.radius+shell-.05;
@@ -338,7 +339,7 @@ test('a touch only counts after the animal has been in view for long enough', ()
     if (found.every(p=>!inView(own,p.x,p.depth,p.z))) hidden = own;
   }
   assert.ok(hidden);
-  for (const [seen,expected] of [[0,undefined],[notice-.1,undefined],[2,'whale']]) {
+  for (const [seen,expected] of [[0,undefined],[notice-.1,undefined],[2,'shark']]) {
     reset(seen);
     assert.equal(run(hidden,hidden.heading),expected,`seen for ${seen}`);
   }
@@ -390,7 +391,7 @@ test('whatever counts as in view is on an upright phone and a sideways one', t=>
 
 test('the warning still shows with the view tilted to look up', t=>{
   const short = [];
-  for (const kind of kinds) for (const [w,h] of [[390,844],[844,390]]) {
+  for (const kind of dangerous) for (const [w,h] of [[390,844],[844,390]]) {
     let least = Infinity;
     for (let seed=1; seed<=8; seed++) {
       const {body,group} = situation(kind,slowest,seed), e = staged(group), shown = [];
@@ -423,9 +424,9 @@ function approach(kind,speed,seed,rising) {
   return approaches.get(key);
 }
 
-test('a straight swim into an animal has it in view well beforehand', t=>{
+test('a straight swim into a shark or a jellyfish has it in view well beforehand', t=>{
   const short = [];
-  for (const kind of kinds) for (const [speed,rising] of [[slowest],[fastest],[slowest,true]]) {
+  for (const kind of dangerous) for (const [speed,rising] of [[slowest],[fastest],[slowest,true]]) {
     let touches = 0, total = Infinity, lead = Infinity, hidden = 0, away = 0;
     for (let seed=1; seed<=50; seed++) {
       const r = approach(kind,speed,seed,rising);
@@ -464,9 +465,9 @@ function dodges({body,group},horizontal,vertical) {
   return true;
 }
 
-test('there is a way round each animal with one simple input', t=>{
+test('there is a way round a shark or a jellyfish with one simple input', t=>{
   const stuck = [];
-  for (const kind of kinds) for (const speed of speeds) {
+  for (const kind of dangerous) for (const speed of speeds) {
     let fewest = inputs.length, cases = 0, touches = 0;
     for (let seed=1; seed<=50 && touches<10; seed++) {
       const r = approach(kind,speed,seed);
@@ -695,7 +696,8 @@ test('swimming straight away from an animal is never punished from behind or the
 
 test('turning back finds the same animal until it is far behind, then open water', t=>{
   let biggest = 0;
-  const met = {};
+  // A jellyfish drifts slowly but bobs up and down as it swims.
+  const most = kind=>kind==='jellyfish' ? .6 : 1.4*animals[kind].speed, met = {};
   for (const kind of kinds) for (let seed=1; seed<=4; seed++) {
     const e = new Encounters(seed,kind), body = turtle(100+90*seed,-700,9,0);
     const tag = `${kind} seed ${seed}`;
@@ -735,15 +737,15 @@ test('turning back finds the same animal until it is far behind, then open water
       const where = now.members.map(m=>[m.x,m.depth,m.z]);
       for (const [n,p] of last?.entries() ?? []) {
         const jump = Math.hypot(...p.map((v,k)=>v-where[n][k]));
-        biggest = Math.max(biggest,jump/step/animals[kind].speed);
-        assert.ok(jump<=animals[kind].speed*1.4*step+1e-9, `${tag} jumped ${jump}`);
+        biggest = Math.max(biggest,jump/step/most(kind));
+        assert.ok(jump<=most(kind)*step+1e-9, `${tag} jumped ${jump}`);
       }
       last = where;
     }
     assert.ok(turns>=1 && gone, `${tag} never left`);
     met[kind] = (met[kind] ?? 0)+Boolean(again);
   }
-  t.diagnostic(`longest step ${biggest.toFixed(2)} times the speed, new ones after turning back ${JSON.stringify(met)}`);
+  t.diagnostic(`longest step ${biggest.toFixed(2)} times the most allowed, new ones after turning back ${JSON.stringify(met)}`);
   for (const kind of kinds) assert.ok(met[kind]>0, kind);
 });
 
@@ -797,4 +799,24 @@ test('a player who stays in one place still meets the other animals', ()=>{
     if (e.current) found.add(e.current.kind);
   }
   assert.ok(found.size>=3, [...found].join());
+});
+
+test('great whites and tiger sharks take turns, and one can be asked for by name', ()=>{
+  const {body} = situation('shark',slowest,2);
+  const bred = (only,seed)=>{
+    const e = new Encounters(seed,only), found = [];
+    for (let tries=0; tries<40 && found.length<4; tries++) {
+      e.current = null;
+      if (e.begin(body,full)) found.push(e.current.breed);
+      assert.ok(!e.current || e.current.kind==='shark');
+    }
+    assert.equal(found.length,4);
+    return found;
+  };
+  for (const seed of [1,2,3]) {
+    const found = bred('shark',seed);
+    for (const i of [1,2,3]) assert.notEqual(found[i],found[i-1]);
+  }
+  assert.notEqual(bred('shark',1)[0],bred('shark',2)[0]);
+  for (const breed of ['white','tiger']) assert.deepEqual(new Set(bred(breed,3)),new Set([breed]));
 });

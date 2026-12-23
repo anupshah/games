@@ -4,6 +4,8 @@
 
 ## Plan
 
+**Start after [Phase 5b](phase-5b.md)**, which sorts the JavaScript files into folders. List every file for offline use from where it is then, not from the names below.
+
 **Collaboration** — Sol can handle the launcher, README and worker asset list once runtime filenames are stable. The lead owns screenshots, visual tuning, final cache version and offline verification.
 
 **GPT-6.3 Astra · high** · [Back to checklist](../PLAN.md#phase-checklist)

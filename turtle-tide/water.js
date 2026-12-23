@@ -151,7 +151,12 @@ const ocean = common + `
     #endif
     #ifdef CREATURE
       // Show a large animal's outline well before the turtle reaches it.
-      haze *= mix(.34,1.,smoothstep(26.,64.,dist));
+      #ifdef DANGER
+        // A player has to see a dangerous one in time to steer away at a race's speed.
+        haze *= mix(.13,1.,smoothstep(38.,66.,dist));
+      #else
+        haze *= mix(.34,1.,smoothstep(26.,64.,dist));
+      #endif
     #endif
     float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);
