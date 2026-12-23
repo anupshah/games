@@ -56,7 +56,7 @@ Most values are at the top of `effort.js`.
 | `lookingBack.turn`, `hold`, `hurry` | .9 s, 2.4 s, .3 s | Turning, looking, and turning back early |
 | `lookingBack.calm` | 2 s | The wait after a warning, a breath, an animal or an arrow |
 | `lookingBack.bubbles`, `apart` | 4, .42 s | The slow bubbles |
-| `asking.look`, `again` | 2, 40 s | The look back at red it first speaks on in a dive, and the shortest wait before it asks again |
+| `asking.again` | 40 s | The shortest wait before it asks again |
 | `tempo`, `lively` in `tune.js` | 84, 92 | Beats a minute with the least and the most effort |
 | `quicken` in `music.js` | 1.5 | The most the tempo changes from one bar to the next |
 
@@ -174,3 +174,7 @@ The saved count, `turtleTideAsked`, isn't used any more. An old one in a browser
 5. Finish, and start another dive. It asks again.
 
 Does it ask often enough, or too often? Change `asking.again` in `effort.js`.
+
+### 2026-12-23 - Speaking on the first look back
+
+The player tried the build above and said "Didn't see text". The turtle looked back from energy 33 but only spoke below 25, and never on its first look. A few fish were enough to wake it up before it said anything. **It now speaks on its first look back in a dive**, at any energy below 33. This replaces "The first time" and "at red" in the notes above, and the numbers there were measured with the old rule. The 40 seconds before it asks again haven't changed.

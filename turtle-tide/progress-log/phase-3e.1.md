@@ -71,7 +71,7 @@ Things to try:
 | `slides`, `glide` in `arrow.js` | Up to 3 of its half widths up or down, 260 pixels a second | How far the arrow can slide to get clear of something, and how fast |
 | `least`, `tiny` in `arrow.js` | 60%, 8 pixels | The smallest the arrow gets, and how small another fish has to look to stay behind it |
 | `asking.words` in `effort.js` | "More fish, please! I need energy" | What the turtle says |
-| `asking.look`, `again` | 2, 40 s | Which look back at red it first speaks on in a dive, and the shortest wait before it asks again |
+| `asking.again` | 40 s | The shortest wait before it asks again. It first speaks on its first look back in a dive |
 | `asking.hold`, `read` | 4.6 s, 2.5 s | How long the bubble stays, and how long counts as said |
 | `offKey` in `music.js` | Tune 38 flat and sways 16, chords 6 sharp and sway 8 | How far off key, in hundredths of a semitone |
 | `drifting.plain` in `effort.js` | .6 | How far off key counts as clearly wrong, for the sparkle |

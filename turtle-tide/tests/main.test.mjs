@@ -805,7 +805,7 @@ const untilAsks = (game, seen) => {
   assert.equal(says(game), asking.words);
 };
 
-test('a tired turtle asks for fish on its second look back at red, in every dive', async t => {
+test('a tired turtle asks for fish on its first look back, in every dive', async t => {
   quiet(t);
   const seen = moods(t), arrows = [], {advance} = Guide.prototype;
   let spoke = 0, game;
@@ -834,15 +834,15 @@ test('a tired turtle asks for fish on its second look back at red, in every dive
       if (look && !was) looks++;
       was = look;
       if (!says(game)) continue;
-      heard++;
+      heard += Number(looks === 1);
       spoke.add(looks);
       assert.equal(says(game), asking.words);
       assert.equal(look, 1);
       assert.equal(game.get('hint').textContent, '');
     }
-    assert.ok(looks > asking.look && looks > spoke.size);
-    assert.equal(Math.min(...spoke), asking.look);
-    assert.ok(Math.abs(heard/20/spoke.size-asking.hold) < .2, String(heard/20));
+    assert.ok(looks > 1 && looks > spoke.size);
+    assert.equal(Math.min(...spoke), 1);
+    assert.ok(Math.abs(heard/20-asking.hold) < .2, String(heard/20));
     seen.tired = false;
     game.get('pause').onclick();
     game.get('finish').onclick();
