@@ -36,21 +36,83 @@ This can be built by a different LLM while other phases are being built, in its 
 
 ## Phase 3i.6 tasks
 
-- [ ] Compare the mouth, eye and head turn with photographs, and note the links and what they show. Don't save any photographs.
-- [ ] Slow the turtle near the head, and test every way it can start, end and be stopped.
-- [ ] Add the head turn, the eye and the mouth, with the inside of the mouth and the baleen.
-- [ ] Look at it from the side, front, above and below, closed and open. Check that the skin doesn't tear or crease, and that barnacles and throat grooves move with the jaw.
-- [ ] Play it from `?try=humpbacks` at 390 x 844 and 844 x 390, coming from behind and from each side.
-- [ ] Check that the turtle can always reach air, and is still pushed gently aside when it touches the whale.
-- [ ] Compare frame times beside all three whales with the build before.
+- [x] Compare the mouth, eye and head turn with photographs, and note the links and what they show. Don't save any photographs.
+- [x] Slow the turtle near the head, and test every way it can start, end and be stopped.
+- [x] Add the head turn, the eye and the mouth, with the inside of the mouth and the baleen.
+- [x] Look at it from the side, front, above and below, closed and open. Check that the skin doesn't tear or crease, and that barnacles and throat grooves move with the jaw.
+- [x] Play it from `?try=humpbacks` at 390 x 844 and 844 x 390, coming from behind and from each side.
+- [x] Check that the turtle can always reach air, and is still pushed gently aside when it touches the whale.
+- [x] Compare frame times beside all three whales with the build before.
 - [ ] Player review.
 
 **Pass when** the player gets a good look at the whale's face, and feels that it looked back.
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+[Try the close approach on Wi-Fi](http://192.168.1.36:65205/turtle-tide.html?try=humpbacks&seed=1&alongside=1) on the same network or [on the Mac](http://127.0.0.1:65205/turtle-tide.html?try=humpbacks&seed=1&alongside=1).
+
+1. Swim straight down to about 8 m as soon as the dive starts. On the keyboard hold Up. Let go at that depth and keep going straight.
+2. The camera swings out as the turtle comes alongside. Once the view settles, watch the snout lift and turn toward the turtle. The eye closes and reopens, then look for a dark gap with fine ribs under the upper lip.
+3. Let the camera ease back behind the turtle, or turn away or climb for air to leave early. Reload to repeat the approach.
+
+For the [regular approach on Wi-Fi](http://192.168.1.36:65205/turtle-tide.html?try=humpbacks&seed=1), follow the adult beside the calf at about 8 m deep. Come up beside the flipper with a turtle's width of water between you and straighten up. Swim at least 12 m from the head to try again.
+
+Does it feel like the whale has noticed you? Is there time to enjoy the look before swimming on?
 
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-23 · Phase 3i.6
+
+**Looking at real humpbacks** — Viewed online in memory. No photographs saved.
+
+- [Marine Conservation Society, side view](https://www.mcsuk.org/ocean-learning/wildlife-a-z/humpback-whale/) shows the small dark eye in folds just behind the corner of the mouth. The bowed lip rises in front of it and the grooves run back from the chin.
+- [François Baelen, Ocean Tracking Network, PDF page 21](https://oceantrackingnetwork.org/wp-content/uploads/2022/11/OTN-annual-report-2020-DIGITAL-SPREAD-1.pdf#page=21) shows one head on and another from below. The narrow dark arc between the lips follows the broad snout. The pleats stay together under the jaw. The exact gap is hard to judge from this angle.
+- [Whales Online, feeding](https://baleinesendirect.org/wp-content/uploads/2019/11/mno-BPJ090823_1378-grm-1.jpg) shows a dense curtain hanging from the upper jaw. Used that for the ribs and colour only. The first build showed at most about 31 cm of opening at the tip, with no feeding lunge or throat inflation.
+- [Marine mammal anatomy, cervical vertebrae](https://www.sciencedirect.com/topics/agricultural-and-biological-sciences/delphinapterus-leucas) describes mobility in rorquals with unfused neck vertebrae. I found no measured maximum for a humpback turning sideways. The photos show a continuous head and shoulder profile. The first four-degree bend through the shoulders was an animation choice.
+
+**Swimming together** — The new face.js checks position relative to each adult, direction and safety every simulation step. It eases in over 0.75 s, matches the family's 1.5 m/s for 7 s and eases back over 1.2 s. A climb, a turn away, separation, less than 20 s of air, a warning, breathing, a race, danger or divers restore normal speed immediately. The whale settles over 0.85 s if interrupted. Steering and the existing nudge remain in charge. Only the selected adult moves its face. Reduced motion keeps the timing and scales movement to 45%.
+
+**Looking at the model** — Inspected closed and open views in Chrome from the side, front, above and below with a temporary camera in the browser. The first front view showed a pale triangle when the chin dropped. Rejoined matching heights across the tip so only the mouth lining spans the opening. On recheck I saw no tears or new creases. The barnacles and grooves followed the lower jaw. The recessed lip strip carries the dark interior and shaded baleen ribs in the existing draw.
+
+**Playing and measuring** — Used installed Chrome on an Apple M4. No installation. Browser test hooks ran in memory only.
+
+- At 390 × 844 and 844 × 390, scripted steering from the opening position reached the mother at about 8 m depth with seed 1. Also started near the family behind the flukes and on both sides at each size. All six close approaches reached 1.5 m/s for about 7 s, showed the blink and opening, and reached air on climbing. The reduced-motion run kept 1.5 m/s with peak shader inputs of 0.45. These are desktop viewport tests. Physical phone, touch and tilt feel remain for review.
+- At 844 × 390 with the three whales present, sampled 120 animation-frame intervals after 20 warm-up frames per build, holding the same relative position and advancing six simulation steps per frame. Median / 95th percentile in ms were 16.6 / 17.6 before and 16.7 / 16.8 after. One run each at the display refresh limit.
+- The before snapshot was archived from 8d0d087 in `/private/tmp/humpback.pWO2j7/before` on loopback port 65201. Stopped it and the first trial server on 65200. Port 65202 serves `/private/tmp/humpback.pWO2j7/after`, the isolated working snapshot of 8d0d087 plus this phase's runtime files. Compared the game modules with the worktree and opened the Wi-Fi URL in a fresh unmodified Chrome tab through the countdown and into the dive.
+- Ran `node --test turtle-tide/tests/*.test.mjs`. The first run exposed a difference in how the headless Three.js substitute stores face indices. After accommodating both mesh formats in humpback.js, all 595 tests passed with none skipped. The new tests cover both adults and sides, timing, approach limits, interruption, rearming, contact and a climb from underneath. Rechecked the blink close up and both preview links after the fix. Player review remains open.
+
+
+### Camera follow-up
+
+The player missed the reaction in the original chase view. From directly behind, the head was foreshortened and the turtle could hide the eye. The new camera moves around the turtle for 1.95 s, holds through the blink and opening, then returns over 2.3 s. It stays on the approach side and looks slightly back from ahead of the turtle so the two faces separate. The existing camera clearance checks follow the curved path. Portrait pulls back farther, and reduced motion takes a shorter arc. A climb or turn releases speed immediately while the camera eases back over 0.85 s.
+
+- Port 65203 serves the isolated working snapshot in `/private/tmp/humpback.pWO2j7/camera` from bada8c8 plus the camera and shortcut changes. The original preview on 65202 remains separate.
+- The optional `alongside` parameter with `try=humpbacks` lines up the starting position and direction alongside the mother. The player dives and steers normally. The original approach is unchanged without that parameter.
+- Inspected both sides in Chrome at 390 × 844 and 844 × 390. Checked that the turtle and eye were visible together at the blink and the lip stayed in frame when open. Replayed the shortcut at both sizes with a straight dive to 8 m. Verified the Wi-Fi and loopback URLs in fresh tabs and used the keyboard from countdown into the new camera view on Wi-Fi. The recording uses a scripted approach from the other side with the game's own camera.
+- All eight face tests passed, including the framing, interruption and shortcut checks. Physical phone testing and player review of this revision are still open.
+
+The camera and shortcut build passed all 598 tests with `node --test turtle-tide/tests/*.test.mjs`. A slow-frame music assertion failed once on the earlier camera build and passed both alone and in the full rerun. No sound files changed.
+
+### A more visible reaction
+
+In response to the player's next look, increased the turn from roughly 4° to 6° and added a gentle 17 cm lift toward the tip. The maximum jaw drop at the front increased from 31 cm to about 50 cm. The movements still ease in and out on the same clock, including the smaller reduced-motion version.
+
+- Port 65204 serves `/private/tmp/humpback.pWO2j7/lift`, the camera snapshot with the updated creatures.js. The [gentler camera build](http://192.168.1.36:65203/turtle-tide.html?try=humpbacks&seed=1&alongside=1) is still available for comparison.
+- Verified the new Wi-Fi and local links in fresh Chrome tabs. Played a keyboard approach and compared peak opening from the game camera with the previous build. Scripted straight dives at 390 × 844 and 844 × 390 showed both animals and seven seconds at cruise. After this shader change the 14 focused face and animal-mesh tests passed. The full suite run above was for the camera build.
+
+
+### Giving the head turn its own moment
+
+The player could still miss the turn because it finished as the camera came around. The view now settles at 1.95 s. From 2 to 3.55 s the adult lifts its head about 10° and turns about 10° toward the turtle. That raises the tip by roughly a metre on the larger adult. The head rotates as one piece, blending into the shoulders. These angles are for clarity in the game. The eye closes at 4.2 s and the mouth is widest at 5.95 s. The whale lowers its head smoothly, and the view starts easing back at 6.95 s. The seven-second cruise and immediate release of speed are unchanged.
+
+Port 65205 serves `/private/tmp/humpback.pWO2j7/greeting`, an isolated snapshot of 5e7f113 with face.js and creatures.js from this revision. [Compare the smaller lift](http://192.168.1.36:65204/turtle-tide.html?try=humpbacks&seed=1&alongside=1). Verified the new Wi-Fi and loopback links in fresh Chrome tabs. Checked the keyboard approach at 844 × 390, a recording from the other side at 960 × 540 and a scripted approach at 390 × 844. The turtle and raised head stayed visible together during the blink. Physical phone testing and player review remain open.
+
+All 598 tests passed with `node --test turtle-tide/tests/*.test.mjs`, including checks that the camera settles before the turn and the blink follows it.
+
+### 2026-12-23 · Joined to the round compass
+
+Built by a different LLM on its own branch from 8d0d087, then added on top of b1a9197 by the coordinator.
+
+- **One change to join them** - The round compass hides while the whale looks at the turtle, and for a second afterwards. The view swings away from the way the turtle's going, so the dial wouldn't have matched the screen. There's a test for it in `main.test.mjs`.
+- **Checked** - All 608 tests pass. Played with `?try=humpbacks&seed=1&alongside=1`: the whole look at 844 x 390, and at 390 x 844 a pause in the middle of it and a climb to the surface, which let go at once. No page errors.
+- **Not checked** - A real phone, reduced motion, and the ordinary approach without `alongside` in this joined build.

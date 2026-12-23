@@ -37,6 +37,7 @@ import { diversNear } from './divers.js';
 import { Meeting } from './meeting.js';
 import { joining } from './companions.js';
 import { animals as rules, breeds, display, Encounters, spheres } from './encounters.js';
+import { frameFace } from './face.js';
 import { Faraway } from './faraway.js';
 import { ReefShark, reefShark as blacktip } from './reef-shark.js';
 import { passing } from './streams.js';
@@ -283,6 +284,7 @@ function start() {
   swim = opening();
   greeting = 1;
   renew();
+  if (params.get('try')==='humpbacks' && params.has('alongside')) faraway.startBeside(swim);
   energy.level = begins;
   reefLife.reset(encounters.seed,params.get('try')==='friends');
   fx.reset();
@@ -472,31 +474,34 @@ function pose() {
 const closer = .3; // How much nearer the divers look while they're with the turtle, unless motion is reduced.
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
-  const {x,z,yaw} = swim;
+  const {x,z} = swim, face = faraway.view(swim,narrow,gentle.matches);
+  const yaw = face?.yaw ?? swim.yaw;
   const y = player.body.position.y;
   const back = rear - greeting*(.47+.31*narrow);
   const angle = cameraAngle(tilt);
-  const reach = back*Math.cos(angle);
+  const blend = face?.blend ?? 0, slope = -Math.tan(angle)*(1-.57*blend);
+  const reach = back*Math.cos(angle)*(1-blend)+(face?.reach ?? 0)*blend;
   const {current:group} = encounters, big = [...group?.kind==='whale' ? group.members.filter(m=>m.distance<12) : [],...alongside(12)];
-  let trail = cameraTrail(swim,reach);
+  let trail = cameraTrail(face ? {...swim,yaw} : swim,reach);
   // The camera comes in at once to keep out of a whale, and goes back out gently.
-  const wanted = big.length ? trail-clearTrail({...swim,depth:-y},big.flatMap(m=>parts('whale',m)),trail,-Math.tan(angle)) : 0;
+  const wanted = big.length ? trail-clearTrail({...swim,yaw,depth:-y},big.flatMap(m=>parts('whale',m)),trail,slope) : 0;
   tucked = Math.max(wanted,tucked*Math.exp(-2.5*dt));
   trail = Math.max(Math.min(trail,.9),trail-tucked);
   const cameraZ = z+Math.cos(yaw)*trail;
-  const rise = cameraRise(cameraZ,y,-Math.tan(angle)*trail,x-Math.sin(yaw)*trail);
+  const rise = cameraRise(cameraZ,y,slope*trail,x-Math.sin(yaw)*trail);
+  camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
+  camera.rotation.y = -yaw;
+  camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
   // Maintain the shell's apparent size as the camera clears a ledge.
-  const zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
+  let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race look faster.
   const fov = wide+(gentle.matches ? 0 : view.wider*race.rush);
+  if (face) zoom = frameFace(camera,face,swim,zoom,fov);
   if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
-  camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
-  camera.rotation.y = -yaw;
-  camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
 }
 
 function draw(dt) {
@@ -718,7 +723,8 @@ function wayfind() {
     search = charting.every;
     chart.look(swim);
   }
-  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text);
+  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text
+    && !faraway.members.some(m=>m.face)); // The view swings away from where the turtle's going.
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
@@ -737,6 +743,8 @@ function simulate(horizontal,vertical) {
   entering = entry!==undefined;
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,energy.advance(step,race.on)));
+    swim.speed = faraway.pace(swim,swim.speed,{vertical,air:air.level,urgent:pressing(),race:race.busy,
+      divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger});
     swim.agile = race.agility;
   }
   // The first dive keeps its own pace, and a key held through it stays at full.

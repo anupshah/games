@@ -56,6 +56,11 @@ function paint([x,,z],round) {
   return mix(side,mix(pale,white,smooth(low+.05,low+.25,round)),smooth(low-.10,low+.10,round)*smooth(4,1.8,z));
 }
 
+// Extra marks for the vertex shader. Keep the skin coordinate unchanged so
+// the throat grooves and scars travel with it. The recessed strip between
+// the lips becomes the inside of the mouth when the jaw drops.
+const jaw = 2, iris = 3, lid = 4, roof = 5, floor = 6;
+
 export function humpback() {
   const s = sculpt(), random = randomSource(71), upper = 10, lower = 14;
   // Closer together along the head, where a player comes near.
@@ -76,7 +81,7 @@ export function humpback() {
   })),(p,k,i)=>{
     const [r] = around[i];
     if (typeof r==='number') return [...paint(p,r),r,0];
-    return [...mix(paint(p,0),deep,smooth(corner+.05,corner-.12,p[2])),0,p[2]<corner ? 1 : 0];
+    return [...mix(paint(p,0),deep,smooth(corner+.05,corner-.12,p[2])),0,p[2]<corner ? (r==='in' ? roof : floor) : 0];
   });
 
   // The small fin on its low hump.
@@ -120,7 +125,7 @@ export function humpback() {
   // Knobs on its head, each with a hair in life. They're in rows: a few along the middle of the
   // snout, two rows each side of it, one along the lower lip, and a bunch at the tip and chin.
   const knob = (z,r,side,size)=>stud(skin(z,r,side),facing(z,r,side),[[-.05,1.5],[0,1.28],[.030,.92],[.058,.54],[.068,.14]].map(([h,w])=>[h*size/.08,w*size]),8,
-    (p,v,t)=>[...mix(mix(back,flank,.5),pale,.42*smooth(.35,1,t)),0,1]);
+    (p,v,t)=>[...mix(mix(back,flank,.5),pale,.42*smooth(.35,1,t)),0,r>0 ? jaw : 1]);
   for (const [i,z] of [-6.45,-5.85,-5.2,-4.5].entries()) knob(z,-.999,1,.078+.008*(i%2));
   for (const side of [-1,1]) {
     for (let i=0; i<5; i++) knob(-6.45+.56*i+.12*random(),-.60+.07*(random()-.5),side,.078+.018*random());
@@ -133,12 +138,12 @@ export function humpback() {
 
   // Barnacles: a crusty patch on the chin, a band along each side of the jaw, a line under the
   // throat, a few on the snout and the front edges, and almost none on the back and sides.
-  const barnacle = (p,way,r)=>stud(p,way,[[-.4,1.05],[.35,.9],[.8,.5],[.55,.28]].map(([h,w])=>[h*r,w*r]),8,
-    (p,v,t)=>[...(t>.9 ? [.16,.13,.10] : mix(bare,crust,t+.2*Math.sin(v*9))),0,1]);
+  const barnacle = (p,way,r,part=1)=>stud(p,way,[[-.4,1.05],[.35,.9],[.8,.5],[.55,.28]].map(([h,w])=>[h*r,w*r]),8,
+    (p,v,t)=>[...(t>.9 ? [.16,.13,.10] : mix(bare,crust,t+.2*Math.sin(v*9))),0,part]);
   function scatter(count,z,round,long,wide,size,sides=[-1,1]) {
     for (const side of sides) for (let i=0; i<count; i++) {
       const a = i*2.4+random(), r = Math.sqrt((i+.4)/count), q = Math.max(-6.96,z+long*r*Math.cos(a)), t = Math.min(.999,round+wide*r*Math.sin(a));
-      barnacle(skin(q,t,side),facing(q,t,side),size*(1.2-.5*r)*(.75+.5*random()));
+      barnacle(skin(q,t,side),facing(q,t,side),size*(1.2-.5*r)*(.75+.5*random()),t>0 ? jaw : 1);
     }
   }
   scatter(15,-6.72,.80,.24,.22,.062);
@@ -162,11 +167,28 @@ export function humpback() {
     // The eye, in a low mound of skin.
     const spot = Array.from({length:41},(_,i)=>i/40).map(r=>skin(eye.z,r,side)).reduce((a,b)=>Math.abs(a[1]-eye.y)<Math.abs(b[1]-eye.y) ? a : b), [x,y,z] = spot;
     s.ball([x-side*.055,y,z],[.13,.185,.25],[...mix(back,flank,.7),0,1],14,10);
-    s.ball([x+side*.035,y-.005,z-.01],[.055,.085,.115],[.13,.075,.045,0,1],12,8);
-    s.ball([x+side*.066,y-.005,z-.018],[.028,.052,.060],[.012,.014,.02,0,1],10,7);
-    s.ball([x+side*.088,y+.028,z-.040],[.012,.017,.017],[1.5,1.5,1.5,0,1],6,4);
+    s.ball([x+side*.035,y-.005,z-.01],[.055,.085,.115],[.13,.075,.045,0,iris],12,8);
+    s.ball([x+side*.066,y-.005,z-.018],[.028,.052,.060],[.012,.014,.02,0,iris],10,7);
+    s.ball([x+side*.088,y+.028,z-.040],[.012,.017,.017],[1.5,1.5,1.5,0,iris],6,4);
     // Its upper lid comes down over the top of the eye.
-    s.ball([x+side*.030,y+.062,z-.005],[.068,.045,.135],[...flank,0,1],12,6);
+    s.ball([x+side*.030,y+.062,z-.005],[.068,.045,.135],[...flank,0,lid],12,6);
   }
-  return s.geometry();
+  // The loft normally closes the tip with a fan from the crown. Join
+  // matching heights across the snout instead, so no skin spans the gap
+  // between the two jaws. Preserve the winding and the far end of the loft.
+  const geometry = s.geometry(), count = around.length;
+  const tip = [0,count-1,1];
+  for (let i=1; i<count/2-1; i++) {
+    tip.push(i,count-i,count-i-1, i,count-i-1,i+1);
+  }
+  tip.push(count/2-1,count/2+1,count/2);
+  let at = 0;
+  const index = geometry.index?.array ?? geometry.faces; // The headless mesh stores the same indices directly.
+  for (let i=0; i<index.length && at<tip.length; i+=3) {
+    if (index[i]<count && index[i+1]<count && index[i+2]<count) {
+      for (let j=0; j<3; j++) index[i+j] = tip[at++];
+    }
+  }
+  geometry.computeVertexNormals();
+  return geometry;
 }
