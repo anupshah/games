@@ -98,12 +98,12 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
-- **A quick review after each big phase** - The player asked for this on 2026-12-23, because the first review had grown so large. It replaces the later reviews planned after 3i.3, 5a and 4b.
-  - The big phases are 3i, 3i.1, 3i.2, 3i.3, 3i.4, 3i.5, 3k, 3l, 4a, 5a, 5c, 5d and 4b. The review also covers any smaller phase finished since the last one, such as 3h.1, 3j or 5.
+- **A quick review after each small group of phases** - Later on 2026-12-23 the player asked whether a review after every big phase used too many tokens, and suggested leaving it until after a cluster of phases. It did: the review of the compass, whales and sharks took more of the usage limit than building the detailed map. Two or three phases at a time also keeps each review small, because the first one had grown too large.
+- **The groups** - 3h.2, 3i.2, 3h.3, the new jellyfish sound and 3i.3. Then 3i.4 and 3i.5. Then 3j, 3k and 3l. Then 4a, 5 and 5a. Then 5c and 5d. Then 4b, before 5b moves the files. The coordinator still reads, tests and plays every phase before committing it.
   - The agent that runs it uses medium effort, not high, because the player wants reviews to use less of the limit.
   - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
-  - It runs once the coordinator has checked and committed the phase, and before the next phase starts. Its fixes get their own commit.
-  - Its findings go in the phase's own file, and the rules below about small parts and finished subagents apply.
+  - It runs once the coordinator has checked and committed the group's last phase, and before the next group starts. Its fixes get their own commit.
+  - Each finding goes in the file of the phase it's about, and the rules below about small parts and finished subagents apply.
   - Check the usage limit first. If too little is left, wait for the reset.
 - **Reviews in small parts** - On 2026-12-23 the player asked for the code review to "work in small parts and save the findings after each one. Check that every subagent really finished, and rerun any that stopped at a limit. Don't treat an empty result as a pass." The steps are in [Phase 3g.2](phase-3g.2.md), and apply to the later reviews too.
 - **Side by side when it's safe** - On 2026-12-23 the player asked not to waste a usage limit that's about to reset. So work that doesn't change the same files can run at the same time, in its own copy of the project or as research that only adds a new file. Phases that change the same code still go one at a time. Measure frame times again when nothing else is running.
@@ -452,3 +452,14 @@ About the challenges, the ocean book, different races and rare surprises in [Pha
 > Other dangers could be fishing nets that you have to avoid - large fishing ships putting in huge nets (a real risk for turtles) and maybe propeller/hull of ships to avoid also. But some of these could be particular obstacle courses - high speed, currents, challenges, more points or fish, faster music etc. This keeps older kids/young teenagers engaged.
 
 The nets and ships are in [Phase 5c](phase-5c.md), and the courses in [Phase 5d](phase-5d.md).
+
+## A 3D map and real electricity (2026-12-23)
+
+After trying the map from Phase 3h.2 and the jellyfish music:
+
+> Map is okay - still looks a bit cartoonish - should it be in 3d somehow. Not really sure how to improve it.
+>
+> Jellyfish music is just the shark one electrified a bit. The electricity could be made to sound more electric, static, cackles, buzzing etc. Perhaps it is separate background sound to the shark like sound, so not an electrical tune, but just sounding more like real electricity
+
+- **The map** - It becomes a small 3D model of the sea in [Phase 3h.3](phase-3h.3.md).
+- **The jellyfish** - The electricity becomes a sound of its own, in the [third version of Phase 3g.1](phase-3g.1.md#third-version-the-jellyfish).

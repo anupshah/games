@@ -51,50 +51,76 @@ The player's words are in [the review](review-after-3d.md#the-danger-music-2026-
 - [x] Update the listening page, with the version whose pair creeps upwards to compare.
 - [x] Check levels, clicks, clipping, low oxygen, a breath, pause and replay again, and that the low notes can be heard on a small phone speaker.
   - All measured, not heard. For the phone, everything below 250 Hz was filtered out. No phone was tried.
-- [ ] Player review of the second version.
+- [x] Player review of the second version. The shark is good, but should start more slowly (done in 3i.1). The jellyfish sounds like the shark electrified, not like real electricity.
+
+### Third version, the jellyfish
+
+The player's words are in [the review](review-after-3d.md#a-3d-map-and-real-electricity-2026-12-23). The shark's music was approved apart from its slower start, which is done, so leave it alone. **Opus 5.6 · medium** · Work solo.
+
+- **Two separate sounds** - The low pair of notes says danger, played as it is for a shark but further back. The electricity is a sound effect over it. It has no tune, doesn't follow the notes, and isn't in time with them.
+- **Real electricity** - Static, crackling, buzzing and arcs, as from a spark gap, a faulty power line or a plasma ball. It's uneven and unpredictable, with bursts and pauses.
+- **Closer means more** - Far off it's a faint fizz with a snap now and then. Very near, it's a rough buzz with thick crackling and arcs that jump from side to side.
+- **Not painful** - No piercing tones or sudden loud bangs, because children will use headphones.
+- **Made in code** - No recordings are downloaded. If it still doesn't sound real, list free recordings for the player to approve.
+
+- [x] Find out what real electrical sounds are made of, and record it with sources.
+- [x] Build the electricity as its own sound, and put the low pair behind it.
+- [x] Compare its spectrum and timing with what the research says, and check levels, clicks, clipping, a race, low oxygen, a breath and pause.
+  - All measured, not heard. No phone was tried.
+- [x] Update the listening page, so the electricity can be played on its own and with the notes.
+- [ ] Player review of the third version.
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 
 ## Waiting for the player
 
-Nobody has heard the second version, including Claude. It was only measured.
+Nobody has heard the third version, including Claude. It was only measured.
 
-**The listening page** - https://192.168.1.36:64784/turtle-tide/themes/danger.html
+**The listening page** - http://192.168.1.36:65081/turtle-tide/themes/danger.html
 
-1. Play **Shark** and drag the slider slowly from far to near. Is it frightening enough now? Is it too much for a young child?
-2. Play **Shark, creeping upwards** the same way. Its pair climbs by two semitones. Which of the two did you mean by "slowly rising in a pair"? The game uses the one that stays put.
-3. Is it close enough to Jaws in feel, without sounding like a copy?
-4. Do the same with **Jellyfish**. Does the electric buzz sound dangerous? With your eyes shut, can you tell it from the shark?
-5. Press **Swim past** on each. Does it clear away naturally once the animal has gone?
-6. Do the same with **Shark in a race**. Can you hear the pairs join in, and is the race still exciting?
-7. Play **Shark** and press **Far**. Could those first pairs be mistaken for the low oxygen heartbeat? Then press **Very near** and **Run low on oxygen** to hear the heartbeat itself.
-8. Try it with headphones, then on a phone's own speaker. Can you hear the first pairs on the phone?
+1. Untick **Ocean and game sounds**. Play **Jellyfish, electricity only** and drag the slider slowly from far to near. Does it sound like real electricity?
+2. If not, what does it sound like instead? For example rain, frying, a fire or a radio.
+3. Press **Very near** and listen for half a minute with headphones. Is anything piercing, or too sudden for a young child?
+4. Tick **Ocean and game sounds** again. Play **Jellyfish**, and drag the slider again. Are the low notes far enough back, or would you like them quieter or louder?
+5. Shut your eyes while someone else plays **Shark** or **Jellyfish** and presses **Swim past**. Can you tell which it is, and hear it getting closer?
+6. Play **Jellyfish in a race** and press **Swim past**. In the game, only sharks come in races for now.
+7. Try it on a phone's own speaker. Can you hear the buzz as well as the crackle?
 
-**In the game** - The shark or jellyfish comes about 25 to 35 seconds after **Swim**. These links also have the reef from Phase 3h, and dragging and tilting together from 3f.3.
+**In the game** - [A jellyfish](http://192.168.1.36:65081/turtle-tide.html?try=jellyfish&guide=1) comes about 25 to 35 seconds after **Swim**.
 
-- [Great white](https://192.168.1.36:64784/turtle-tide.html?try=white&guide=1)
-- [Jellyfish](https://192.168.1.36:64784/turtle-tide.html?try=jellyfish&guide=1)
-- [A race with a shark](https://192.168.1.36:64784/turtle-tide.html?rainbow=shark&guide=1)
+**If it still doesn't sound real**, these recordings are free to use for anything, without credit (Creative Commons 0). Nothing has been downloaded, and nobody here has listened to them.
 
-9. Ask someone to keep their eyes on the fish. Can they tell from the music alone that something dangerous is getting closer?
+- [Jacob's ladder from the side](https://freesound.org/people/parabolix/sounds/449013/), 41 seconds, by parabolix - Arcs that climb between two wires and break off.
+- [Zapping, electrical high voltage](https://freesound.org/people/el_boss/sounds/740199/), 66 seconds, by el_boss - Power lines buzzing in fog.
 
 ## Changing it
 
-These are all at the top of `danger-music.js`. Where there are two numbers, they're for far and near.
+These are at the top of `danger-music.js`. Where there are two numbers, they're for far and near.
 
 | Name | Now | What it changes |
 | --- | --- | --- |
-| `loud` | .85 | How loud all the danger music is |
+| `loud` | .85 | How loud all the danger music is, with the electricity |
 | `pair` | G and A flat | The two notes |
-| `apart` | Shark .42 to .16 s, jellyfish .46 to .19 s | Time from the first note of a pair to the second |
-| `rest` | Shark 1.4 to .15 s, jellyfish 1.3 to .17 s | Time from there to the next pair |
+| `apart` | .56 to .16 s | Time from the first note of a pair to the second |
+| `rest` | 1.75 to .15 s | Time from there to the next pair |
+| `slow` | 1.7 and 1.55, or 1 for a jellyfish | How many times longer those are at the very start |
 | `limp` | 1, .8, 1.5 | How uneven the rests are, over three pairs |
-| `creep` | 0, or 2 on the listening page | How many semitones the pair climbs. For the rising version in the game, set the shark's to 2 |
+| `back` | .5 | How loud a jellyfish's notes are next to a shark's |
+| `creep` | 0, or 2 on the listening page | How many semitones the pair climbs |
 | `parts` | | How near the danger is when each part starts, and when it's at its full level |
 | `levels` | | How loud each part is. `rough`, `growl` and `drum` do most to make the shark harsher |
-| `sparks` | Crackles 1.5 to 13, zaps .3 to 3.2 | How many a second for a jellyfish |
 | `under` | Shark .05, jellyfish .08, race .68 | How much of the other music is left. `by` is how near the danger is by then |
 | `race` | | Which beats the pairs are on, and the two notes for each chord |
+
+These are at the top of `electricity.js`.
+
+| Name | Now | What it changes |
+| --- | --- | --- |
+| `levels` | Fizz .038, snap .4, buzz .11, arc .22 | How loud each layer is |
+| `layers` | | How near the jellyfish is when each layer starts, and when it's at its full level |
+| `bursts` | Snaps 1 to 6, arcs .12 to 1.7 | How many bunches of snaps, and arcs, a second |
+| `bunch` | 1.7 to 6 | How many snaps are in a bunch |
+| `brightness` | 3200 to 7500 Hz | Sounds higher than this fade. Lower it if anything is too sharp |
 
 When it starts and how quickly it rises come from `warning` in `danger.js`.
 
@@ -232,3 +258,81 @@ These are average levels. The race alone is .059 and Golden trail alone is .040.
 ### 2026-12-23 · Coordinator's check of the second version
 
 All 456 tests pass together with Phases 3h and 3f.3. Played in the browser with a great white that swam right up: the music's peak went from .10 far away to .39 beside it, and faded again as it left. With the shark .55 near and low oxygen it dropped to .03. A breath, a pause, a touch and a replay all worked, with no page errors. Nobody has heard it yet.
+
+### 2026-12-23 · Third version of the jellyfish · What real electricity sounds like
+
+- **A spark is a very short pulse** - In air it lasts about [30 millionths of a second](https://hal.science/hal-02409586), so its energy is spread over a very wide range of pitches instead of being a note. The sparks from a gas lighter [rise in less than a millionth of a second](https://arxiv.org/abs/2403.08641).
+- **Mains power makes a buzz out of sparks** - The voltage peaks twice in each cycle, so [mains hum is 100 Hz in countries with 50 Hz power](https://en.wikipedia.org/wiki/Mains_hum), with strong overtones.
+- **Power lines have both at once** - [A study of the noise from high-voltage wires](https://library.kab.ac.ug/Record/doaj-art-e45020254d55431cbfd7b7e8410cd82b/Description) found noise across a wide band, plus pure tones at multiples of the mains frequency. The tones come from clusters of pulses that repeat with the mains, and from charged air moving back and forth. I read the summary only, because the paper is in Chinese.
+- **Crackling is many small events and a few big ones** - [Wikipedia on crackling noise](https://en.wikipedia.org/wiki/Crackling_noise) says that's what sets it apart from popping, where they're all about the same size.
+- **Two real recordings** - I looked at the pictures of their sound on Freesound, without playing or downloading them. The [Jacob's ladder](https://freesound.org/people/parabolix/sounds/449013/) is strongest at the lowest mains overtones and again at about 3 to 8 kHz. Each arc grows for a second or two, then breaks off with a snap that covers every pitch. The [power lines in fog](https://freesound.org/people/el_boss/sounds/740199/) have energy at every pitch, most of it below about 2 kHz, with a bright streak for each crackle. The pitches are my reading of the picture, which has no scale on it.
+- **How sound designers make it in code** - [Andy Farnell's example for Designing Sound](https://aspress.co.uk/sd/practical16.html) uses two saws at 99.8 and 100.2 Hz, clipped and varied by slow noise. Short chirps come in time with the buzz, let through at random, and there are separate louder snaps. The idea of a 100 Hz buzz with random gaps comes from there. The method and the code here are different.
+
+**Not found** - A measurement of how the gaps between audible snaps vary. The bunches and pauses are my choice, based on the clusters and the recordings.
+
+### 2026-12-23 · Third version of the jellyfish built
+
+The electricity is an effect of its own, in `electricity.js`. It has four layers.
+
+- **Fizz** - Hundreds of tiny sparks a second, thicker around each peak of the mains. It's there from the start, on both sides.
+- **Snaps** - 30 different ones, many small and a few big. They come in bunches, mostly on peaks of the mains, with random gaps. The bigger ones are longer and duller.
+- **Buzz** - An arc that strikes again 100 times a second, a little early or late, harder or softer, and sometimes not at all. It joins once the jellyfish is a little nearer.
+- **Arcs** - Louder stretches of the buzz that jump from side to side, grow, and break off with a snap. They start about a third of the way in.
+
+All of it flares up and dies down together at random, so there are pauses even when it's very near. Far away it's duller.
+
+**The low pair** is the shark's, note for note, at half the level. The sawtooth buzz, the crackles and the falling zaps are gone.
+
+**Choices made**
+
+- **The jellyfish uses the shark's timing**, but starts at the warning, because only a shark is heard on its way.
+- **Its buzz stays at 100 Hz**, which is close to the low G. It doesn't move when the notes do.
+- **The snaps are longer than real sparks** - A real one would be a faint tick on a small speaker. These die away in about 3 to 16 thousandths of a second.
+- **The tallest peaks of the buzz are rounded off, and very high sounds fade**, for children with headphones.
+- **The sounds are made once**, over about eight frames, with 3 to 5 thousandths of a second on each. At most 17 play at once.
+- **It joins the danger music before its volume control**, so low oxygen, a breath, a pause and fading work as before.
+
+**Compared with the research**
+
+| | Real | Here |
+| --- | --- | --- |
+| Tones at 100, 200 and 300 Hz | Clear above the noise | 17 to 29 dB above it from .3 near |
+| Tones higher up | Lost in the noise | At most 5 dB above it from 1 kHz |
+| Where it's strongest | Low mains overtones, and about 3 to 8 kHz | Under 250 Hz, and 2 to 8 kHz |
+| Sizes of snaps | Many small, few big | About half are under a fifth of the biggest |
+| Timing | Clusters and pauses | The gaps vary by 1.4 times their average when it's .7 near or more. Purely random timing would be 1. The longest pause was about half a second |
+
+Farther away, the fizz is too close in level to the snaps to time them from the sound. A test checks the planned times instead, at .1, .5 and .95 near.
+
+**Levels** - "As heard" allows for how sensitive ears are to each pitch (A-weighting). "Phone" leaves out everything below 250 Hz.
+
+| How near | Electricity | Electricity, phone | Electricity, as heard | With the notes, as heard | Shark, as heard |
+| --- | --- | --- | --- | --- | --- |
+| .05 | .003 | .004 | .004 | .005 | .004 |
+| .15 | .004 | .005 | .005 | .006 | .006 |
+| .3 | .005 | .005 | .006 | .009 | .010 |
+| .5 | .010 | .010 | .010 | .014 | .016 |
+| .7 | .014 | .012 | .012 | .018 | .020 |
+| .95 | .021 | .018 | .017 | .025 | .025 |
+
+The electricity comes and goes at random, so these change by up to about a third between renders.
+
+**Checked**
+
+- **The shark is unchanged** - Rendered next to the last commit with the same random numbers, it matches to within .0000005. That covers a shark that starts slowly and arrives, one very near, one in a race, and low oxygen with a breath.
+- **Low oxygen and a breath** - With a jellyfish very near, the sound is the same as without one from a second after the warning, until the breath ends. Then it comes back over about half a second.
+- **Pause** - Silent within a tenth of a second.
+- **Swimming past** - Two seconds after the jellyfish has gone, the sound is the same as if it had never come.
+- **Clipping** - None. The loudest with all the game's sounds was .56 catching fish, and .53 in a race. Without a jellyfish it's .51.
+- **Sharpest jump between two samples** - At most .19, from the snaps themselves. The last version had .10.
+- **Tests** - All 585 pass, with another session's unfinished work on the divers in the same folder. The danger music tests were also run 32 times in a row, because the electricity is random, and passed each time.
+
+**Played in the browser**, in real time on localhost. A script swam a dive to a jellyfish: the electricity began with the warning, built up, and stopped at the touch. The slowest one in a thousand frames took 6.1 ms with a jellyfish near and 5.5 ms without. On the listening page at 375 x 812: electricity only, jellyfish, low oxygen and a breath, a race, Swim past, and a shark straight afterwards. There were no page errors.
+
+**In a race** - The game only brings sharks into races (`danger.kind` in `race.js`). To check the join, a private copy was changed to bring a jellyfish. The electricity rose and cleared with it, and the race carried on.
+
+**Not checked** - How any of it sounds. A phone, its speaker and its frame times. Safari and Firefox.
+
+**For Phase 6** - The new file to cache is `electricity.js`.
+
+**Preview** - Port 65081, from `/tmp/turtle-3g1c-65081`. It's a6fede2 with only these changes, so the friendly divers aren't in it. The Wi-Fi address was checked with curl only.

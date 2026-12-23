@@ -1,11 +1,12 @@
+import { createElectricity } from './electricity.js';
 import { hz, overtones } from './instruments.js';
 import { smooth } from './sand.js';
 
 // An original theme for a dangerous animal nearby: two low notes, one then another just
 // above it that sounds off key against it. At first there's near silence between the
 // pairs. As the animal gets nearer they come faster, with less and less space, and more
-// joins in underneath. The pair never climbs. A shark's is for low strings and drums. A
-// jellyfish has the same pair as an electric buzz, with crackles and small zaps.
+// joins in underneath. The pair never climbs. It's for low strings and drums. A
+// jellyfish has the same music further back, with the electricity from electricity.js over it.
 //
 // The pair is G and A flat. A flat isn't in Golden trail's key, so it never sounds
 // settled. Nothing here is a B or a C sharp, because golden fish ring on C. Every value
@@ -19,22 +20,22 @@ const hunting = {apart: [.56, .16], rest: [1.75, .15], slow: [1.7, 1.55]};
 export const themes = {
   shark: {...hunting, creep: 0},
   creeping: {...hunting, creep: 2}, // Only on the listening page. It rises this many semitones from far to near.
-  jellyfish: {apart: [.46, .19], rest: [1.3, .17], slow: [1, 1], creep: 0}
+  jellyfish: {...hunting, slow: [1, 1], creep: 0, back: .5, electric: true}, // `back` is how loud its music is next to a shark's.
+  electricity: {...hunting, slow: [1, 1], creep: 0, back: 0, electric: true} // Only on the listening page. It has no music.
 };
 // Every third pair is followed by a longer rest, and the one before it by a shorter
 // one, so the pairs never settle into an even beat.
 export const limp = [1, .8, 1.5];
 // What's left of the music underneath, once the danger is `by` near.
 export const under = {
-  shark: {left: .05, by: .2}, creeping: {left: .05, by: .2}, jellyfish: {left: .08, by: .2}, race: {left: .68, by: .5}
+  shark: {left: .05, by: .2}, creeping: {left: .05, by: .2}, jellyfish: {left: .08, by: .2},
+  electricity: {left: 0, by: .05}, race: {left: .68, by: .5}
 };
 // When each part starts to be heard, and when it's at its full level.
 export const parts = {
-  bows: [0, .5], low: [.12, .6], rough: [.35, .9], drum: [.35, .85], growl: [.5, .95],
-  buzz: [0, .6], hum: [.2, .7], crackle: [0, .7], zap: [.2, .85]
+  bows: [0, .5], low: [.12, .6], rough: [.35, .9], drum: [.35, .85], growl: [.5, .95]
 };
-export const levels = {bows: .5, low: .5, rough: .2, drum: .8, growl: .1, buzz: .27, hum: .4, crackle: .42, zap: .13};
-export const sparks = {crackle: [1.5, 13], zap: [.3, 3.2]}; // How many a second.
+export const levels = {bows: .5, low: .5, rough: .2, drum: .8, growl: .1};
 const faint = .45; // How loud a part is when it starts to be heard, for the ones that are there from the start.
 const softer = .8; // The first note of a pair, next to the second.
 const early = {level: .6, under: .6}; // How loud a shark's first pairs are next to the ones as it warns, and what's left of the music by then.
@@ -86,8 +87,7 @@ export function createDangerMusic(context, output, impulse) {
   };
   const left = seat(-.35), centre = seat(0), right = seat(.35);
   const sources = new Set();
-  let running = false, paired = false, first = 0, second = 0, count = 0, written = 0, snaps;
-  const charge = {crackle: 0, zap: 0};
+  let running = false, paired = false, first = 0, second = 0, count = 0, written = 0, electricity;
 
   function begin(source, when, length, offset, ...rest) {
     sources.add(source);
@@ -145,7 +145,7 @@ export function createDangerMusic(context, output, impulse) {
       });
     }
   }
-  // One note of a shark's pair. `off` is the second one, which is longer and heavier.
+  // One note of a pair. `off` is the second one, which is longer and heavier.
   function bow(notes, off, near, when, gap, share, coming) {
     const pitch = notes[Number(off)], length = gap * (off ? 1.8 : 1.15) + .12, attack = .06 - .042 * near;
     const level = part => levels[part] * strength(part, near, coming) * share * (off ? 1 : softer);
@@ -164,59 +164,12 @@ export function createDangerMusic(context, output, impulse) {
     const growl = level('growl');
     if (off && growl > .0005) notes.forEach((held, n) => note(n ? right : left, hz(held), when, .9, rasp, 0, swell(growl, when, .9)));
   }
-  // The same for a jellyfish's.
-  function buzz(notes, off, near, when, gap, share) {
-    const pitch = notes[Number(off)], length = gap * (off ? 1.6 : .95) + .06;
-    const level = part => levels[part] * strength(part, near) * share * (off ? 1 : softer);
-    for (const [place, detune] of [[left, -5], [right, 7]]) {
-      note(place, hz(pitch), when, length, 'sawtooth', detune, pressed(level('buzz'), when, length, .012), off ? 50 : 25);
-    }
-    const hum = level('hum');
-    if (hum > .0005) note(centre, hz(pitch), when, length, 'square', 0, pressed(hum * .5, when, length, .02));
+  const back = kind => themes[kind].back ?? 1;
+  function spark(kind, near, from, to) {
+    if (themes[kind].electric) (electricity ??= createElectricity(context, out, room)).play(near, from, to);
+    else electricity?.stop(context.currentTime + .05);
   }
 
-  function crackle(when, level) {
-    if (!snaps) {
-      // A second of tiny snaps with gaps between them.
-      snaps = context.createBuffer(1, context.sampleRate, context.sampleRate);
-      const samples = snaps.getChannelData(0);
-      let snap = 0;
-      for (let i = 0; i < samples.length; i++) {
-        if (Math.random() < 90 / context.sampleRate) snap = .4 + .6 * Math.random();
-        samples[i] = snap * (Math.random() * 2 - 1);
-        snap *= Math.exp(-900 / context.sampleRate);
-      }
-    }
-    const source = context.createBufferSource(), filter = context.createBiquadFilter(), gain = context.createGain();
-    const length = .05 + .1 * Math.random();
-    source.buffer = snaps;
-    filter.type = 'bandpass';
-    filter.frequency.value = 1500 + 1500 * Math.random();
-    filter.Q.value = .6;
-    struck(level * (.6 + .4 * Math.random()), when, length, .002)(gain.gain);
-    source.connect(filter).connect(gain).connect([left, centre, right][Math.floor(Math.random() * 3)]);
-    begin(source, when, length, Math.random() * .8, filter, gain);
-  }
-  function zap(when, level) {
-    const length = .1 + .07 * Math.random(), from = 1100 + 500 * Math.random();
-    note(Math.random() < .5 ? left : right, from, when, length, 'sawtooth', 0, (gain, source) => {
-      source.frequency.setValueAtTime(from, when);
-      source.frequency.exponentialRampToValueAtTime(180, when + length);
-      struck(level, when, length, .006)(gain);
-    }, 70);
-    crackle(when, level * 1.5);
-  }
-  // The crackles and zaps due between two times. Each comes a little early or late.
-  function spit(near, from, to) {
-    for (const [part, make] of [['crackle', crackle], ['zap', zap]]) {
-      const level = levels[part] * strength(part, near);
-      if (level < .0005) continue;
-      charge[part] += between(sparks[part], near) * (to - from);
-      for (; charge[part] >= 1; charge[part] -= .6 + .8 * Math.random()) make(from + Math.random() * (to - from), level);
-    }
-  }
-
-  const player = kind => kind === 'jellyfish' ? buzz : bow;
   function open(when) {
     running = true;
     out.gain.cancelScheduledValues(context.currentTime);
@@ -225,6 +178,7 @@ export function createDangerMusic(context, output, impulse) {
   return {
     // Call on every frame with a danger near or a shark coming, outside a race.
     play(kind, near, coming = 1) {
+      if (themes[kind].electric) coming = 1; // Only a shark is heard on its way.
       const now = context.currentTime, until = now + lookahead;
       if (!running) {
         count = 0;
@@ -238,12 +192,12 @@ export function createDangerMusic(context, output, impulse) {
         // After a slow frame it carries on from now.
         if (when < now) when = now + .02;
         const gap = apart(kind, near, coming), notes = pitches(kind, near);
-        player(kind)(notes, false, near, when, gap, 1, coming);
-        player(kind)(notes, true, near, when + gap, gap, 1, coming);
+        bow(notes, false, near, when, gap, back(kind), coming);
+        bow(notes, true, near, when + gap, gap, back(kind), coming);
         second = when + gap;
         count++;
       }
-      if (kind === 'jellyfish') spit(near, Math.max(written, now + .02), until);
+      spark(kind, near, Math.max(written, now + .02), until);
       written = until;
     },
     // One quick note of a race's bar, on the race's own clock.
@@ -259,12 +213,12 @@ export function createDangerMusic(context, output, impulse) {
       const share = heard ? smooth(...heard, near) : 0;
       // Leave out a pair that would run into one from just before the race.
       if (off ? heard && paired : paired = share > .01 && when > second + .1) {
-        player(kind)(race.chords[name], off, near, when, step * 1.3, share);
+        bow(race.chords[name], off, near, when, step * 1.3, share * back(kind));
         // So it goes straight on if the race ends first.
         second = when + (off ? 0 : step);
         count = 1;
       }
-      if (kind === 'jellyfish') spit(near, when, when + step);
+      spark(kind, near, when, when + step);
       first = written = when + step;
     },
     // `speed` is how gently, in seconds.
@@ -275,6 +229,7 @@ export function createDangerMusic(context, output, impulse) {
       out.gain.cancelScheduledValues(now);
       out.gain.setTargetAtTime(0, now, speed);
       for (const source of sources) source.stop(now + speed * 5);
+      electricity?.stop(now + speed * 5);
     }
   };
 }

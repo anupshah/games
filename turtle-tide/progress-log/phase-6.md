@@ -24,8 +24,8 @@ the current code and complete the full Phase 6 checklist and acceptance checks.
 Review the 2.1 soundscape, 2.2 score, 2.3 presentation and 2.4 energy/speed with all encounters
 enabled. Balance the final mix and verify both saved audio settings offline.
 Polish the game, check accessibility and performance, and integrate the launcher,
-gallery, README and offline cache. Include motion.js, outcrops.js and banks.js in the
-runtime asset list. Document turning and release. Compare long
+gallery, README and offline cache. Include motion.js, outcrops.js, banks.js and
+electricity.js in the runtime asset list. Document turning and release. Compare long
 swims away from the opening and return visits against the Phase 1 visual and
 frame-time baseline.
 
@@ -55,7 +55,7 @@ for a separate request.
 ## Phase 6 tasks
 
 - [ ] Tune pace, presentation and the final balance of ocean, music, pickups and hazard warnings after playtesting. Check all four audio settings offline. Check focus, accessible labels, reduced motion, muted play, safe areas, rotation, storage failures and repeated runs for leaks.
-- [ ] Add the launcher card, gallery screenshot and README including controls, Three.js pin and offline behaviour. Register the entry and every runtime module in `worker.js`. Include `turtle-tide/pictures/map.webp`, the pictures on the map. Reuse both pinned CDN entries. Bump `CACHE_NAME` once per deployment changing cached files.
+- [ ] Add the launcher card, gallery screenshot and README including controls, Three.js pin and offline behaviour. Register the entry and every runtime module in `worker.js`. Include `turtle-tide/electricity.js`, the jellyfish's sound, and `turtle-tide/pictures/map.webp`, the pictures on the map. Reuse both pinned CDN entries. Bump `CACHE_NAME` once per deployment changing cached files.
 - [ ] Verify at both the site root and `/games/`. Install from the launcher on a fresh origin and open the game offline for the first time. Test a cache upgrade with the CDN blocked, confirm other games still work, then restore the CDN and check that one controlled online load restores offline play.
 
 **Pass when** tests and browser checks pass, the launcher works offline and the final water still meets the performance and visibility goals. Record any remaining issues before release.
