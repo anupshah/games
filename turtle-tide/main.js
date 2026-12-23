@@ -15,7 +15,7 @@ import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
 import { Homeward } from './homeward.js';
 import { compass } from './compass.js';
-import { Chart, charting, trial } from './chart.js';
+import { Chart, charting, plenty, trial } from './chart.js';
 import { arrow } from './arrow.js';
 import { Danger, warning } from './danger.js';
 import { sign } from './sign.js';
@@ -89,9 +89,10 @@ const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
 // Animals need deep, open water, so trying one starts there. `reef` starts on the
 // sand in front of the nearest wide reef, facing it. `map` starts far out in deep water, with a
-// few places already found. The whales start where there's room for them on every side.
-const roomy = {x:-220,z:-580,heading:2,yaw:2};
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:{x:62,z:-520,heading:.6,yaw:.6}, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, friends:{x:0,z:-470,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}};
+// few places already found, and `places` starts there with many. The whales start where there's
+// room for them on every side.
+const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, friends:{x:0,z:-470,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -144,7 +145,7 @@ renew();
 if (weary) effort = new Effort([3,3]);
 let away = [0,0,0], countdown = 0, cheer = 0, afterBreak = false, plunging = false;
 // Trying the map leaves everything that's saved as it was.
-const trying = params.get('try')==='map', unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
+const trying = {map:trial,places:plenty}[params.get('try')], unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
 const {values,dives,latest,save,remember,places,keepPlaces} = study ? {} : preferences(trying ? ()=>unsaved : undefined);
 const log = study ? null : diveLog(dives,save,latest);
 dived = !!dives?.length;
@@ -154,7 +155,7 @@ if (values) {
   // Start the lessons again, for trying the guide, the turtle's words and the warnings.
   if (params.has('guide')) game.update({practice:0,asked:0,jellyfish:0,shark:0});
 }
-const chart = study ? null : new Chart(trying ? trial : places());
+const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
 const finger = new Finger(), leaning = new Tilt();
 let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
@@ -296,7 +297,7 @@ function pause() {
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
-    if (session.pause()) transition('paused',{next:log.next(game.score),map:chart.view(swim)});
+    if (session.pause()) transition('paused',{next:log.next(game.score),map:size=>chart.view(swim,size)});
     else clock();
   }
   // Leaving the game, or a cancelled countdown, is quiet until the next tap.

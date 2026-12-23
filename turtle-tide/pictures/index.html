@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Turtle Tide map pictures</title>
+  <style>
+    body { margin: 16px; background: #0b5f94; color: #fffef0; font-family: system-ui, sans-serif; }
+    canvas { display: block; max-width: 100%; margin-block: 16px; }
+    a { color: #ffe77a; }
+  </style>
+  <script type="importmap">
+    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+  </script>
+</head>
+<body>
+  <h1>Pictures for the map</h1>
+  <p>This page takes the pictures on the map from the game’s own models. If the turtle, the reefs or the pillars change, save this one again as <code>map.webp</code>.</p>
+  <p id="save">Making them…</p>
+  <script type="module" src="./make.js"></script>
+</body>
+</html>

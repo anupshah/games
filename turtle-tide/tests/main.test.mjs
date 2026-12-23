@@ -1294,12 +1294,14 @@ test('damaged, blocked or full storage still gives a map', async () => {
 
 test('trying the map starts far out with places found, and changes nothing that’s saved', async () => {
   const saved = {turtleTideBest: '7', turtleTideDives: '[7]', turtleTidePractice: '3', turtleTidePlaces: '["start"]', turtleTideMusic: 'true'};
-  const game = await load('?try=map&seed=5', saved);
-  begin(game);
-  game.run(20);
-  game.get('music').onclick();
-  game.get('pause').onclick();
-  assert.match(game.get('map').attributes['aria-label'], /shallows are [45]\d\d metres away.*found \d+ places/);
-  game.get('finish').onclick();
-  for (const [key, value] of Object.entries(saved)) assert.equal(localStorage.getItem(key), value, key);
+  for (const which of ['map', 'places']) {
+    const game = await load('?try='+which+'&seed=5', saved);
+    begin(game);
+    game.run(20);
+    game.get('music').onclick();
+    game.get('pause').onclick();
+    assert.match(game.get('map').attributes['aria-label'], /shallows are [45]\d\d metres away.*found \d+ places/);
+    game.get('finish').onclick();
+    for (const [key, value] of Object.entries(saved)) assert.equal(localStorage.getItem(key), value, key);
+  }
 });
