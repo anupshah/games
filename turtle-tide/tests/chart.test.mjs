@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Chart, charting, describe, placeAt, placesBy, trial } from '../chart.js';
+import { readFileSync } from 'node:fs';
+import { Chart, charting, describe, placeAt, placesBy, plenty, trial } from '../chart.js';
+import { bubble, cell, columns, here, pictures, sheet } from '../map.js';
 import { preferences } from '../preferences.js';
 import { roomFor } from '../swim.js';
 
@@ -27,7 +29,7 @@ test('every kind of place is found on long swims, and its id finds the same plac
   const chart = swum(new Chart(), [...line(40, -1500), ...line(300, -900, z => 200+z/4)]), groups = new Set();
   for (const [id, place] of chart.found) {
     groups.add(id.split('/')[0]);
-    assert.deepEqual([placeAt(id).x, placeAt(id).z, placeAt(id).kind], [place.x, place.z, place.kind], id);
+    assert.deepEqual([placeAt(id).x, placeAt(id).z, placeAt(id).look], [place.x, place.z, place.look], id);
   }
   assert.deepEqual([...groups].sort(), ['bank', 'channel', 'deep', 'lagoon', 'shelf', 'start']);
   assert.ok(chart.fresh);
@@ -82,18 +84,62 @@ test('only so many places are saved, and the newest stay', () => {
   assert.ok(JSON.stringify(saved).length < 6000);
 });
 
-test('the turtle and every picture fit on the map from anywhere, without covering each other', () => {
-  const {width, height, sand, side, top, apart} = charting;
-  const chart = swum(new Chart(trial), [...line(40, -1500), ...line(200, -900, z => 200+z/4)]);
-  for (const x of [-9000, -400, -60, 0, 90, 800, 5000]) for (const z of [600, 40, 0, -60, -300, -900, -3000, -12000]) {
-    const {turtle, spots, shallows} = chart.view({x, z, heading: x/50}), tag = `${x} ${z}`;
+// The smallest map, a tall one, a wide one and the largest.
+const sizes = [[charting.width, charting.height], [charting.width, charting.tallest], [charting.widest, charting.height], [charting.widest, charting.tallest]];
+const everywhere = [-9000, -400, -60, 0, 45, 90, 800, 5000].flatMap(x => [600, 40, 0, -60, -300, -900, -3000, -12000].map(z => ({x, z})));
+
+test('the turtle and every picture fit on a map of any size from anywhere, without covering each other', () => {
+  const {sand, side, top, apart, clear} = charting;
+  const chart = swum(new Chart(plenty), [...line(40, -1500), ...line(200, -900, z => 200+z/4)]);
+  for (const [width, height] of sizes) for (const {x, z} of everywhere) {
+    const {turtle, spots, shallows} = chart.view({x, z, heading: x/50}, {width, height}), tag = `${width} ${height} ${x} ${z}`;
     assert.ok(turtle.x >= 2*side && turtle.x <= width-2*side && turtle.y >= top && turtle.y <= height-sand, tag+JSON.stringify(turtle));
     assert.ok(shallows >= -12 && shallows <= height-sand, tag);
     for (const [i, a] of spots.entries()) {
       assert.ok(a.x >= side && a.x <= width-side && a.y >= top && a.y < height-sand+7, tag);
+      assert.ok(Math.hypot(a.x-turtle.x, a.y-turtle.y) > .6*clear, tag+' '+a.id+' is under the turtle');
       for (const b of spots.slice(i+1)) assert.ok(Math.abs(a.x-b.x) >= apart[0] || Math.abs(a.y-b.y) >= apart[1], tag);
     }
   }
+});
+
+test('the place the turtle is at is always on the map, beside it', () => {
+  const chart = new Chart(plenty);
+  for (const id of ['start', 'shelf/0/0', 'shelf/-1/0', 'deep/0/1', 'bank/7/0/0', 'channel/1']) {
+    const {x, z} = placeAt(id);
+    for (const [width, height] of sizes) assert.ok(chart.view({x, z, heading: 0}, {width, height}).spots.some(s => s.id === id), id);
+  }
+});
+
+test('the bubble stays inside the map, clear of the turtle, and its tail always points to it', () => {
+  const chart = new Chart(plenty), few = new Chart(['start']);
+  for (const c of [few, chart]) for (const [width, height] of sizes) for (const size of [here.least, 14, 19]) for (const {x, z} of everywhere) for (const heading of [0, 1, 2.4, 4, 5.3]) {
+    const view = c.view({x, z, heading}, {width, height}), {turtle} = view, tag = [width, height, size, x, z, heading].join(' ');
+    const b = bubble(view, {x: turtle.x, y: height-20, w: 22, h: 20}, size), [, tip] = b.tail;
+    assert.ok(b.x-b.w >= here.edge-.01 && b.x+b.w <= width-here.edge+.01 && b.y-b.h >= here.edge-.01 && b.y+b.h <= height-here.edge+.01, tag);
+    // The shell and head stay in sight. A flipper can touch it in a corner.
+    const near = Math.hypot(Math.max(0, Math.abs(turtle.x-b.x)-b.w), Math.max(0, Math.abs(turtle.y-b.y)-b.h));
+    assert.ok(near > 18, tag+' covers the turtle '+near);
+    assert.ok(Math.hypot(tip[0]-turtle.x, tip[1]-turtle.y) < here.turtle, tag+' points elsewhere');
+    assert.ok(b.tail.flat().every(Number.isFinite), tag);
+  }
+});
+
+test('with nothing in the way the bubble is straight above the turtle, and it moves to hide fewer places', () => {
+  const size = here.least, palm = {x: 160, y: 310, w: 22, h: 20}, view = {width: 320, height: 330, turtle: {x: 160, y: 160, turn: 180}, spots: []};
+  const alone = bubble(view, palm, size);
+  assert.ok(Math.abs(alone.x-160) < 1 && alone.y < 130);
+  const moved = bubble({...view, spots: [{x: 140, y: alone.y}, {x: 186, y: alone.y}]}, palm, size);
+  assert.ok(Math.abs(moved.y-alone.y) > 20, 'it left the two places above in sight');
+  assert.ok(bubble({...view, turtle: {x: 160, y: 160, turn: 0}}, palm, size).y > 130, 'it leaves the way ahead in sight');
+});
+
+test('every place has its own picture in the file, which is the size map.js says', () => {
+  for (const id of plenty) if (placeAt(id)) assert.ok(pictures.includes(placeAt(id).look), id);
+  for (const id of ['lagoon/0/0', 'shelf/0/0', 'shelf/-1/0', 'deep/0/1']) assert.ok(pictures.includes(placeAt(id).look), id);
+  const file = readFileSync(new URL('../pictures/map.webp', import.meta.url)), at = file.indexOf('VP8X');
+  assert.deepEqual([1+file.readUIntLE(at+12, 3), 1+file.readUIntLE(at+15, 3)], sheet);
+  assert.ok(Math.ceil(pictures.length/columns)*cell[1] < sheet[1], 'there is room for the sand');
 });
 
 test('it points the way the turtle faces, with the beach along the bottom', () => {

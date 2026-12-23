@@ -47,6 +47,7 @@ function page({still = false, best = 0} = {}) {
   };
   document.activeElement = document.body;
   globalThis.matchMedia = () => ({matches: still});
+  globalThis.window = new Element();
   const game = new GameState();
   game.update({best});
   bindHUD(game, false);
@@ -130,16 +131,35 @@ test('goals and controls show whenever the player is about to swim', () => {
 });
 
 test('a pause shows the map where the goals were, with words for a screen reader', () => {
-  const {game, get} = page(), map = new Chart(trial).view({x: 62, z: -520, heading: 0});
+  const {game, get} = page(), chart = new Chart(trial), map = size => chart.view({x: 62, z: -520, heading: 0}, size);
   game.update({phase: 'paused', map});
   assert.ok(!get('map').hidden && get('goals').hidden && !get('controls').hidden && !get('finish').hidden);
-  assert.equal(get('map').attributes['aria-label'], 'Map. '+map.words);
-  assert.match(get('map').innerHTML, /#swimmer.*rotate\(0\)/s);
+  assert.equal(get('map').attributes['aria-label'], 'Map. '+map().words);
+  assert.match(get('map').innerHTML, /#facing" transform="[^"]*rotate\(0\)/);
+  assert.match(get('map').innerHTML, />You are here<\/text>/);
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
-  for (const [, id] of get('map').innerHTML.matchAll(/href="#(\w+)"/g)) assert.ok(html.includes(`<g id="${id}">`), id);
+  for (const [, id] of get('map').innerHTML.matchAll(/(?:href="|url\()#([\w-]+)/g)) assert.ok(html.includes(` id="${id}"`), id);
   // Nothing about the map is left for the next screen to read out.
   game.update({phase: 'finished'});
   assert.ok(get('map').hidden && !get('map').attributes['aria-label']);
+});
+
+test('the map fills the room it has, and is drawn again when the phone is turned round', () => {
+  const {game, get} = page(), sizes = [], chart = new Chart(trial), map = get('map');
+  const drawn = () => map.innerHTML.match(/width:([\d.]+)px;height:([\d.]+)px/).slice(1).map(Number);
+  Object.assign(map, {clientWidth: 352, clientHeight: 363});
+  game.update({phase: 'paused', map: size => { sizes.push(size); return chart.view({x: 62, z: -520, heading: 0}, size); }});
+  assert.deepEqual(drawn(), [352, 363]);
+  Object.assign(map, {clientWidth: 332, clientHeight: 175});
+  window.resize();
+  assert.deepEqual(drawn(), [332, 175]);
+  assert.ok(Math.abs(sizes[1].width/sizes[1].height-332/175) < .01);
+  // The words are never smaller than this on the screen.
+  const scale = 332/sizes[1].width, words = Number(map.innerHTML.match(/font-size="([\d.]+)"/)[1]);
+  assert.ok(words*scale > 13.9);
+  game.update({phase: 'finished'});
+  window.resize();
+  assert.equal(sizes.length, 2, 'it isn’t drawn while it’s hidden');
 });
 
 test('Drag or Tilt is shown beside every button that starts a dive, and isn’t a button itself', () => {

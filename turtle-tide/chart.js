@@ -13,26 +13,30 @@ export const charting = {
   every:.5, // Seconds between looking for new ones.
   kept:300, // Only this many places are saved. The ones found longest ago go first.
   farthest:400, // No saved place can be more squares away than this, or finding it would take too long.
-  width:320, height:236,
-  top:26, side:18, // Room for a picture at the edges.
+  width:320, height:236, // The smallest it is. One of these grows to fill the room there is,
+  widest:460, tallest:330, // up to this.
+  top:27, side:27, // Room for a picture at the edges.
   sand:50, // How tall the beach along the bottom is.
   least:270, // The map always goes at least this far out,
   ahead:1.3, // or this many times as far as the turtle, so there's sea in front of it.
-  apart:[25,20], // Two pictures are at least this far apart, across or up.
-  clear:20 // And this far from the turtle.
+  apart:[46,33], // Two pictures are at least this far apart, across or up.
+  clear:36 // And this far from the turtle. The place it's at is moved a little to be beside it.
 };
 // The places in `?try=map`, all on one way out from the shallows.
 export const trial = ['start','shelf/0/0','shelf/-1/0','channel/0','bank/7/0/0','bank/5/0/-1','bank/0/0/-2','deep/0/1'];
+// The ones in `?try=places`, as if from many dives.
+export const plenty = ['start',...[0,1,2,3].map(n=>'channel/'+n),...[-2,-1,0,1,2].flatMap(i=>['shelf/'+i+'/0',
+  ...[0,1,2,3].flatMap(j=>['deep/'+i+'/'+j,...banks.map((_,k)=>['bank',k,i,-j].join('/'))])])];
 
 // The rows of pillars, as the length and width of a box around them.
 const rows = {start:{from:10,to:37,wide:9}, channel:{from:middle-26,to:middle+26,wide:12}};
-const row = (id,origin,{from,to,wide})=>({id,kind:'pillar',x:center((from+to)/2),z:-origin-(from+to)/2,long:(to-from)/2,wide});
-const channel = n=>row('channel/'+n,visit(n).origin,rows.channel);
+const row = (id,origin,{from,to,wide},look = id)=>({id,look,x:center((from+to)/2),z:-origin-(from+to)/2,long:(to-from)/2,wide});
+const channel = n=>row('channel/'+n,visit(n).origin,rows.channel,'channel/'+visit(n).kind);
 const opening = row('start',0,rows.start);
-const bank = place=>({id:['bank',place.k,place.i,place.j].join('/'),kind:'pillar',x:place.x,z:place.z,radius:place.radius});
+const bank = place=>({id:['bank',place.k,place.i,place.j].join('/'),look:'bank/'+place.k,x:place.x,z:place.z,radius:place.radius});
 function reef(place) {
   const [left,back,right,front] = kinds[place.k].box, [x,z] = onBank(place,(left+right)/2,(back+front)/2);
-  return {id:place.id,kind:'reef',x,z,place};
+  return {id:place.id,look:kinds[place.k].name,x,z,place};
 }
 function away(p,{x,z}) {
   if (p.place) return beside(p.place,{x,z});
@@ -90,24 +94,34 @@ export class Chart {
   }
 
   // What the map shows: the turtle and the places around it, with the beach along the bottom.
-  view({x,z,heading}) {
-    const {width,height,top,side,sand,least,ahead,apart,clear} = charting;
+  // `look` is the name of a place's picture.
+  view({x,z,heading},{width,height} = charting) {
+    const {top,side,sand,least,ahead,apart,clear} = charting;
     const shore = Math.max(25,z+20), tall = Math.max(least,ahead*(shore-z)), scale = (height-sand-top)/tall;
     // The way out from the start stays in the middle until the turtle would be too near an edge.
     const most = (width/2-2.5*side)/scale, middle = clamp(0,x-most,x+most);
     const at = p=>({x:width/2+(p.x-middle)*scale,y:height-sand-(shore-p.z)*scale});
     const turtle = {...at({x,z}),turn:Math.round(turned(heading)*180/Math.PI)};
     const spots = [], from = p=>Math.hypot(p.x-x,p.z-z);
-    // Far out they'd be on top of each other, so the nearest ones come first, after the start.
-    const places = [...this.found.values()].sort((a,b)=>(b.id==='start')-(a.id==='start') || from(a)-from(b));
-    for (const {id,kind,...p} of places) {
-      const spot = {id,kind,...at(p)};
+    // Far out they'd be on top of each other, so the one the turtle is at comes first, then the
+    // start and then the nearest.
+    const places = [...this.found.values()].sort((a,b)=>from(a)-from(b)), [nearest] = places;
+    places.sort((a,b)=>(b===nearest)-(a===nearest) || (b.id==='start')-(a.id==='start'));
+    for (const place of places) {
+      const spot = {id:place.id,look:place.look,...at(place)};
+      const dx = spot.x-turtle.x, dy = spot.y-turtle.y, off = Math.hypot(dx,dy);
+      if (place===nearest && off<clear) {
+        // Under the turtle it would be hidden.
+        const [across,up] = off>1 ? [dx/off,dy/off] : [0,1];
+        spot.x = clamp(turtle.x+clear*across,side,width-side);
+        spot.y = clamp(turtle.y+clear*up,top,height-sand+6);
+      }
       if (spot.x<side || spot.x>width-side || spot.y<top || spot.y>height-sand+6) continue;
-      if (Math.hypot(spot.x-turtle.x,spot.y-turtle.y)<clear) continue;
+      if (place!==nearest && off<clear) continue;
       if (spots.some(s=>Math.abs(s.x-spot.x)<apart[0] && Math.abs(s.y-spot.y)<apart[1])) continue;
       spots.push(spot);
     }
-    return {turtle,spots:spots.sort((a,b)=>a.y-b.y),shallows:clamp(at({x,z:-homing.home}).y,-12,height-sand),words:describe({x,z,heading},this.found.size)};
+    return {width,height,turtle,spots:spots.sort((a,b)=>a.y-b.y),shallows:clamp(at({x,z:-homing.home}).y,-12,height-sand),words:describe({x,z,heading},this.found.size)};
   }
 }
 
