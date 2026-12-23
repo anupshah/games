@@ -15,7 +15,6 @@
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
-      <button id="tilt" class="pill touch" aria-pressed="false">Tilt <span>steering</span> <b id="tilting">off</b></button>
       <button id="music" class="pill" aria-pressed="true">Music on</button>
       <button id="sound" class="pill" aria-pressed="true">Sound on</button>
     </div>
@@ -31,6 +30,11 @@
       <p id="result" class="pill" hidden></p>
       <p id="nearly" class="pill" hidden></p>
       <div class="choices">
+        <div id="steering" class="touch" role="group" aria-labelledby="steer">
+          <span id="steer">Steer by</span>
+          <button id="drag" class="pill" aria-pressed="true"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 6L20 5"/></svg><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/></svg> Drag</button>
+          <button id="tilt" class="pill" aria-pressed="false"><svg class="tick" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 13 5 6L20 5"/></svg><svg viewBox="0 0 30 24" aria-hidden="true"><rect x="10" y="3" width="10" height="18" rx="2.5" transform="rotate(18 15 12)"/><path d="M4 7q-3 5 0 11M26 17q3-5 0-11"/></svg> Tilt</button>
+        </div>
         <button id="play" aria-describedby="title result nearly info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
       </div>
@@ -82,7 +86,7 @@
   <script type="module">
     import('./turtle-tide/main.js').catch(error => {
       console.error(error);
-      document.querySelector('#controls').hidden = true;
+      document.querySelector('#controls').hidden = document.querySelector('#steering').hidden = true;
       const info = document.querySelector('#info');
       info.hidden = false;
       info.textContent = 'Check your connection and WebGL support, then try again.';

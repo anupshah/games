@@ -283,3 +283,11 @@ Asked whether tilting was too quick, too slow or about right:
 > Tilt speed felt about right. it was enjoyable for the short time I tried it
 
 So keep the values in `tilting` in `steering.js` as they are.
+
+## Whales and the great white (2026-12-23)
+
+The player's words, copied exactly:
+
+> Sorry, one other - Whales, depending which ones, will be enourmous, often bulging. So look for realism - humpbacks and others often have barnacles - details matter. Great White is quite bulky etc
+
+Both are in [Phase 3i.1](phase-3i.1.md).

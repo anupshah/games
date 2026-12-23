@@ -32,6 +32,7 @@ import { wildlife } from './wildlife.js';
 import { animals as rules, display, Encounters, spheres } from './encounters.js';
 import { passing } from './streams.js';
 import { sensor } from './sensor.js';
+import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
 import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
@@ -120,6 +121,7 @@ const finger = new Finger(), leaning = new Tilt();
 // How the player last steered without tilting, or probably will on this screen.
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
+if (!study) phone(game);
 const warn = bindHUD(game,study);
 const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const ready = !params.has('at');
@@ -287,9 +289,8 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
-const tiltButton = document.querySelector('#tilt');
-tiltButton.hidden = !motion?.possible;
-tiltButton.onclick = ()=>game.tilt ? motion.turnOff() : motion.turnOn();
+document.querySelector('#drag').onclick = ()=>motion.turnOff();
+document.querySelector('#tilt').onclick = ()=>motion.turnOn();
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
@@ -346,6 +347,7 @@ function steering() {
   const how = keys.size ? 'keys' : finger.dragging ? 'drag' : game.tilt ? 'tilt' : habit;
   if (how!==game.steering) game.update({steering:how});
   let [across,down] = finger.dragging ? finger.axes : game.tilt ? leaning.axes : [0,0];
+  leaning.short = !!air.warning;
   // Half a drag or tilt climbs at the full rate when air is low.
   if (air.warning && down<0) down = Math.max(-1,hurry*down);
   return [Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || across,

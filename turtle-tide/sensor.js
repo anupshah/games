@@ -11,7 +11,7 @@ export function sensor(game,tilt) {
   const Event = window.DeviceOrientationEvent;
   // Browsers leave the sensor out of an ordinary http page, unless it's on localhost.
   const missing = window.isSecureContext===false ? 'insecure' : Event ? '' : 'none';
-  let listening = false, heard = false, quiet = 0, allowed = !Event?.requestPermission, last, lock, wanted = false;
+  let listening = false, heard = false, quiet = 0, allowed = !Event?.requestPermission, last;
 
   function hear({beta,gamma}) {
     // A computer without the sensor sends one event with nothing in it.
@@ -45,30 +45,10 @@ export function sensor(game,tilt) {
     game.update({tilt:true,untilted:''});
   }
 
-  // Nobody touches the screen while tilting, so the phone would soon dim and lock.
-  async function stayAwake() {
-    const on = game.tilt && ['countdown','playing'].includes(game.phase);
-    if (on===wanted) return;
-    wanted = on;
-    if (!on) {
-      lock?.release().catch(()=>{});
-      lock = undefined;
-      return;
-    }
-    try {
-      const got = await navigator.wakeLock?.request('screen');
-      if (wanted && !lock) lock = got;
-      else got?.release().catch(()=>{});
-    } catch { /* A phone that's low on battery can say no. */ }
-  }
-
   if (game.tilt && missing) game.update({tilt:false});
   else if (game.tilt && allowed) listen(true);
-  game.watch('tilt',stayAwake);
-  game.watch('phase',stayAwake);
 
   return {
-    possible: missing!=='none',
     turnOn,
     turnOff() {
       listen(false);
