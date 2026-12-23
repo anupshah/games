@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Air, capacity } from '../air.js';
 import { channelsNear, onBank, placeOf } from '../areas.js';
 import { banks } from '../banks.js';
-import { Shoal, position } from '../fish.js';
+import { fishAround, loose, Shoal, position } from '../fish.js';
 import { GameState } from '../state.js';
 import { advance, clamp, openWater, speed, step, swimmer } from '../swim.js';
 
@@ -156,5 +156,31 @@ test('crossing a sector boundary keeps visible fish and their motion continuous'
       assert.deepEqual(after.map(f=>f.id).sort(),before.map(f=>f.id).sort());
       for (const f of before) assert(after.includes(f));
     }
+  }
+});
+
+test('someone who swims straight on after the first channel soon has a gold fish to follow',()=>{
+  const longest = (x,from,to)=>{
+    const fish = new Shoal();
+    let last = from, most = 0;
+    for (let d=from; d<to; d++) {
+      fish.locate({x,z:-d});
+      if (fish.nearby.some(f=>Math.hypot(f.x-x,f.z+d)<14 && -f.z>d)) last = d;
+      most = Math.max(most,d-last);
+    }
+    return most;
+  };
+  for (const x of [0,3,6]) assert(longest(x,190,1100)<50,`${longest(x,190,1100)} m at ${x}`);
+});
+
+test('the loose fish are whole trails in open water, fewer than near a reef',()=>{
+  const seen = new Map();
+  for (let d=100; d<2200; d+=36) for (const x of [-36,0,36]) for (const f of fishAround({x,z:-d})) if (f.id.startsWith('open/')) seen.set(f.id,f);
+  const trails = Object.groupBy(seen.values(),f=>f.id.split('/')[1]);
+  const all = Object.values(trails);
+  assert(all.length>18 && all.length<2100/loose.every,`${all.length} trails`);
+  for (const trail of all) {
+    assert.equal(trail.length,loose.fish);
+    for (const f of trail) assert(openWater(f) && f.depth>=loose.depth[0] && f.depth<=loose.depth[1]+.7 && Math.abs(f.x)<=loose.wide+5);
   }
 });

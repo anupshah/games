@@ -29,6 +29,7 @@ import { streaks } from './streaks.js';
 import { effects } from './effects.js';
 import { creatures } from './creatures.js';
 import { wildlife } from './wildlife.js';
+import { joining } from './companions.js';
 import { animals as rules, display, Encounters, spheres } from './encounters.js';
 import { passing } from './streams.js';
 import { sensor } from './sensor.js';
@@ -81,7 +82,7 @@ const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
 // Animals need deep, open water, so trying one starts there. `reef` starts on the
 // sand in front of the nearest wide reef, facing it.
-const starts = {diver:{}, reef:{x:45,z:9,heading:0,yaw:0}};
+const starts = {diver:{}, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, friends:{x:0,z:-470,heading:0,yaw:0}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -251,7 +252,7 @@ function start() {
   greeting = 1;
   renew();
   energy.level = begins;
-  reefLife.reset();
+  reefLife.reset(encounters.seed,params.get('try')==='friends');
   fx.reset();
   log.begin();
   transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
@@ -462,13 +463,22 @@ function draw() {
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches);
   // The older study views stay as they were, without the new animals.
-  if (!study || spot) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver',
-    quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing});
+  if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver',
+    quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing,
+    clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
+}
+
+// Whether the fish that swim along can be about. They mustn't hide a danger, a race or
+// the way to air, or take the player's mind off one.
+function sociable() {
+  const {current:group} = encounters, risky = group && rules[group.kind].danger
+    && group.members.some(m=>m.distance<joining.danger || from(swim,m).ahead>-5);
+  return game.phase==='playing' && !pressing() && !race.on && !race.floating && !risky && !reefLife.busy;
 }
 
 // Soft light behind each group of fish in a race, and round the turtle. It drops
