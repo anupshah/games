@@ -68,25 +68,37 @@ The player's words are in [the review](review-after-3d.md#a-3d-map-and-real-elec
 - [x] Compare its spectrum and timing with what the research says, and check levels, clicks, clipping, a race, low oxygen, a breath and pause.
   - All measured, not heard. No phone was tried.
 - [x] Update the listening page, so the electricity can be played on its own and with the notes.
-- [ ] Player review of the third version.
+- [x] Player review of the third version. The crackle is good, but it needs an actual buzz now and then.
+- [x] Add a clear buzz now and then, and leave the crackle alone.
+  - Measured, not heard.
+- [ ] Player review of the clear buzz.
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 
 ## Waiting for the player
 
-Nobody has heard the third version, including Claude. It was only measured.
+**The even pulse** - http://192.168.1.36:65093/turtle-tide/themes/danger.html
 
-**The listening page** - http://192.168.1.36:65081/turtle-tide/themes/danger.html
+1. Play **Shark** and press **Far**, then **Halfway**, then **Very near**. Do the two notes keep one steady rhythm, with no pause before they repeat?
+2. Press **None**, then **Swim past**. Does it speed up smoothly, and is it still slow enough at the start?
+3. Is it still its own piece, or does an even beat make it sound too much like Jaws?
+4. Play **Shark in a race**. Its pairs weren't changed, and they aren't even. Would you like those evened out too?
 
-1. Untick **Ocean and game sounds**. Play **Jellyfish, electricity only** and drag the slider slowly from far to near. Does it sound like real electricity?
-2. If not, what does it sound like instead? For example rain, frying, a fire or a radio.
-3. Press **Very near** and listen for half a minute with headphones. Is anything piercing, or too sudden for a young child?
-4. Tick **Ocean and game sounds** again. Play **Jellyfish**, and drag the slider again. Are the low notes far enough back, or would you like them quieter or louder?
-5. Shut your eyes while someone else plays **Shark** or **Jellyfish** and presses **Swim past**. Can you tell which it is, and hear it getting closer?
-6. Play **Jellyfish in a race** and press **Swim past**. In the game, only sharks come in races for now.
-7. Try it on a phone's own speaker. Can you hear the buzz as well as the crackle?
+**The clear buzz** - on the same page. Nobody has heard it, including Claude. It was only measured.
 
-**In the game** - [A jellyfish](http://192.168.1.36:65081/turtle-tide.html?try=jellyfish&guide=1) comes about 25 to 35 seconds after **Swim**.
+1. Untick **Ocean and game sounds**. Play **Jellyfish, electricity only** and press **Very near**. Does an actual buzz come every two or three seconds, and does it sound like electricity?
+2. Press **Far** and listen for half a minute. Does it buzz every four to nine seconds, softly?
+3. Is it too loud, too quiet, too often or not often enough? Is anything piercing, or too sudden for a young child?
+4. Is the crackle still as good as it was?
+5. Tick **Ocean and game sounds** again and play **Jellyfish**. Can you still hear the buzz over the low notes?
+6. Try it on a phone's own speaker. Can you hear the buzz as well as the crackle?
+
+**Still to try from before**
+
+1. Shut your eyes while someone else plays **Shark** or **Jellyfish** and presses **Swim past**. Can you tell which it is, and hear it getting closer?
+2. Play **Jellyfish in a race** and press **Swim past**. In the game, only sharks come in races for now.
+
+**In the game** - [A jellyfish](http://192.168.1.36:65093/turtle-tide.html?try=jellyfish&guide=1) comes about 25 to 35 seconds after **Swim**.
 
 **If it still doesn't sound real**, these recordings are free to use for anything, without credit (Creative Commons 0). Nothing has been downloaded, and nobody here has listened to them.
 
@@ -101,10 +113,10 @@ These are at the top of `danger-music.js`. Where there are two numbers, they're 
 | --- | --- | --- |
 | `loud` | .85 | How loud all the danger music is, with the electricity |
 | `pair` | G and A flat | The two notes |
-| `apart` | .56 to .16 s | Time from the first note of a pair to the second |
-| `rest` | 1.75 to .15 s | Time from there to the next pair |
-| `slow` | 1.7 and 1.55, or 1 for a jellyfish | How many times longer those are at the very start |
-| `limp` | 1, .8, 1.5 | How uneven the rests are, over three pairs |
+| `beat` | 1.24 to .162 s | Time from each note to the next |
+| `slow` | 1.6, or 1 for a jellyfish | How many times longer that is at the very start |
+| `slowing` | 1.4 | How much longer each gap can be than the one before, as the shark leaves |
+| `playing` | | How long the two notes ring, how much softer the first is, and their drums. The pulse and the race have their own |
 | `back` | .5 | How loud a jellyfish's notes are next to a shark's |
 | `creep` | 0, or 2 on the listening page | How many semitones the pair climbs |
 | `parts` | | How near the danger is when each part starts, and when it's at its full level |
@@ -116,7 +128,9 @@ These are at the top of `electricity.js`.
 
 | Name | Now | What it changes |
 | --- | --- | --- |
-| `levels` | Fizz .038, snap .4, buzz .11, arc .22 | How loud each layer is |
+| `levels` | Fizz .038, snap .4, buzz .11, arc .22, neon .2 | How loud each layer is. `buzz` is the rough one that's always there, and `neon` is the clear one that comes now and then |
+| `pauses` | 6.5 to 1.7 s | The usual time from the end of one clear buzz to the start of the next |
+| `lasting` | .35 to 1.5 s | The shortest and longest clear buzz |
 | `layers` | | How near the jellyfish is when each layer starts, and when it's at its full level |
 | `bursts` | Snaps 1 to 6, arcs .12 to 1.7 | How many bunches of snaps, and arcs, a second |
 | `bunch` | 1.7 to 6 | How many snaps are in a bunch |
@@ -211,7 +225,7 @@ All 432 tests pass. In real time in the browser, with a meter on the music: a sh
 **How it differs from Jaws** - I worked from written descriptions, and didn't listen to the score or look at it. What they share is the old technique: two neighbouring low notes that take turns and speed up.
 
 - **Notes** - [Wikipedia](https://en.wikipedia.org/wiki/Jaws_(soundtrack)) says the film's pair is described in two different ways. No pair here is either of them, including those in the race and where the creeping version ends. A test only lets a pair start on D, G or A.
-- **Rhythm** - The film's is known for becoming a steady, even beat. This never does. The second note is longer than the first, and the rests follow a pattern of three: one normal, one short, one long.
+- **Rhythm** - An uneven one, until the player asked for a steady pulse. So [this is no longer a difference](#2026-12-23--an-even-pulse).
 - **Accents** - The weight is always on the second, off-key note of the pair.
 - **Build** - The film adds orchestral chords and a melody. This has neither. It only gets rougher and heavier on the same two notes, and closes the gaps.
 
@@ -336,3 +350,105 @@ The electricity comes and goes at random, so these change by up to about a third
 **For Phase 6** - The new file to cache is `electricity.js`.
 
 **Preview** - Port 65081, from `/tmp/turtle-3g1c-65081`. It's a6fede2 with only these changes, so the friendly divers aren't in it. The Wi-Fi address was checked with curl only.
+
+### 2026-12-23 · An even pulse
+
+The player said: "it is two notes, which is good, but there should be even gap, so that when those two are played with the next two, it is continuous same rythm. Instead the second note comes too quick so it lingers before the repeat."
+
+**Now** the two notes take turns in one steady pulse. The time from low to high is the same as from high to the next low, and it shortens as the shark comes closer. The jellyfish and the creeping version have the same pulse.
+
+- **Pace** - There are about as many pairs a minute as before at every distance. The old uneven rests averaged 1.1 times their basic length, so the gaps are a little longer than half of `apart` and `rest` added together.
+- **Smooth** - The time to the next note is used up at whatever the pace is on each frame. So a shake in how near the shark is evens out, and one that rushes in shortens the gap that's already under way.
+- **Leaving** - Each gap can be at most 1.4 times the one before, so the pulse winds down as it fades.
+- **The two notes ring for the same time**, just under the gap at first and nearly twice the gap when it's very near. The second is still slightly heavier. Their drums last the same time too, and the growl comes with both notes at half the level. It used to come only with the second, which would have made that one linger.
+
+**How it still differs from Jaws** - An even beat that speeds up is shared with the film now, and with older music. These differences are left, still from written descriptions only:
+
+- **Notes** - G and A flat, which is neither of the pairs that the film's is described as.
+- **Accents** - One slight weight, always on the higher note. There are no stabs or sudden accents.
+- **Build** - No chords and no melody. It gets rougher, heavier and faster on the same two notes.
+
+**Gaps in seconds, measured from rendered sound**
+
+| How near | Before | Now | Set to |
+| --- | --- | --- | --- |
+| .05 | | 1.115 to 1.125 | 1.120 |
+| .15 | | .905 to .920 | .914 |
+| .3 | .38 to 1.26 | .670 to .680 | .673 |
+| .5 | .29 to .76 | .435 to .460 | .448 |
+| .7 | | .290 to .310 | .298 |
+| .95 | | .175 to .185 | .179 |
+
+The measuring works in steps of .005 seconds, and the notes' own ripples move it a little. The times the game asks for are even to within .001.
+
+**Swimming past** - 1.81, 1.49, 1.25, .93, .72, .58, .49, .42, .37, .33, .30, .27, .25, .23, .22, .20, .19 as it arrives, then .20, .27, .38, .53, .74, 1.04 as it leaves. The first three are before the warning. The rendered sound agrees to within .015 up to where it arrives. The rest are the times the game asks for.
+
+**Next to the low oxygen heartbeat**
+
+| | Heartbeat, at the start | Pulse, at its slowest |
+| --- | --- | --- |
+| Pattern | Two thumps .2 s apart, then about .8 s of silence | Single notes 1.8 s apart |
+| How long each sounds | Under .2 s for both thumps together | 1.6 s |
+| Level at 500 to 1000 Hz, next to its strongest | 24 dB lower | 3 dB lower |
+
+Very near, the pulse's gap is also about .2 seconds, but it never rests, and it stops when oxygen runs low.
+
+**In a race** the pairs aren't even, and they were left alone. With a shark near they're on the first, second, fourth, fifth, seventh and eighth of the bar's eight quick notes. So the gaps go .125, .25, .125, .25, .125, .125 seconds. The rendered race is the same as the last commit to within .0000001.
+
+**Checked**
+
+- **Weight** - The second note is 1.5 to 2.2 dB louder than the first, at every distance.
+- **Levels** - The shark is within 1 dB of the last version, except at .05 near, where it's 1.5 dB louder to the ear.
+- **Low oxygen and a breath** - With a shark very near, the same as without one from a second after the warning, until the breath ends.
+- **Swimming past** - Once it's gone, the sound is the same as if it had never come.
+- **Clicks and clipping** - The sharpest jump is .03. The loudest peak while catching fish is .73, up from .61. The shark alone peaks lower than before, so I think it's a drum falling on the same moment as a fish.
+- **Tests** - All 589 pass on e2d1f26 with only these changes. In the shared folder, `chart.test.mjs` fails because it asks for `cell`, which `map.js` no longer exports. That's from the 3D map work in progress.
+- **The listening page, played in real time** - No errors. At halfway, the shark, "Shark, creeping upwards" and the jellyfish all have .448 seconds between notes. The shark very near has .179 to .180. Swim past gives the same gaps as above to within .01.
+
+**Not checked** - How it sounds. A phone. Safari and Firefox. A real dive, because only `danger-music.js` changed.
+
+**Preview** - The same one as for the clear buzz, below.
+
+### 2026-12-23 · A clear buzz now and then
+
+The player said: "Jellyfish crackle is good. There should be occassional actual buzz as well".
+
+**Why the old buzz didn't sound like one** - It was too ragged. Every strike has a different strength, time and shape, so above 600 Hz its overtones are lost in its own noise. It also plays all the time, so it blends into the crackle.
+
+**The clear buzz** is a fifth layer in `electricity.js`, called `neon`.
+
+- **Steady** - It has the same shape 100 times a second, with every second peak weaker, and only a little noise. That's what makes the overtones clear.
+- **Now and then** - Each lasts .35 to 1.5 seconds. The time between them is random, and there's always a pause.
+- **Like a faulty light** - Its strength changes all the time, and about half of them are set to cut out for a moment, up to three times. The shortest ones have no room for it.
+- **No bang** - It takes .03 seconds to reach its level, and .014 to stop.
+- **On its own** - It doesn't follow the notes or their beat. Each buzz comes from one place: left, middle or right.
+- **Follows how near the jellyfish is**, even partway through a buzz.
+
+**The crackle is unchanged** - The fizz, snaps, arcs and the steady rough buzz have the same code and levels. The rough buzz didn't need turning down, because the clear one is well above it.
+
+**Compared with the crackle**, during a long buzz
+
+| | Far (.05) | Halfway (.5) | Very near (.95) |
+| --- | --- | --- | --- |
+| Overtones from 300 to 2000 Hz above the noise between them, clear buzz | 31 to 40 dB | 30 to 38 dB | 30 to 35 dB |
+| The same, crackle | -2 to 5 dB | -3 to 12 dB | 0 to 12 dB |
+| The same, both together | 19 to 29 dB | 25 to 31 dB | 19 to 29 dB |
+| Clear buzz above the crackle, as heard | 7 dB | 8 dB | 7 dB |
+| Clear buzz above everything with the notes, as heard | 9 dB | 10 dB | 7 dB |
+| Clear buzz above everything with the notes, on a phone | 6 dB | 5 dB | 4 dB |
+
+- **Where it's strongest** - 500 to 4000 Hz, highest at 1000 to 2000. Below 250 Hz it's 22 dB or more lower, and above 4000 Hz it's 10 to 17 dB lower.
+- **Next to the research** - Real mains buzz is overtones of 100 Hz, and this has the same ones. The difference is on purpose: a real one is strongest at the lowest overtones, which a phone can't play.
+- **How often** - In one render, buzzes started 4.4 to 6.3 seconds apart at .05, 3.3 to 8.2 at halfway, and 1.4 to 4 at .95. Over four minutes, the tests expect an average of 5 to 10 seconds at .05, and 1.8 to 3.4 at .95.
+
+**Checked**
+
+- **Partway through a buzz** - A pause is silent within .1 seconds. With low oxygen or a breath, all the danger music fades to under a hundredth of its level within .8 seconds, the same way as the rest of it. None of them made a jump bigger than the crackle's own.
+- **The loudest moment** - Very near with the notes it's .44, up from .34 without the clear buzz. With a fish every half second it's .53, up from .52. Nothing clips.
+- **Clicks** - The sharpest jump in a clear buzz is .05. The crackle has .17.
+- **Tests** - All 596 pass on 8d0d087 with only these changes. The danger music tests use random sounds, so they were repeated. One in 24 runs failed, because a test counted a big bunch of snaps as notes. The last version plans bunches as big as that too. The test now counts only notes there, and 48 more runs all passed.
+- **The listening page, played in real time** - No errors. Very near, buzzes started 2.5 to 4.6 seconds apart, and with **Far** 3.5 to 8.8. **Swim past** had three. None came during low oxygen, and they came back after the breath.
+
+**Not checked** - How it sounds. A phone, its speaker and its frame times. Safari and Firefox. A real dive.
+
+**Preview** - Port 65093, from `/tmp/turtle-3g1e-65093`. It's 8d0d087 with only these changes and the even pulse. The Wi-Fi address was checked with curl only.

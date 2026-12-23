@@ -3,9 +3,9 @@ import { lasts, windup } from '../race.js';
 
 const element = id => document.getElementById(id);
 const versions = [
-  {name: 'Shark', kind: 'shark', about: 'Two low notes, again and again. They start slowly and quietly, then get faster, louder and heavier, but stay on the same two notes. This is the one in the game.'},
+  {name: 'Shark', kind: 'shark', about: 'Two low notes, taking turns in one even pulse. It starts slowly and quietly, then gets faster, louder and heavier, but stays on the same two notes. This is the one in the game.'},
   {name: 'Shark, creeping upwards', kind: 'creeping', about: 'The same, but the pair climbs by two semitones on the way from far to near. This one is only here, to compare.'},
-  {name: 'Jellyfish', kind: 'jellyfish', about: 'Real electricity, with the shark\'s two notes further back. Far off it\'s a faint fizz with a snap now and then. Very near, it buzzes and crackles, and arcs jump from side to side. This is the one in the game.'},
+  {name: 'Jellyfish', kind: 'jellyfish', about: 'Real electricity, with the shark\'s two notes further back. Far off it\'s a faint fizz with a snap now and then. Very near, it crackles, and arcs jump from side to side. Now and then there\'s a clear "bzzzt", like a faulty neon light, and more often the nearer it is. This is the one in the game.'},
   {name: 'Jellyfish, electricity only', kind: 'electricity', about: 'The same electricity on its own, without the two notes. This one is only here, to compare.'},
   {name: 'Shark in a race', kind: 'shark', race: true, about: 'Low pairs and drums join the race music, on its beat. The race starts again when it ends.'},
   {name: 'Jellyfish in a race', kind: 'jellyfish', race: true, about: 'The same pairs, further back, with the electricity over them. The electricity doesn\'t follow the beat.'}

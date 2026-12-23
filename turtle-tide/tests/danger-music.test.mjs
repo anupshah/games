@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sounds } from '../audio.js';
-import { apart, beneath, limp, loud, pair, parts, pitches, race, rest, strength, themes, under } from '../danger-music.js';
-import { createElectricity, layers, mains, most as limit, strength as charged } from '../electricity.js';
+import { beat, beneath, loud, pair, parts, pitches, race, strength, themes, under } from '../danger-music.js';
+import { createElectricity, lasting, layers, mains, most as limit, strength as charged } from '../electricity.js';
 import { createMusic } from '../music.js';
 import { lasts, windup } from '../race.js';
 import { chords } from '../race-music.js';
@@ -86,28 +86,54 @@ test('the game\'s pairs never climb, and the one to compare rises by two semiton
   }
 });
 
-test('the pairs take turns, with a lot of space at first, then less and less, and never evenly', () => {
+const gapsOf = at => at.slice(1).map((t, i) => t - at[i]);
+// The pulse on its own: when each of the two notes starts, and which it is.
+const pulse = (seconds, how) => low(extra(seconds, how).added, pair);
+
+test('the two notes take turns in one even pulse, quicker the nearer the danger is', () => {
   for (const kind of ['shark', 'jellyfish']) {
-    for (let near = .05; near <= 1; near += .05) {
-      assert.ok(apart(kind, near) < apart(kind, near - .05));
-      for (let n = 0; n < limp.length; n++) assert.ok(rest(kind, near, n) < rest(kind, near - .05, n));
+    for (let near = .05; near <= 1; near += .05) assert.ok(beat(kind, near) < beat(kind, near - .05));
+    for (const near of [.05, .15, .5, .95]) {
+      const heard = pulse(near < .3 ? 10 : 5, () => ({near, kind})), gaps = gapsOf(heard.map(n => n.at));
+      assert.ok(gaps.length > 6);
+      for (const gap of gaps) assert.ok(Math.abs(gap - beat(kind, near)) < .001, `${kind} ${near}: ${gap}`);
+      heard.forEach((n, i) => assert.equal(n.pitch, pair[i % 2]));
     }
-    // The low oxygen heartbeat's two thumps are a fifth of a second apart, so far away these are twice that.
-    assert.ok(apart(kind, .15) > .35);
-    const far = firsts(extra(12, () => ({near: .05, kind})).added), close = firsts(extra(12, () => ({near: 1, kind})).added);
-    const gaps = at => at.slice(1).map((t, i) => t - at[i]);
-    assert.ok(Math.min(...gaps(far)) > 1.3 && Math.max(...gaps(close)) < .5, `${gaps(far)} / ${gaps(close)}`);
-    assert.ok(Math.max(...gaps(close)) > Math.min(...gaps(close)) * 1.2);
   }
-  const heard = low(extra(8, () => ({near: .3})).added).map(n => n.pitch);
-  heard.forEach((pitch, i) => assert.equal(pitch, pair[i % 2]));
+  // Two thumps of the low oxygen heartbeat are a fifth of a second apart, so the first notes are nothing like it.
+  assert.ok(beat('shark', 0, 0) > 1.8 && beat('shark', .15) > .8);
+});
+
+test('both notes ring for the same time, and weigh nearly the same', () => {
+  for (const near of [.1, .5, .95]) {
+    const strings = extra(6, () => ({near})).added.filter(n => n.frequency.value > 60 && !n.frequency.events.length && Math.abs(n.ends - n.started - .9) > .001); // Without the growl.
+    const [first, second] = pair.map(note => strings.filter(n => Math.abs(midi(n) - note) < .01).map(n => n.ends - n.started));
+    assert.ok(first.length && second.length);
+    for (const length of [...first, ...second]) assert.ok(Math.abs(length - first[0]) < .001);
+  }
+});
+
+test('a small shake in how near it is never makes the pulse wobble', () => {
+  const gaps = gapsOf(pulse(8, t => ({near: .5 + .05 * Math.sin(t * 97)})).map(n => n.at));
+  assert.ok(gaps.length > 12 && Math.max(...gaps) < Math.min(...gaps) * 1.05, `${gaps}`);
+});
+
+test('as a shark swims past, no gap is much longer or shorter than the one before', () => {
+  const how = t => t < 4 ? {coming: t / 4} : t < 10 ? {near: .95 * (t - 4) / 6, coming: 1}
+    : {near: .95 * Math.exp((10 - t) / .7), coming: Math.exp((10 - t) / .7)};
+  const heard = pulse(13, how), gaps = gapsOf(heard.map(n => n.at));
+  assert.ok(gaps.length > 20 && gaps[0] > 1.6 && Math.min(...gaps) < .2, `${gaps}`);
+  gapsOf(gaps).forEach((_, i) => assert.ok(gaps[i + 1] / gaps[i] > .7 && gaps[i + 1] / gaps[i] < 1.41, `${gaps[i]} to ${gaps[i + 1]}`));
+  // It only ever quickens until the shark gets there.
+  const coming = gaps.slice(0, gaps.indexOf(Math.min(...gaps)));
+  coming.slice(1).forEach((gap, i) => assert.ok(gap < coming[i]));
 });
 
 test('a shark on its way starts slowly and quietly before the warning, then builds up', () => {
   // As at a middling speed: four seconds before it warns, then five and a half until it gets there.
   const how = t => ({near: Math.max(0, Math.min(1, (t - 4) / 5.5)), kind: t < 4 ? '' : 'shark', coming: Math.min(1, t / 4)});
   const {added, context} = extra(9.5, how), at = firsts(added), gaps = at.slice(1).map((t, i) => t - at[i]);
-  assert.ok(at[0] < .2 && gaps[0] > 2.4 && gaps[1] > 1.5 && gaps[1] < gaps[0] && Math.min(...gaps) < .45, `${gaps}`);
+  assert.ok(at[0] < .2 && gaps[0] > 2.8 && gaps[1] > 1.5 && gaps[1] < gaps[0] && Math.min(...gaps) < .45, `${gaps}`);
   assert.ok(at.filter(t => t < 4).length >= 2);
   // It gets louder at every pair, never all at once.
   for (let t = .1; t < 9.5; t += .1) {
@@ -123,9 +149,9 @@ test('a shark on its way starts slowly and quietly before the warning, then buil
   assert.ok(gone.missing === 0 && gone.added.every(n => n.started < gone.begun + 4.1));
 });
 
-test('a danger that rushes in cuts the rest short', () => {
+test('a danger that rushes in cuts the gap short', () => {
   const at = firsts(extra(6, t => ({near: t < 1 ? .05 : .95})).added);
-  assert.ok(at.length > 8 && at[1] < 1.3, `${at}`);
+  assert.ok(at.length > 8 && at[1] < 1.6, `${at}`);
   at.slice(2).forEach((t, i) => assert.ok(t - at[i + 1] < .55));
 });
 
@@ -193,14 +219,15 @@ test('the snaps come in bunches with pauses, on no beat, and follow no notes', (
     assert.ok(Math.max(...gaps) > .5);
     // Nothing slides or has a pitch. It's all noise, made once.
     assert.ok(context.nodes.every(n => !n.source || n.buffer && !n.detune.events.length));
-    assert.equal(context.buffers, 3);
+    assert.equal(context.buffers, 4);
   }
   assert.equal(mains, 100);
 });
 
 test('the electricity never has too many sounds at once, and all of it stops', () => {
   const {context, made, together, loops} = electricity(1, 30);
-  assert.ok(together <= limit + loops.length && loops.length === 3, `${together}`);
+  assert.ok(together <= limit + loops.length + 1 && // One more for the clear buzz.
+     loops.length === 3, `${together}`);
   made.stop(context.currentTime + .05);
   context.advance(.1);
   assert.equal(context.nodes.filter(n => n.source && n.connected).length, 0);
@@ -210,6 +237,80 @@ test('the electricity never has too many sounds at once, and all of it stops', (
   const run = dive(6, t => ({near: .8, kind: t < 4 ? 'jellyfish' : 'shark'}));
   assert.ok(run.context.nodes.some(n => n.buffer && n.source));
   assert.equal(run.context.nodes.filter(n => n.buffer && n.source && n.connected).length, 0);
+});
+
+// The clear buzzes are the only sounds this long that aren't loops.
+const buzzes = nodes => nodes.filter(n => n.source && n.ends - n.started > lasting[0] - .001);
+// Only the clear buzzes in some minutes of electricity, each with the changes to its level.
+// Everything else is dropped as it ends, or this would take far too long.
+function buzzing(near, seconds) {
+  const context = new Context(), made = createElectricity(context, context.destination, context.createConvolver()), all = new Set();
+  const create = context.createBufferSource;
+  context.createBufferSource = () => {
+    const node = create.call(context), connect = node.connect;
+    node.connect = target => {
+      node.level = target.gain.events;
+      return connect(target);
+    };
+    return node;
+  };
+  for (let i = 0; i < seconds / FRAME; i++) {
+    made.play(near, i * FRAME, (i + 1) * FRAME);
+    for (const n of buzzes(context.nodes)) all.add(n);
+    context.advance(FRAME);
+    if (i % 25 === 0) context.nodes = context.nodes.filter(n => n.source && !n.ended);
+  }
+  return [...all];
+}
+
+test('a clear buzz comes now and then, more often near than far, and never evenly', () => {
+  const usual = [.05, .5, .95].map(near => {
+    const all = buzzing(near, 240), gaps = gapsOf(all.map(n => n.started));
+    all.forEach((n, i) => {
+      assert.ok(n.ends - n.started <= lasting[1] + .001);
+      assert.ok(!i || n.started > all[i - 1].ends + .3, 'there\'s always a pause between two');
+    });
+    assert.ok(Math.max(...gaps) > 1.8 * Math.min(...gaps));
+    assert.ok(all[0].started < 6, 'the first comes while the jellyfish is still arriving');
+    return gaps.reduce((sum, gap) => sum + gap) / gaps.length;
+  });
+  assert.ok(usual[0] > 5 && usual[0] < 10 && usual[1] < usual[0] && usual[2] > 1.8 && usual[2] < 3.4, `${usual}`);
+});
+
+test('a clear buzz starts and ends softly, and some of them stutter', () => {
+  const all = buzzing(.95, 240);
+  let stutters = 0;
+  for (const {started, ends, level} of all) {
+    assert.deepEqual(level[0], ['set', 0, started]);
+    assert.ok(level[1][2] - started > .02, 'no bang');
+    assert.ok(level.at(-1)[1] === 0 && level.at(-1)[2] <= ends);
+    level.slice(1).forEach(([, value, at], i) => {
+      const [, before, from] = level[i];
+      assert.ok(value <= 1 && at >= from - 1e-9, 'in order');
+      // Every change takes time, so nothing clicks.
+      if (value !== before) assert.ok(at - from > .007);
+    });
+    if (level.slice(1, -1).some(([, value]) => value === 0)) stutters++;
+  }
+  assert.ok(stutters > all.length * .15 && stutters < all.length * .8, `${stutters} of ${all.length}`);
+});
+
+test('stopping partway through a clear buzz stops it, and it doesn\'t come straight back', () => {
+  for (let run = 0; run < 10; run++) {
+    const context = new Context(), made = createElectricity(context, context.destination, context.createConvolver());
+    const play = () => {
+      made.play(.95, context.currentTime, context.currentTime + FRAME);
+      context.advance(FRAME);
+    };
+    while (!buzzes(context.nodes).some(n => n.started < context.currentTime - .1 && !n.ended)) play();
+    const now = context.currentTime;
+    made.stop(now + .05);
+    context.advance(.06);
+    assert.equal(context.nodes.filter(n => n.source && n.connected).length, 0);
+    const old = new Set(context.nodes);
+    while (context.currentTime < now + .25) play();
+    assert.ok(!buzzes(context.nodes.filter(n => !old.has(n))).length);
+  }
 });
 
 test('Golden trail carries on underneath, note for note, and is back to full once the danger has gone', () => {
@@ -319,7 +420,8 @@ test('a slow frame never piles up missed notes, and few enough play at once for 
     const how = () => ({near: 1, kind}), run = dive(10, how);
     run.context.advance(5);
     const now = run.context.currentTime, late = dive(FRAME, how, run).notes;
-    assert.ok(late.length < 60 && late.every(n => n.started >= now));
+    // The electricity plans bunches of snaps ahead, and its own limit is tested above.
+    assert.ok(late.filter(n => !n.buffer).length < 60 && late.every(n => n.started >= now));
     assert.ok(run.most < 90, `${kind} ${run.most}`);
     const calm = dive(8, () => ({}), run);
     assert.ok(calm.context.nodes.filter(n => n.source && n.connected).length < 60);

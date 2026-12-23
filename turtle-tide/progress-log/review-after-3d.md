@@ -475,3 +475,11 @@ This is [Phase 4c](phase-4c.md), straight after the waves in 4a. The currents in
 > While swimming around the location at the bottom isn't quite working. It is still not clear the orientation. A compass would be better rather than a straight line; but I am not sure if N, S, E, W is useful - perhaps the starting point is what the compass points to and rotates to as you turn??? It is also hard to tell if you have turned all the way round or half way round or what. Maybe compass will help with that?
 
 This is [Phase 3h.4](phase-3h.4.md), straight after the 3D map.
+
+## Face to face with a humpback (2026-12-23)
+
+> Yes, diver adjustments seem good.
+>
+> Another tweak: when swimming up to the humpback, when nearer its head, perhaps for a few seconds can swim at the same speed so a chance to look at it - maybe it's mouth opens slightly (important to get mouth shape correct - compare to photos on the web of how it should look). Maybe eye can wink or head can turn toward turtle slightly on approach. Else it is over too quick.
+
+This is [Phase 3i.6](phase-3i.6.md). A different LLM may build it in its own copy while the other phases go on.
