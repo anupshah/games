@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sounds } from '../audio.js';
-import { beneath, jellyfish, loud, pace, parts, race, shark, steps, strength, under } from '../danger-music.js';
+import { apart, beneath, limp, loud, pair, parts, pitches, race, rest, strength, under } from '../danger-music.js';
 import { createMusic } from '../music.js';
 import { lasts, windup } from '../race.js';
 import { chords } from '../race-music.js';
@@ -38,44 +38,81 @@ function extra(seconds, how) {
 }
 const times = notes => [...new Set(notes.map(n => n.started.toFixed(4)))].map(Number).sort((a, b) => a - b);
 
-test('both themes are full, clear of the fish, and nothing like each other', () => {
-  const all = [...shark.notes, ...shark.call.map(([pitch]) => pitch), ...jellyfish.notes, ...jellyfish.hum,
-    ...jellyfish.sparks.map(Number).filter(Boolean), ...Object.values(race.chords).flatMap(c => [...c.notes, ...c.call])];
-  // Golden fish ring on C. A B or D flat underneath would clash with it.
-  for (const note of all) assert.ok(note > 0 && ![1, 11].includes(note % 12), `${note}`);
-  assert.equal(shark.figure.length % 7, 0);
-  assert.equal(shark.drums.length, shark.figure.length);
-  assert.equal(jellyfish.figure.length % 5, 0);
-  assert.equal(jellyfish.sparks.length, jellyfish.figure.length);
-  for (const {figure, notes} of [shark, jellyfish, ...Object.values(race.chords).map(({notes}) => ({...race, notes}))]) {
-    assert.equal(figure[0], '0');
-    for (const pick of figure) assert.ok(pick === '.' || notes[pick], pick);
+const midi = n => Math.round(1000 * (69 + 12 * Math.log2(n.frequency.value / 440))) / 1000;
+// The low notes in order, leaving out the drums, the octaves, the growl and whatever dips a level.
+const low = (notes, range = [37, 47]) => {
+  const at = new Map();
+  for (const n of notes) {
+    if (!n.frequency.value || n.ends - n.started > .89 && n.ends - n.started < .91 || n.frequency.events.length || n.gain.events.length) continue;
+    const pitch = midi(n);
+    if (pitch >= range[0] && pitch <= range[1]) at.set(`${n.started.toFixed(4)}/${pitch}`, {at: n.started, pitch});
   }
-  for (const [, from, count] of shark.call) assert.ok(from + count <= shark.figure.length);
-  assert.ok(Math.max(...shark.notes) < 60 && Math.min(...jellyfish.notes, ...jellyfish.hum) >= 60);
-  // Every chord in the race has notes for a danger, which all belong to it or to D, F and A flat.
+  return [...at.values()].sort((a, b) => a.at - b.at || a.pitch - b.pitch);
+};
+// The first note of each pair, by when it starts.
+const firsts = notes => low(notes).filter(n => n.pitch === pair[0]).map(n => n.at);
+
+test('each pair is a low note and its neighbour above, clear of the golden fish', () => {
+  for (const [first, second] of [pair, ...Object.values(race.chords)]) {
+    assert.equal(second - first, 1);
+    assert.ok(first >= 38 && second <= 46);
+    // Golden fish ring on C. A B or D flat underneath would clash with it. The film's pair is described
+    // in different ways, and starting only on D, G or A keeps clear of all of them.
+    for (const note of [first, second]) assert.ok(![1, 11].includes(note % 12), `${note}`);
+    assert.ok([2, 7, 9].includes(first % 12), `${first}`);
+  }
+  // In a race the first note of every pair belongs to the chord.
   for (const [name, notes] of Object.entries(chords)) {
     assert.ok(race.chords[name], name);
-    if (name !== 'Dm') for (const note of race.chords[name].notes) assert.ok(notes.some(other => (other - note) % 12 === 0), name);
+    assert.ok(notes.some(note => (note - race.chords[name][0]) % 12 === 0), name);
   }
 });
 
-test('the themes never rock between two notes a semitone apart, as the film score does', () => {
-  const figures = [shark, jellyfish, ...Object.values(race.chords).map(({notes}) => ({...race, notes}))];
-  for (const {figure, notes} of figures) {
-    const tune = [...figure, ...figure].filter(pick => pick !== '.').map(pick => notes[pick]);
-    tune.slice(1).forEach((note, i) => assert.notEqual(Math.abs(note - tune[i]), 1));
-    assert.ok(new Set(tune).size >= 3);
+test('the game\'s pairs never climb, and the one to compare rises by two semitones at most', () => {
+  for (const kind of ['shark', 'jellyfish']) for (let near = 0; near <= 1; near += .1) assert.deepEqual(pitches(kind, near), pair);
+  for (const near of [.05, .3, .6, 1]) {
+    const heard = pitches('creeping', near);
+    assert.ok(heard[0] >= pitches('creeping', near - .05)[0] && heard[0] - pair[0] <= 2);
+    assert.ok(Math.abs(heard[1] - heard[0] - 1) < 1e-9);
+  }
+  // Every note a shark's strings play is one of the pair, or an octave from it.
+  for (const near of [.1, .5, .95]) {
+    const strings = extra(8, () => ({near})).added.filter(n => n.frequency.value > 40 && !n.frequency.events.length);
+    assert.ok(strings.length && strings.every(n => pair.some(note => (midi(n) - note) % 12 === 0) && midi(n) <= pair[1] + 12));
+  }
+  for (const file of ['main.js', 'danger.js', 'encounters.js']) {
+    assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /creeping/);
   }
 });
 
-test('the closer the danger, the quicker, fuller and louder it is, without a step', () => {
+test('the pairs take turns, with a lot of space at first, then less and less, and never evenly', () => {
   for (const kind of ['shark', 'jellyfish']) {
-    assert.ok(Math.abs(pace(kind, 0) - steps[kind][0]) < 1e-9 && Math.abs(pace(kind, 1) - steps[kind][1]) < 1e-9);
-    for (let near = .01; near <= 1; near += .01) {
-      assert.ok(pace(kind, near) < pace(kind, near - .01));
+    for (let near = .05; near <= 1; near += .05) {
+      assert.ok(apart(kind, near) < apart(kind, near - .05));
+      for (let n = 0; n < limp.length; n++) assert.ok(rest(kind, near, n) < rest(kind, near - .05, n));
+    }
+    // The low oxygen heartbeat's two thumps are a fifth of a second apart, so far away these are twice that.
+    assert.ok(apart(kind, .15) > .35);
+    const far = firsts(extra(12, () => ({near: .05, kind})).added), close = firsts(extra(12, () => ({near: 1, kind})).added);
+    const gaps = at => at.slice(1).map((t, i) => t - at[i]);
+    assert.ok(Math.min(...gaps(far)) > 1.3 && Math.max(...gaps(close)) < .5, `${gaps(far)} / ${gaps(close)}`);
+    assert.ok(Math.max(...gaps(close)) > Math.min(...gaps(close)) * 1.2);
+  }
+  const heard = low(extra(8, () => ({near: .3})).added).map(n => n.pitch);
+  heard.forEach((pitch, i) => assert.equal(pitch, pair[i % 2]));
+});
+
+test('a danger that rushes in cuts the rest short', () => {
+  const at = firsts(extra(6, t => ({near: t < 1 ? .05 : .95})).added);
+  assert.ok(at.length > 8 && at[1] < 1.3, `${at}`);
+  at.slice(2).forEach((t, i) => assert.ok(t - at[i + 1] < .55));
+});
+
+test('the closer the danger, the fuller and louder it is, without a step', () => {
+  for (const kind of ['shark', 'jellyfish']) {
+    for (let near = .02; near <= 1; near += .01) {
       assert.ok(beneath(kind, near) <= beneath(kind, near - .01) + 1e-9);
-      assert.ok(beneath(kind, near - .01) - beneath(kind, near) < .04);
+      assert.ok(beneath(kind, near - .01) - beneath(kind, near) < .08);
       for (const part of Object.keys(parts)) {
         const change = strength(part, near) - strength(part, near - .01);
         assert.ok(change >= 0 && change < .08, part);
@@ -86,15 +123,21 @@ test('the closer the danger, the quicker, fuller and louder it is, without a ste
     assert.ok(far > 0 && half > far * 1.5 && close > half * 1.5, `${far} ${half} ${close}`);
   }
   assert.equal(beneath('shark', 0), 1);
-  assert.ok(Math.abs(beneath('race', 1) - under.race) < 1e-9);
+  assert.ok(Math.abs(beneath('race', 1) - under.race.left) < 1e-9);
 });
 
-test('far away a shark is only its low pulse, and a jellyfish never has bass or drums', () => {
-  const far = extra(8, () => ({near: .1})).added;
-  assert.deepEqual([...new Set(far.map(n => Math.round(69 + 12 * Math.log2(n.frequency.value / 440))))].sort(), [38, 50]);
-  for (const near of [.1, .5, .95]) {
-    for (const n of extra(8, () => ({near, kind: 'jellyfish'})).added) assert.ok(n.frequency.value > 250);
-  }
+test('a jellyfish buzzes and crackles more and more, and a shark never does', () => {
+  const crackles = (near, kind) => extra(8, () => ({near, kind})).added.filter(n => n.buffer).length;
+  const [far, half, close] = [.1, .5, .95].map(near => crackles(near, 'jellyfish'));
+  assert.ok(far >= 5 && half > far * 1.5 && close > half * 1.5, `${far} ${half} ${close}`);
+  assert.equal(crackles(.95, 'shark'), 0);
+  const {added} = extra(8, () => ({near: .95, kind: 'jellyfish'})), {added: strings} = extra(8, () => ({near: .95}));
+  const buzzing = notes => notes.filter(n => ['sawtooth', 'square'].includes(n.type)).length;
+  assert.ok(buzzing(added) > 50 && !buzzing(strings));
+  // Zaps fall, start below 1.6 kHz and are the only notes that slide, so there are no drums and no shrieks.
+  const zaps = added.filter(n => n.frequency.events.length);
+  assert.ok(zaps.length > 10);
+  for (const {type, frequency: {events: [[, from], [, to]]}} of zaps) assert.ok(type === 'sawtooth' && from <= 1600 && to < from);
 });
 
 test('Golden trail carries on underneath, note for note, and is back to full once the danger has gone', () => {
@@ -104,8 +147,8 @@ test('Golden trail carries on underneath, note for note, and is back to full onc
   assert.ok(added.length > 50 && added.every(n => n.started > begun + 4 && n.started < begun + 14.4));
   const front = context.nodes.find(n => n.gain.value === 1 && n.gain.events.length);
   const levels = front.gain.events.map(([, value]) => value);
-  assert.ok(Math.min(...levels) < under.shark + .01 && levels.at(-1) === 1);
-  levels.slice(1).forEach((value, i) => assert.ok(Math.abs(value - levels[i]) < .1));
+  assert.ok(Math.min(...levels) < under.shark.left + .01 && levels.at(-1) === 1);
+  levels.slice(1).forEach((value, i) => assert.ok(Math.abs(value - levels[i]) < .15));
   // A dive that never meets one makes nothing for it.
   assert.ok(plain.context.nodes.every(n => n.gain.value !== 1 || !n.gain.events.length));
   assert.equal(plain.notes.length + added.length, context.nodes.filter(n => n.source && n.ends !== undefined).length);
@@ -119,6 +162,10 @@ test('in a race it keeps the race\'s beat, and the race\'s own notes stay the sa
     const beat = (n.started - begun - FRAME) * 8;
     assert.ok(Math.abs(beat - Math.round(beat)) < 1e-6);
   }
+  // On the beats the race leans on, and one pair to a bar until it's closer.
+  const strings = low(added), places = strings.map(n => Math.round((n.at - begun - FRAME) * 8) % 8);
+  assert.deepEqual([...new Set(places)].sort(), [0, 1, 3, 4, 6, 7]);
+  assert.deepEqual(places.slice(0, 2), [0, 1]);
   const first = times(added)[0] - begun, last = times(added).at(-1) - begun;
   assert.ok(first > 12 && first < 13.5 && last > 17 && last < 20.4, `${first} ${last}`);
 });
@@ -126,10 +173,11 @@ test('in a race it keeps the race\'s beat, and the race\'s own notes stay the sa
 test('a danger that stays near as a race begins or ends never leaves a gap or doubles up', () => {
   for (const edges of [[4, 9], [-1, 2]]) {
     const {added} = extra(12, t => ({near: .8, since: t >= edges[0] && t < edges[1] ? t - edges[0] + (edges[0] < 0 ? windup + lasts - 3 : 0) : -1}));
-    const at = times(added);
-    at.slice(1).forEach((t, i) => assert.ok(t - at[i] < .75, `${at[i]} to ${t}`));
-    // Two clocks at once would crowd the pulse. Three oscillators make one stroke.
-    for (const t of at) assert.ok(added.filter(n => Math.abs(n.started - t) < .02).length <= 14);
+    const at = low(added).map(n => n.at);
+    // Two clocks at once would crowd the pairs.
+    at.slice(1).forEach((t, i) => assert.ok(t - at[i] < .75 && t - at[i] > .1, `${at[i]} to ${t}`));
+    const starts = low(added).map(n => n.pitch);
+    starts.forEach((pitch, i) => assert.equal([38, 43, 45].includes(pitch), i % 2 === 0));
   }
 });
 

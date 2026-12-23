@@ -3,9 +3,10 @@ import { lasts, windup } from '../race.js';
 
 const element = id => document.getElementById(id);
 const versions = [
-  {name: 'Shark', kind: 'shark', about: 'Low strings, then drums, a horn and trembling violins. Golden trail drops back underneath.'},
-  {name: 'Jellyfish', kind: 'jellyfish', about: 'A few thin, glassy notes and tiny prickles, with no bass or drums. More of Golden trail stays.'},
-  {name: 'Shark in a race', kind: 'shark', race: true, about: 'The low strings, drums and horn join the race music, on its beat. The race starts again when it ends.'}
+  {name: 'Shark', kind: 'shark', about: 'Two low notes, again and again. They get faster, louder and heavier, but stay on the same two notes. This is the one in the game.'},
+  {name: 'Shark, creeping upwards', kind: 'creeping', about: 'The same, but the pair climbs by two semitones on the way from far to near. This one is only here, to compare.'},
+  {name: 'Jellyfish', kind: 'jellyfish', about: 'The same two low notes as an electric buzz, with crackles and small zaps. It has no drums.'},
+  {name: 'Shark in a race', kind: 'shark', race: true, about: 'Low pairs and drums join the race music, on its beat. The race starts again when it ends.'}
 ];
 const approach = 6, inRace = 4; // Seconds for an animal to reach the turtle.
 const game = {phase: 'playing', sound: true, music: true, warning: '', breathing: false, watch() {}};
