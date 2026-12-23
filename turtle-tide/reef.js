@@ -9,8 +9,10 @@ import { center, outcrops, randomSource } from './outcrops.js';
 function beach(scene, solid) {
   // Slide the sample window by whole grid cells, keeping every dune
   // and triangle fixed in world space on long sideways or return swims.
-  const sand = new THREE.PlaneGeometry(120,120,240,240);
+  const side = 241, cell = .5; // Corners along each side, and how far apart they are.
+  const sand = new THREE.PlaneGeometry(120,120,side-1,side-1);
   sand.rotateX(-Math.PI/2);
+  const heights = new Float32Array((side+2)**2); // With one more all round, for the slope at the edges.
   const bottom = new THREE.Mesh(sand,solid(`
     float grain = texture2D(ripple,world.xz*.58).b;
     float drift = texture2D(ripple,world.xz*.055).b;
@@ -22,6 +24,7 @@ function beach(scene, solid) {
     colour = lit(sand)*(1.-.57*shadow);
   `));
   bottom.renderOrder = 2;
+  bottom.frustumCulled = false; // It's nearly always in view, so don't measure it each time it moves.
   scene.add(bottom);
   let lastX, lastZ;
   return ({x,z}) => {
@@ -33,13 +36,18 @@ function beach(scene, solid) {
     lastX = cx;
     lastZ = cz;
     bottom.position.set(cx,0,cz);
-    const p = sand.attributes.position;
-    for (let i=0; i<p.count; i++) {
-      p.setY(i,sandHeight(p.getX(i)+cx,p.getZ(i)+cz));
+    // This happens in the middle of a swim, so take the light from the slope between
+    // neighbours. Working it out from every triangle takes several times as long.
+    const wide = side+2, {position,normal} = sand.attributes;
+    for (let j=0,k=0; j<wide; j++) for (let i=0; i<wide; i++,k++) heights[k] = sandHeight(cx-60+(i-1)*cell,cz-60+(j-1)*cell);
+    for (let j=0,n=0; j<side; j++) for (let i=0; i<side; i++,n+=3) {
+      const k = (j+1)*wide+i+1, x = heights[k-1]-heights[k+1], z = heights[k-wide]-heights[k+wide], size = Math.hypot(x,2*cell,z);
+      position.array[n+1] = heights[k];
+      normal.array[n] = x/size;
+      normal.array[n+1] = 2*cell/size;
+      normal.array[n+2] = z/size;
     }
-    p.needsUpdate = true;
-    sand.computeVertexNormals();
-    sand.computeBoundingSphere();
+    position.needsUpdate = normal.needsUpdate = true;
   };
 }
 

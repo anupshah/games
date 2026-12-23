@@ -52,7 +52,8 @@ export function effects(scene,solid) {
   `);
   gold.defines = {REEF:1};
   gold.side = THREE.DoubleSide;
-  const school = new THREE.InstancedMesh(fishGeometry(),gold,256+ball.fish);
+  // In a race, two balls of fish can still be leaving when a third arrives.
+  const most = 256+3*ball.fish, school = new THREE.InstancedMesh(fishGeometry(),gold,most);
   school.frustumCulled = false;
   school.setColorAt(0,new THREE.Color(1,1,1));
   scene.add(school);
@@ -231,6 +232,7 @@ export function effects(scene,solid) {
   function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
     school.count = 0;
     for (const f of [...shoal.nearby,...racing]) {
+      if (school.count>=most-eaten.length) break;
       if (Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth)>38) continue;
       const {x,y,z,yaw,size=1} = position(f,time);
       transform.scale.setScalar(size);

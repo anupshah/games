@@ -155,6 +155,18 @@ test('one that is still about leaves before air is too short for a race', () => 
   assert.ok(!race.floating && !seen.found);
 });
 
+test('one caught as it leaves only starts a race that still ends before the warning', () => {
+  for (const [air,found] of [[coming.low-.5,true],[coming.low-1.5,false]]) {
+    const race = new Race(1,true), body = turtle();
+    swim(race,body,20,{watch:()=>race.floating});
+    swim(race,body,step,{options:()=>({...good,air:coming.low-.1})});
+    assert.ok(race.floating.leaving);
+    Object.assign(body,{x:race.floating.x,z:race.floating.z,depth:race.floating.depth});
+    assert.equal(!!swim(race,body,step,{options:()=>({...good,air})}).found,found);
+  }
+  assert.ok(windup+lasts+10<=coming.low-1);
+});
+
 test('3, 2, 1 at the usual speed, then exactly 30 seconds that ease up to 11 m/s and back', () => {
   const {race,body} = going(1,{ready:true}), energy = new Energy(), trail = [];
   energy.level = .5;

@@ -1,4 +1,5 @@
-// A stand-in for Web Audio that records what was asked of it.
+// A stand-in for Web Audio that records what was asked of it. Firefox has no
+// cancelAndHoldAtTime, so this doesn't either.
 class Param {
   events = [];
   setValueAtTime(...args) { this.events.push(['set', ...args]); }
@@ -6,7 +7,6 @@ class Param {
   exponentialRampToValueAtTime(...args) { this.events.push(['exponential', ...args]); }
   setTargetAtTime(...args) { this.events.push(['target', ...args]); }
   cancelScheduledValues(...args) { this.events.push(['cancel', ...args]); }
-  cancelAndHoldAtTime(...args) { this.events.push(['hold', ...args]); }
 }
 export class Context {
   static instances = [];
@@ -18,6 +18,10 @@ export class Context {
   constructor() { Context.instances.push(this); }
   destination = {};
   resume() { return Promise.resolve(); }
+  suspend() {
+    this.state = 'suspended';
+    return Promise.resolve();
+  }
   close() { return Promise.resolve(); }
   createBuffer(channels, length) {
     this.buffers++;

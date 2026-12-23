@@ -1,3 +1,4 @@
+import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { cameraReach, cameraRise, clamp, roomFor, sandDepth, smooth, step } from './swim.js';
@@ -298,7 +299,10 @@ export class Encounters {
         const x = lerp(body.x,group.x,t), z = lerp(body.z,group.z,t), p = locate(group,{...m,travel:start*(1-t)});
         for (let k=.15; k<1; k+=.14) if (!roomFor({x:lerp(x,p.x,k),z:lerp(z,p.z,k)},1.8,Math.min(deep,lerp(body.depth,p.depth,k)))) return false;
       }
-      if (kind==='jellyfish' && fish.some(f=>Math.hypot(f.x-m.x,f.z-m.z)<2.6 && Math.abs(f.depth-m.depth-1)<3.4)) return false;
+    }
+    // `fish` only goes as far as the turtle can see, and it may start further off.
+    if (kind==='jellyfish') for (const f of [...fish,...fishAround(group)]) {
+      if (group.members.some(m=>Math.hypot(f.x-m.x,f.z-m.z)<2.6 && Math.abs(f.depth-m.depth-1)<3.4)) return false;
     }
     return true;
   }

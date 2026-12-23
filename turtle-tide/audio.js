@@ -14,6 +14,7 @@ const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
 const mouthfuls = .42; // How loud one mouthful of a ball of fish is, next to one fish.
 const streamLoop = 4; // Seconds before the recording repeats itself.
+const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
 
 // Each transient owns its graph until onended. The three ocean loops run only
 // during audible play.
@@ -23,7 +24,7 @@ const streamLoop = 4; // Seconds before the recording repeats itself.
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let whaleIn = between(14, 24), unlocked = false, asked = false;
+  let whaleIn = between(14, 24), unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
   const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
   const enabled = () => context?.state === 'running' && game.sound && audible();
@@ -46,22 +47,37 @@ export function sounds(game, theme) {
     } catch { /* Play on without this sound. The next start or resume asks again. */ }
     finally { loading.delete(name); }
   }
+  // A call or another app can stop the audio in the middle of a dive, and may not
+  // start it again. Some browsers only allow it inside a tap.
+  function wake() {
+    if (unlocked && context && context.state !== 'running') context.resume()?.catch(() => {});
+  }
+  function rest() {
+    unlocked = false;
+    clearTimeout(resting);
+    resting = setTimeout(() => context?.suspend?.()?.catch(() => {}), idle * 1000);
+  }
   function unlock() {
     asked = true;
     if (!game.sound) muteEffects();
     if (!game.music) music?.stop();
-    if (!(game.sound || game.music) || !window.AudioContext) return;
+    if (!window.AudioContext) return;
+    if (!(game.sound || game.music)) return rest();
     unlocked = true;
+    clearTimeout(resting);
     try {
-      context ??= new window.AudioContext();
+      if (!context) {
+        context = new window.AudioContext();
+        context.onstatechange = wake;
+      }
       if (game.music && !music) {
         const output = context.createGain();
         output.gain.value = musicLevel;
         output.connect(context.destination);
         music = createMusic(context, output, theme);
       }
-      const resume = context.resume();
-      resume?.catch(() => {}); // Playback remains optional if the browser refuses.
+      resumed = context.resume();
+      resumed?.catch(() => {}); // Playback remains optional if the browser refuses.
       if (!game.sound) return;
       if (!effects) {
         effects = context.createGain();
@@ -98,6 +114,12 @@ export function sounds(game, theme) {
     }
   }
 
+  // Ease towards silence. Firefox can't hold a level that's changing, and a ramp
+  // would start from the last change, which is a click when that was a while ago.
+  function fade(param) {
+    param.cancelScheduledValues(context.currentTime);
+    param.setTargetAtTime(0, context.currentTime, .006);
+  }
   function voice(kind, limit = 1) {
     const same = [...voices].filter(v => v.kind === kind && !v.stopped);
     if (same.length >= limit) same[0].stop();
@@ -108,10 +130,8 @@ export function sounds(game, theme) {
       stop() {
         if (v.stopped) return;
         v.stopped = true;
-        const now = context.currentTime;
-        gain.gain.cancelAndHoldAtTime(now);
-        gain.gain.linearRampToValueAtTime(0, now + .025);
-        for (const source of sources) source.stop(now + .03);
+        fade(gain.gain);
+        for (const source of sources) source.stop(context.currentTime + .03);
       }
     };
     voices.add(v);
@@ -188,15 +208,14 @@ export function sounds(game, theme) {
     for (const v of voices) if (v.kind === 'breath') v.stop();
   }
   function mute() {
-    unlocked = false;
     muteEffects();
     music?.stop();
+    rest();
   }
   function muteEffects() {
     if (!effects) return;
     const now = context.currentTime;
-    effects.gain.cancelAndHoldAtTime(now);
-    effects.gain.linearRampToValueAtTime(0, now + .03);
+    fade(effects.gain);
     for (const v of voices) v.stop();
     hush(1, .03);
     for (const layer of ocean) {
@@ -322,10 +341,13 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, endBreath, update,
+    unlock, mute, wake, endBreath, update,
     restartMusic() { music?.restart(); },
+    // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {
-      if (enabled() && game.phase === 'countdown') play('count', `count-${remaining}`, 2);
+      const say = () => { if (enabled() && game.phase === 'countdown') play('count', `count-${remaining}`, 2); };
+      if (context?.state === 'running') say();
+      else resumed?.then(() => { if (game.cue === String(remaining)) say(); }, () => {});
     },
     // The race's music has a drum for each number, so these are only for when
     // it's off.

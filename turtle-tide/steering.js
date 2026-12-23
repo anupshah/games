@@ -65,11 +65,20 @@ export class Finger {
 
   press(id,x,y) {
     this.#down.delete(id);
-    this.#down.set(id,{x,y,axes:[0,0],moved:false,far:false});
+    this.#down.set(id,{x,y,at:[x,y],axes:[0,0],moved:false,far:false});
   }
   move(id,x,y,full) {
     const f = this.#down.get(id);
     if (!f) return;
+    const [wasX,wasY] = f.at;
+    f.at = [x,y];
+    // Only the newest finger steers. A thumb that creeps along meanwhile mustn't
+    // steer by that much once it's the only one left.
+    if (f!==this.#last) {
+      f.x += x-wasX;
+      f.y += y-wasY;
+      return;
+    }
     // Going back never takes longer than this, however far the finger went.
     const most = dragging.leash*full;
     f.x = clamp(f.x,x-most,x+most);

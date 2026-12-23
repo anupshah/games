@@ -81,6 +81,24 @@ test('the newest finger steers, and a thumb resting on the screen never blocks i
   assert.equal(finger.dragging, false);
 });
 
+test('a thumb that creeps along while another finger steers doesn’t steer by that much afterwards', () => {
+  const finger = new Finger(), full = 55;
+  finger.press(1, 20, 600);
+  finger.press(2, 300, 500);
+  finger.move(2, 300-full, 500, full);
+  for (let y = 600; y >= 540; y -= 5) finger.move(1, 20, y, full);
+  finger.lift(2);
+  assert.deepEqual([finger.dragging, finger.far], [false, false]);
+  near(finger.axes, [0, 0]);
+  // It steers from there, and one that was already steering carries on as it was.
+  finger.move(1, 20+full, 540, full);
+  near(finger.axes, [1, 0]);
+  finger.press(3, 300, 500);
+  finger.move(1, 30+full, 540, full);
+  finger.lift(3);
+  near(finger.axes, [1, 0]);
+});
+
 test('a finger back in the middle still steers straight until it is lifted', () => {
   const finger = new Finger();
   finger.press(1, 0, 0);

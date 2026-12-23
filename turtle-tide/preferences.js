@@ -10,14 +10,19 @@ function list(text) {
 
 // Storage can be blocked, so every read and write is optional.
 export function preferences(storage = () => localStorage) {
-  const values = {best:0, practice:0, asked:0, jellyfish:0, shark:0, sound:true, music:true, tilt:false};
+  const values = {best:0, practice:0, asked:0, jellyfish:0, shark:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
-    try { storage().setItem(key,String(value)); } catch { /* Keep it for this visit. */ }
+    try {
+      storage().setItem(key,String(value));
+      return true;
+    } catch { /* Keep it for this visit. */ }
   }
+  // Another tab may have added a dive since this one was opened.
+  const latest = ()=>{ try { return list(storage().getItem('turtleTideDives')); } catch { return []; } };
   try {
     const best = Number(storage().getItem('turtleTideBest'));
-    dives = list(storage().getItem('turtleTideDives'));
+    dives = latest();
     // The best is saved during a dive and the list at the end. Add a best from
     // before the list existed, or from a dive cut short by closing the tab.
     if (caught(best) && !(dives[0]>=best)) {
@@ -54,5 +59,5 @@ export function preferences(storage = () => localStorage) {
       });
     }
   }
-  return {values,dives,save,remember};
+  return {values,dives,latest,save,remember};
 }

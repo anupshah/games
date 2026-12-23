@@ -96,13 +96,21 @@ export function placeOf(k,i,j) {
 }
 const cell = (k,{x,z})=>[Math.round((x-banks[k].x)/reefPeriod),Math.min(0,Math.round((z-banks[k].z)/reefPeriod))];
 
-export function placesNear(k,point,range) {
-  const [i,j] = cell(k,point), found = [];
+// Planning a way for an animal asks for the same few places thousands of times.
+const latest = banks.map(()=>({}));
+function neighbours(k,i,j) {
+  const last = latest[k];
+  if (last.i===i && last.j===j) return last.found;
+  const found = [];
   for (let a=i-1; a<=i+1; a++) for (let b=j-1; b<=Math.min(0,j+1); b++) {
     const place = placeOf(k,a,b);
-    if (place && Math.hypot(place.x-point.x,place.z-point.z)<range) found.push(place);
+    if (place) found.push(place);
   }
+  latest[k] = {i,j,found};
   return found;
+}
+export function placesNear(k,point,range) {
+  return neighbours(k,...cell(k,point)).filter(place=>Math.hypot(place.x-point.x,place.z-point.z)<range);
 }
 // Copies of one bank are at least 162 m apart, so only one is ever in sight.
 export function nearestPlace(k,point) {

@@ -6,7 +6,7 @@ export function sculpt() {
   const points = [], colours = [], faces = [];
   // Each section is [centre, across, up], where the last two are half-axes.
   function tube(sections,sides,paint) {
-    const first = points.length/3;
+    const first = points.length/3, drawn = faces.length;
     sections.forEach(([c,a,b],s)=>{
       for (let i=0; i<sides; i++) {
         const t = i*2*Math.PI/sides, u = Math.cos(t), v = Math.sin(t);
@@ -20,6 +20,11 @@ export function sculpt() {
     });
     const end = points.length/3-sides;
     for (let i=1; i<sides-1; i++) faces.push(first,first+i+1,first+i,end,end+i,end+i+1);
+    // Light comes from the way the faces point, which depends on which way round
+    // the half-axes go. Turn them over if they'd point into the animal.
+    const way = sections.at(-1)[0].map((n,k)=>n-sections[0][0][k]), [,a,b] = sections[Math.floor(sections.length/2)];
+    const out = way[0]*(a[1]*b[2]-a[2]*b[1])+way[1]*(a[2]*b[0]-a[0]*b[2])+way[2]*(a[0]*b[1]-a[1]*b[0]);
+    if (out<0) for (let i=drawn; i<faces.length; i+=3) [faces[i],faces[i+1]] = [faces[i+1],faces[i]];
   }
   // Sections as [z, y, half width, half height].
   function body(sections,sides,paint) {

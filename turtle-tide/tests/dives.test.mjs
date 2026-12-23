@@ -12,7 +12,7 @@ function store(values = {}) {
 }
 const saved = storage => JSON.parse(storage.values.turtleTideDives ?? '[]');
 function open(storage) {
-  const {values, dives, save} = preferences(() => storage), log = diveLog(dives, save);
+  const {values, dives, latest, save} = preferences(() => storage), log = diveLog(dives, save, latest);
   return {values, log, dive(score) { log.begin(); return log.end(score); }};
 }
 
@@ -44,6 +44,14 @@ test('each dive is recorded once, and never without fish', () => {
   assert.deepEqual(saved(storage), [5]);
 });
 
+test('a dive in another tab is never lost', () => {
+  const storage = store(), first = open(storage), second = open(storage);
+  assert.equal(first.dive(50), 1);
+  assert.equal(second.dive(5), 2);
+  assert.equal(first.dive(20), 2);
+  assert.deepEqual(saved(storage), [50, 20, 5]);
+});
+
 test('an old best score becomes the first dive, once', () => {
   const storage = store({turtleTideBest: '12'});
   for (let i = 0; i < 2; i++) {
@@ -62,7 +70,7 @@ test('a best from a dive cut short by closing the tab joins the list', () => {
 test('damaged scores are ignored without losing the good ones or the sound settings', () => {
   for (const damaged of ['', '{', 'null', '{"a":1}', '"99"', '7']) {
     const storage = store({turtleTideBest: '6', turtleTideDives: damaged, turtleTideSound: 'false'});
-    assert.deepEqual(open(storage).values, {best: 6, practice: 0, asked: 0, jellyfish: 0, shark: 0, sound: false, music: false, tilt: false}, damaged);
+    assert.deepEqual(open(storage).values, {best: 6, practice: 0, asked: 0, jellyfish: 0, shark: 0, sound: false, music: false}, damaged);
     assert.deepEqual(saved(storage), [6], damaged);
   }
   for (const best of ['many', '-4', 'Infinity', '2.5']) {

@@ -209,8 +209,9 @@ export function creatures(scene,solid) {
       if (animals[name in animals ? name : 'shark'].danger) material.defines.DANGER = 1;
       if (name==='jellyfish') {
         material.uniforms.calm = calm;
-        material.vertexShader = 'varying float self;\n'+material.vertexShader;
-        material.fragmentShader = 'varying float self;\nuniform bool calm;\n'+material.fragmentShader;
+        // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
+        material.vertexShader = 'flat varying float self;\n'+material.vertexShader;
+        material.fragmentShader = 'flat varying float self;\nuniform bool calm;\n'+material.fragmentShader;
       }
       pools.set(name,made);
     }

@@ -5,9 +5,10 @@ export function phone(game) {
   const swimming = ()=>['countdown','playing'].includes(game.phase);
   let lit, asking = false, fixed = false;
 
-  async function stayOn() {
+  // `early` asks before the dive, then lets go again.
+  async function stayOn(early=false) {
     if (asking) return;
-    if (!swimming()) {
+    if (!swimming() && !early) {
       lit?.release().catch(()=>{});
       lit = undefined;
       return;
@@ -48,4 +49,7 @@ export function phone(game) {
   game.watch('phase',look);
   game.watch('tilt',stayPut);
   document.addEventListener('visibilitychange',()=>{ if (!document.hidden) look(); });
+  // An iPhone only agrees soon after a tap, so try again on the next one.
+  window.addEventListener('pointerup',()=>{ if (swimming() && !lit) stayOn(); });
+  return {ask:()=>stayOn(true)};
 }

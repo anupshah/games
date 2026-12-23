@@ -12,13 +12,13 @@ const sizes = [[390, 844], [844, 390], [1920, 1080]], wide = 56, dt = 1/60;
 const mouth = {x: 0, y: -10, z: -.9};
 const box = (left, top, width, height) => ({getBoundingClientRect: () => ({left, top, right: left+width, bottom: top+height, width, height})});
 
-function page(width, height, {words = '', race} = {}) {
+function page(width, height, {words = '', race, notch = 0} = {}) {
   const camera = {matrixWorldInverse: ({x, y, z}) => [x, y+9.4, z-3], projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.6]}};
   const pointer = {style: {}}, element = {style: {}, dataset: {}, clientWidth: wide, querySelector: () => pointer};
   const hint = words ? box(width/2-150, 110, 300, 80) : box(0, 0, 0, 0);
   Object.assign(hint, {dataset: {from: words && 'danger'}, textContent: words});
   const others = {notice: box(0, 0, 0, 0), race: race ? box(width/2-60, 60, 120, 40) : box(0, 0, 0, 0)};
-  globalThis.document = {getElementById: id => ({danger: element, hint, ...others})[id], querySelector: () => box(10, 10, width-20, 44)};
+  globalThis.document = {getElementById: id => ({danger: element, hint, ...others})[id], querySelector: () => box(10+notch, 10, width-20-2*notch, 44)};
   Object.assign(globalThis, {innerWidth: width, innerHeight: height});
   const draw = sign(camera), project = screen(camera);
   const danger = {target: null, kind: 'shark', near: .3};
@@ -63,6 +63,13 @@ test('for an animal out of view it goes to that side of the screen and points ou
     assert.ok(Math.abs(now.x-(side < 0 ? 10+wide/2 : width-10-wide/2)) < 2, `${width} ${x}: at ${now.x}`);
     assert.ok(Math.sin(now.turn)*side > .5);
     assert.ok(now.y > 54 && now.y < height);
+  }
+});
+
+test('it stays clear of a notch at either side', () => {
+  for (const x of [-30, 30]) {
+    const now = page(844, 390, {notch: 50}).show(animal(x, -6), 2);
+    assert.ok(Math.abs(now.x-(x < 0 ? 60+wide/2 : 784-wide/2)) < 2, `at ${now.x}`);
   }
 });
 

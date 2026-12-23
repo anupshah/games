@@ -86,7 +86,8 @@ export function bindHUD(game,study) {
       game.score>target && phase!=='paused' ? 'New best!' : game.best && 'Best '+game.best
     ].filter(Boolean).join('   ·   ');
     result.hidden = !result.textContent;
-    if (action && [document.body,element('pause'),finish].includes(document.activeElement)) play.focus({preventScroll:true});
+    // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
+    if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   });
   game.watch('score',value=>{
     const award = value>Number(score.value);

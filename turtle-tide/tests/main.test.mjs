@@ -22,7 +22,7 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './water.js': 'export const water = () => ({solid: null, update() {}});',
+  './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
   './reef.js': 'export const reef = () => () => {};',
   './turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};

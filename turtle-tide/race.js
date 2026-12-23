@@ -12,7 +12,8 @@ export const pace = {
   turn:1.4, // How much more sharply the turtle turns, so it can still weave about.
   start:1, // To reach full speed.
   finish:2.5, // To ease back down, before the time runs out.
-  climb:9, // The seabed never lifts the turtle faster than this, in metres a second.
+  climb:9, // The turtle slows down where the seabed would lift it faster than this, in metres a second.
+  // Steep coral can still lift it at up to about 12 for a moment.
   stroke:{sweep:.78, glide:.22}, // One stroke a second, which is 60 a minute.
   wider:1.38 // How much further the flippers sweep.
 };
@@ -291,7 +292,7 @@ export class Race {
         coming.high,coming.depth);
       if (sandDepth(-p.z)<coming.sand || !roomFor(p,coming.room,p.depth) || !inView(body,p.x,p.depth,p.z)
         || !clearLine(body,p) || crowded(p,singles,2.5)) continue;
-      this.floating = {...p,id:'rainbow/'+this.#count++,age:0,leaving:0,phase:random()*6.28,yaw:p.heading+Math.PI/2,
+      this.floating = {...p,radius:1.6,id:'rainbow/'+this.#count++,age:0,leaving:0,phase:random()*6.28,yaw:p.heading+Math.PI/2,
         home:{x:p.x,z:p.z},across:p.heading+Math.PI/2};
       const f = this.floating;
       f.at = ()=>({x:f.x,y:-f.depth,z:f.z,yaw:Math.PI-f.yaw});
@@ -315,7 +316,8 @@ export class Race {
     p.z = p.home.z-cos*along+sin*over;
     const heading = Math.atan2(p.x-was.x,was.z-p.z);
     if (p.age>step) p.yaw += turned(heading-p.yaw)*(1-Math.exp(-6*step));
-    if (away<=coming.reach) {
+    // One that's leaving can be too late for a whole race before the warning.
+    if (away<=coming.reach && air>=coming.low-1) {
       this.floating = null;
       this.windup = windup;
       this.caught = this.#check = this.#over = 0;
