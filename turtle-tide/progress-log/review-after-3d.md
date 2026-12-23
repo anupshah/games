@@ -371,7 +371,7 @@ Then, a few minutes later:
 
 So the keyboard warning is only words, "Swim up for air" and then "Go up now!", with no arrow and no key. If a child is seen pressing the wrong key, "Press ↓" could show only then.
 
-The coordinator makes this change once the review has finished with `hud.js`. Dragging and tilting already have their own words and pictures, and stay as they are.
+Done the same day, in `hud.js`. Dragging and tilting have their own words and pictures, and stay as they were. Tilting still shows an arrow up above "Tilt towards you".
 
 ## Gold fish after the first channel (2026-12-23)
 

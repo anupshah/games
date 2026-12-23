@@ -37,8 +37,8 @@ export function bindHUD(game,study) {
     rested:['Ready to swim?','Swim'],
     error:['Clock unavailable','','Allow tab storage and reload to play.']
   };
-  // Low oxygen, by how the player is steering. An arrow up would make a finger go
-  // up too, which dives, so a drag is shown its own way instead.
+  // Low oxygen, by how the player is steering. Only tilting shows an arrow up. A finger
+  // that goes up dives, and so does the up key.
   const warnings = {up:'Swim up for air',urgent:'Go up now!'}, arrows = {up:'↑ ',urgent:'↑↑ '};
   const moves = {
     drag:'<svg viewBox="0 0 24 34" aria-hidden="true"><circle cx="12" cy="8" r="6"/><path d="M12 14v16m-7-7 7 7 7-7"/></svg> Drag down',
@@ -127,7 +127,7 @@ export function bindHUD(game,study) {
   function warnOf(value) {
     hud.dataset.warning = value;
     const move = value && moves[game.steering];
-    notice.textContent = value && (game.steering==='drag' ? '' : arrows[value])+warnings[value];
+    notice.textContent = value && (game.steering==='tilt' ? arrows[value] : '')+warnings[value];
     if (!move) return;
     const show = document.createElement('small');
     show.innerHTML = move;
