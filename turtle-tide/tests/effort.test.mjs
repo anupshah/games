@@ -129,7 +129,7 @@ test('a tired turtle looks back now and then, for a few seconds, with a few bubb
   for (let i = 1; i < looks.length; i++) assert.ok(looks[i][0]-looks[i-1][0] > lookingBack.every[0]);
 });
 
-test('it asks for fish on the second look back at red, for long enough to read, and then goes quiet', () => {
+test('it asks for fish on its first look back, for long enough to read, and then goes quiet', () => {
   const chatty = {clear: true, chatty: true}, watch = (effort, energy, options) => {
     const looks = [];
     // Leave out a look that has already started.
@@ -146,11 +146,10 @@ test('it asks for fish on the second look back at red, for long enough to read, 
   for (const wait of lookingBack.every) {
     const fresh = () => new Effort([wait,wait]), red = watch(fresh(), .2, chatty);
     assert.ok(red.length > 2);
-    red.forEach((time, i) => assert.ok(Math.abs(time-(i === 1 ? asking.hold : 0)) < .05, String(time)));
-    // Amber never asks, and looks at amber don't count.
-    const effort = fresh();
-    assert.ok(watch(effort, .3, chatty).every(time => !time));
-    assert.deepEqual(watch(effort, .2, chatty).map(Boolean).slice(0,2), [false,true]);
+    red.forEach((time, i) => assert.ok(Math.abs(time-(i === 0 ? asking.hold : 0)) < .05, String(time)));
+    // It asks as soon as it's tired enough to look back at all.
+    assert.deepEqual(watch(fresh(), .3, chatty).map(Boolean).slice(0,2), [true,false]);
+    assert.deepEqual(watch(fresh(), lookingBack.below, chatty), []);
     assert.ok(watch(fresh(), .2, open).every(time => !time));
     // Without turning round, for reduced motion.
     let asked = 0;
@@ -200,18 +199,18 @@ test('in a long tired spell it asks again about once a minute, with quiet looks 
   }
 });
 
-test('a fish stops the words, and it only asks again once it is red and has been quiet for a while', () => {
+test('a fish stops the words, and it only asks again once it is tired and has been quiet for a while', () => {
   const chatty = {clear: true, chatty: true}, effort = new Effort();
   while (!effort.asks) effort.advance(.2, step, chatty);
   run(effort, asking.read+.1, .2, chatty);
   effort.cheer();
   effort.advance(.25, step, chatty);
   assert.ok(!effort.asks);
-  run(effort, 90, .26, chatty, e => assert.ok(!e.asks));
+  run(effort, 90, lookingBack.below, chatty, e => assert.ok(!e.asks));
   let waited = 0;
-  while (!effort.asks) { effort.advance(.24, step, chatty); waited += step; }
+  while (!effort.asks) { effort.advance(.3, step, chatty); waited += step; }
   assert.ok(waited < lookingBack.every[1]+4);
-  // One fish at red soon after the words doesn't bring them back early.
+  // One fish soon after the words doesn't bring them back early.
   run(effort, asking.read+.1, .2, chatty);
   effort.cheer();
   run(effort, asking.again, .22, chatty, e => assert.ok(!e.asks));

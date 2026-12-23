@@ -1,4 +1,4 @@
-import { above, plenty, short, starting } from './energy.js';
+import { above, plenty, starting } from './energy.js';
 import { pace } from './race.js';
 import { reading } from './reading.js';
 import { near, smooth } from './swim.js';
@@ -41,8 +41,7 @@ export const lookingBack = {
 const plea = 'More fish, please!\nI need energy';
 export const asking = {
   words:plea,
-  look:2, // On this look back at red in a dive, or on the next one if that's cut short.
-  again:40, // The shortest wait before it asks again, on its next look back at red. Those in between are quiet, and a fish doesn't shorten it.
+  again:40, // The shortest wait before it asks again, on its next look back. Those in between are quiet, and a fish doesn't shorten it.
   hold:4.6, // It looks at the player for longer then, so there's time to read.
   read:reading(plea) // It has been said once it has been up for this long.
 };
@@ -57,7 +56,7 @@ export class Effort {
   puff = false; // True on the step a slow bubble leaves its mouth.
   #pull = this.level; #cheer = 0; #strength = 0;
   #wait = lookingBack.first; #turned = 0; #held = 0; #looking = false; #puffs = 0;
-  #still = false; #reds = 0; #asking = false; #rest = 0;
+  #still = false; #asking = false; #rest = 0;
   #every;
 
   constructor(every=lookingBack.every) { this.#every = every; }
@@ -149,9 +148,7 @@ export class Effort {
       this.side = Math.abs(turn)>.2 ? Math.sign(turn) : Math.random()<.5 ? -1 : 1;
       this.#looking = true;
       this.#held = this.#puffs = 0;
-      const red = Math.round(energy*100)<short;
-      if (red) this.#reds++;
-      this.#asking = chatty && red && this.#rest<=0 && this.#reds>=asking.look;
+      this.#asking = chatty && this.#rest<=0;
     }
   }
 
