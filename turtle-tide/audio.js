@@ -2,6 +2,7 @@ import { lowAir } from './heartbeat.js';
 import { hz } from './instruments.js';
 import { createMusic } from './music.js';
 import { clamp } from './sand.js';
+import { level as songLevel, phraseOf, rests, sing } from './whale-song.js';
 
 const between = (low, high) => low + Math.random() * (high - low);
 
@@ -25,7 +26,7 @@ const idle = 5; // Seconds of silence before the browser's audio is turned off, 
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let whaleIn = between(14, 24), unlocked = false, asked = false, resumed, resting;
+  let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
   const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
   const enabled = () => context?.state === 'running' && game.sound && audible();
@@ -282,6 +283,40 @@ export function sounds(game, theme) {
       }
     }
   }
+  // The humpbacks far off. `loud` is from 0 to 1 and gets less with distance. It stays under
+  // the music, and stops for anything the player has to listen for.
+  function chorus(loud, side, dt, racing, danger) {
+    if (!playing() || game.warning || danger || loud < .02) {
+      for (const v of live('song')) {
+        v.gain.gain.setTargetAtTime(0, context.currentTime, .12);
+        v.stopped = true;
+        for (const source of v.sources) source.stop(context.currentTime + .6);
+      }
+      songIn = Math.max(songIn, 1.5);
+      return;
+    }
+    const now = context.currentTime;
+    // One humpback is enough, so the call from nowhere waits.
+    whaleIn = Math.max(whaleIn, 12);
+    let [v] = live('song');
+    if (!v) {
+      if ((songIn -= dt) > 0) return;
+      const phrase = phraseOf(sung++), pan = context.createStereoPanner();
+      v = voice('song');
+      v.gain.gain.value = 0;
+      v.gain.disconnect();
+      v.gain.connect(pan).connect(effects);
+      v.nodes.push(pan);
+      const tone = sing(context, v.gain, phrase, now + .1, (source, when, long) => startSource(v, source, when, long), v.nodes);
+      singer = {tone, pan};
+      songIn = between(...rests);
+    }
+    const share = (game.breathing ? .45 : 1) * (racing ? .5 : 1);
+    v.gain.gain.setTargetAtTime(songLevel * loud * share, now, .5);
+    singer.pan.pan.setTargetAtTime(clamp(side, -1, 1) * .7, now, .5);
+    // The sea takes the high part of a sound away first.
+    singer.tone.frequency.setTargetAtTime(500 + 2600 * loud, now, .5);
+  }
   // A soft patter of clicks, then two small whistles.
   function chatter(v) {
     const now = context.currentTime;
@@ -343,7 +378,7 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, wake, endBreath, update,
+    unlock, mute, wake, endBreath, update, chorus,
     restartMusic() { music?.restart(); },
     // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {

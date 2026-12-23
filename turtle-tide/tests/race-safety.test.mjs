@@ -4,7 +4,7 @@ import { Air, capacity } from '../air.js';
 import { placesNear } from '../areas.js';
 import { banks } from '../banks.js';
 import { ease } from '../catching.js';
-import { animals, Encounters, shell } from '../encounters.js';
+import { animals, bodyOf, Encounters, shell } from '../encounters.js';
 import { Energy, fastest } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { randomSource } from '../outcrops.js';
@@ -129,7 +129,7 @@ function staged(group) {
   return e;
 }
 // Any overlap at all, counted as a touch or not.
-const hits = (kind,m) => m.offsets.some((o,i)=>Math.hypot(...o)<animals[kind].body[i][2]+shell);
+const hits = (kind,m) => m.offsets.some((o,i)=>Math.hypot(...o)<bodyOf(kind,m)[i][2]+shell);
 function tick(e,body,horizontal = 0,vertical = 0) {
   advance(body,horizontal,ease(body,vertical,'',step),step);
   const touched = e.advance(body,full);

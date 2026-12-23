@@ -6,6 +6,7 @@ import { clamp, from, near, step } from './swim.js';
 export const warning = {
   soon:6.5, // It warns about an animal in view that's this far away at the turtle's speed.
   close:14, // Nearer than this it warns even when the animal is off the screen.
+  above:28, // An animal above a turtle on its way up counts from as far off as this, because the turtle gets there so soon.
   passed:1.5, // It ends once the animal is this far behind the turtle.
   grace:.6, // It carries on this long after the animal goes out of view.
   touching:1.1, // `near` is 1 from here in.
@@ -27,7 +28,7 @@ export class Danger {
   kind = ''; // 'shark' or 'jellyfish' from when it warns until `near` is back to 0.
   target = null; // The animal to point at, while the warning lasts.
   words = '';
-  #group = null; #said = ''; #unseen = 0;
+  #group = null; #said = ''; #unseen = 0; #was; #climb = 0;
 
   // `learnt` is how many times each kind has been explained before.
   advance(body,group,learnt) {
@@ -37,6 +38,9 @@ export class Danger {
       this.target = null;
       this.#said = '';
     }
+    // How fast the turtle is going up, in metres a second.
+    this.#climb += (((this.#was ?? body.depth)-body.depth)/step-this.#climb)*(1-Math.exp(-6*step));
+    this.#was = body.depth;
     const reach = risky ? Math.min(animals[group.kind].sight,warning.soon*body.speed) : 0;
     this.#choose(body,risky ? group.members : [],reach);
     const {target} = this;
@@ -59,11 +63,14 @@ export class Danger {
     const was = this.target;
     this.#unseen = was && !was.visible ? this.#unseen+step : 0;
     const stays = m=>m===was && m.distance<reach*1.15 && (this.#unseen<warning.grace || m.distance<warning.close*1.15);
+    const soon = clamp(warning.close*Math.hypot(body.speed,Math.max(0,this.#climb))/body.speed,warning.close,warning.above);
     let least = Infinity;
     this.target = null;
     for (const m of members) {
-      if (from(body,m).ahead<-warning.passed) continue;
-      if (!stays(m) && !(m.distance<=reach && (m.visible || m.distance<=warning.close))) continue;
+      const {ahead,side} = from(body,m);
+      if (ahead<-warning.passed) continue;
+      const close = m.depth<body.depth-2 && Math.abs(side)<ahead ? soon : warning.close;
+      if (!stays(m) && !(m.distance<=reach && (m.visible || m.distance<=close))) continue;
       const cost = m.distance-(m===was ? 3 : 0);
       if (cost<least) [this.target,least] = [m,cost];
     }

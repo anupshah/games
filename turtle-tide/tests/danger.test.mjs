@@ -133,6 +133,23 @@ test('it stays quiet about an animal that is far off, out of view or already pas
   assert.equal(threat.target,null);
 });
 
+test('a turtle on its way up is told sooner about an animal above it, that it could reach before it sees it', () => {
+  const above = (x,z,depth) => ({kind:'jellyfish',members:[{x,z,depth,distance:Math.hypot(x,z,20-depth),visible:false}]});
+  // Nothing on the screen yet, about 20 metres away, for a turtle that climbs at 7 metres a second.
+  const hears = (group,climb) => {
+    const threat = new Danger(), up = {...body,depth:20};
+    for (let i=0; i<steps(.8); i++) {
+      up.depth = 20+climb*(steps(.8)-i)*step;
+      threat.advance(up,group,fresh);
+    }
+    return !!threat.target;
+  };
+  assert.ok(hears(above(0,-12,4),7));
+  assert.ok(!hears(above(0,-12,4),0));
+  assert.ok(!hears(above(0,-12,35),7)); // Below it,
+  assert.ok(!hears(above(14,-8,8),7)); // and off to the side.
+});
+
 test('it points at the nearest jellyfish of a group, and changes only for one that is clearly nearer', () => {
   const [a,b] = [{x:-2,z:-15,distance:15,visible:true},{x:3,z:-16,distance:16,visible:true}], group = {kind:'jellyfish',members:[b,a]};
   const threat = new Danger();

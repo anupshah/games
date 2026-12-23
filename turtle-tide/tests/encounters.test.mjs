@@ -103,8 +103,8 @@ function straight({body,group},rise) {
 }
 
 // A player who wanders, mostly offshore, and comes up for air.
-function wander(seed,seconds,watch=()=>{},only) {
-  const next = random(seed), e = new Encounters(seed,only), body = swimmer(0,0,1.65,0);
+function wander(seed,seconds,watch=()=>{},{only,gentle=false}={}) {
+  const next = random(seed), e = Object.assign(new Encounters(seed,only),{gentle}), body = swimmer(0,0,1.65,0);
   let level = capacity, breath = 0, horizontal = 0, vertical = 0, until = 0, aim = body.speed;
   for (let i=0; i<steps(seconds); i++) {
     if (i>=until) {
@@ -131,10 +131,10 @@ function wander(seed,seconds,watch=()=>{},only) {
   return e;
 }
 
-// Several long dives, shared by the pacing and counting tests.
-let dives;
-function records() {
-  dives ??= [1,2,3,4,5,6].map(seed=>{
+// Several long dives, shared by the pacing and counting tests. A first dive is `gentle`.
+const dives = {};
+function records(gentle=false) {
+  dives[gentle] ??= [1,2,3,4,5,6].map(seed=>{
     const starts = [], ends = [];
     let hits = 0, hit = false;
     const e = wander(seed,600,({e,body,air,before,offsets,time})=>{
@@ -147,20 +147,20 @@ function records() {
           visible:now.members.some(m=>sees(now.kind,body,m)), count:now.members.length});
         hit = false;
       }
-      if (before && !now) ends.push({time, progress:e.progress});
+      if (before && !now) ends.push({time, progress:e.progress, seen:before.seen});
       if (now && now===before && !hit && now.members.some((m,i)=>contact(now.kind,m,offsets[i]))) {
         hits++;
         hit = true;
       }
-    });
+    },{gentle});
     return {seed, starts, ends, hits, met:e.met};
   });
-  return dives;
+  return dives[gentle];
 }
 
-test('a dive starts quietly, meets one kind at a time and leaves open water between them', t=>{
+test('a first dive starts quietly, meets one kind at a time and leaves open water between them', t=>{
   const early = [], late = [];
-  for (const {seed,starts,ends} of records()) {
+  for (const {seed,starts,ends} of records(true)) {
     assert.ok(starts.length>3, `seed ${seed}`);
     assert.ok(starts[0].time>=pacing.quiet, `seed ${seed} started at ${starts[0].time}`);
     const first = [...new Set(starts.map(s=>s.kind))];
@@ -171,15 +171,42 @@ test('a dive starts quietly, meets one kind at a time and leaves open water betw
       assert.ok(s.count<=animals[s.kind].group);
       if (!n) continue;
       const end = ends[n-1], wait = s.time-end.time;
-      assert.ok(wait>=lerp(...pacing.gap,end.progress)-step, `seed ${seed} waited ${wait}`);
-      assert.ok(wait>=pacing.gap[1]-step);
+      assert.ok(wait>=lerp(...pacing.gentle,end.progress)-step, `seed ${seed} waited ${wait}`);
+      assert.ok(wait>=pacing.gentle[1]-step);
       (end.progress<.35 ? early : end.progress===1 ? late : []).push(wait);
     }
   }
   assert.ok(early.length && late.length, `${early.length} early and ${late.length} late waits`);
   assert.ok(Math.min(...early)>Math.min(...late)+5);
-  assert.ok(Math.min(...late)<pacing.gap[1]+1);
+  assert.ok(Math.min(...late)<pacing.gentle[1]+1);
   t.diagnostic(`${early.length} early and ${late.length} late waits, shortest wait early ${Math.min(...early).toFixed(1)} s, late ${Math.min(...late).toFixed(1)} s`);
+});
+
+test('later dives have more animals, more of them dangerous, and still one group at a time', t=>{
+  const risky = {}, count = {};
+  for (const gentle of [true,false]) {
+    const all = records(gentle);
+    count[gentle] = all.reduce((sum,{starts})=>sum+starts.length,0);
+    risky[gentle] = all.reduce((sum,{starts})=>sum+starts.filter(s=>animals[s.kind].danger).length,0);
+    for (const {seed,starts,ends} of all) for (const [n,s] of starts.entries()) {
+      assert.ok(s.direct && s.time>=pacing.quiet, `seed ${seed}`);
+      if (n) assert.ok(s.kind!==starts[n-1].kind && s.time-ends[n-1].time>=(ends[n-1].seen || gentle ? pacing.gap[1] : pacing.missed)-step, `seed ${seed}`);
+    }
+  }
+  t.diagnostic(`in ${dives[false].length} dives of ten minutes: ${count[true]} groups and ${risky[true]} dangers in first dives, ${count[false]} and ${risky[false]} in later ones`);
+  assert.ok(count[false]>1.15*count[true] && risky[false]>1.3*risky[true]);
+});
+
+test('no dangerous shark comes while a harmless one is about, but jellyfish still can', ()=>{
+  const seen = {true:new Set(), false:new Set()};
+  for (const friend of [true,false]) for (let seed=1; seed<=60; seed++) {
+    const {body} = situation('shark',slowest,2+seed%6), e = Object.assign(new Encounters(seed),{friend});
+    e.begin(body,full);
+    if (e.current) seen[friend].add(e.current.kind);
+    e.current = null;
+    if (friend) assert.equal(e.enter('shark',body,full,[],1),false);
+  }
+  assert.ok(!seen.true.has('shark') && seen.true.has('jellyfish') && seen.false.has('shark'));
 });
 
 test('the same seed and swim give the same encounters, and other seeds differ', ()=>{
@@ -287,7 +314,7 @@ test('just outside every sphere is safe and just inside is a touch', t=>{
         const p = beside(part,d,part.radius+shell+margin);
         // Leave out points that are inside another part of the same animal.
         if (found.some((q,i)=>i!==n && gap(p,q)<q.radius+shell+.02)) continue;
-        reset(2);
+        reset(notice+.5);
         assert.equal(run(p),expected,`${kind} sphere ${n} towards ${d} by ${margin}`);
         outside += margin>0;
         checked++;
@@ -303,7 +330,7 @@ test('a jump right through a shark or a jellyfish is still caught, and a dolphin
     const {found,reset,run} = held(kind), expected = dangerous.includes(kind) ? kind : undefined;
     for (const [n,part] of found.entries()) for (const d of directions) {
       const from = beside(part,d,12), to = beside(part,d,-12);
-      reset(2);
+      reset(notice+.5);
       assert.equal(run(from),undefined,`${kind} ${n}`);
       assert.equal(run(to),expected,`${kind} sphere ${n} through ${d}`);
     }
@@ -340,7 +367,7 @@ test('a touch only counts after the animal has been in view for long enough', ()
     if (found.every(p=>!inView(own,p.x,p.depth,p.z))) hidden = own;
   }
   assert.ok(hidden);
-  for (const [seen,expected] of [[0,undefined],[notice-.1,undefined],[2,'shark']]) {
+  for (const [seen,expected] of [[0,undefined],[notice-.1,undefined],[notice+.2,'shark']]) {
     reset(seen);
     assert.equal(run(hidden,hidden.heading),expected,`seen for ${seen}`);
   }
@@ -511,7 +538,7 @@ function climb({body,group},level,reaction,{turn,wait,after},momentum) {
 test('there is a way up after either low air warning with animals about', t=>{
   const trapped = [];
   const worst = {10:Infinity, 6:Infinity}, fewest = {10:plans.length, 6:plans.length}, cases = {10:0, 6:0}, close = {10:0, 6:0};
-  for (const kind of kinds) for (let seed=1; seed<=60; seed++) {
+  for (const kind of kinds) for (let seed=1; seed<=92; seed++) {
     const speed = speeds[seed%2], next = random(seed+500);
     const {body,group} = situation(kind,speed,seed), e = staged(group);
     // Straight on, a turn back towards it, endless circling, or a turn and back.
@@ -721,7 +748,7 @@ test('turning back finds the same animal until it is far behind, then open water
         if (!now) continue;
         again = now;
         assert.notEqual(now,group);
-        assert.ok(i-gone>=steps(pacing.gap[1]), tag);
+        assert.ok(i-gone>=steps(group.seen ? pacing.gap[1] : pacing.missed), tag);
         for (const m of now.members) {
           assert.ok(Math.hypot(m.x-body.x,m.z-body.z)>48 && !sees(kind,body,m), tag);
           assert.ok(!m.seen && !now.seen, tag);
@@ -729,7 +756,7 @@ test('turning back finds the same animal until it is far behind, then open water
         continue;
       }
       if (!now) {
-        const far = group.members[0].age>pacing.stay ? animals[kind].sight+6 : pacing.leave;
+        const far = Math.min(pacing.behind,animals[kind].sight+6);
         assert.ok(group.members.every(m=>m.distance>far && !m.visible), tag);
         gone = i;
         continue;
@@ -751,11 +778,11 @@ test('turning back finds the same animal until it is far behind, then open water
 });
 
 test('long wandering dives keep meeting animals', t=>{
-  for (const {seed,starts,hits,met} of records()) {
+  for (const {seed,starts,hits,met} of [...records(true),...records()]) {
     const counts = kinds.map(kind=>`${kind} ${starts.filter(s=>s.kind===kind).length}`);
     t.diagnostic(`seed ${seed}: ${starts.length} encounters (${counts.join(', ')}), ${hits} bumped into`);
-    assert.ok(starts.length>=5 && starts.length<=600/pacing.gap[1], `seed ${seed}`);
-    assert.equal(met,4,`seed ${seed}`);
+    assert.ok(starts.length>=5 && starts.length<=600/pacing.missed, `seed ${seed}`);
+    assert.ok(met===4 || new Set(starts.map(s=>s.kind)).size>=3, `seed ${seed}`);
   }
 });
 

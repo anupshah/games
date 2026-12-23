@@ -144,7 +144,7 @@ const ocean = common + `
     }
     float scatter = .34 - .18*max(ray.y,0.);
     vec3 shafts = light * scatter * stepSize * vec3(.58,.92,.91);
-    #ifdef CREATURE
+    #if defined(CREATURE) || defined(FAINT)
       shafts *= .45;
     #endif
     float haze = ${haze('dist')};
@@ -160,6 +160,10 @@ const ocean = common + `
       #else
         haze *= mix(.34,1.,smoothstep(26.,64.,dist));
       #endif
+    #endif
+    #ifdef FAINT
+      // One of these can come and go in the blue, wherever it is.
+      haze = mix(9.,haze*clearing,shown);
     #endif
     float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);

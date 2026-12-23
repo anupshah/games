@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { cycle, rise, squeeze, sway, trail } from '../jellyfish.js';
-import { animals, spheres } from '../encounters.js';
+import { animals, bodyOf, spheres } from '../encounters.js';
 
 // Enough of Three.js to build the animals and look at their corners.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
@@ -10,13 +10,13 @@ registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, c
   export class Float32BufferAttribute { constructor(array) { this.array = array; } }
   export class InstancedBufferAttribute extends Float32BufferAttribute { setX(i,x) { this.array[i] = x; } }
   export class BufferGeometry { attributes = {}; setAttribute(name,value) { this.attributes[name] = value; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }
-  export class InstancedMesh { constructor(geometry,material) { Object.assign(this,{geometry,material}); } setColorAt() {} setMatrixAt() {} }
+  export class InstancedMesh { layers = {set() {}}; constructor(geometry,material) { Object.assign(this,{geometry,material}); } setColorAt() {} setMatrixAt() {} }
   export class Color {}
   export class Object3D { position = {set() {}}; rotation = {set() {}}; scale = {setScalar() {}}; updateMatrix() {} }`)}});
 const {creatures} = await import('../creatures.js');
 const shapes = {};
 creatures({add({geometry, material: {paint}}) {
-  const name = /Dark bars/.test(paint) ? 'tiger' : /undersides of the front fins/.test(paint) ? 'white' : /strand/.test(paint) ? 'jellyfish' : '';
+  const name = /Dark bars/.test(paint) ? 'tiger' : /A black patch/.test(paint) ? 'white' : /strand/.test(paint) ? 'jellyfish' : '';
   shapes[name] = geometry;
 }}, (paint, extra, displacement) => ({paint, displacement, vertexShader: '', fragmentShader: '', defines: {}, uniforms: {}})).prepare();
 function corners(name) {
@@ -85,12 +85,12 @@ test('every part of each shark that bites is inside its drawn body', t => {
   for (const breed of ['white', 'tiger']) {
     const points = corners(breed);
     let least = Infinity;
-    for (const [ahead, up, radius] of animals.shark.body) {
+    for (const [ahead, up, radius] of bodyOf('shark', {breed})) {
       // The page draws them facing -Z.
       const level = points.filter(([, , z]) => Math.abs(z+ahead) < .32);
       const reach = [level.map(([x]) => x), level.map(([x]) => -x), level.map(([, y]) => y-up), level.map(([, y]) => up-y)].map(v => Math.max(...v));
       least = Math.min(least, Math.min(...reach)/radius);
-      assert.ok(Math.min(...reach) > radius*.8, `${breed} at ${ahead}: ${reach.map(v => v.toFixed(2))} for ${radius}`);
+      assert.ok(Math.min(...reach) > radius, `${breed} at ${ahead}: ${reach.map(v => v.toFixed(2))} for ${radius}`);
     }
     t.diagnostic(`${breed}: the drawn body reaches at least ${least.toFixed(2)} times as far out`);
   }
@@ -100,7 +100,7 @@ test('the two sharks have clearly different outlines', () => {
   const outline = breed => {
     const points = corners(breed), fin = Math.max(...points.filter(([, , z]) => Math.abs(z) < .8).map(([, y]) => y));
     const tail = points.filter(([, , z]) => z > 1.7).map(([, y]) => y);
-    return {fin, even: -Math.min(...tail)/Math.max(...tail), nose: Math.max(...points.filter(([, , z]) => z < -1.95).map(([x]) => x))};
+    return {fin, even: -Math.min(...tail)/Math.max(...tail), nose: Math.max(...points.filter(([, , z]) => z < Math.min(...points.map(p => p[2]))+.12).map(([x]) => x))};
   };
   const [white, tiger] = ['white', 'tiger'].map(outline);
   assert.ok(white.fin > tiger.fin*1.3, `fins ${white.fin} and ${tiger.fin}`);

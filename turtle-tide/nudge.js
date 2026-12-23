@@ -1,4 +1,4 @@
-import { animals, shell, spheres } from './encounters.js';
+import { bodyOf, shell, spheres } from './encounters.js';
 import { clamp, deepest, roomFor, smooth, turnRate } from './swim.js';
 
 // How a friendly animal or a person moves the turtle aside. Distances are in
@@ -6,12 +6,15 @@ import { clamp, deepest, roomFor, smooth, turnRate } from './swim.js';
 export const nudging = {
   soft:.5, // It starts to push this far before they touch,
   push:1.3, // at up to this many metres a second.
-  most:12.5, // Nothing is ever pushed faster than this, which is just over a race's speed.
+  most:14, // Nothing is ever pushed faster than this, which is faster than a race.
   aside:.45, // At least this share of a push goes sideways, so the turtle always slides off.
   turn:1.5, // It turns the turtle away this many times faster than the player can turn it back.
   room:1.15, // It never pushes the turtle closer than this to a reef.
   again:1.2 // It has to be clear for this long before the next sound.
 };
+// How the camera keeps out of a whale: how far it stays from its skin, how soon it starts to come
+// in, and the closest it comes to the turtle.
+const boom = {skin:.2, ease:6, least:.9, steps:14};
 // A diver swimming level, as spheres: ahead, up, radius.
 export const person = {body:[[.8,.05,.16],[.4,.04,.24],[0,.02,.22],[-.5,0,.17],[-1,0,.14]]};
 
@@ -20,7 +23,7 @@ export function parts(kind,m,like) {
   const found = [];
   spheres(kind,m,(x,depth,z,radius)=>found.push({x,depth,z,radius,yaw:m.yaw}),like);
   // The body is one smooth shape from end to end. Fins stand apart from it.
-  (like ?? animals[kind]).body.forEach(([,,,side],i,all)=>{ found[i].joins = !side && i+1<all.length && !all[i+1][3]; });
+  (like?.body ?? bodyOf(kind,m)).forEach(([,,,side],i,all)=>{ found[i].joins = !side && i+1<all.length && !all[i+1][3]; });
   return found;
 }
 
@@ -29,6 +32,34 @@ function along(body,p,q) {
   const way = [q.x-p.x,q.depth-p.depth,q.z-p.z], length = way[0]**2+way[1]**2+way[2]**2 || 1;
   const t = clamp(((body.x-p.x)*way[0]+(body.depth-p.depth)*way[1]+(body.z-p.z)*way[2])/length,0,1);
   return {x:p.x+t*way[0],depth:p.depth+t*way[1],z:p.z+t*way[2],radius:p.radius+t*(q.radius-p.radius),yaw:p.yaw};
+}
+
+// How far behind the turtle the camera can be without going into a big animal: up to `trail`
+// metres along a line that rises `slope` for each metre. As in cameraTrail, it comes in
+// little by little as something gets near that line.
+export function clearTrail(body,found,trail,slope) {
+  const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw), {skin,ease,least,steps} = boom;
+  const safe = t=>{
+    const eye = {x:body.x-sin*t,z:body.z+cos*t,depth:body.depth-slope*t};
+    let gap = Infinity;
+    for (const [i,part] of found.entries()) {
+      const p = part.joins ? along(eye,part,found[i+1]) : part;
+      gap = Math.min(gap,Math.hypot(eye.x-p.x,eye.depth-p.depth,eye.z-p.z)-p.radius);
+    }
+    return t+ease*Math.max(0,gap-skin);
+  };
+  let best = trail, at = trail;
+  for (let i=0; i<=steps; i++) {
+    const t = trail*i/steps, s = safe(t);
+    if (s<best) [best,at] = [s,t];
+  }
+  // Look closer round the best one, so the camera moves smoothly.
+  for (let wide=trail/steps; wide>.004; wide*=.5) for (const t of [at-wide,at+wide]) {
+    if (t<0 || t>trail) continue;
+    const s = safe(t);
+    if (s<best) [best,at] = [s,t];
+  }
+  return Math.min(trail,Math.max(least,best));
 }
 
 // Pushes `body` away from the nearest of `found`, and turns it to slide past.
