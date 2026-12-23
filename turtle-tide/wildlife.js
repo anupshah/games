@@ -9,7 +9,7 @@ import { hiding, Lookout, octopus, paint as disguise, sway as curl } from './oct
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
 import { chanceOn, perch, reefsInSight } from './reef-places.js';
-import { mix, pool, sculpt } from './sculpt.js';
+import { declare, mix, pool, sculpt } from './sculpt.js';
 import { clamp, roomFor, sandDepth, sandHeight, smooth, speed } from './swim.js';
 import { haze } from './water.js';
 
@@ -152,8 +152,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     p.x += .09*max(0.,p.z-.7)*sin(beat*.5-2.*p.z);
   `);
   const den = pool(scene,solid,octopus(),1,disguise,curl);
-  den.mesh.material.vertexShader = 'varying float mood;\n'+den.mesh.material.vertexShader;
-  den.mesh.material.fragmentShader = 'varying float mood;\n'+den.mesh.material.fragmentShader;
+  declare(den.mesh.material,'varying float mood;','varying float mood;');
   const crabs = pool(scene,solid,crab(),4,'colour = mix(lit(tint),tint,.35);',scurry,false);
   const buddies = pool(scene,solid,diver(),diving.most+2,'colour = lit(tint);',`
     float leg = smoothstep(.18,1.4,p.z);
@@ -275,7 +274,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
           people.push({x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-depth,depth,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,own:i});
         }
       }
-      if (!look) people.push(...diversNear(swim,time,seed,economy ? diving.few : diving.most));
+      if (!look) people.push(...diversNear(swim,time,seed));
       for (const p of people) {
         buddies.add({...p,roll:.06*Math.sin(time*.7+p.own)});
         // A breath out every few seconds, one diver after the other.

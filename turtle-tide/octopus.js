@@ -131,7 +131,7 @@ export class Lookout {
     }
     if (!to) return false;
     const x = to.x-home.x, y = to.y-home.y, z = to.z-home.z;
-    this.#hop = {to,x,y,z,long:Math.hypot(x,z),gone:0,age:0,yaw:Math.atan2(-x,z)};
+    this.#hop = {x,y,z,long:Math.hypot(x,z),gone:0,age:0,yaw:Math.atan2(-x,z)};
     this.beat = 2*Math.PI*Math.ceil(this.beat/2/Math.PI);
     this.spot = {...home};
     this.out = 1;

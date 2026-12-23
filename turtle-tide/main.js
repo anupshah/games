@@ -214,7 +214,7 @@ function transition(phase,values={}) {
   // Record a dive however it ends. A pause doesn't end it.
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
-  if (!study && ['finished','over','met'].includes(phase)) dived = true;
+  if (!study && ['finished','over','met'].includes(phase) || phase==='break' && ['playing','paused'].includes(game.phase)) dived = true;
   if (game.phase==='playing' && phase!=='playing') chart.save(places,keepPlaces);
   // However the phone is held as a dive starts or carries on counts as level.
   if (game.phase==='playing') rested = leaning.resting;
@@ -580,7 +580,7 @@ function enjoyRace() {
   }
   if (race.left && !air.warning && !gentle.matches) fx.shimmer(swim,player.body.position);
   // Look for room for an animal a few times a second, and only once a race.
-  if (race.daring && calm && !reefLife.busy && !beside() && !breeds.includes(faraway.kind) && (dare -= step)<=0) {
+  if (race.daring && calm && !reefLife.busy && !occupied() && (dare -= step)<=0) {
     dare = .25;
     const crossing = encounters.enter(danger.kind,swim,air,shoal.nearby,danger.notice,race.way);
     if (crossing) race.met(crossing);
@@ -592,7 +592,7 @@ function enjoyRace() {
 // its way, so a child never has to tell two sharks apart.
 function scenery() {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
-  if (!whales) tip.advance(swim,step,race.daring || group?.kind==='shark');
+  if (!whales) tip.advance(swim,step,race.daring || group?.kind==='shark' || !tip.shark && distantShark());
   faraway.advance(swim,step,{quiet:!group && !race.busy && !pressing(),danger:risky,sharks:!group && !tip.shark});
 }
 
@@ -607,7 +607,9 @@ function beware() {
 }
 
 // The family of whales. No dangerous animal comes while the turtle is with them.
-const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40;
+const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, distantShark = ()=>breeds.includes(faraway.kind);
+// A dangerous animal never comes while the turtle is with a whale, or while there's a shark in the distance.
+const occupied = ()=>beside() || distantShark();
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
 
 // Whales, dolphins and people move the turtle gently aside.
@@ -758,8 +760,7 @@ function simulate(horizontal,vertical) {
   plunging = false;
   fx.wake(encounters.current);
   scenery();
-  // A dangerous animal never comes while the turtle is with a whale, or while there's a shark in the distance.
-  encounters.hold = reefLife.busy || race.busy || beside() || breeds.includes(faraway.kind);
+  encounters.hold = reefLife.busy || race.busy || occupied();
   encounters.whales = whaling();
   encounters.friend = !!tip.shark;
   encounters.tilt = tilt;

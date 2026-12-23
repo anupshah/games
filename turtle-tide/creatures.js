@@ -2,7 +2,7 @@ import { animals } from './encounters.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
 import { smooth } from './sand.js';
-import { mix, pool, sculpt } from './sculpt.js';
+import { declare, mix, pool, sculpt } from './sculpt.js';
 import { eyes, jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
 import { clearing, rate, sway as fluking } from './whale.js';
 
@@ -174,12 +174,12 @@ const looks = {
 // there is in front of them, and `effort` is how much of one can be seen, so that it can come
 // and go in the blue.
 const plain = `colour = lit(tint*(.92+.16*texture2D(ripple,local.xz*.21+local.y*.11).b));`;
-// Sideways, up and down, and where along the body the swing starts and is at its widest.
-const stroking = `shown = effort; p.xy += stroke.xy*smoothstep(stroke.z,stroke.w,p.z)*sin(beat-lag*p.z);`;
+// How far it swings sideways, and where along the body the swing starts and is at its widest.
+const stroking = `shown = effort; p.x += stroke.x*smoothstep(stroke.y,stroke.z,p.z)*sin(beat-lag*p.z);`;
 const faint = {
-  reef:{shape:reefShark, clearing:.36, stroke:[.155,0,-.35,.95], lag:3.6, rate:6.6, size:1},
-  white:{shape:()=>whiteShark(false), clearing:.25, stroke:[.40,0,.1,2.7], lag:1, rate:2.6, size:1},
-  tiger:{shape:()=>tigerShark(false), clearing:.25, stroke:[.36,0,-.3,2.9], lag:1.2, rate:2.4, size:1}
+  reef:{shape:reefShark, clearing:.36, stroke:[.155,-.35,.95], lag:3.6},
+  white:{shape:()=>whiteShark(false), clearing:.25, stroke:[.40,.1,2.7], lag:1, rate:2.6},
+  tiger:{shape:()=>tigerShark(false), clearing:.25, stroke:[.36,-.3,2.9], lag:1.2, rate:2.4}
 };
 
 const lost = [56,44]; // A whale crossing the turtle's way comes out of the haze, and goes, between these distances.
@@ -197,45 +197,39 @@ export function creatures(scene,solid) {
       if (name==='whale') {
         material.defines.WHALE = 1;
         material.uniforms.clearing = {value:clearing};
-        const parts = 'varying float shown, own, around, side_of;\n';
-        material.vertexShader = 'attribute vec2 marks;\n'+parts+material.vertexShader;
-        material.fragmentShader = parts+'uniform float clearing;\n'+material.fragmentShader;
+        const parts = 'varying float shown, own, around, side_of;';
+        declare(material,'attribute vec2 marks;'+parts,parts+'uniform float clearing;');
       }
-      if (name in jaws) {
-        material.vertexShader = 'attribute vec2 marks;\nvarying float own;\n'+material.vertexShader;
-        material.fragmentShader = 'varying float own;\n'+material.fragmentShader;
-      }
+      if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
       if (name==='jellyfish') {
         material.uniforms.calm = calm;
         // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
-        material.vertexShader = 'flat varying float self;\n'+material.vertexShader;
-        material.fragmentShader = 'flat varying float self;\nuniform bool calm;\n'+material.fragmentShader;
+        declare(material,'flat varying float self;','flat varying float self; uniform bool calm;');
       }
       pools.set(name,made);
     }
     return pools.get(name);
   }
   function faintOf(name) {
-    const {shape,clearing,stroke,lag,size} = faint[name], key = 'faint/'+name;
+    const {shape,clearing,stroke,lag} = faint[name], key = 'faint/'+name;
     if (!pools.has(key)) {
-      const made = pool(scene,solid,shape(),size,plain,stroking,false), {material} = made.mesh;
+      const made = pool(scene,solid,shape(),1,plain,stroking,false), {material} = made.mesh;
       material.defines.FAINT = 1;
       Object.assign(material.uniforms,{clearing:{value:clearing},stroke:{value:stroke},lag:{value:lag}});
-      material.vertexShader = 'varying float shown;\nuniform vec4 stroke;\nuniform float lag;\n'+material.vertexShader;
-      material.fragmentShader = 'varying float shown;\nuniform float clearing;\n'+material.fragmentShader;
+      declare(material,'varying float shown; uniform vec3 stroke; uniform float lag;','varying float shown; uniform float clearing;');
       made.mesh.layers.set(1); // Too far off, or too deep, to look for in the reflection.
       pools.set(key,made);
     }
     return pools.get(key);
   }
   // The harmless ones that main.js keeps apart from the encounters: `reef`, or a shark from
-  // faraway.js. Each member has a `clear` from 0 to 1.
-  function show(name,members,time=0) {
+  // faraway.js. Each member has a `clear` from 0 to 1. The reef shark counts its own `beat`.
+  function show(name,members,time) {
     if (!members.length && !pools.has('faint/'+name)) return;
     const animals = faintOf(name);
     animals.clear();
     for (const m of members) if (m.clear!==0) {
-      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.phase+(m.beat ?? time*faint[name].rate*(m.quick ?? 1)),effort:m.clear ?? 1,scale:m.scale ?? 1});
+      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.phase+(m.beat ?? time*faint[name].rate),effort:m.clear,scale:m.scale});
     }
     animals.done();
   }

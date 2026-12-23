@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { randomSource } from './outcrops.js';
+import { hides } from './sand.js';
 import { waves } from './swim.js';
 
 // A seamless height field. Store its slopes too, so fine ripples don't need
@@ -47,8 +48,8 @@ const common = `
   }
 `;
 
-// How much of anything the water hides, by how many metres away it is.
-export const haze = far => `.034*${far}+.00144*${far}*${far}`;
+// The same sum as `hidden` in faraway.js, for a shader.
+export const haze = far => `${hides[0]}*${far}+${hides[1]}*${far}*${far}`;
 
 // Project a single animated light field onto every surface and into the
 // water column. R = fine caustics, G = clusters of focused sunlight.
@@ -146,7 +147,7 @@ const ocean = common + `
     vec3 dir = world-cameraPosition;
     float dist = length(dir);
     vec3 ray = dir/dist;
-    vec3 shafts = beams(ray,min(30.,dist));
+    vec3 full = beams(ray,min(30.,dist)), shafts = full;
     #if defined(CREATURE) || defined(FAINT)
       shafts *= .45;
     #endif
@@ -177,7 +178,8 @@ const ocean = common + `
       // behind it, light and all, or the last of it would be a dark outline.
       if (shown<1.) {
         vec3 open = blue(ray);
-        open += (1.-exp(-beams(ray,30.))) * (1.-open);
+        if (dist<30.) full = beams(ray,30.);
+        open += (1.-exp(-full)) * (1.-open);
         result = mix(open,result,shown);
       }
     #endif

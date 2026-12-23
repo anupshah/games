@@ -63,8 +63,8 @@ function start(item) {
 }
 element('near').oninput = () => {
   passing = -1;
-  coming = 1;
   near = Number(element('near').value) / 100;
+  coming = near || current?.kind !== 'jellyfish' && !current?.race ? 1 : 0;
 };
 for (const button of document.querySelectorAll('[data-near]')) button.onclick = () => {
   passing = -1;
@@ -94,7 +94,7 @@ function pass(dt) {
   }
   const reach = early + (current.race ? inRace : approach);
   move(passing < reach ? .95 * (passing - early) / (reach - early) : .95 * Math.exp((reach - passing) / .7));
-  if (near < .004) {
+  if (passing > reach && near < .004) {
     move(0);
     passing = -1;
   }

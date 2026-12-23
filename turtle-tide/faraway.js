@@ -1,6 +1,6 @@
-import { breeds, inView, spheres } from './encounters.js';
+import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from './outcrops.js';
-import { turned } from './sand.js';
+import { between, hides, turned } from './sand.js';
 import { cameraReach, clamp, from, near as closer, roomFor, sandDepth, smooth } from './swim.js';
 import { clearing, rate } from './whale.js';
 
@@ -38,11 +38,10 @@ export const horizon = {
 const family = [{ahead:0,side:0,up:0,size:1},{ahead:1.5,side:5,up:1.9,size:.42},{ahead:-15,side:-7,up:-2,size:.93}];
 
 const open = (x,z,room,depth)=>sandDepth(-z)>=horizon.deep && roomFor({x,z},room,depth+4);
-const hidden = far=>.034*far+.00144*far*far; // As `haze` in water.js, which needs a page.
+const hidden = far=>hides[0]*far+hides[1]*far*far; // As `haze` in water.js, which needs a page.
 
 export class Faraway {
-  kinds = ['humpbacks',...breeds];
-  kind = ''; // One of those, while there's a group.
+  kind = ''; // 'humpbacks', or one of the breeds of shark, while there's a group.
   singing = {loud:0,side:0}; // How loud a singer beyond the whales is, from 0 to 1, and which side it's on.
   members = []; // Each has a `clear` of how much of it shows, from 0 to 1. A whale has a `distance` to its skin too.
   near = Infinity; // How far off the nearest whale is.
@@ -92,8 +91,7 @@ export class Faraway {
     this.members = [];
     this.kind = '';
     this.near = Infinity;
-    const [least,longest] = horizon.rest;
-    this.#wait = this.#only ? 3 : least+(longest-least)*this.#random();
+    this.#wait = this.#only ? 3 : between(horizon.rest,this.#random());
   }
 
   #move(g,speed,dt) {
@@ -122,7 +120,7 @@ export class Faraway {
     let furthest = 0, unseen = true;
     this.near = Infinity;
     for (const m of this.members) {
-      const {ahead,side,away} = from(body,m), long = 7*m.scale;
+      const {ahead,side,away} = from(body,m), long = animals.whale.long*m.scale;
       m.beat += m.quick*rate*dt;
       m.clear = smooth(lost,faint,away)*smooth(0,1,g.shown);
       m.distance = away-long;
@@ -140,11 +138,10 @@ export class Faraway {
     if (g.unseen>horizon.lost || g.age>horizon.fades && !furthest) this.#end();
   }
 
-  // The members as they should be drawn, seen from the turtle. One that's further off than the
+  // The whales as they should be drawn, seen from the turtle. One that's further off than the
   // sea's own colour is brought in and made smaller, so it looks the right size and stays behind
   // everything near.
   pictured(body) {
-    if (this.kind!=='humpbacks') return this.members;
     return this.members.map(m=>{
       const {away} = from(body,m), share = horizon.drawn/away;
       if (share>=1) return m;
@@ -180,9 +177,9 @@ export class Faraway {
     const random = this.#random, only = this.#only;
     // Whales first, then by chance.
     const whales = only ? only==='humpbacks' : this.#whales || !sharks || random()<horizon.whales;
-    const name = whales ? 'humpbacks' : 'shark', side = random()<.5 ? -1 : 1, [near,far] = horizon.angle;
+    const name = whales ? 'humpbacks' : 'shark', side = random()<.5 ? -1 : 1;
     for (const s of [side,-side]) {
-      const a = body.heading+s*(near+(far-near)*random())*Math.PI/180, range = horizon.range[name];
+      const a = body.heading+s*between(horizon.angle,random())*Math.PI/180, range = horizon.range[name];
       const x = body.x+Math.sin(a)*range, z = body.z-Math.cos(a)*range;
       // They go much the same way as the turtle, and slowly across it, so they stay in view.
       const yaw = body.heading-s*(whales ? .5+.35*random() : .75+.4*random());
@@ -193,9 +190,8 @@ export class Faraway {
       // Nothing between them and the turtle, or they'd be behind a reef.
       const clear = [.3,.5,.7,.85].every(t=>roomFor({x:body.x+(x-body.x)*t,z:body.z+(z-body.z)*t},1.5,body.depth+(depth-body.depth)*t));
       if (!room || !clear || !inView(body,x,depth,z)) continue;
-      this.kind = whales ? 'humpbacks' : only && breeds.includes(only) ? only : breeds[Math.abs(Math.round(this.#sharks++))%2];
-      this.members = (whales ? family : [{ahead:0,side:0,up:0,size:1}]).map(({size,side,...m},i)=>
-        {
+      this.kind = whales ? 'humpbacks' : only && breeds.includes(only) ? only : turnOf(this.#sharks++);
+      this.members = (whales ? family : [{ahead:0,side:0,up:0,size:1}]).map(({size,side,...m},i)=>{
         const phase = random()*6.28;
         return {...m,side:side*-s,scale:size,clear:0,near:0,pitch:0,phase,distance:Infinity,...whales && {beat:phase,quick:size<.5 ? 1.7 : 1}};
       });

@@ -32,13 +32,12 @@ test('pairs of divers keep to the reefs and pillars, clear of the rock and the s
   assert.ok(met>200 && places>beside.length*.5 && far<diving.seen);
 });
 
-test('they swim slowly and smoothly, two together, the same way each time, and fewer on a slow phone', () => {
+test('they swim slowly and smoothly, two together, and the same way each time', () => {
   let checked = 0;
   for (const [i,point] of beside.entries()) {
     const at = time=>diversNear(point,time,i);
     const now = at(20), next = at(20.1);
     assert.deepEqual(now,at(20));
-    assert.ok(diversNear(point,20,i,diving.few).length<=diving.few);
     if (!now.length || next.length!==now.length) continue;
     checked++;
     now.forEach((p,k)=>{
@@ -49,6 +48,26 @@ test('they swim slowly and smoothly, two together, the same way each time, and f
     if (now.length===2) assert.ok(Math.hypot(now[0].x-now[1].x,now[0].z-now[1].z)<=diving.apart+.05);
   }
   assert.ok(checked>40);
+});
+
+test('nobody vanishes or appears near the turtle as it swims by', () => {
+  let seen = 0;
+  for (let run=0; run<40; run++) {
+    let x = (run%15-7)*40, z = -60-run%11*45, was = [];
+    for (let time=0; time<150 && z<0; time+=.2) {
+      const heading = run*2.4+.3*Math.sin(time*.1);
+      x += Math.sin(heading)*.84;
+      z -= Math.cos(heading)*.84;
+      const now = diversNear({x,z},time,1+run*977), near = (a,b)=>a.own===b.own && Math.hypot(a.x-b.x,a.z-b.z)<.5;
+      for (const [some,rest] of time ? [[was,now],[now,was]] : []) for (const p of some) {
+        if (Math.hypot(p.x-x,p.z-z)>diving.seen-1.5) continue;
+        seen++;
+        assert.ok(rest.some(q=>near(p,q)), `${Math.hypot(p.x-x,p.z-z).toFixed(0)} m away`);
+      }
+      was = now;
+    }
+  }
+  assert.ok(seen>4000);
 });
 
 test('a dangerous animal never swims through them', t => {
