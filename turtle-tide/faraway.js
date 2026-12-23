@@ -1,3 +1,4 @@
+import { Face } from './face.js';
 import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { between, hides, turned } from './sand.js';
@@ -46,6 +47,13 @@ export class Faraway {
   members = []; // Each has a `clear` of how much of it shows, from 0 to 1. A whale has a `distance` to its skin too.
   near = Infinity; // How far off the nearest whale is.
   #random; #only; #wait; #group; #sharks; #whales = true;
+  #face = new Face();
+
+  view(body,narrow,still) { return this.#face.view(body,narrow,still); }
+
+  pace(body,speed,conditions) {
+    return this.#face.pace(body,speed,this.kind==='humpbacks' ? this.members : [],horizon.speed.humpbacks,conditions);
+  }
 
   // `only` brings just one kind, after `wait` seconds, for trying it.
   constructor(seed=1,only,wait=3) {
@@ -54,6 +62,21 @@ export class Faraway {
     this.#sharks = seed;
     this.#only = only;
     this.#wait = only ? wait : horizon.first;
+  }
+
+  // Optional preview. Start parallel to the mother, far enough behind
+  // for the player to dive to eye level before reaching her shoulder.
+  startBeside(body) {
+    this.#arrive(body,false);
+    const g = this.#group;
+    if (!g) return;
+    const side = -Math.sign(this.members[1].side)*2.9;
+    const sin = Math.sin(g.yaw), cos = Math.cos(g.yaw);
+    body.x = g.x-10*sin+side*cos;
+    body.z = g.z+10*cos+side*sin;
+    body.heading = body.yaw = g.yaw;
+    g.shown = 1;
+    for (const m of this.members) m.clear = 1;
   }
 
   // `quiet` is true when a new one can come, and `danger` while a dangerous animal is about.

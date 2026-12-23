@@ -141,12 +141,47 @@ const looks = {
       float scratch = abs(fract(local.y*2.3+.42*local.z+.2*sin(local.z*1.7))-.5);
       hide = mix(hide,vec3(.45,.50,.52),.35*flank*smoothstep(.022,.006,scratch)*smoothstep(.55,.75,texture2D(ripple,local.zy*.11).b));
     }
+    // The upper part of the recess is a continuous curtain of dark baleen.
+    // Fade the fine vertical ribs away as they get smaller than a pixel.
+    if (inside.x>.0) {
+      float row = local.z*48.+abs(local.x)*19.;
+      float ribs = cos(row*6.283)*max(0.,1.-fwidth(row));
+      vec3 plates = vec3(.19,.155,.125)*(.92+.54*ribs);
+      vec3 gum = vec3(.125,.055,.063);
+      vec3 lining = mix(plates,vec3(.029,.016,.021),smoothstep(.56,.72,inside.y));
+      hide = mix(hide,mix(lining,gum,smoothstep(.84,1.,inside.y)),inside.x);
+    }
     colour = lit(hide);
   `,`
     shown = effort;
     around = marks.x;
-    own = marks.y;
+    own = min(1.,marks.y);
     side_of = sign(p.x);
+    inside = vec2(0.);
+    if (gl_InstanceID==noticed) {
+      float part = marks.y;
+      if (part>=5.) inside = vec2(smoothstep(.02,.45,face.z),part-5.);
+      // Lower lip, chin, throat and everything attached to them.
+      if ((part==0. && around>=0.) || part==2. || part==6.) {
+        float drop = max(0.,-3.05-p.z);
+        p.y -= .128*face.z*drop*smoothstep(0.,.45,drop);
+      }
+      // The iris and catchlight disappear beneath the descending lid.
+      if (part==3.) {
+        p.y = mix(p.y,-1.006,face.y);
+        p.x -= side_of*.055*face.y;
+      }
+      if (part==4.) p.y -= .094*face.y;
+      // Lift and turn together. Rotate the whole head around the shoulders
+      // so the eye, lips and chin stay rigid relative to one another.
+      float bend = face.x*smoothstep(.3,2.8,-p.z);
+      float lift = .18*abs(bend), turn = .17*bend;
+      vec3 joint = vec3(0.,-.65,-1.45);
+      p -= joint;
+      p.yz = cos(lift)*p.yz+sin(lift)*vec2(-p.z,p.y);
+      p.xz = cos(turn)*p.xz+sin(turn)*vec2(-p.z,p.x);
+      p += joint;
+    }
   `+fluking,4,rate],
   jellyfish:[jellyfish,`
     float edge = 1.-abs(dot(normalize(norm),normalize(cameraPosition-world)));
@@ -197,8 +232,10 @@ export function creatures(scene,solid) {
       if (name==='whale') {
         material.defines.WHALE = 1;
         material.uniforms.clearing = {value:clearing};
-        const parts = 'varying float shown, own, around, side_of;';
-        declare(material,'attribute vec2 marks;'+parts,parts+'uniform float clearing;');
+        material.uniforms.noticed = {value:-1};
+        material.uniforms.face = {value:[0,0,0]};
+        const parts = 'varying float shown, own, around, side_of; varying vec2 inside;';
+        declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
       if (name==='jellyfish') {
@@ -236,9 +273,19 @@ export function creatures(scene,solid) {
   // `still` is for reduced motion. `whales` are the ones from faraway.js.
   function draw(group,time,still,whales=[]) {
     for (const name of Object.keys(looks)) pools.get(name)?.clear();
+    const whale = pools.get('whale');
+    if (whale) whale.mesh.material.uniforms.noticed.value = -1;
     if (whales.length) {
       const found = poolOf('whale');
-      for (const m of whales) if (m.clear) found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,phase:m.beat,effort:m.clear,scale:m.scale});
+      for (const m of whales) if (m.clear) {
+        if (m.face) {
+          const {turn,blink,gape} = m.face, amount = still ? .45 : 1;
+          const {uniforms} = found.mesh.material;
+          uniforms.noticed.value = found.mesh.count;
+          uniforms.face.value = [turn*amount,blink*amount,gape*amount];
+        }
+        found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,phase:m.beat,effort:m.clear,scale:m.scale});
+      }
       found.done();
     }
     if (!group) return;

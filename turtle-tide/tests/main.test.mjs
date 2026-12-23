@@ -1257,6 +1257,27 @@ test('the compass hides for a dangerous animal, and not for a friendly one', asy
   }
 });
 
+test('the compass hides while a humpback looks at the turtle, and comes back', async t => {
+  const pace = Faraway.prototype.pace;
+  let looking = false;
+  t.mock.method(Faraway.prototype, 'pace', function(...args) {
+    const speed = pace.apply(this, args);
+    if (looking && this.members[0]) this.members[0].face = {turn: 0, blink: 0, gape: 0};
+    else if (this.members[0]) this.members[0].face = undefined;
+    return speed;
+  });
+  const seen = compassed(t), game = await load('?try=humpbacks&seed=1');
+  begin(game);
+  game.run(6);
+  assert.ok(seen.shown);
+  looking = true;
+  game.run(1);
+  assert.ok(!seen.shown);
+  looking = false;
+  game.run(2);
+  assert.ok(seen.shown);
+});
+
 test('the compass hides for the whole race', async t => {
   const compass = compassed(t), seen = treats(t), game = await load('?try=map&rainbow&seed=5');
   enjoy(game, seen, () => seen.live?.on);
