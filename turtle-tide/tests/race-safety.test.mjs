@@ -76,7 +76,7 @@ function running(left = 10) {
 
 test('a sand slope never throws the turtle up, or lets it into the sand', () => {
   for (const heading of [Math.PI,Math.PI*.85,Math.PI*1.2,0]) for (const below of [0,.5,3]) {
-    const race = running(), body = racer(60,heading ? -80 : -30,0,heading);
+    const race = running(), body = racer(150,heading ? -80 : -30,0,heading);
     body.depth = depthLimit(-body.z)-below;
     let slowest = Infinity;
     for (let i=0; i<steps(8) && body.z<-22; i++) {

@@ -1,6 +1,7 @@
 import { colony, forms } from './gardens.js';
 import { channels, nearestChannel, nearestPlace } from './areas.js';
 import { banks, bankRange, buildBank } from './banks.js';
+import { coralBanks } from './coral-bank.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
@@ -218,6 +219,7 @@ export function reef(scene, water) {
   const walls = channels.map(style=>deep(emit=>outcrops(false,emit,style)));
   const offshore = banks.map(bank=>deep(emit=>buildBank(bank,emit)));
   const formations = [shallows,...walls,...offshore];
+  const wide = coralBanks(scene,water.solid);
   // Cull separately for the mirror and chase camera. Each colony fits
   // inside its root sphere, including all tips. Compact visible instances
   // into two reusable buffers per form instead of drawing whole patches.
@@ -227,6 +229,7 @@ export function reef(scene, water) {
   scene.onBeforeRender = (renderer,scene,camera) => {
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const mirror = water.uniforms.reflecting.value;
+    wide.cull(camera,mirror,water.uniforms.economy.value);
     const detail = mirror ? 0 : water.uniforms.economy.value ? 10 : 20;
     for (const group of formations) {
       if (!group.visible) continue;
@@ -270,6 +273,7 @@ export function reef(scene, water) {
       group.position.set(place.x,-place.lower,place.z);
       group.rotation.y = place.yaw;
     });
+    wide.settle(body);
     dust(body,time,height,guides,economy);
   };
 }

@@ -12,6 +12,7 @@ import { Guide } from '../guide.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { reading, timing } from '../reading.js';
+import { reefTop } from '../reef-places.js';
 import { advance, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -446,6 +447,18 @@ test('the links for trying an animal bring it into view soon after a dive starts
       live = null;
     }
   }
+});
+
+test('the link for trying a reef starts a real dive that soon passes over it', async t => {
+  const {advance} = Encounters.prototype;
+  let body;
+  Encounters.prototype.advance = function(...args) { body = args[0]; return advance.apply(this, args); };
+  t.after(() => { Encounters.prototype.advance = advance; });
+  const game = await load('?try=reef&guide=1&seed=1');
+  begin(game);
+  let time = 0;
+  while (time < 12 && !(body && reefTop(body.x, body.z) < 5)) { game.frame(); time += .05; }
+  assert.ok(time < 10, `${time.toFixed(0)} s`);
 });
 
 test('low oxygen clears a danger\'s words at once, but its sign stays', async t => {

@@ -23,16 +23,16 @@ export const pacing = {
 // `lead` is how far past the turtle's line it is as a straight swim meets it.
 // `depth` is the range it keeps to. `room` is the open water it needs around it.
 // `body` is a chain of spheres inside the visible animal: ahead, up, radius and,
-// for a fin, how far to the right. Only a `danger` ends a dive. The others nudge
-// the turtle aside.
+// for a fin, how far to the right. `below` is how far it hangs down. Only a
+// `danger` ends a dive. The others nudge the turtle aside.
 export const animals = {
-  jellyfish:{danger:true, speed:.1, angle:90, lead:0, depth:[3.2,24], group:3, space:7, room:6, sight:34,
+  jellyfish:{danger:true, below:3.2, speed:.1, angle:90, lead:0, depth:[3.2,24], group:3, space:7, room:6, sight:34,
     body:[[0,0,.72],[0,-.95,.38],[0,-1.75,.32],[0,-2.45,.26],[0,-3,.2]]},
-  dolphin:{speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34,
+  dolphin:{below:.4, speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34,
     body:[[.7,0,.2],[0,0,.27],[-.65,0,.17]]},
-  shark:{danger:true, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
+  shark:{danger:true, below:.7, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
     body:[[1.85,0,.17],[1.4,0,.3],[.7,0,.38],[0,0,.32],[-.7,.02,.14]]},
-  whale:{speed:1.5, angle:70, lead:2, depth:[6,22], group:1, space:0, room:9, sight:46,
+  whale:{below:1.8, speed:1.5, angle:70, lead:2, depth:[6,22], group:1, space:0, room:9, sight:46,
     body:[[4.3,-.1,.9],[2.4,0,1.25],[.3,0,1.3],[-1.8,0,1],[-3.6,0,.6],
       [2.3,-.85,.3,-1.8],[1.8,-1.15,.26,-2.5],[2.3,-.85,.3,1.8],[1.8,-1.15,.26,2.5]]}
 };
@@ -45,6 +45,7 @@ const crossing = {turn:[0,8,-8], angle:[62,50,75]};
 export const shell = .38; // The turtle's own radius.
 // Hazards stay beyond the drop, and whales over much deeper water.
 const sea = {whale:300, other:36};
+const deep = 26; // An animal that swims below this is out of sight, so a wide reef can be in its way.
 // Leave the first trail of fish alone.
 const opening = {x:0,z:-33,radius:48};
 
@@ -115,7 +116,7 @@ export function inView(body,x,depth,z,sight=Infinity,tilt=0) {
   if (Math.hypot(dx,dz,depth-body.depth)>sight || along<-2) return false;
   return screens.every(({aspect,narrow,back,half})=>{
     const angle = -.41+1.18*tilt, trail = back*Math.cos(angle);
-    const rise = cameraRise(body.z+cos*trail,-body.depth,-Math.tan(angle)*trail);
+    const rise = cameraRise(body.z+cos*trail,-body.depth,-Math.tan(angle)*trail,body.x-sin*trail);
     const zoom = Math.min(1,Math.hypot(trail,rise)/back);
     const pitch = Math.atan2(-rise,trail)+.19+.103*narrow+(.046+.075*narrow-.11*smooth(0,-.4,body.pitch))*tilt;
     const forward = along+trail, up = body.depth-depth-rise;
@@ -279,23 +280,23 @@ export class Encounters {
 
   // Check the whole crossing, the way there and the view of it.
   clear(kind,group,body,fish) {
-    const {room,speed} = animals[kind];
+    const {room,speed,below} = animals[kind];
     const from = kind==='whale' ? sea.whale : sea.other;
-    const open = (x,z,space)=>sandDepth(-z)>=from && roomFor({x,z},space)
+    const open = (x,z,space,depth)=>sandDepth(-z)>=from && roomFor({x,z},space,Math.min(depth,deep)+below)
       && Math.hypot(x-opening.x,z-opening.z)>opening.radius;
-    if (!open(group.x,group.z,Math.max(9,room))) return false;
+    if (!open(group.x,group.z,Math.max(9,room),group.path.at(0))) return false;
     for (let t=0; t<1; t+=.08) {
-      if (!roomFor({x:lerp(body.x,group.x,t),z:lerp(body.z,group.z,t)},4.5)) return false;
+      if (!roomFor({x:lerp(body.x,group.x,t),z:lerp(body.z,group.z,t)},4.5,body.depth)) return false;
     }
     for (const m of group.members) {
       const start = m.travel, end = speed>.5 ? pacing.cross : start;
       for (let u=start; u<=end; u+=3.5) {
         const p = locate(group,{...m,travel:u});
-        if (!open(p.x,p.z,room)) return false;
+        if (!open(p.x,p.z,room,p.depth)) return false;
       }
       for (const t of [0,.35,.7]) {
         const x = lerp(body.x,group.x,t), z = lerp(body.z,group.z,t), p = locate(group,{...m,travel:start*(1-t)});
-        for (let k=.15; k<1; k+=.14) if (!roomFor({x:lerp(x,p.x,k),z:lerp(z,p.z,k)},1.8)) return false;
+        for (let k=.15; k<1; k+=.14) if (!roomFor({x:lerp(x,p.x,k),z:lerp(z,p.z,k)},1.8,Math.min(deep,lerp(body.depth,p.depth,k)))) return false;
       }
       if (kind==='jellyfish' && fish.some(f=>Math.hypot(f.x-m.x,f.z-m.z)<2.6 && Math.abs(f.depth-m.depth-1)<3.4)) return false;
     }

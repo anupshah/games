@@ -1,6 +1,8 @@
 import { channels, channelsNear, nearestChannel, nearestPlace, onBank } from './areas.js';
 import { banks, buildBank, reefPeriod } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
+import { reefLimit, reefTop } from './reef-places.js';
+import { clamp, sandDepth, sandHeight, smooth } from './sand.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
 // Study starts are placed at this speed, so it doesn't follow energy.
@@ -10,19 +12,7 @@ export { reefPeriod };
 export const cameraReach = 3.44;
 export const maxDepth = 30;
 export const step = 1 / 120;
-export const clamp = (x, min, max) => Math.max(min, Math.min(max, x));
-export function smooth(a, b, x) {
-  const t = clamp((x - a) / (b - a), 0, 1);
-  return t * t * (3 - 2 * t);
-}
-
-export function sandDepth(d) {
-  return 5.2 + .031 * Math.max(0, d - 21) ** 2;
-}
-
-export function sandHeight(x, z) {
-  return .1*Math.sin(x*1.3+z*.6) + .06*Math.cos(x*2-z) - sandDepth(-z);
-}
+export { clamp, sandDepth, sandHeight, smooth };
 
 // Shared with the displaced water mesh. Finer ripples only perturb its normal.
 export const waves = [[.085, .63, -.44, 1.17], [.062, -.38, -.93, -1.41], [.032, 1.39, .82, 1.8]];
@@ -38,6 +28,10 @@ export function depthLimit(distance) {
   const blend = Math.max(0, 1 - Math.abs(maxDepth-floor)/4);
   return Math.min(maxDepth, floor) - blend*blend;
 }
+// The deepest the turtle can be at a point, over sand or a wide reef.
+export const deepest = ({x,z}) => Math.min(depthLimit(-z), reefLimit(x,z));
+// The depth of the sand, or of the coral on a wide reef.
+export const bottom = (x,z) => Math.min(sandDepth(-z), reefTop(x,z));
 
 // The opening occurs once. The later reef returns farther out. The switch to
 // the nearest visit is halfway across the empty stretch of blue.
@@ -60,6 +54,9 @@ const shallows = wall(outcrops(true));
 const channelWalls = channels.map(style => wall(outcrops(false,undefined,style)));
 const offshore = banks.map(bank => wall(buildBank(bank)));
 const clearance = 1.25;
+// A clear line can pass this far under where a wide reef lifts the turtle. That is about level
+// with the top of its coral, so whatever is at the other end can still be seen.
+const lift = 1;
 
 // Bookmarks need the entire chain of overlapping spans. During a swim
 // only collect rocks near the turning circle and boom.
@@ -177,6 +174,7 @@ export function swimmer(distance = 0, offset = 0, depth = startDepth, bearing = 
     if (a < left && left < b) left = a;
   }
   const x = start-left < right-start ? left : right;
+  depth = Math.min(depth,deepest({x,z}));
   // `agile` is how many times more sharply it turns, for a race.
   return { x, z:-distance, depth, speed, agile:1, heading:bearing, yaw:bearing,
     turn:0, avoid:0, push:0, pitch:.27*smooth(.8,0,depth) };
@@ -199,7 +197,7 @@ export function advance(body, horizontal, vertical, dt) {
   // Keep both angles continuous through north, even on repeated loops.
   body.yaw += (body.heading-body.yaw)*(1-Math.exp(-5*dt));
 
-  const limit = depthLimit(-body.z);
+  const limit = deepest(body);
   const room = limit - body.depth;
   const dive = vertical > 0 ? Math.min(1, Math.max(0,room) / .52) : 1;
   // Turning never dilutes a full climb.
@@ -241,22 +239,37 @@ export function bodyHeight(depth, time, nose, bob = 0) {
   return -depth + lift*breath + (1-lift)*bob;
 }
 
-export function cameraRise(cameraZ, y, desired) {
+export function cameraRise(cameraZ, y, desired, cameraX) {
   // Leave room for dunes and the curvature of the slope along the boom.
-  return clamp(desired, -sandDepth(-cameraZ)+.4-y, -.57-y);
+  const floor = cameraX===undefined ? sandDepth(-cameraZ) : bottom(cameraX,cameraZ);
+  return clamp(desired, .4-floor-y, -.57-y);
 }
 
 // Check a proposed world anchor once, including room to swim through it.
 // Never use the moving camera's nearby-rock cache to seed a school.
 export function openWater(point) {
-  return point.depth <= depthLimit(-point.z) && roomFor(point, clearance + .55);
+  return point.depth <= deepest(point) && roomFor(point, clearance + .55);
 }
-// Whether the turtle could swim straight from one point to the other.
+// Whether the turtle could swim straight from one point to the other. It keeps to
+// the depth of `a` if `b` has none.
 export function clearLine(a, b) {
-  const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz) || 1;
+  const dx = b.x-a.x, dz = b.z-a.z, length = Math.hypot(dx,dz) || 1, down = (b.depth ?? a.depth)-a.depth;
+  for (let d=1.5; d<length; d+=1.5) {
+    if (a.depth+down*d/length > reefLimit(a.x+dx*d/length,a.z+dz*d/length)+lift) return false;
+  }
   return worldRocks(a,length+1).every(rock => {
     const t = clamp(((rock.x-a.x)*dx+(rock.z-a.z)*dz)/length**2,0,1);
     return Math.hypot(a.x+t*dx-rock.x,a.z+t*dz-rock.z) > rock.radius+1;
   });
 }
-export function roomFor(point, room) { return worldRocks(point, room).length === 0; }
+// Whether there are no rocks this close. With a depth, there's no wide reef that
+// comes up that far either.
+export function roomFor(point, room, depth) {
+  if (worldRocks(point,room).length) return false;
+  if (depth===undefined) return true;
+  for (let i=0; i<8; i++) {
+    const a = i*Math.PI/4;
+    if (reefLimit(point.x+room*Math.sin(a),point.z-room*Math.cos(a)) < depth) return false;
+  }
+  return reefLimit(point.x,point.z) >= depth;
+}
