@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { arms, breath, breathing, greet, hand, lookAt } from '../divers.js';
+import { inView } from '../encounters.js';
 import { Meeting, meeting, nose, questions } from '../meeting.js';
+import { motion } from '../motion.js';
 import { nudge, parts, person } from '../nudge.js';
-import { advance, from, step, swimmer } from '../swim.js';
+import { advance, from, roomFor, step, swimmer } from '../swim.js';
 
 const open = {x:80, z:-420, depth:7}; // Deep water with nothing in the way.
 const calm = {quiet:true, urgent:false, air:80};
@@ -162,6 +164,26 @@ test('the funny question is first, then they take turns, and a yes or a no clear
     assert.deepEqual([...said],[questions[turn%2]]);
   }
   assert.match(questions[0],/weird/);
+  for (const question of questions) assert.match(question,/Swim to the\shand/);
+});
+
+test('only the open hand glows, from when it comes out until the turtle says yes or no, or needs air', () => {
+  const ways = {yes:{}, no:{steer:m=>[m.state==='greeting' && m.age>1 ? -1 : 0,0]}, air:{now:m=>({...calm,urgent:m.state==='greeting' && m.age>2 || m.state==='leaving'})}};
+  for (const [name,way] of Object.entries(ways)) {
+    let most = 0, last = 0;
+    const {states} = play({...way,each:m=>{
+      const [host,other] = m.people;
+      if (!host) return;
+      assert.equal(other.glow,0);
+      assert.ok(host.glow<=host.hold+.001 && Math.abs(host.glow-last)<.08,`${name} ${m.state}`);
+      last = host.glow;
+      most = Math.max(most,last);
+      if (m.state==='greeting' && m.age>1) assert.ok(last>.9);
+      if (m.state==='coming') assert.equal(last,0);
+      if (!['coming','greeting'].includes(m.state) && m.age>(name==='air' ? .6 : 1.6)) assert.ok(last<.01,`${name} ${m.state} ${last}`);
+    }});
+    assert.ok(most>.95 && states.startsWith('coming greeting'));
+  }
 });
 
 test('the turtle’s nose reaches the hand, everything eases, and the diver isn’t bumped', () => {
@@ -211,4 +233,79 @@ test('the two of a pair breathe in turn', () => {
   const out = own=>{ for (let time=0; time<breath.every; time+=.01) if (breathing({own},time)>=breath.out) return time; };
   assert.ok(breath.out+breath.lasts<breath.every);
   assert.ok(Math.abs(out(0)-out(1))>breath.lasts);
+});
+
+// Every way into the goodbye, each steered to the left or the right.
+// Somewhere with room for everyone, but rock or sand in front.
+const blocked = b=>Array.from({length:4000},(_,i)=>({x:-300+i%80*8,z:-200-Math.floor(i/80)*8})).find(({x,z})=>roomFor({x,z},3,b.depth+1)
+  && [6,12].every(far=>!roomFor({x:x+Math.sin(b.heading)*far,z:z-Math.cos(b.heading)*far},3.5,b.depth)));
+const goodbyes = {
+  'after swimming together':()=>toHand,
+  'turning while they swim together':way=>(m,b)=>m.state==='together' && m.age>1 ? [way,0] : toHand(m,b),
+  'turning away from the hand':way=>m=>[m.state==='greeting' && m.age>1.5 ? way : 0,0],
+  'leaving the nuzzle early':way=>(m,b)=>m.state==='nuzzling' && m.age>1.5 ? [way,0] : toHand(m,b),
+  'with no way ahead':()=>(m,b)=>{
+    if (m.state==='nuzzling' && m.age>4.6 && !m.moved) {
+      m.moved = true;
+      const {x,z} = blocked(b), dx = x-b.x, dz = z-b.z;
+      for (const p of [b,...m.people]) Object.assign(p,{x:p.x+dx,z:p.z+dz});
+    }
+    return toHand(m,b);
+  }
+};
+
+test('the turtle looks at the diver the player can see best, and waves the flipper on that side', () => {
+  let changed = 0;
+  for (const [name,steer] of Object.entries(goodbyes)) {
+    const sides = new Set();
+    for (const way of [-1,1]) for (let seed=1; seed<7; seed++) {
+      let flipper;
+      const {m,states} = play({seed,steer:steer(way),each:(m,b)=>{
+        if (m.state==='goodbye' && !flipper) {
+          const far = p=>from(b,p).away, seen = m.people.filter(p=>inView(b,p.x,p.depth,p.z)), nearest = (seen.length ? seen : m.people).reduce((x,y)=>far(y)<far(x) ? y : x);
+          const {side} = from(b,nearest,b.yaw);
+          if (seen.length || m.people.every(p=>from(b,p).ahead<0)) assert.equal(m.flipper,Math.sign(side),`${name}, seed ${seed}`);
+          flipper = m.flipper;
+          sides.add(flipper);
+          changed += flipper!==m.side;
+        }
+        // It's the same one to the end, and the head stays on that side.
+        if (flipper) assert.ok(m.flipper===flipper && m.gaze*flipper>=.29 && m.gaze*flipper<=1.01);
+      }});
+      assert.ok(flipper,`${name}: ${states}`);
+      assert.equal(states.includes('together'),name.includes('together'),`${name}: ${states}`);
+      assert.equal(m.met,name!=='turning away from the hand');
+    }
+    assert.equal(sides.size,2,`${name} is only ever on one side`);
+  }
+  assert.ok(changed>4,`${changed}`);
+});
+
+test('a diver who has changed sides is waved to on the new one', () => {
+  for (const side of [-1,1]) {
+    let put;
+    play({until:m=>m.state==='goodbye' && m.age>1,each:(m,b)=>{
+      if (m.state!=='together' || m.age<meeting.together-step*2.5) return;
+      // The near one is on this side and the other one is behind.
+      put = true;
+      const at = (p,ahead,across)=>Object.assign(p,{x:b.x+Math.sin(b.heading)*ahead+Math.cos(b.heading)*across,z:b.z-Math.cos(b.heading)*ahead+Math.sin(b.heading)*across});
+      at(m.people[0],4,side*.9);
+      at(m.people[1],-2,-side);
+    }}).m.flipper===side || assert.fail(`${side}`);
+    assert.ok(put);
+  }
+});
+
+test('nothing about the turtle jumps as it goes from the nuzzle to the wave, even to the other side', () => {
+  for (const steer of Object.values(goodbyes)) for (const way of [-1,1]) for (let seed=1; seed<4; seed++) {
+    let last, was, time = 0;
+    play({seed,steer:steer(way),each:(m,b)=>{
+      time += step;
+      // The steering has its own tests, so keep the body straight.
+      const {headYaw,headRoll,headPitch,roll} = motion({...b,turn:0,pitch:0},.8,0,time,undefined,m), now = [headYaw,headRoll,headPitch,roll,...m.lean.map(n=>n*m.nuzzle)];
+      if (last) now.forEach((n,i)=>assert.ok(Math.abs(n-last[i])/step<4.5,`${was} to ${m.state}, ${i}: ${(Math.abs(n-last[i])/step).toFixed(1)}`));
+      last = now;
+      was = m.state;
+    }});
+  }
 });

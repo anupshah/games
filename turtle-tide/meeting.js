@@ -49,11 +49,13 @@ export const slowing = {
   goodbye:13, // The same as it leaves them behind,
   urgent:.12 // and when it needs air.
 };
+const neck = [.3,1]; // How far its head turns as it waves, in radians. It always turns a little, so it's clear who the wave is for.
 export const nose = .92; // From the middle of the turtle to its nose.
 // They swim together this far to either side of the turtle's way.
 const beside = 1.5;
-// The funny one is first, then they take turns.
-export const questions = ['Humans are weird.\nWant to touch?','Are these friendly humans?\nGo closer if you think so'];
+// The funny one is first, then they take turns. Both say how to answer, because there's no
+// button. "The hand" stays on one line on a small screen.
+export const questions = ['Humans are weird.\nWant to touch?\nSwim to the\u00a0hand!','Are these friendly humans?\nSwim to the\u00a0hand\nif you think so'];
 
 const place = ({x,z,depth,yaw},ahead,side,down=0)=>{
   const sin = Math.sin(yaw), cos = Math.cos(yaw);
@@ -83,10 +85,12 @@ export class Meeting {
   nuzzle = 0; // How far the turtle leans in to the hand, from 0 to 1,
   lean = [0,0,0]; // how far that moves its body, east, up and south,
   toward = 0; // and which way its head turns, in radians to the right.
+  side = 1; // The side of it that the hand is on: 1 is the right and -1 is the left.
   wave = 0; // How far up its flipper is, from 0 to 1,
-  side = 1; // and which one: 1 is the right and -1 is the left.
+  flipper = 1; // which one, the same way,
+  gaze = 0; // and which way its head turns to whoever it's waving to, in radians to the right.
   close = 0; // How far the camera moves in for a better look, from 0 to 1.
-  #random; #clock = 0; #next; #done = false; #cap = Infinity; #least = Infinity; #apart = 0; #course = 0; #urgent = false; #swam = false; #turn = 0;
+  #random; #clock = 0; #next; #done = false; #cap = Infinity; #least = Infinity; #apart = 0; #course = 0; #urgent = false; #swam = false; #turn = 0; #friend = null;
 
   // `soon` brings them early, for trying it. `turn` picks the question.
   constructor(seed=1,soon=false,turn=0) {
@@ -162,7 +166,7 @@ export class Meeting {
     const time = (meeting.away-clamp(meeting.notice*body.speed,...meeting.near))/closing;
     const side = first*(meeting.aside+meeting.stops+speed*Math.sin(across)*time), yaw = heading-first*across;
     this.people = [0,1].map(i=>({...ahead(meeting.away+i*meeting.behind,side-first*i*meeting.apart),depth:depth+i*.2,yaw,pitch:.05,roll:0,own:i,
-      speed:meeting.speed,to:{yaw,speed:meeting.speed,pitch:.05,drift:0},drift:0,look:0,wave:0,hold:0,smile:.35,hand:1,kick:1,beat:i*2}));
+      speed:meeting.speed,to:{yaw,speed:meeting.speed,pitch:.05,drift:0},drift:0,look:0,wave:0,hold:0,smile:.35,hand:1,kick:1,glow:0,beat:i*2}));
     this.#go('coming');
     return true;
   }
@@ -267,10 +271,30 @@ export class Meeting {
     const wants = {coming:[0,0,0,.35], greeting:[1,p.host ? 0 : 1,p.host ? 1 : 0,1], nuzzling:[1,0,p.host ? 1 : 0,1], together:[1,0,0,1],
       goodbye:[1,1,0,1], leaving:[0,0,0,.6]}[state] ?? [0,0,0,.35];
     ['look','wave','hold','smile'].forEach((name,i)=>{ p[name] = near(p[name],wants[i],step,.32); });
+    // The open hand glows until the turtle has made up its mind.
+    p.glow = near(p.glow,Number(state==='greeting' && p.host),step,this.#urgent ? .12 : .32);
     p.kick = near(p.kick,.25+.9*clamp(p.speed/slowing.beside,0,1),step,.5);
     p.beat += step*(1.7+1.9*p.speed);
     p.y = -p.depth;
     p.phase = p.beat;
+  }
+
+  // The turtle waves to whoever the player can see best: the nearest diver on the screen, or
+  // the nearest one if neither is. By then they may be on either side of it.
+  #choose(body) {
+    const far = p=>from(body,p).away, best = list=>list.reduce((a,b)=>far(b)<far(a) ? b : a);
+    const seen = this.people.filter(p=>inView(body,p.x,p.depth,p.z)), about = this.people.filter(p=>from(body,p,body.yaw).ahead>meeting.lost*far(p));
+    this.#friend = best(seen.length ? seen : about.length ? about : this.people);
+    // The screen faces the way the turtle's yaw does, which is a little behind its heading.
+    this.flipper = from(body,this.#friend,body.yaw).side<0 ? -1 : 1;
+    this.gaze = this.#look(body);
+  }
+
+  // Its head follows them, but never turns away from the side it's waving on, even once they're
+  // right behind it.
+  #look(body) {
+    const off = this.flipper*turned(angle(body,this.#friend)-body.heading);
+    return this.flipper*clamp(off<-Math.PI/2 ? Math.PI : off,...neck);
   }
 
   // Everything about the turtle that eases in and out, whatever has just happened.
@@ -285,6 +309,8 @@ export class Meeting {
       this.lean = this.lean.map((n,i)=>near(n,lean[i]*most,step,.2));
       this.toward = near(this.toward,clamp(off,-.6,.6),step,.2);
     }
+    if (state==='goodbye' && !this.#friend) this.#choose(body);
+    if (this.#friend) this.gaze = near(this.gaze,this.#look(body),step,.25);
     const waving = state==='goodbye' && this.age<meeting.goodbye-.7;
     this.wave = near(this.wave,Number(waving),step,this.#urgent ? .12 : .28);
     if (this.wave<.001) this.wave = 0;

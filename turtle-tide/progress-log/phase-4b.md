@@ -27,6 +27,7 @@ The player asked for this on 2026-12-22, after playing Phase 2.4.
 - [ ] Let a dolphin pod overtake at a safe distance beside the turtle, seen alongside before its foamy wake crosses the path. Only dolphins the player can see crossing can hit the turtle, and never from behind.
 - [ ] Include drift in the route checks. Limit how far a push can move the turtle, keep the climb under control and leave room to recover. Test pushes toward a pillar and a reef from different headings, including a turn against the flow.
 - [ ] Reduce camera movement for reduced motion without changing the push.
+- [ ] Make the kelp forest from [Phase 4c](phase-4c.md) lean the way a nearby current flows.
 - [ ] Add the hints, each with a limit on how often it appears.
 - [ ] Player review: can you see a current coming, and is riding one fun?
 

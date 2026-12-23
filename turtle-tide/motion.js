@@ -4,7 +4,7 @@ import { bottom, clamp, sandDepth, smooth } from './swim.js';
 export const strokeSeconds = 2.5;
 export const gliding = .76; // The flippers hold still from this point in a stroke.
 const rested = {tired:0,perk:0,look:0,side:1};
-const alone = {nuzzle:0,toward:0,wave:0,side:1};
+const alone = {nuzzle:0,toward:0,side:1,wave:0,flipper:1,gaze:0};
 
 // Stagger the reversals so the shoulder traces an oval. The blade is
 // already turning edge-on while the shoulder finishes sweeping back.
@@ -17,8 +17,8 @@ function elevationAt(phase) {
 export function motion({heading, turn, pitch, depth, x, z}, phase, greeting, time, {tired,perk,look,side,rush=0} = rested, friend = alone) {
   phase -= Math.floor(phase);
   // Rubbing its head on a diver's hand, slowly from side to side, and calm flippers. `friend`
-  // is a Meeting, and `toward` is which way the hand is.
-  const {nuzzle,toward,wave} = friend, rub = Math.sin(time*2.7), still = 1-.75*nuzzle;
+  // is a Meeting, and `toward` is which way the hand is. It may wave on the other side.
+  const {nuzzle,toward,wave,flipper,gaze} = friend, rub = Math.sin(time*2.7), still = 1-.75*nuzzle;
   const elevation = elevationAt(phase);
   const delayed = elevationAt(phase-.07);
   const sweep = .1 + .26*smooth(0,.20,phase) - .72*smooth(.20,.48,phase)
@@ -42,10 +42,10 @@ export function motion({heading, turn, pitch, depth, x, z}, phase, greeting, tim
   return {
     yaw: -heading + greeting*2.48 - side*.7*look,
     pitch: pitch + .055*heave + .045*greeting,
-    roll: -.32*bank - .16*nuzzle*(friend.side+.5*rub) + .12*wave*friend.side,
+    roll: -.32*bank - .16*nuzzle*(friend.side+.5*rub) + .12*wave*flipper,
     bob: .055*heave + .014*greeting*Math.sin(phase*2*Math.PI),
     headYaw: -.28*turn*(1-look) + greeting*(.43+.19*glance) - side*2.4*look
-      - nuzzle*(toward+friend.side*(.5+.3*rub)) - .75*wave*friend.side,
+      - nuzzle*(toward+friend.side*(.5+.3*rub)) - wave*gaze,
     headPitch: .08 + .27*lift + .15*climb + .072*heave - .18*droop*(1-look) + .2*lively - .45*look + .13*greeting + nuzzle*(.16+.1*Math.sin(time*2.7+1.2)) + .12*wave,
     // Look back over the shell rather than through it.
     headLift: -.025*droop*(1-look) + .045*lively + .15*look,

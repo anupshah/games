@@ -99,7 +99,7 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
 - **A quick review after each small group of phases** - Later on 2026-12-23 the player asked whether a review after every big phase used too many tokens, and suggested leaving it until after a cluster of phases. It did: the review of the compass, whales and sharks took more of the usage limit than building the detailed map. Two or three phases at a time also keeps each review small, because the first one had grown too large.
-- **The groups** - 3h.2, 3i.2, 3h.3, the new jellyfish sound and 3i.3. Then 3i.4 and 3i.5. Then 3j, 3k and 3l. Then 4a, 5 and 5a. Then 5c and 5d. Then 4b, before 5b moves the files. The coordinator still reads, tests and plays every phase before committing it.
+- **The groups** - 3h.2, 3i.2, 3h.3, 3h.4, the new jellyfish sound and 3i.3. Then 3i.4 and 3i.5. Then 3j, 3k and 3l. Then 4a, 4c and 5. Then 5a, 5c and 5d. Then 4b, before 5b moves the files. The coordinator still reads, tests and plays every phase before committing it.
   - The agent that runs it uses medium effort, not high, because the player wants reviews to use less of the limit.
   - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
   - It runs once the coordinator has checked and committed the group's last phase, and before the next group starts. Its fixes get their own commit.
@@ -463,3 +463,15 @@ After trying the map from Phase 3h.2 and the jellyfish music:
 
 - **The map** - It becomes a small 3D model of the sea in [Phase 3h.3](phase-3h.3.md).
 - **The jellyfish** - The electricity becomes a sound of its own, in the [third version of Phase 3g.1](phase-3g.1.md#third-version-the-jellyfish).
+
+## A kelp forest (2026-12-23)
+
+> Idea for another phase: kelp forest that sways with the currents etc
+
+This is [Phase 4c](phase-4c.md), straight after the waves in 4a. The currents in 4b bend it more.
+
+## A round compass (2026-12-23)
+
+> While swimming around the location at the bottom isn't quite working. It is still not clear the orientation. A compass would be better rather than a straight line; but I am not sure if N, S, E, W is useful - perhaps the starting point is what the compass points to and rotates to as you turn??? It is also hard to tell if you have turned all the way round or half way round or what. Maybe compass will help with that?
+
+This is [Phase 3h.4](phase-3h.4.md), straight after the 3D map.

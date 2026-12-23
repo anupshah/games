@@ -82,10 +82,10 @@ test('diagonal dive, ascent and the first submerged stroke blend through breathi
 
 test('it leans into a diver\'s hand, waves on their side, and is unchanged when there is nobody', () => {
   const body = swimmer(54,0,6), mood = {tired:0,perk:0,look:0,side:1}, at = (time, friend) => motion(body,time/strokeSeconds,0,time,mood,friend);
-  const alone = {nuzzle:0,toward:0,wave:0,side:1};
+  const alone = {nuzzle:0,toward:0,side:1,wave:0,flipper:1,gaze:0};
   assert.deepEqual(at(3,alone), at(3));
   for (const side of [-1,1]) {
-    const nuzzling = {nuzzle:1,toward:.2*side,wave:0,side}, waving = {nuzzle:0,toward:0,wave:1,side};
+    const nuzzling = {...alone,nuzzle:1,toward:.2*side,side}, waving = {...alone,side:-side,wave:1,flipper:side,gaze:.7*side};
     const heads = [], waves = [];
     for (let time = 0; time < 4; time += .05) {
       const a = at(time,nuzzling), b = at(time,waving), rest = at(time);

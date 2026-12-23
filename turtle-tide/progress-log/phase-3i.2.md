@@ -39,20 +39,23 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - [x] Add the breathing and the crackle, and check their levels against the music and fish sounds.
   - Measured, not heard.
 - [x] Check it with reduced motion, and measure frame times against the Phase 3i.1 build.
+- [x] Say in both questions that you answer by swimming to the hand, and put a soft glow round the open hand.
+- [x] Wave goodbye to the diver the player can see best, with the flipper on that side.
 - [ ] Player review.
 
 **Pass when** a child smiles at it, and nobody feels that it got in the way of their dive.
 
 ## Waiting for the player
 
-The preview is on this computer at port 65054 until it restarts: `http://localhost:65054/turtle-tide.html`, or `http://192.168.1.36:65054/turtle-tide.html` on the same Wi-Fi.
+The preview is on this computer at port 65058 until it restarts: `http://localhost:65058/turtle-tide.html`, or `http://192.168.1.36:65058/turtle-tide.html` on the same Wi-Fi.
 
-1. **The whole meeting** - Open the address with `?try=hello` on the end, and press Swim. Two divers appear after about 3 seconds, and stop about 10 seconds in. Swim up to the open hand. Is it warm and funny? Is it long enough to enjoy, and not too long?
+1. **The whole meeting** - Open the address with `?try=hello` on the end, and press Swim. Two divers appear after about 3 seconds, and stop about 10 seconds in. Swim to the glowing hand. Is it warm and funny? Is it long enough to enjoy, and not too long?
 2. **Saying no** - Do the same, but turn away from the hand. Does it feel fine to say no?
 3. **Sound, with headphones and then a phone speaker** - Listen to the breathing in and out, the bubbles and the short radio crackle. Nobody has heard these yet. Is anything too loud, too quiet or unpleasant?
 4. **On a phone, both ways up** - Can a child see the smile? The second diver is at the edge of an upright screen during the nuzzle.
 5. **An ordinary dive** - Leave out `?try=hello`. After a first dive or two, a meeting should come about once in five minutes. Is that often enough?
-6. **Watch a child** - Do they understand that swimming to the hand is how they say yes?
+6. **How to say yes** - Is it clear now that you answer by swimming to the hand? Is the glow easy to see from the start, and gentle enough? Watch a child too, if you can.
+7. **The goodbye** - Does the turtle always look at the diver you're looking at, and wave the flipper on that side? Try swimming straight on, and turning left or right while you swim together.
 
 ## Progress log
 
@@ -75,3 +78,15 @@ The preview is on this computer at port 65054 until it restarts: `http://localho
   - **For Phase 3k** - Add the diver to the "What is this?" boxes, with the line about real divers keeping their distance.
   - **For Phase 6** - The new files to cache are `meeting.js`, `diver-bodies.js`, `sounds/scuba-in.m4a` and `sounds/scuba-out.m4a`.
 - **2026-12-23, the question moved clear of the divers** - It used to appear by the turtle, which hid both divers for the first second and a half on an upright phone. It appears under the bars straight away and stays there. On a phone held sideways it goes in the top corner above the open hand, because the other diver is on the other side. Measured on every frame of the greeting, for both questions, whether the turtle swims to the hand or straight on: never nearer to a diver than 189 pixels at 390 x 844, 76 at 320 x 568, 103 at 844 x 390 and 18 at 568 x 320. If the turtle dives hard for the whole greeting, the divers pass overhead behind the words for about a second on an upright phone. No other message moved.
+- **2026-12-23, how to say yes** - The player tried it and asked: "When I am asked if I want to touch a human where do I say yes?" The words didn't say, so two things changed.
+  - **The words** - "Humans are weird. Want to touch? Swim to the hand!" and "Are these friendly humans? Swim to the hand if you think so".
+  - **The glow** - A soft pink light round the open hand, from when it comes out until the turtle nuzzles it, turns away or needs air. It pulses every 2.8 seconds, and is steady with reduced motion. Far away it's never less than about 30 pixels across. It's drawn behind the diver, so the hand and face are always in front of it, and the turtle covers it too. Pink isn't used by a warning, a golden fish or the arrow. The values are in `diver-bodies.js`.
+  - **The words are still clear of the divers** - Measured on every frame of the greeting, for both questions, swimming to the hand or straight on: never nearer than 163 pixels at 390 x 844, 55 at 320 x 568, 103 at 844 x 390 and 14 at 568 x 320. A turtle that dives hard all through the greeting on an upright phone still sees the divers pass behind the words.
+  - **Turning away and low oxygen** - Both played in the browser. The glow fades within about a second and a half of the goodbye starting, and in under half a second when the warning starts.
+  - **Frame times** - 2.0 to 2.8 ms a frame during the greeting with the glow, and 2.1 to 2.8 ms without it, on this Mac at 390 x 844.
+  - **Tests** - All 587 pass on a copy of the committed game with only this change added. One of them is new.
+- **2026-12-23, the goodbye wave** - The player said: "When human waves goodbye, I saw them on the left, but turtle looked to the right and waved - it should have looked to the left at the human and waved with the left flipper".
+  - **Why** - The turtle always waved on the side the hand had been on. If the player turned while they swam together, the divers could be on the other side by the goodbye.
+  - **Now** - As the goodbye starts, the turtle picks the nearest diver on the screen. If neither is on it, it picks the nearest one that's roughly ahead, because a wide screen may still show them, and then the nearest one anywhere. It keeps that flipper for the whole wave. Its head follows that diver, up to about 57 degrees, and never turns to the other side. The wave has its own side, so the end of the nuzzle isn't changed.
+  - **Tests** - A diver on the left and one on the right for each way into the goodbye: after swimming together, turning while they swim together, turning away from the hand, leaving the nuzzle early, and with no way ahead. Another checks that the turtle's head and body never jump. The tests for the side fail if the wave goes back to the hand's side. All 590 tests pass on a copy of the committed game with only this work added.
+  - **In the browser** - Head, flipper and nearest diver were on the same side of the screen after swimming together and after turning while they swam together, on the left and the right, at 390 x 844 and 844 x 390. Leaving the nuzzle early and turning away were looked at when sideways only. With no way ahead was only tested in Node.

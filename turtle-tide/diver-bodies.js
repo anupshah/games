@@ -131,6 +131,58 @@ function openHand() {
   return s.geometry();
 }
 
+// A soft glow round a hand that's held out, so a child can see where to swim. It's drawn behind
+// the diver, so it never covers the hand or the face. The pink isn't a colour that a warning, a
+// golden fish or the guide's arrow uses.
+const glow = {
+  size:.4, // Metres from the middle to the edge,
+  least:17, // but never fewer pixels than this, because far away a hand is only a few pixels wide.
+  back:1.1, // How far behind the hand it's drawn, in metres.
+  every:2.8, // Seconds from one pulse to the next.
+  colour:[1,.62,.62]
+};
+function handGlow(scene) {
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  const uniforms = {hand:{value:new THREE.Vector3()}, strength:{value:0}, pulse:{value:0}, least:{value:0}};
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({
+    uniforms, transparent:true, depthWrite:false,
+    vertexShader:`
+      uniform vec3 hand;
+      uniform float pulse, least;
+      varying vec2 v;
+      void main() {
+        v = position.xy;
+        vec4 p = viewMatrix*vec4(hand,1.);
+        float away = max(.1,-p.z), further = (away+${glow.back.toFixed(2)})/away;
+        float size = max(${glow.size.toFixed(2)},least*away/projectionMatrix[1][1])*(.88+.12*pulse);
+        p.xyz *= further;
+        p.xy += v*size*further;
+        gl_Position = projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform float strength, pulse;
+      varying vec2 v;
+      void main() {
+        float soft = 1.-smoothstep(0.,1.,length(v)), core = soft*soft;
+        gl_FragColor = vec4(mix(vec3(${glow.colour.join()}),vec3(1.,.95,.9),core),strength*(.72+.28*pulse)*min(1.,.95*soft+.25*core));
+      }`
+  }));
+  mesh.layers.set(1); // Like the bubbles, it isn't in the reflection.
+  mesh.frustumCulled = false;
+  mesh.visible = false;
+  mesh.onBeforeRender = ()=>{ uniforms.least.value = 2*glow.least/innerHeight; };
+  scene.add(mesh);
+  return {
+    clear() { mesh.visible = false; },
+    show(strength,time) {
+      uniforms.strength.value = strength;
+      uniforms.pulse.value = still.matches ? .5 : .5-.5*Math.cos(time*2*Math.PI/glow.every);
+      mesh.visible = true;
+      return uniforms.hand.value;
+    }
+  };
+}
+
 const vector = new THREE.Vector3(), basis = new THREE.Matrix4(), flip = new THREE.Matrix4().makeScale(-1,1,1);
 const [f,u,r,back] = Array.from({length:4},()=>new THREE.Vector3());
 // A joint at `p`, with -Z along `forward` and +Y as near as it can be to `up`.
@@ -155,13 +207,16 @@ export function diverBodies(scene,solid,size) {
   `);
   const top = part(head(),size,plain), front = part(face(),size,paintFace,'mood = vec2(effort,beat);');
   const upper = part(upperArm(),2*size,plain), lower = part(lowerArm(),2*size,plain), palm = part(openHand(),2*size,'colour = mix(lit(tint),tint,.3);');
-  const pools = [body,top,front,upper,lower,palm];
+  const pools = [body,top,front,upper,lower,palm], light = handGlow(scene);
   // An instance's colour only goes on the parts marked as its own.
   for (const {mesh} of pools) mesh.material.vertexShader = mesh.material.vertexShader.replace('tint = instanceColor;','tint = mix(vec3(1.),instanceColor,marks.x);');
   const root = new THREE.Object3D(), spare = new THREE.Matrix4();
   root.rotation.order = 'YXZ';
   return {
-    clear() { for (const p of pools) p.clear(); },
+    clear() {
+      for (const p of pools) p.clear();
+      light.clear();
+    },
     // `p` is a diver from divers.js or meeting.js, and `swim` is what they look at.
     add(p,swim,time) {
       const {trim,skin,hair} = looks[p.own%2], roll = (p.roll ?? 0)+.05*Math.sin(time*.7+p.own);
@@ -184,6 +239,7 @@ export function diverBodies(scene,solid,size) {
         joint(basis,wrist,point,up);
         if (side<0) basis.multiply(flip);
         put(palm,basis,{colour:skin});
+        if (p.glow>.01 && side===p.hand) light.show(p.glow,time).fromArray(wrist.map((n,k)=>n+point[k]*arms.palm)).applyMatrix4(root.matrix);
       }
     },
     done() { for (const p of pools) p.done(); }
