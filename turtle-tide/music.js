@@ -1,5 +1,6 @@
 import * as tune from './tune.js';
 import { createInstruments } from './instruments.js';
+import { near, smooth } from './sand.js';
 import { createRaceMusic } from './race-music.js';
 import { beneath, createDangerMusic } from './danger-music.js';
 
@@ -16,10 +17,6 @@ const quicken = 1.5; // The most the tempo changes from one bar to the next, in 
 // music that's all out by the same amount still sounds in tune.
 const offKey = {tune: {lean: -38, sway: 16, every: 6.9}, chords: {lean: 6, sway: 8, every: 11}};
 
-const smooth = (a, b, x) => {
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 // How much of each layer to play at a depth in metres. Together they keep the
 // same loudness.
 export function blend(depth) {
@@ -227,7 +224,7 @@ export function createMusic(context, output, theme = tune) {
   function follow(target) {
     if (!theme.deepens) return;
     const now = context.currentTime;
-    depth = depth === undefined ? target : depth + (target - depth) * (1 - Math.exp((followed - now) / settling));
+    depth = depth === undefined ? target : near(depth, target, now - followed, settling);
     followed = now;
     // The warning has only held chords under it, at every depth.
     const shares = thin ? {low: 1} : blend(depth), ahead = thin ? shares : blend(target);
@@ -251,6 +248,12 @@ export function createMusic(context, output, theme = tune) {
     while (!score[bar].entrance) bar = (bar + 1) % score.length;
     step = opened = bar * metre;
     heard = 0;
+  }
+  function renew() {
+    heard = 0;
+    thin = false;
+    depth = tempo = undefined;
+    wait = splash;
   }
   function write(when) {
     const bar = score[Math.floor(step / metre)], i = step % metre;
@@ -352,17 +355,12 @@ export function createMusic(context, output, theme = tune) {
       this.stop();
       if (heard > metre) enter();
       else step = opened;
-      heard = 0;
-      thin = false;
-      depth = tempo = undefined;
-      wait = splash;
+      renew();
     },
     restart() {
       this.stop();
-      step = opened = heard = 0;
-      thin = false;
-      depth = tempo = undefined;
-      wait = splash;
+      step = opened = 0;
+      renew();
     }
   };
 }

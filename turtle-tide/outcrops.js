@@ -19,6 +19,14 @@ const originalEdge = 4.4;
 export function randomSource(seed) {
   return () => (seed = seed * 16807 % 2147483647) / 2147483647;
 }
+// Random numbers that depend only on a place, so whatever is there stays there.
+export function chance(seed, ...parts) {
+  let n = seed;
+  for (const part of parts) n = Math.imul(n^part,16777619)^(n>>>13);
+  const random = randomSource(1+(n>>>1)%2147483646);
+  random();
+  return random;
+}
 
 export function fan(random, add, x,y,z, size, hex, yaw = 0) {
   // Separate the forks and lighten just the ends against shaded rock.

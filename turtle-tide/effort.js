@@ -1,7 +1,7 @@
-import { plenty, resting, short, starting } from './energy.js';
+import { above, plenty, short, starting } from './energy.js';
 import { pace } from './race.js';
 import { reading } from './reading.js';
-import { clamp, smooth } from './swim.js';
+import { near, smooth } from './swim.js';
 
 // How hard the turtle is swimming, from 0 to 1. The music, the flippers and the
 // tired look all follow it, and it never changes where the turtle goes. Every
@@ -11,7 +11,7 @@ export const settling = 3; // For most of a change in effort, so one fish is a g
 // The middle one is a dive's starting energy.
 export const strokes = {
   tired:{effort:0, sweep:2.3, glide:1.3},
-  normal:{effort:(starting-resting)/(1-resting), sweep:1.9, glide:.6},
+  normal:{effort:above(starting), sweep:1.9, glide:.6},
   lively:{effort:1, sweep:1.45, glide:.35}
 };
 export const tiring = [.22,starting]; // Fully tired at the first energy, and not at all at the second.
@@ -46,9 +46,6 @@ export const asking = {
   read:reading(plea), // It has been said once it has been up for this long.
   dives:3 // It stops after saying it in this many dives.
 };
-
-const from = energy => clamp((energy-resting)/(1-resting),0,1);
-const near = (value,target,dt,time) => value+(target-value)*(1-Math.exp(-dt/time));
 
 export class Effort {
   level = strokes.normal.effort; // The music follows this.
@@ -106,7 +103,7 @@ export class Effort {
   // shows the way. `turn` is the steering, and `rush` is a race's. `chatty` is true if it may ask
   // for fish, and with `still` it asks without turning round. Pass `wanted` for an
   // effort that doesn't come from energy.
-  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,rush=0,chatty=false,still=false,wanted=from(energy)}={}) {
+  advance(energy,dt,{brisk=false,urgent=false,clear=false,pointing=false,turn=0,rush=0,chatty=false,still=false,wanted=above(energy)}={}) {
     this.rush = rush;
     this.#still = still;
     if (!chatty) this.#asking = false;

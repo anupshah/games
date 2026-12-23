@@ -1,7 +1,7 @@
 import { reach } from './catching.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
-import { clamp, clearLine, deepest, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
+import { clamp, clearLine, deepest, from, near, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
 // Every value that sets when a rainbow fish comes and what its race is like is
 // here. Distances are in metres and times in seconds.
@@ -113,11 +113,8 @@ const lead = {away:8.5, close:3, wide:15, high:1.4};
 const between = ([a,b],t)=>a+(b-a)*t;
 const angle = degrees=>degrees*Math.PI/180;
 const turned = a=>Math.atan2(Math.sin(a),Math.cos(a));
-const near = (value,target,time)=>value+(target-value)*(1-Math.exp(-step/time));
-function from(body,p) {
-  const dx = p.x-body.x, dz = p.z-body.z, sin = Math.sin(body.heading), cos = Math.cos(body.heading);
-  return {ahead:dx*sin-dz*cos, side:dx*cos+dz*sin, away:Math.hypot(dx,dz,p.depth-body.depth)};
-}
+// Which way one point is from another.
+const bearing = (a,b)=>Math.atan2(b.x-a.x,a.z-b.z);
 
 // One group swims close together, all facing the same way.
 function school(id,size,point,random) {
@@ -279,7 +276,7 @@ export class Race {
     this.#school(body,time,on);
     const last = this.shoals.findLast(s=>!s.ball && !s.leaving && !s.lost);
     this.#facing = body.heading;
-    this.way = last ? Math.atan2(last.x-body.x,body.z-last.z) : body.heading;
+    this.way = last ? bearing(body,last) : body.heading;
     this.#lead(body,animals);
   }
 
@@ -314,8 +311,7 @@ export class Race {
     const along = 1.5*Math.sin(a), over = .5*Math.sin(2*a)-7*go*go;
     p.x = p.home.x+sin*along+cos*over;
     p.z = p.home.z-cos*along+sin*over;
-    const heading = Math.atan2(p.x-was.x,was.z-p.z);
-    if (p.age>step) p.yaw += turned(heading-p.yaw)*(1-Math.exp(-6*step));
+    if (p.age>step) p.yaw += turned(bearing(was,p)-p.yaw)*(1-Math.exp(-6*step));
     // One that's leaving can be too late for a whole race before the warning.
     if (away<=coming.reach && air>=coming.low-1) {
       this.floating = null;
@@ -343,24 +339,24 @@ export class Race {
       return;
     }
     const [next] = this.shoals.filter(s=>!s.leaving && from(body,s).ahead>3);
-    const bearing = p=>turned(Math.atan2(p.x-body.x,body.z-p.z)-body.heading);
-    let to = next ? clamp(bearing(next),-angle(lead.wide),angle(lead.wide)) : 0;
+    const aside = p=>turned(bearing(body,p)-body.heading);
+    let to = next ? clamp(aside(next),-angle(lead.wide),angle(lead.wide)) : 0;
     // Never hide an animal behind it.
-    const shown = animals.find(m=>m.visible && from(body,m).ahead>0), beside = shown && bearing(shown);
+    const shown = animals.find(m=>m.visible && from(body,m).ahead>0), beside = shown && aside(shown);
     if (shown && Math.abs(to-beside)<angle(lead.wide)) to = beside+(beside>0 ? -1 : 1)*angle(lead.wide);
-    f.turn = near(f.turn,to,.45);
+    f.turn = near(f.turn,to,step,.45);
     // Come in close where a reef is in the way.
     if ((f.look = (f.look ?? 0)-step)<=0) {
       f.look = .15;
       f.blocked = !clearLine(body,{x:body.x+Math.sin(body.heading+f.turn)*lead.away,z:body.z-Math.cos(body.heading+f.turn)*lead.away});
     }
-    f.away = near(f.away,(f.blocked ? lead.close : lead.away)+22*(f.leaving/coming.leaving)**2,f.blocked ? .2 : .5);
-    f.high = near(f.high,(next ? clamp(body.depth-next.depth,-lead.high,lead.high) : 0)+.5,.6);
+    f.away = near(f.away,(f.blocked ? lead.close : lead.away)+22*(f.leaving/coming.leaving)**2,step,f.blocked ? .2 : .5);
+    f.high = near(f.high,(next ? clamp(body.depth-next.depth,-lead.high,lead.high) : 0)+.5,step,.6);
     const heading = body.heading+f.turn+.05*Math.sin(f.age*2.3), was = {x:f.x,z:f.z};
     f.x = body.x+Math.sin(heading)*f.away;
     f.z = body.z-Math.cos(heading)*f.away;
     f.depth = clamp(body.depth-f.high+.12*Math.sin(f.age*3.1),.8,deepest(f));
-    f.yaw += turned(Math.atan2(f.x-was.x,was.z-f.z)-f.yaw)*(1-Math.exp(-7*step));
+    f.yaw += turned(bearing(was,f)-f.yaw)*(1-Math.exp(-7*step));
   }
 
   #rest(wait) {
@@ -412,7 +408,7 @@ export class Race {
     });
     const start = last ?? body;
     const time = this.windup+(this.left || lasts), crossing = animals.filter(m=>from(body,m).ahead>-3);
-    const to = crossing.length && this.#meet ? turned(Math.atan2(this.#meet.x-start.x,start.z-this.#meet.z)-start.heading)
+    const to = crossing.length && this.#meet ? turned(bearing(start,this.#meet)-start.heading)
       : due ? this.#open(start) : 0;
     const limit = (usual,least)=>usual+(least-usual)*this.#narrow;
     const most = due || crossing.length ? danger.wide : limit(groups.wide,easier.wide);
@@ -439,9 +435,9 @@ export class Race {
   // Bring the next group a little nearer to where a straight swim would pass it.
   #drift(body,animals) {
     for (const s of this.shoals) {
-      const {ahead,side,away} = from(body,s);
+      const {ahead,side,down,away} = from(body,s);
       if (s.ball || s.leaving || ahead<1 || away>easier.close) continue;
-      const down = s.depth-body.depth, miss = Math.hypot(side,down);
+      const miss = Math.hypot(side,down);
       if (miss<groups.reach*.5 || miss>groups.reach+easier.reach+easier.miss) continue;
       s.home ??= {x:s.x,z:s.z,depth:s.depth};
       const by = -easier.drift*step/miss, cos = Math.cos(body.heading), sin = Math.sin(body.heading);

@@ -1,11 +1,5 @@
 import { guiding, reach } from './catching.js';
-import { clearLine, turnRate } from './swim.js';
-
-// Where a fish is from the turtle: ahead, to the right and below.
-function from(body,f,heading=body.heading) {
-  const dx = f.x-body.x, dz = f.z-body.z, sin = Math.sin(heading), cos = Math.cos(heading);
-  return {ahead:dx*sin-dz*cos, side:dx*cos+dz*sin, down:f.depth-body.depth};
-}
+import { clearLine, from, turnRate } from './swim.js';
 
 // Leave out fish the turtle would have to circle back for, or that are behind
 // a reef.
@@ -35,11 +29,13 @@ export class Guide {
     this.#speak(learning,dt);
   }
 
+  // Whether it shows an arrow, and not the gold fish.
+  get pointing() { return !!this.way && this.way!=='ahead'; }
+
   // The first arrow brings its own words, whatever was said before it.
   #speak(learning,dt) {
     if (!learning && this.idle<guiding.lost) this.#read = 0;
-    const arrow = this.way && this.way!=='ahead';
-    if (arrow && !this.#pointed) {
+    if (this.pointing && !this.#pointed) {
       this.#pointed = true;
       this.#read = 0;
     }
@@ -79,7 +75,7 @@ export class Guide {
       if (Math.hypot(ahead,side,down)<guiding.range*1.3 && clearLine(body,this.target)) return;
       this.target = null;
     }
-    const away = f=>Math.hypot(f.x-body.x,f.z-body.z,f.depth-body.depth);
+    const away = f=>from(body,f).away;
     this.target = shoal.nearby.filter(f=>away(f)<guiding.range).sort((a,b)=>away(a)-away(b))
       .find(f=>catchable(body,f)) ?? null;
   }
@@ -87,7 +83,7 @@ export class Guide {
   #aim(body) {
     const {side,down} = from(body,this.target,body.heading+body.turn*turnRate*guiding.early);
     const below = down-body.push*guiding.early, miss = Math.hypot(side,below);
-    const pointing = this.way && this.way!=='ahead';
+    const {pointing} = this;
     if (miss<(pointing ? guiding.lined : guiding.off)) return this.#point('ahead');
     const across = side<0 ? 'left' : 'right', along = below<0 ? 'up' : 'down';
     // Keep to turning or to climbing until the other is clearly needed more.

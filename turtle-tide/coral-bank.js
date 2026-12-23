@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { send, surface } from './sculpt.js';
 import { coral } from './coral-forms.js';
 import { kinds, noise, reefShape, species } from './coral-reef.js';
 import { reefsInSight } from './reef-places.js';
@@ -103,11 +104,7 @@ function materials(solid) {
 const skins = {table:'table',brain:'maze',soft:'soft',fan:'fan'};
 
 function mesh(kind,distant,material) {
-  const {points,indices,shades} = coral(kind,distant), geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
+  const {points,indices,shades} = coral(kind,distant), geometry = surface(points,indices,shades);
   const m = new THREE.InstancedMesh(geometry,material,room);
   m.setColorAt(0,new THREE.Color(1,1,1));
   m.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
@@ -121,8 +118,10 @@ function mesh(kind,distant,material) {
 
 const channels = hex=>[hex>>16&255,hex>>8&255,hex&255].map(v=>v/255);
 const colours = look.colours.map(family=>family.map(channels)), quiet = look.quiet.map(channels);
+// The coral and the ground under it share this, so a reef keeps its colours far away.
+const familyAt = tone=>colours[Math.floor(tone*1.7*colours.length)%colours.length];
 function pigment({tone,hue}) {
-  const family = colours[Math.min(colours.length-1,Math.floor(tone*1.7*colours.length)%colours.length)];
+  const family = familyAt(tone);
   const plain = hue*7%1<look.some, base = plain ? quiet[Math.floor(hue*quiet.length)] : family[Math.floor(hue**1.4*family.length)];
   const bright = .84+.3*(hue*17%1);
   return base.map((v,k)=>clamp((v+.1*((hue*(31+k*11)%1)-.5))*bright,.02,1.1));
@@ -172,7 +171,7 @@ function ground(k,paint) {
   const at = n=>{
     if (kept[n]>=0) return kept[n];
     const [x,y,z,sandy] = depths[n];
-    const family = colours[Math.floor(tone(x/6.5,z/6.5)*1.7*colours.length)%colours.length], pick = patch(x/2.3,z/2.3);
+    const family = familyAt(tone(x/6.5,z/6.5)), pick = patch(x/2.3,z/2.3);
     const bloom = family[Math.floor(pick*family.length*.999)];
     // Darker in the hollows, where less light gets in.
     let around = 0;
@@ -188,12 +187,8 @@ function ground(k,paint) {
     if (sunk[a] && sunk[b] && sunk[c] && sunk[d]) continue;
     indices.push(at(a),at(c),at(b),at(b),at(c),at(d));
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-  geometry.setAttribute('color',new THREE.Float32BufferAttribute(tints,3));
+  const geometry = surface(points,indices,tints);
   geometry.setAttribute('bare',new THREE.Float32BufferAttribute(bare,1));
-  geometry.setIndex(indices);
-  geometry.computeVertexNormals();
   const m = new THREE.InstancedMesh(geometry,paint,1);
   m.setMatrixAt(0,new THREE.Matrix4());
   m.setColorAt(0,new THREE.Color(1,1,1));
@@ -247,7 +242,7 @@ export function coralBanks(scene,solid) {
     return [bed,bed.clone(),bed.clone(),bed.clone()];
   }), shown = [];
   scene.add(...beds.flat());
-  const frustum = new THREE.Frustum(), projection = new THREE.Matrix4(), sphere = new THREE.Sphere(), world = new THREE.Matrix4();
+  const sphere = new THREE.Sphere(), world = new THREE.Matrix4();
 
   // Near the beach, up to four of a kind can be in sight at once.
   function settle(swim) {
@@ -265,11 +260,10 @@ export function coralBanks(scene,solid) {
     }
   }
 
-  function cull(camera,mirror,economy) {
+  function cull(camera,frustum,mirror,economy) {
     const far = look.far[mirror ? 'mirror' : economy ? 'low' : 'high'], [base,each] = mirror ? [0,0] : look.detail[economy ? 'low' : 'high'];
     for (const m of shapes.flat()) m.count = 0;
     if (shown.length) {
-      frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       const cells = [], {x:cx,y:cy,z:cz} = camera.position;
       for (const {k,matrixWorld} of shown) {
         for (const cell of stock(k)) {
@@ -296,12 +290,7 @@ export function coralBanks(scene,solid) {
     }
     for (const m of shapes.flat()) {
       m.visible = m.count>0;
-      if (!m.visible) continue;
-      for (const attribute of [m.instanceMatrix,m.instanceColor]) {
-        attribute.clearUpdateRanges();
-        attribute.addUpdateRange(0,m.count*attribute.itemSize);
-        attribute.needsUpdate = true;
-      }
+      send(m.count,m.instanceMatrix,m.instanceColor);
     }
   }
   return {settle,cull};

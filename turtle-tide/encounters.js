@@ -1,7 +1,7 @@
 import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
-import { cameraReach, cameraRise, clamp, roomFor, sandDepth, smooth, step } from './swim.js';
+import { cameraAngle, cameraPitch, cameraRise, clamp, lens, roomFor, sandDepth, smooth, step } from './swim.js';
 
 // Every value that sets when the animals appear and how they behave is here.
 // Distances are in metres and times in seconds.
@@ -104,11 +104,11 @@ export function spheres(kind,m,visit,{body}=animals[kind]) {
   });
 }
 
-// The camera on an upright phone and a sideways one, as place() in main.js sets
-// it with no rocks nearby. An animal only counts as seen when both show it.
+// The camera on an upright phone and a sideways one, with no rocks nearby. An animal
+// only counts as seen when both show it.
 const screens = [390/844,844/390].map(aspect=>{
-  const narrow = smooth(1.08,.43,aspect);
-  return {aspect,narrow,back:2.32+(cameraReach-2.32)*narrow,half:Math.tan((59+22*narrow)*Math.PI/360)};
+  const {narrow,view,back} = lens(aspect);
+  return {aspect,narrow,back,half:Math.tan(view*Math.PI/360)};
 });
 const edge = .92; // Leave out the edge of the screen.
 export function inView(body,x,depth,z,sight=Infinity,tilt=0) {
@@ -116,10 +116,10 @@ export function inView(body,x,depth,z,sight=Infinity,tilt=0) {
   const across = Math.abs(dx*cos+dz*sin), along = dx*sin-dz*cos;
   if (Math.hypot(dx,dz,depth-body.depth)>sight || along<-2) return false;
   return screens.every(({aspect,narrow,back,half})=>{
-    const angle = -.41+1.18*tilt, trail = back*Math.cos(angle);
+    const angle = cameraAngle(tilt), trail = back*Math.cos(angle);
     const rise = cameraRise(body.z+cos*trail,-body.depth,-Math.tan(angle)*trail,body.x-sin*trail);
     const zoom = Math.min(1,Math.hypot(trail,rise)/back);
-    const pitch = Math.atan2(-rise,trail)+.19+.103*narrow+(.046+.075*narrow-.11*smooth(0,-.4,body.pitch))*tilt;
+    const pitch = cameraPitch(narrow,rise,trail,tilt,body.pitch);
     const forward = along+trail, up = body.depth-depth-rise;
     const ahead = forward*Math.cos(pitch)+up*Math.sin(pitch), above = up*Math.cos(pitch)-forward*Math.sin(pitch);
     const reach = edge*half*ahead/zoom;
@@ -162,7 +162,7 @@ export class Encounters {
     let near = Infinity, touched;
     for (const m of group.members) {
       const was = m.offsets, away = m.distance;
-      let visible = false, distance = Infinity;
+      let visible = false, distance = Infinity, touching = false;
       // Slow down for a turtle that can't see it, so nothing swims in from the side.
       const calm = !m.visible && m.distance<20 && m.closing ? Math.min(1,pacing.shy/speed) : 1;
       m.pace += (calm-m.pace)*(1-Math.exp(-2.5*step));
@@ -179,7 +179,7 @@ export class Encounters {
         // Check the whole path since the last step, not only where it ended.
         const move = now.map((v,k)=>v-from[k]), length = move[0]**2+move[1]**2+move[2]**2;
         const t = length ? clamp(-(from[0]*move[0]+from[1]*move[1]+from[2]*move[2])/length,0,1) : 0;
-        if (Math.hypot(...from.map((v,k)=>v+t*move[k]))<radius+shell) m.touching = true;
+        if (Math.hypot(...from.map((v,k)=>v+t*move[k]))<radius+shell) touching = true;
       });
       m.visible = visible;
       m.distance = distance;
@@ -193,8 +193,7 @@ export class Encounters {
       const {top,length} = group.path;
       if (length<Infinity ? Math.floor((m.travel-top)/length)>Math.floor((before-top)/length) && m.depth<1.4
         : before<top && m.travel>=top) on('breath',m,kind);
-      if (danger && m.touching && m.seen>=Math.max(group.notice,lerp(...pacing.notice,this.tilt))) touched = kind;
-      m.touching = false;
+      if (danger && touching && m.seen>=Math.max(group.notice,lerp(...pacing.notice,this.tilt))) touched = kind;
     }
     // A race's animal crosses once, so the turtle never comes back to it later.
     const done = group.racing && group.seen || group.members[0].age>pacing.stay;
@@ -206,10 +205,15 @@ export class Encounters {
     return touched;
   }
 
+  // Whether the player could deal with an animal now.
+  #settled(body,air) {
+    return this.tilt<=.1 && air.level>=pacing.air && !air.breathing && !body.avoid && Math.abs(body.turn)<=.7;
+  }
+
   // Start one if there is room. Try each side, then the other kinds the player
   // has already met, and leave the water open if nothing fits.
   begin(body,air,fish=[]) {
-    if (this.hold || this.tilt>.1 || air.level<pacing.air || air.breathing || body.avoid || Math.abs(body.turn)>.7) return false;
+    if (this.hold || !this.#settled(body,air)) return false;
     const {order} = pacing, fresh = order[this.met], random = this.#random;
     const known = order.slice(0,this.met).filter(kind=>kind!==this.#last)
       .map(kind=>[random(),kind]).sort(([a],[b])=>a-b).map(([,kind])=>kind);
@@ -231,7 +235,7 @@ export class Encounters {
   // turtle is likely to take. Returns where it will cross that way and
   // its bearing, or false.
   enter(kind,body,air,fish,notice,way=body.heading) {
-    if (this.current || this.tilt>.1 || air.level<pacing.air || air.breathing || body.avoid || Math.abs(body.turn)>.7) return false;
+    if (this.current || !this.#settled(body,air)) return false;
     const side = this.#random()<.5 ? -1 : 1;
     let group;
     for (const turn of crossing.turn) for (const angle of crossing.angle) for (const from of [side,-side]) {
@@ -262,7 +266,7 @@ export class Encounters {
     const count = this.#only ? a.group : 1+Math.floor((a.group-.01)*this.progress*(.5+.5*random()));
     for (let i=0; i<count; i++) {
       const m = {travel:a.lead-a.speed*time,along:0,across:0,lower:0,phase:random()*6.28,
-        pace:1,age:0,seen:0,visible:false,distance:Infinity,closing:true,offsets:null,touching:false};
+        pace:1,age:0,seen:0,visible:false,distance:Infinity,closing:true,offsets:null};
       if (kind==='jellyfish') {
         // Spread a group across the way ahead, with wide gaps between them.
         const place = i ? (i%2 ? 1 : -1)*side : 0;

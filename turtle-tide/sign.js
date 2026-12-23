@@ -36,6 +36,7 @@ export function sign(camera) {
       const row = bars.getBoundingClientRect(), edges = [Math.max(margin,row.left)+half,Math.min(innerWidth-margin,row.right)-half];
       const top = row.bottom+margin+half, low = innerHeight-margin-half;
       const boxes = [text,...others].map(e=>e.getBoundingClientRect()).filter(b=>b.width);
+      const covers = (p,b)=>p.x+half>b.left && p.x-half<b.right && p.y+half>b.top && p.y-half<b.bottom;
       const spots = parts.map(({x,depth,z,radius})=>({...project(x,-depth,z),radius}));
       const seen = spots.filter(p=>p.near>.5 && p.x>0 && p.x<innerWidth && p.y>0 && p.y<innerHeight);
       let goal, facing;
@@ -49,7 +50,7 @@ export function sign(camera) {
         for (const [name,[px,py]] of Object.entries(places)) {
           const p = {x:clamp(px,...edges),y:clamp(py,top,Math.max(top,low))};
           const off = Math.hypot(px-p.x,py-p.y), turtle = Math.max(0,half+.3*head.scale-Math.hypot(p.x-head.x,p.y-head.y));
-          const cover = boxes.reduce((sum,b)=>sum+(p.x+half>b.left && p.x-half<b.right && p.y+half>b.top && p.y-half<b.bottom),0);
+          const cover = boxes.filter(b=>covers(p,b)).length;
           const shell = Math.abs(p.x-head.x)<half+.55*head.scale && p.y+half>head.y && p.y-half<head.y+head.scale;
           const cost = off/half+3*turtle/half+4*cover+2*shell+{above:0,below:.4,left:.6,right:.6}[name]-(name===side && last ? .5 : 0);
           if (cost<least) [least,goal,facing,side] = [cost,p,{x:clamp(p.x,left,right),y:clamp(p.y,high,deep)},name];
@@ -64,7 +65,7 @@ export function sign(camera) {
         facing = {x:goal.x+across,y:goal.y+down};
       }
       // Drop below any words that are still in the way.
-      for (const b of boxes) if (goal.x+half>b.left && goal.x-half<b.right && goal.y+half>b.top && goal.y-half<b.bottom) {
+      for (const b of boxes) if (covers(goal,b)) {
         const drop = b.bottom+margin+half-goal.y;
         goal.y += drop;
         if (!seen.length) facing.y += drop;
@@ -84,8 +85,7 @@ export function sign(camera) {
       const go = still || urgent ? 1 : smooth(start.wait,start.wait+start.move,age);
       if (go<1) at = {x:from.x+(goal.x-from.x)*go,y:from.y+(goal.y-from.y)*go};
       else for (const axis of ['x','y']) at[axis] += (goal[axis]-at[axis])*(1-Math.exp(-follow*dt));
-      const wanted = Math.atan2(facing.x-at.x,at.y-facing.y);
-      turn = wanted;
+      turn = Math.atan2(facing.x-at.x,at.y-facing.y);
       const size = (urgent ? calm : start.size+(1+(near-1)*danger.near-start.size)*go);
       element.style.scale = size.toFixed(3);
     }

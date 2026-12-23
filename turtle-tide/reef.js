@@ -1,7 +1,8 @@
 import { colony, forms } from './gardens.js';
-import { channels, nearestChannel, nearestPlace } from './areas.js';
+import { channels, middle, nearestChannel, nearestPlace } from './areas.js';
 import { banks, bankRange, buildBank } from './banks.js';
 import { coralBanks } from './coral-bank.js';
+import { send, surface } from './sculpt.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
@@ -89,12 +90,7 @@ function cliffs(scene, solid, opening = false) {
   const geometries = {rock:cliff, coral:new THREE.SphereGeometry(1,9,6), branch:new THREE.SphereGeometry(1,6,4)};
   for (const kind of forms) for (const distant of [false,true]) {
     const {points,indices,shades} = colony(kind,distant);
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-    geometry.setAttribute('color',new THREE.Float32BufferAttribute(shades,3));
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-    geometries[distant ? kind+'Far' : kind] = geometry;
+    geometries[distant ? kind+'Far' : kind] = surface(points,indices,shades);
   }
   return build => {
     const group = new THREE.Group();
@@ -202,21 +198,24 @@ function particles(scene, uniforms) {
     const active = economy ? sparse : seeds;
     points.material.uniforms.scale.value = height;
     geometry.setDrawRange(0,active.length);
+    // No guiding stream can be seen from farther out than this.
+    const lit = guides && Math.abs(body.x-11)<65;
     for (let i=0; i<active.length; i++) {
       const s = active[i];
       const d = wrap(s.d + time*s.rate + body.z) - body.z;
       const a = d*.32+s.band*3.7-time*.56;
+      const glow = s.guide ? (lit ? .56*smooth(-.62,.85,Math.cos(a)) : 0) : .39;
+      style.setXY(i,s.size,glow);
+      if (!glow) continue;
       const drift = .36*Math.sin(a*.69);
       const offset = s.x + drift;
       const x = s.guide
         ? center(d)+guideOffset(d,offset+1.54*Math.sin(d*.091+s.band*2.4-time*.22),i%8 < 4)
         : body.x+wrap(offset-body.x);
       const y = s.y - s.depth + (s.guide ? -1.55-s.band*2.89+.52*Math.sin(a*.54) : drift);
-      const glow = s.guide ? (guides ? .56*smooth(-.62,.85,Math.cos(a)) : 0) : .39;
       positions.setXYZ(i,x,y,-d);
-      style.setXY(i,s.size,glow);
     }
-    positions.needsUpdate = style.needsUpdate = true;
+    send(active.length,positions,style);
   };
 }
 
@@ -237,7 +236,7 @@ export function reef(scene, water) {
   scene.onBeforeRender = (renderer,scene,camera) => {
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const mirror = water.uniforms.reflecting.value;
-    wide.cull(camera,mirror,water.uniforms.economy.value);
+    wide.cull(camera,frustum,mirror,water.uniforms.economy.value);
     const detail = mirror ? 0 : water.uniforms.economy.value ? 10 : 20;
     for (const group of formations) {
       if (!group.visible) continue;
@@ -255,12 +254,7 @@ export function reef(scene, water) {
         }
         for (const mesh of [near,far]) {
           mesh.visible = mesh.count > 0;
-          if (!mesh.visible) continue;
-          for (const attribute of [mesh.instanceMatrix,mesh.instanceColor]) {
-            attribute.clearUpdateRanges();
-            attribute.addUpdateRange(0,mesh.count*attribute.itemSize);
-            attribute.needsUpdate = true;
-          }
+          send(mesh.count,mesh.instanceMatrix,mesh.instanceColor);
         }
       }
     }
@@ -272,7 +266,7 @@ export function reef(scene, water) {
     walls.forEach((group,kind) => {
       const {origin} = nearestChannel(-body.z,kind);
       group.position.z = -origin;
-      group.visible = Math.abs(body.z+origin+105)<114 && Math.abs(body.x-17)<103;
+      group.visible = Math.abs(body.z+origin+middle)<114 && Math.abs(body.x-17)<103;
     });
     offshore.forEach((group,k) => {
       const place = nearestPlace(k,body);

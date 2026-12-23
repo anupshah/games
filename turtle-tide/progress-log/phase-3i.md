@@ -23,6 +23,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - **A reef shark** - Maybe.
 - **Fish that swim along** - Added on 2026-12-23. Now and then a few small fish join the turtle, swim beside it for a while, then swim away.
 - **Small schools ahead** - Added the same day. They swim the same way as the turtle for a moment, then scatter as it comes close, because they can't keep up.
+- **Gold fish after the first channel** - On 2026-12-23 the player said yes to some loose gold fish straight ahead there. At the moment there are none for about 220 m, which is about a minute's swim.
 - **A rapid wriggle** - Both kinds are small, so their bodies wriggle very quickly from side to side.
 
 **Choices made by the coordinator** (the player can change them)
@@ -34,6 +35,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - **Schools ahead** - They swim a little slower than the turtle, so it gains on them. Then they burst away to the sides, and never straight at the player's view or into a reef.
 - **They can't be caught** - Both kinds follow the player's rule for reef fish. They're slim and silvery or blue, never gold, with no arrow and no glow, so nobody chases them.
 - **Out in open water too** - Unlike the other reef fish, these appear away from the coral, so the sea between reefs feels alive. Keep them away while a race, a danger warning or low oxygen is on, so they never hide something important.
+- **Gold fish after the first channel** - `fish.js` leaves out every loose trail within 54 m of the middle. Put some there, enough that a new player who swims straight on soon has one to follow, but fewer than near the reefs, so the sea still feels open. Look at the longer gaps further out in the same way. Count the fish, the energy and the oxygen in an ordinary dive before and after, so that the game doesn't become much easier. Keep them clear of reefs and of the places where jellyfish appear.
 - **The reef shark** - A shark has meant danger so far. Only add one if it uses the same warnings as Phase 3g and can be avoided easily. Leave it out if it muddles the lesson, and record why.
 - **Dangerous animals stay as they are** - "More frequent" means harmless life. Jellyfish, sharks, whales and dolphins keep their present timing in this phase. [Phase 3i.1](phase-3i.1.md) brings them in more often.
 - **Speed on a phone** - Move the schools on the graphics card or in batches, with fewer fish at low quality.
@@ -46,6 +48,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [ ] Add the fish that swim along with the turtle, and the small schools ahead that scatter.
 - [ ] Make them scatter from the turtle and gather again behind it, and never be caught.
 - [ ] Add one or two crabs on the sand and rock, and bring the harmless reef animals in more often.
+- [ ] Add some loose gold fish straight ahead after the first channel, and measure the gaps before and after.
 - [ ] Decide on the reef shark.
 - [ ] Check that a new player still picks out the gold fish, the rainbow fish and any danger at a glance.
 - [ ] Measure frame times and draw calls against the Phase 3h build.

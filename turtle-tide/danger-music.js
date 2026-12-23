@@ -1,3 +1,6 @@
+import { hz, overtones } from './instruments.js';
+import { smooth } from './sand.js';
+
 // An original theme for a dangerous animal nearby: two low notes, one then another just
 // above it that sounds off key against it. At first there's near silence between the
 // pairs. As the animal gets nearer they come faster, with less and less space, and more
@@ -44,12 +47,6 @@ export const race = {
   chords: {Dm: [38, 39], Bb: [38, 39], Gm: [38, 39], C: [43, 44], F: [45, 46], Am: [45, 46]}
 };
 
-const hz = note => 440 * 2 ** ((note - 69) / 12);
-const smooth = (a, b, x) => {
-  if (a === b) return 1;
-  const t = Math.max(0, Math.min(1, (x - a) / (b - a)));
-  return t * t * (3 - 2 * t);
-};
 const between = ([far, close], near) => far * (close / far) ** near;
 export const strength = (part, near) => {
   const grown = smooth(...parts[part], near);
@@ -63,7 +60,7 @@ export const pitches = (kind, near) => pair.map(note => note + themes[kind].cree
 export const beneath = (kind, near) => near ? 1 - (1 - under[kind].left) * smooth(0, under[kind].by, near) : 1;
 
 export function createDangerMusic(context, output, impulse) {
-  const wave = levels => context.createPeriodicWave(new Float32Array(levels.length + 1), new Float32Array([0, ...levels]));
+  const wave = levels => overtones(context, levels);
   // These are strong between the third and tenth overtones, which a phone's speaker can play.
   const bowed = wave([1, .85, .8, .65, .5, .4, .3, .24, .18, .13, .09, .06]);
   const rasp = wave([.5, .6, .8, .9, 1, .9, .85, .7, .65, .5, .45, .35, .3, .22, .18, .12]);
@@ -214,7 +211,6 @@ export function createDangerMusic(context, output, impulse) {
 
   const player = kind => kind === 'jellyfish' ? buzz : bow;
   function open(when) {
-    if (running) return;
     running = true;
     out.gain.cancelScheduledValues(context.currentTime);
     out.gain.setTargetAtTime(loud, when, rise);
@@ -252,7 +248,7 @@ export function createDangerMusic(context, output, impulse) {
         second = -Infinity;
         open(when - .02);
       }
-      const place = i % 8, off = !(place in race.pairs), heard = race.pairs[off ? place - 1 : place];
+      const off = !(i in race.pairs), heard = race.pairs[off ? i - 1 : i];
       const share = heard ? smooth(...heard, near) : 0;
       // Leave out a pair that would run into one from just before the race.
       if (off ? heard && paired : paired = share > .01 && when > second + .1) {

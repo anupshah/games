@@ -358,3 +358,25 @@ The player tried commit `5cc77bb` (the reef, the second danger music, and Drag o
 > midrange phone works very well. No lags noticed.
 
 They didn't say which parts they played. That phone is on another Wi-Fi network, so it used a link that loads a pushed commit from GitHub: `https://rawcdn.githack.com/anupshah/games/<full commit>/turtle-tide.html`. `?try=reef` and the other endings go after it. It works on any network over https, but only for what's been pushed. After each push, give the player this link as well as the Wi-Fi one.
+
+## The low oxygen warning on a keyboard (2026-12-23)
+
+The code review found that the warning says "↑ Swim up for air" on a keyboard, where the ↑ key dives. The player's answer:
+
+> Yes, remove the arrow and add "Press ↓"
+
+Then, a few minutes later:
+
+> Will that press down for air to drain up look confusing? Should we just leave it as swim up without the press key?
+
+So the keyboard warning is only words, "Swim up for air" and then "Go up now!", with no arrow and no key. If a child is seen pressing the wrong key, "Press ↓" could show only then.
+
+The coordinator makes this change once the review has finished with `hud.js`. Dragging and tilting already have their own words and pictures, and stay as they are.
+
+## Gold fish after the first channel (2026-12-23)
+
+The code review found that there are no loose fish straight ahead for about 220 m after the first channel of rock. The coordinator asked whether the player would like some fish there now. The player's answer:
+
+> Yes
+
+This is in [Phase 3i](phase-3i.md).

@@ -3,6 +3,7 @@ import { gulp } from './catching.js';
 import { position } from './fish.js';
 import { eachBubble } from './streams.js';
 import { ball } from './race.js';
+import { send, surface } from './sculpt.js';
 import { smooth, step, swell } from './swim.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
@@ -25,11 +26,7 @@ function fishGeometry() {
   points.push(-.15,.06,0, -.103,.177,0, .055,.116,0,
     -.12,-.056,0, -.11,-.14,0, .056,-.108,0);
   faces.push(fin,fin+1,fin+2,fin+3,fin+4,fin+5);
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
-  geometry.setIndex(faces);
-  geometry.computeVertexNormals();
-  return geometry;
+  return surface(points,faces);
 }
 
 export function effects(scene,solid) {
@@ -62,7 +59,7 @@ export function effects(scene,solid) {
   const glows = 12; // Soft discs behind the turtle, the rainbow fish and each group in a race.
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:220},()=>({life:0}));
+  const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows;
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -96,7 +93,7 @@ export function effects(scene,solid) {
           gl_FragColor = vec4(.78,.97,1.,alpha*(.06+.62*rim+shine)*(1.-smoothstep(.95,1.,r)));
         }
       }`
-  }),pool.length+180+glows);
+  }),discs);
   sparks.layers.set(1);
   sparks.frustumCulled = false;
   school.count = sparks.count = 0;
@@ -104,12 +101,11 @@ export function effects(scene,solid) {
   let next = 0, trail = 0, breath = 0;
   function emit(x,y,z,vx,vy,vz,star) {
     const life = star ? .5 : 1.6+Math.random();
-    Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
+    return Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
       follow:0,size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
   }
   function bubble(x,y,z) {
-    emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false);
-    pool[(next-1)%pool.length].size *= 1.5;
+    emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false).size *= 1.5;
   }
   // A puff from the top of the head, then a ring that spreads out and turns
   // on the waterline.
@@ -118,14 +114,13 @@ export function effects(scene,solid) {
     const px = x+sin*ahead, pz = z-cos*ahead, size = large ? 3 : 1.25;
     for (let i=0; i<(large ? 28 : 13); i++) {
       emit(px+(Math.random()-.5)*.2*size,-.75*Math.random()*size**.5-.1,pz+(Math.random()-.5)*.2*size,
-        (Math.random()-.5)*size*.5,1.4+Math.random()*size*.6,(Math.random()-.5)*size*.5,false);
-      pool[(next-1)%pool.length].size *= large ? 4.6 : 3;
+        (Math.random()-.5)*size*.5,1.4+Math.random()*size*.6,(Math.random()-.5)*size*.5,false).size *= large ? 4.6 : 3;
     }
     for (let i=0; i<(large ? 24 : 10); i++) {
       const a = i*2.4;
-      emit(px,0,pz,0,0,0,false);
-      Object.assign(pool[(next-1)%pool.length],{ring:{x:px,z:pz,a,r:.2*size,out:large ? 1.7 : .75,spin:large ? .9 : 1.7},life:large ? 3 : 1.7});
-      pool[(next-1)%pool.length].size *= large ? 4.6 : 2.8;
+      const p = emit(px,0,pz,0,0,0,false);
+      Object.assign(p,{ring:{x:px,z:pz,a,r:.2*size,out:large ? 1.7 : .75,spin:large ? .9 : 1.7},life:large ? 3 : 1.7});
+      p.size *= large ? 4.6 : 2.8;
     }
   }
   // Near the surface, where the water is full of air, animals leave a loose
@@ -169,8 +164,7 @@ export function effects(scene,solid) {
   function burst({x,y,z}) {
     for (let i=0; i<20; i++) {
       const a = i*Math.PI/10, out = 1.5+1.3*Math.random();
-      emit(x,y,z,Math.cos(a)*out,Math.sin(a)*out,(Math.random()-.5)*2,true);
-      Object.assign(pool[(next-1)%pool.length],{star:2+Math.random(),follow:.9,life:.9+.5*Math.random(),size:.05+.06*Math.random()});
+      Object.assign(emit(x,y,z,Math.cos(a)*out,Math.sin(a)*out,(Math.random()-.5)*2,true),{star:2+Math.random(),follow:.9,life:.9+.5*Math.random(),size:.05+.06*Math.random()});
     }
   }
   // A few motes drift off the shell while the energy lasts.
@@ -178,16 +172,15 @@ export function effects(scene,solid) {
     if (Math.random()>step*9) return;
     const a = Math.random()*2*Math.PI, sin = Math.sin(swim.heading), cos = Math.cos(swim.heading);
     const side = .5*Math.cos(a), along = .5*Math.sin(a);
-    emit(body.x+side*cos+along*sin,body.y+.16,body.z+side*sin-along*cos,0,.25,0,true);
-    Object.assign(pool[(next-1)%pool.length],{star:2+Math.random(),follow:.8,life:1.1,size:.03+.035*Math.random()});
+    const p = emit(body.x+side*cos+along*sin,body.y+.16,body.z+side*sin-along*cos,0,.25,0,true);
+    Object.assign(p,{star:2+Math.random(),follow:.8,life:1.1,size:.03+.035*Math.random()});
   }
   // Match the recordings of a diver breathing out, which last about 2 s.
   function breatheOut() { breath = 1.7; }
   // One slow bubble from a tired turtle. It drifts along beside the turtle, or it
   // would be behind the camera within a second.
   function sigh({x,y,z}) {
-    emit(x,y,z,(Math.random()-.5)*.4,0,(Math.random()-.5)*.4,false);
-    Object.assign(pool[(next-1)%pool.length],{follow:.97,life:2.1,size:.034+Math.random()*.02});
+    Object.assign(emit(x,y,z,(Math.random()-.5)*.4,0,(Math.random()-.5)*.4,false),{follow:.97,life:2.1,size:.034+Math.random()*.02});
   }
   function advance(swim,body,time,diving) {
     swallow(swim,body);
@@ -228,6 +221,11 @@ export function effects(scene,solid) {
       if (p.y>=swell(p.x,p.z,time)) p.life = 0;
     }
   }
+  function disc(x,y,z,size,alpha,star) {
+    transform.matrix.makeScale(size,alpha,star);
+    transform.matrix.setPosition(x,y,z);
+    sparks.setMatrixAt(sparks.count++,transform.matrix);
+  }
   // `racing` are a race's fish, and `glowing` lists soft discs to draw.
   function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
     school.count = 0;
@@ -248,27 +246,16 @@ export function effects(scene,solid) {
       transform.updateMatrix();
       school.setMatrixAt(school.count++,transform.matrix);
     }
-    transform.scale.setScalar(1);
-    school.instanceMatrix.needsUpdate = true;
+    send(school.count,school.instanceMatrix);
     sparks.count = 0;
     for (const p of pool) {
-      if (p.life<=0) continue;
-      transform.matrix.makeScale(p.size,smooth(0,.32,p.life),Number(p.star));
-      transform.matrix.setPosition(p.x,p.y,p.z);
-      sparks.setMatrixAt(sparks.count++,transform.matrix);
+      if (p.life>0) disc(p.x,p.y,p.z,p.size,smooth(0,.32,p.life),Number(p.star));
     }
-    for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) {
-      transform.matrix.makeScale(size,alpha,2);
-      transform.matrix.setPosition(x,y,z);
-      sparks.setMatrixAt(sparks.count++,transform.matrix);
-    }
+    for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) disc(x,y,z,size,alpha,2);
     if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
-      if (sparks.count>=pool.length+180+glows) return;
-      transform.matrix.makeScale(size,alpha,0);
-      transform.matrix.setPosition(x,y,z);
-      sparks.setMatrixAt(sparks.count++,transform.matrix);
+      if (sparks.count<discs) disc(x,y,z,size,alpha,0);
     });
-    sparks.instanceMatrix.needsUpdate = true;
+    send(sparks.count,sparks.instanceMatrix);
   }
   function reset() {
     trail = breath = 0;

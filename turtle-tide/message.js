@@ -59,8 +59,9 @@ export function message(camera,element) {
       const across = step*wide/2, up = rise*tall;
       // Once it's up it stays where it is, unless it would cover something there,
       // and it goes round things and not over them.
-      const cost = covering(at(across,up))+(fresh ? Math.abs(step)+rise
-        : Math.hypot(across-slide,up-lift)/tall+.5*covering(at((across+slide)/2,(up+lift)/2)));
+      const move = fresh ? Math.abs(step)+rise : Math.hypot(across-slide,up-lift)/tall;
+      if (move>=least) continue; // Whatever it covers there would only add to this.
+      const cost = covering(at(across,up))+(fresh ? move : move+.5*covering(at((across+slide)/2,(up+lift)/2)));
       if (cost<least) [goal,least] = [[across,up],cost];
     }
     const most = fresh ? Infinity : glide*dt;

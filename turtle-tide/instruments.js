@@ -1,8 +1,11 @@
-const hz = note => 440 * 2 ** ((note - 69) / 12);
+export const hz = note => 440 * 2 ** ((note - 69) / 12);
+// Makes a sound wave from how loud each overtone is.
+export const overtones = (context, levels) =>
+  context.createPeriodicWave(new Float32Array(levels.length + 1), new Float32Array([0, ...levels]));
 
 // `sound` starts one oscillator with its own volume and keeps track of it.
 export function createInstruments(context, sound) {
-  const wave = levels => context.createPeriodicWave(new Float32Array(levels.length + 1), new Float32Array([0, ...levels]));
+  const wave = levels => overtones(context, levels);
   const hum = wave([1, .2, .11, .03]), warm = wave([1, .38, .16, .07, .03]);
   const plucked = wave([1, .5, .22, .14, .06, .04]), glassy = wave([1, .04, .13, 0, .03]);
   const reed = wave([.5, 1, .72, .5, .3, .16, .1, .06, .03]);

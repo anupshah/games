@@ -37,14 +37,14 @@ Two sessions, one after the other. Start them only after a usage reset, because 
 
 | Group and files | Bugs: agents finished | Findings saved | Repetition: agents finished | Findings saved |
 | --- | --- | --- | --- | --- |
-| 1. Controls and saved things: `steering`, `sensor`, `motion`, `phone`, `screen`, `preferences`, `session`, `state`, `dives` | 1 of 1, all 9 files read | yes | | |
-| 2. Swimming, fish and races: `swim`, `air`, `energy`, `effort`, `fish`, `catching`, `race`, `streams` | 1 of 1, all 8 files read | yes | | |
-| 3. Sound and music: `audio`, `music`, `race-music`, `danger-music`, `heartbeat`, `instruments`, `tune` | 1 of 1, all 7 files read | yes | | |
-| 4. Animals and danger: `encounters`, `creatures`, `wildlife`, `jellyfish`, `danger`, `nudge`, `sculpt` | 1 of 1, all 7 files read | yes | | |
-| 5. The reef: `reef`, `coral-bank`, `coral-reef`, `coral-forms`, `reef-places`, `outcrops`, `banks`, `gardens`, `sand`, `areas` | 1 of 1, all 10 files read | yes | | |
-| 6. The turtle, water and effects: `turtle`, `beak`, `water`, `effects`, `streaks`, `rainbow` | 1 of 1, all 6 files read | yes | | |
-| 7. Words and the page: `turtle-tide.html`, `style.css`, `hud`, `guide`, `hints`, `message`, `reading`, `sign`, `speech`, `arrow` | 1 of 1, all 10 files read | yes | | |
-| 8. How they work together: `main` and `state`, with what it calls in the other groups | 1 of 1, main.js, state.js and 14 more read | yes | | |
+| 1. Controls and saved things: `steering`, `sensor`, `motion`, `phone`, `screen`, `preferences`, `session`, `state`, `dives` | 1 of 1, all 9 files read | yes | 4 of 4, all 9 files read | yes |
+| 2. Swimming, fish and races: `swim`, `air`, `energy`, `effort`, `fish`, `catching`, `race`, `streams` | 1 of 1, all 8 files read | yes | 4 of 4, all 8 files read | yes |
+| 3. Sound and music: `audio`, `music`, `race-music`, `danger-music`, `heartbeat`, `instruments`, `tune` | 1 of 1, all 7 files read | yes | 4 of 4, all 7 files read | yes |
+| 4. Animals and danger: `encounters`, `creatures`, `wildlife`, `jellyfish`, `danger`, `nudge`, `sculpt` | 1 of 1, all 7 files read | yes | 4 of 4, all 7 files read | yes |
+| 5. The reef: `reef`, `coral-bank`, `coral-reef`, `coral-forms`, `reef-places`, `outcrops`, `banks`, `gardens`, `sand`, `areas` | 1 of 1, all 10 files read | yes | 4 of 4, all 10 files read | yes |
+| 6. The turtle, water and effects: `turtle`, `beak`, `water`, `effects`, `streaks`, `rainbow` | 1 of 1, all 6 files read | yes | 4 of 4, all 6 files read | yes |
+| 7. Words and the page: `turtle-tide.html`, `style.css`, `hud`, `guide`, `hints`, `message`, `reading`, `sign`, `speech`, `arrow` | 1 of 1, all 10 files read | yes | 4 of 4, all 10 files read | yes |
+| 8. How they work together: `main` and `state`, with what it calls in the other groups | 1 of 1, main.js, state.js and 14 more read | yes | 4 of 4, both files read | yes |
 
 **Later reviews** - A quick one after each big phase, covering only what's new since the last review. The steps are in [the rules for the run](review-after-3d.md#rules-for-the-run).
 
@@ -52,9 +52,9 @@ Two sessions, one after the other. Start them only after a usage reset, because 
 
 - [x] List the groups of files in the table, and fill it in as each one is finished.
 - [x] Review for bugs, fix the ones that matter, and add a test for each where it makes sense.
-- [ ] Review for repetition, and tidy what the rule above says to share.
-- [ ] Record what was found, fixed and left, with reasons.
-- [ ] Run all the tests, and play a dive, a race, a breath, pause and replay.
+- [x] Review for repetition, and tidy what the rule above says to share.
+- [x] Record what was found, fixed and left, with reasons.
+- [x] Run all the tests, and play a dive, a race, a breath, pause and replay.
 
 **Pass when** the tests pass, the game plays as before, and every finding is fixed or has a reason for being left.
 
@@ -237,3 +237,142 @@ All eight groups are reviewed, and every reviewer finished. The first two tasks 
 #### Coordinator's check of the bug half
 
 All 473 tests pass. Played in the browser with a made-up sensor at 390 x 844 and with keys at 844 x 390. A thumb that slipped 7 pixels no longer stopped a tilt, and putting the phone down during a pause didn't wake tilting. The audio turned off 6 seconds into a pause, came back with Keep swimming, and started again by itself after being stopped in the middle of a dive. A low oxygen breath beside a shark, a touch, a replay and a race with a pause in the middle all worked, with no page errors. The player's build is at https://192.168.1.36:64786/turtle-tide.html.
+
+### 2026-12-23 · Repetition, four parts and then a look across them
+
+`/simplify` starts four reviewers for each part. One looks for code that's written twice, one for code that could be simpler, one for wasted work, and one for things done in the wrong place. The eight groups are joined into four parts: 1 and 2, 3 and 4, 5 and 6, 7 and 8. A part counts as finished only when all four have given a final report that lists every file they read. The reviewers only read, and I made the changes.
+
+To show that nothing moves differently, a script plays the same 24 made-up dives in the old and new versions, with fish, races, animals, the guide and the danger warnings. It compares about 1.7 million numbers, down to the last digit.
+
+#### Part 1. Controls, saved things, swimming, fish and races (groups 1 and 2)
+
+All four reviewers finished and listed all 17 files as read in full.
+
+**Shared or removed**
+
+- **The camera's view was worked out in two places.** `main.js` drew with it and `encounters.js` used a copy to decide whether an animal is on the screen, which decides whether a touch is fair. Both now use `lens`, `cameraAngle` and `cameraPitch` in `swim.js`.
+- **Where a fish or an animal is from the turtle** (ahead, to the side, below) was written in `race.js`, `guide.js` and `danger.js`. It's now `from` in `swim.js`.
+- **Easing a value towards a target** was in `effort.js`, `race.js`, `energy.js` and `danger.js`. It's now `near` in `sand.js`, beside `smooth`.
+- **How the nose lifts near the surface** was worked out three times in `swim.js`. The countdown and the dive after it have to match, so there's one `pitchAt` now.
+- **How far energy is above resting** was written three times. It's `above` in `energy.js`.
+- **The way from one point to another** was written five times in `race.js`. It's `bearing` there.
+- **The names that things are saved under** were listed twice in `preferences.js`, and reading a count was written four times. There's one list and one `count`. The best score is saved the same way as the rest now, where `main.js` used to save it by itself.
+- **The ten minutes of a session** were typed again in `main.js`. It uses the length in `session.js` now.
+- **Two leftovers in `swim.js`** are gone: `reefPeriod`, which it only passed on, and `reefOrigin`, which only a test used.
+
+**Faster** - Every speck that drifts past the reef asked for the nearest channel of rock on each frame, about 9,600 times, and the search began at the start each time. `nearestChannel` now checks the last answer first. The reviewer measured 0.3 ms a frame before and 0.1 ms after, on this computer.
+
+**Left**
+
+- **`wanted` in `effort.js`** isn't used by the game, but [Phase 3c](phase-3c.md) added it for the currents in a later phase.
+- **`snagged` in `state.js`** is for Phase 5.
+- **The point a certain distance along a heading** is written out four times in `race.js`. Each is two short, clear lines.
+- **`Tilt.read` in `steering.js`** could be a few lines shorter. It's clear enough, and the player likes how tilting feels.
+- **`cameraRise` works without its last value only for two tests.** Changing it would change what those tests check.
+- **Fish that are still nearby are checked for open water again** every 36 m. It takes half a millisecond, every 7 seconds or so.
+- **Small files import `clamp` from `swim.js` and not `sand.js`.** It makes no difference to the game.
+- **Turning angles in `steering.js` and `race.js`**, and the grids in `fish.js` and `streams.js`, look alike but work differently.
+
+**Results are the same** - The script found no difference in any number.
+
+#### Part 2. Sound, music, animals and danger (groups 3 and 4)
+
+All four reviewers finished and listed all 14 files as read in full.
+
+**Shared or removed**
+
+- **`smooth` and `clamp` had been written out again** in `music.js`, `danger-music.js`, `audio.js` and `sculpt.js`, where it was called `ease`. They all use `sand.js` now.
+- **Turning a note into a pitch, and making a wave from its overtones**, were each in several music files. They're `hz` and `overtones` in `instruments.js`.
+- **When an animal may arrive** was written twice in `encounters.js`, once for a race and once for the rest of a dive. It's `#settled` now.
+- **How far the water hides things** was repeated in the stingray's shadow. Both use `haze` in `water.js`, so they fade together.
+- **When the low oxygen warning starts** was a separate 10 in `air.js`. It uses `lowAir`, the same number that times the heartbeat.
+- **The danger music worked out its place in a race's bar again**, with its own 8. The race's music tells it now.
+- **Small repeats** - The rising hiss in `race-music.js`, the reset for a new dive in `music.js`, and finding the sounds that are playing in `audio.js`.
+- **Leftovers nobody used** - A count in `sculpt.js`, a start time and a phase in `wildlife.js`, a check in `danger-music.js` that could never be true, and a flag kept on each animal that only mattered within one step.
+
+**Left**
+
+- **The race and danger music are made the first time they're needed**, in the middle of a dive. The reviewer measured about 5 ms each on this computer. That could be 40 ms on a phone, once a visit. Making them in the countdown would only move it, and the player saw no lag on a Samsung A16. Worth a look in [Phase 6](phase-6.md) if a phone shows a hitch there.
+- **The three music files start and stop their notes in much the same way.** Each is tuned by itself, and they differ in the details.
+- **The third danger theme, `creeping`**, is only for the page that compares them.
+- **Where stingrays are is worked out on each frame** near the shore. It takes about 0.02 ms.
+- **`creatures.js` treats any name it doesn't know as a shark.** The sharks are rebuilt soon.
+
+**Results are the same** - The dives match as in part 1. A second script plays about four minutes of music and sounds in both versions, with a race, both kinds of danger and a breath. It compares every call made to the browser's audio, about 210,000 of them, and they're identical.
+
+#### Part 3. The reef, the turtle, water and effects (groups 5 and 6)
+
+All four reviewers finished and listed all 16 files as read in full.
+
+**Shared or removed**
+
+- **Making a mesh from its corners and faces** was written out in five files. It's `surface` in `sculpt.js`.
+- **Sending only the drawn part of a buffer to the graphics card** was in `reef.js` and `coral-bank.js`. It's `send` in `sculpt.js`, and the fish, bubbles and motes use it too. That saves up to 128 KB a frame in low quality.
+- **Random numbers that depend on a place** were made the same way in `areas.js` and `reef-places.js`. It's `chance` in `outcrops.js`, and each file keeps its own seed so that nothing moves. `water.js` uses `randomSource` from there instead of its own copy.
+- **The middle of a channel, 105 m along it,** was typed in three files. It's `middle` in `areas.js`.
+- **What the camera can see** was worked out twice for each picture. `reef.js` passes it to `coral-bank.js`.
+- **Coral and the ground under it pick their colours the same way**, so `coral-bank.js` does that in one place.
+- **The ground of each wide reef** was set up four times. `coral-reef.js` does it once, and finds how deep the turtle can go with less work. The reviewer measured about 30 ms saved out of 225 ms while the game loads.
+- **Motes too faint to see** aren't worked out. That's about a third of the guiding ones by the route and all of them far from it.
+- **`effects.js`** - Making a bubble returns it, so nothing has to look for it afterwards. Bubbles, glows and streams are drawn by one small function.
+- **`turtle.js`** - The size of the head is named once, and its eyelids and brows are one list. It no longer allows for a turtle without a mood, which never happens.
+- **Leftovers nobody used** - An import, how sandy each coral's place is, and a slope setting that always had the same value.
+
+**Left**
+
+- **Joining rings into tubes** in `coral-forms.js`, `gardens.js`, `sculpt.js` and `effects.js`. The waves, ends and shading differ, so one function would need many options.
+- **The turtle's drooping mouth changes the shader's text after it's made.** It could use a setting that's already there. It works and has been approved, so it can wait until the turtle's face changes.
+- **How far a reef can be from its square** is written as 12, 27 and 70 in `reefsNear`. They're worked out from the numbers above them, so change both together.
+- **Every coral on a channel's walls is checked against the camera.** Sorting them into squares wouldn't help the busiest view.
+- **The two small lookups called `remember`**, in `areas.js` and `reef-places.js`. The second one also adds a name and a size to each place.
+
+**Results are the same** - A script compared every coral, reef, pillar and channel, and 80,000 depths over them, and found no difference.
+
+The pictures match too. 48 fixed views in the old and new versions, 24 upright and 24 sideways, came out the same in every pixel. They show the reefs, the turtle tired and lively, each big animal, low quality and looking up.
+
+One mistake was found this way. `coral-bank.js` was missing an import, so the game didn't start, while every test passed. The tests don't draw anything, so **open the game in a browser after changing a file that draws**.
+
+#### Part 4. Words, the page and how it all works together (groups 7 and 8)
+
+A usage limit stopped the four reviewers the first time. They carried on afterwards, and all four finished and listed all 12 files as read in full.
+
+**Shared or removed**
+
+- **What starts again with each dive** was listed twice in `main.js`, once for loading and once for Swim. Forgetting one of them would have kept something from the last dive. It's all in `renew` now.
+- **"The first dive, low oxygen and a breath come first"** was written four times. It's `pressing`.
+- **Smaller repeats in `main.js`** - Settings for the study views, the length of a frame, starting the frame timing again, and which side something is on, which uses `from` like the other files.
+- **Whether the guide shows an arrow** was worked out in three places. It's `pointing` in `guide.js`.
+- **Whether the danger sign covers something** was written twice in `sign.js`.
+- **`message.js` skips places that can't be the best one**, so it usually checks far fewer than 95.
+- **A cue that has faded out is taken off the page.** "Swim!" went on bobbing unseen until the next cue.
+- **`style.css`** - The rainbow edge, the gold fish's colours and the space around the top bars are each written once. The rules for a race's numbers are nested.
+- **Leftovers nobody used** - A value called `snagged` in `state.js` and an import in `main.js`.
+
+**Left**
+
+- **The guide's arrow, the danger sign, the turtle's speech and the messages** each choose where to go in their own way. The part that's the same is already in `screen.js`.
+- **The gold fish's drawing is in the page twice.** Sharing it could go wrong where one copy is hidden, for a saving of one line.
+- **The long `[data-warning]:not([data-warning=''])` selectors.** A shorter form would work, but it's easier to get wrong.
+- **The arrow's biggest size** is in `arrow.js` and `style.css`. A test checks that they match.
+
+**Results are the same** - The browser's final styles were compared for every part of the page, at 7 screen sizes with 40 mixes of screens, warnings, races and hints. All 13.7 million values match. The 48 pictures match again.
+
+#### A last look across the groups
+
+A search through all the game's files found no unused imports, and no other piece of code that has to stay the same in two places. The lines that still repeat are the short ones for starting a note in the music files, and a few one-line sums. They're clearer where they are.
+
+No files were added, so [Phase 6](phase-6.md) has nothing new to cache.
+
+#### Tests and play for the repetition half
+
+All 473 tests pass. One of them also checks that a faded cue leaves the page.
+
+A dive, a race, a low oxygen breath, a pause and a replay were played by a small script in the built-in browser, at 390 x 844 and at 844 x 390. There were no errors. The upright race dive ended by swimming into a jellyfish, with the right words.
+
+The preview is on port 64824, from a copy of the uncommitted files in `/tmp/turtle-3g2-simplify-64824`.
+
+**Not checked** - A real phone, Safari and Firefox. How much smoother it is hasn't been measured on a phone either.
+
+#### Coordinator's check of the repetition half
+
+All 473 tests pass. Read the changes to the game loop, swimming, animals and saved settings. Played in the browser at 390 x 844 (a dive over the reef, a race, Finish, and a new best that was saved) and at 844 x 390 (a jellyfish close by, a low oxygen breath, a pause, Finish and a replay). No page errors.

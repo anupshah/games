@@ -23,7 +23,7 @@ import { message } from './message.js';
 import { Hints } from './hints.js';
 import { bindHUD } from './hud.js';
 import { position, Shoal } from './fish.js';
-import { danger, groups, lasts, Race, view } from './race.js';
+import { danger, groups, Race, view } from './race.js';
 import { rainbowFish } from './rainbow.js';
 import { streaks } from './streaks.js';
 import { effects } from './effects.js';
@@ -34,7 +34,7 @@ import { passing } from './streams.js';
 import { sensor } from './sensor.js';
 import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
-import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, deepest, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, clamp, deepest, from, lens, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -48,6 +48,10 @@ camera.layers.enable(1);
 const scene = new THREE.Scene();
 const sea = water(scene);
 const params = new URLSearchParams(location.search);
+// Settings to use unless the address has its own.
+function assume(values) {
+  for (const [key,value] of Object.entries(values)) if (!params.has(key)) params.set(key,value);
+}
 // `energy` starts every real dive with this much, on the bar's scale.
 const begins = params.has('energy') ? clamp(Number(params.get('energy'))/100 || 0,resting,1) : starting;
 const landscape = reef(scene,sea);
@@ -60,20 +64,16 @@ const player = turtle(scene,sea.solid);
 // a place of their own to start from.
 const meet = params.get('meet'), approach = params.get('approach'), life = params.get('life');
 // Each has room around it there, whatever the seed.
-if (meet || approach) for (const [key,value] of [['at',meet ? 46 : 75],['x',0],['heading',meet ? 90 : 0],['depth',8]]) {
-  if (!params.has(key)) params.set(key,value);
-}
+if (meet || approach) assume({at:meet ? 46 : 75,x:0,heading:meet ? 90 : 0,depth:8});
 // `tired` shows a turtle with little energy, which looks back every few seconds.
 // A number sets the energy, so `tired=100` is a lively one. With `still`, it's
 // looking back.
 const weary = params.has('tired') ? clamp(Number(params.get('tired')) || 100*resting,100*resting,100)/100 : undefined;
-if (weary) for (const [key,value] of [['at',75],['x',0],['heading',0],['depth',8]]) {
-  if (!params.has(key)) params.set(key,value);
-}
+if (weary) assume({at:75,x:0,heading:0,depth:8});
 const animals = creatures(scene,sea.solid);
 const reefLife = wildlife(scene,sea.solid,sea.uniforms,(x,y,z)=>fx.bubble(x,y,z));
 const spot = life && reefLife.spot(life);
-if (spot) for (const [key,value] of Object.entries(spot)) if (!params.has(key)) params.set(key,value);
+if (spot) assume(spot);
 
 // Study controls. A fixed time locks both the pose and the ocean. Holding
 // position instead leaves the ripples, strokes and currents running.
@@ -93,24 +93,37 @@ const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 const drawRainbow = rainbowFish(scene,sea.solid);
 const rushPast = streaks(scene);
-let air = new Air();
-let energy = new Energy();
-let effort = weary ? new Effort([3,3]) : new Effort();
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
-let shoal = new Shoal();
 // A fixed seed repeats the same animals for the same swim.
 const chosen = Number(params.get('seed'));
 const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || params.get('try'));
-let encounters = company();
 // `rainbow` brings a rainbow fish early in a real dive, and `rainbow=shark` also
 // brings a shark into every race.
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
-let race = treat(), dare = 0;
-let guide = new Guide(), hints = new Hints(), praise = false;
-let threat = new Danger(), taught = null, apart = Infinity;
-let parting = 0, away = [0,0,0];
-let countdown = 0, cheer = 0, afterBreak = false;
-let plunging = false, entering = false, inhaling = 0, noseIn = 6;
+let air, energy, effort, shoal, encounters, race, dare, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn;
+// Everything that starts again with each dive.
+function renew() {
+  air = new Air();
+  energy = new Energy();
+  effort = new Effort();
+  shoal = new Shoal();
+  encounters = company();
+  race = treat();
+  dare = 0;
+  guide = new Guide();
+  hints = new Hints();
+  praise = false;
+  threat = new Danger();
+  taught = null;
+  apart = Infinity;
+  parting = 0;
+  entering = false;
+  inhaling = 0;
+  noseIn = 6;
+}
+renew();
+if (weary) effort = new Effort([3,3]);
+let away = [0,0,0], countdown = 0, cheer = 0, afterBreak = false, plunging = false;
 const {values,dives,latest,save,remember} = study ? {} : preferences();
 const log = study ? null : diveLog(dives,save,latest);
 if (values) {
@@ -138,7 +151,7 @@ let economy = params.get('quality') === 'low';
 let looking = params.has('up');
 let tilt = Number(looking);
 let greeting = Number(ready);
-let narrow, wide, last, remainder = 0;
+let narrow, wide, rear, last, remainder = 0;
 if (weary) {
   // Begin settled, before the first look back.
   for (let t=0; t<30; t+=step) effort.advance(weary,step);
@@ -149,8 +162,8 @@ function resize() {
   last = undefined;
   intervals.length = 0;
   camera.aspect = innerWidth/innerHeight;
-  narrow = smooth(1.08,.43,camera.aspect);
-  camera.fov = wide = 59+22*narrow;
+  ({narrow,view:wide,back:rear} = lens(camera.aspect));
+  camera.fov = wide;
   camera.updateProjectionMatrix();
   const budget = Math.sqrt((economy ? 900000 : 2000000)/(innerWidth*innerHeight));
   renderer.setPixelRatio(Math.min(devicePixelRatio,economy ? 1 : 1.65,budget));
@@ -164,12 +177,16 @@ function clear() {
   finger.clear();
   keys.clear();
 }
-function transition(phase,values={}) {
-  // A drag or key held through the countdown should steer on the first step.
-  if (phase!=='playing') clear();
+// The next frame counts from when it's drawn, not from the last one.
+function retime() {
   last = undefined;
   remainder = 0;
   intervals.length = 0;
+}
+function transition(phase,values={}) {
+  // A drag or key held through the countdown should steer on the first step.
+  if (phase!=='playing') clear();
+  retime();
   // Record a dive however it ends. A pause doesn't end it.
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
@@ -232,29 +249,13 @@ function start() {
   if (afterBreak) audio.restartMusic();
   swim = opening();
   greeting = 1;
-  air = new Air();
-  energy = new Energy();
+  renew();
   energy.level = begins;
-  effort = new Effort();
-  shoal = new Shoal();
-  encounters = company();
-  race = treat();
-  dare = 0;
-  guide = new Guide();
-  hints = new Hints();
-  praise = false;
-  threat = new Danger();
-  taught = null;
-  apart = Infinity;
   reefLife.reset();
-  parting = 0;
   fx.reset();
-  noseIn = 6;
-  entering = false;
-  inhaling = 0;
   log.begin();
   transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
-    seconds:afterBreak ? 600 : game.seconds,cue:'3'});
+    seconds:afterBreak ? session.duration/1000 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
 }
@@ -414,9 +415,7 @@ function measure(interval) {
 }
 document.addEventListener('visibilitychange',() => {
   if (document.hidden) suspend();
-  last = undefined;
-  remainder = 0;
-  intervals.length = 0;
+  retime();
 });
 
 function pose() {
@@ -432,9 +431,8 @@ function pose() {
 function place() {
   const {x,z,yaw} = swim;
   const y = player.body.position.y;
-  const rear = 2.32+(cameraReach-2.32)*narrow;
   const back = rear - greeting*(.47+.31*narrow);
-  const angle = -.41 + 1.18*tilt;
+  const angle = cameraAngle(tilt);
   const reach = back*Math.cos(angle);
   const trail = cameraTrail(swim,reach);
   const cameraZ = z+Math.cos(yaw)*trail;
@@ -450,10 +448,7 @@ function place() {
   }
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
-  // Looking up during a steep dive brings the nose close to the bottom edge.
-  const dive = smooth(0,-.4,swim.pitch);
-  camera.rotation.x = Math.atan2(-rise,trail) + (.19+.103*narrow)*(1-greeting)-.038*greeting
-    + (.046+.075*narrow-.11*dive)*tilt;
+  camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
 }
 
 function draw() {
@@ -502,7 +497,6 @@ function gather(fish,mouthful) {
   else audio.fish(fish.length,groups.apart);
   if (rescue) audio.sparkle();
   const score = shoal.collected.size;
-  if (score>game.best) save('turtleTideBest',score);
   game.update({score,best:Math.max(score,game.best)});
   guide.caught();
   if (game.practice<guiding.enough) {
@@ -527,8 +521,11 @@ const chase = {
   fish:gather
 };
 
+// The first dive, low oxygen and a breath come before anything else.
+const pressing = ()=>entering || !!air.warning || air.breathing;
+
 function enjoyRace() {
-  const calm = !entering && !air.warning && !air.breathing;
+  const calm = !pressing();
   race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !reefLife.busy,calm,
     singles:shoal.nearby,animals:encounters.current?.members,hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
@@ -566,8 +563,7 @@ function brush() {
   const met = found.length && nudge(swim,found.flat(),!!air.warning || air.breathing,step);
   if (met?.press>.5) {
     if (apart>nudging.again) {
-      const side = (met.x-swim.x)*Math.cos(swim.heading)+(met.z-swim.z)*Math.sin(swim.heading);
-      audio.nudge(clamp(2*side,-1,1));
+      audio.nudge(clamp(2*from(swim,met).side,-1,1));
       for (let i=0; i<7; i++) fx.bubble(met.x,met.y,met.z);
     }
     apart = 0;
@@ -584,8 +580,7 @@ function inTheWay() {
 }
 
 function noticed(event,m,kind) {
-  const dx = m.x-swim.x, dz = m.z-swim.z;
-  const side = (dx*Math.cos(swim.heading)+dz*Math.sin(swim.heading))/Math.max(1,Math.hypot(dx,dz));
+  const side = from(swim,m).side/Math.max(1,Math.hypot(m.x-swim.x,m.z-swim.z));
   if (event==='breath') fx.blow(m,kind);
   audio[event==='breath' ? 'blow' : 'meet'](kind,side,m.distance);
 }
@@ -603,7 +598,7 @@ function part(dt) {
 
 function teach() {
   const beside = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal);
-  const clear = !entering && !air.warning && !air.breathing && !beside;
+  const clear = !pressing() && !beside;
   if (praise && clear && !race.on && !race.words && cheer<=0) {
     praise = false;
     cheer = guiding.praise;
@@ -619,15 +614,15 @@ function teach() {
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('treat',race.words);
   beware();
-  hints.advance(step,entering || !!air.warning || air.breathing || effort.asks || cheer>0 && !race.on);
+  hints.advance(step,pressing() || effort.asks || cheer>0 && !race.on);
   game.update({hint:hints.text,hinting:hints.from});
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
   const said = effort.asked;
-  effort.advance(level,dt,{turn:swim.turn,rush:race.rush,brisk:entering || !!air.warning || air.breathing || swim.pitch>.2,urgent:!!air.warning,
-    clear:clear && swim.depth>1.3, still:gentle.matches, chatty:game.asked<asking.dives && !race.busy, pointing:!!guide.way && guide.way!=='ahead'});
+  effort.advance(level,dt,{turn:swim.turn,rush:race.rush,brisk:pressing() || swim.pitch>.2,urgent:!!air.warning,
+    clear:clear && swim.depth>1.3, still:gentle.matches, chatty:game.asked<asking.dives && !race.busy, pointing:guide.pointing});
   if (effort.asked && !said) game.update({asked:game.asked+1});
   game.update({asking:effort.asks});
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
@@ -710,10 +705,9 @@ function frame(now) {
   clock();
   // Keep the last rendered pose while paused, including during a timed break.
   if (last!==undefined && !swimming() && parting<=0 && !['ready','countdown'].includes(game.phase)) return;
-  const interval = last===undefined ? 0 : (now-last)/1000;
+  const interval = last===undefined ? 0 : (now-last)/1000, dt = Math.min(.1,interval);
   last = now;
   if (!frozen) {
-    const dt = Math.min(.1,interval);
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
     if (game.phase==='ready' || held) time += dt;
     if (weary && swimming()) tire(weary,true,dt);
@@ -750,16 +744,16 @@ function frame(now) {
   draw();
   // The arrow waits for the turtle to face forward again.
   if (game.asking) speak(player.mouth(0));
-  if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,Math.min(.1,interval));
+  if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,dt);
   // A sign left from the last dive goes at once, before the countdown shows.
-  if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : Math.min(.1,interval));
-  point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval),guide.target,encounters.current);
+  if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
+  point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,race.since,effort.drift,threat);
+  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,race.since,effort.drift,threat);
   measure(interval);
 }
 requestAnimationFrame(frame);

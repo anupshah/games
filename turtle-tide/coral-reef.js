@@ -30,7 +30,7 @@ export const kinds = [
     crest:[[0,6.4],[6,4.9],[10,3.6],[27,3.2],[33,4.6],[39,9.4],[45,17],[53,29],[62,43]],
     wide:[[0,16],[8,26],[30,30],[45,27],[62,22]]},
   {name:'garden', form:'patch', seed:23, box:[-29,-29,29,29], radius:17, crest:3.3},
-  {name:'mount', form:'mount', seed:61, box:[-46,-46,46,46], radius:15, crest:5.6, side:1.2, spurs:7, groove:2.1}
+  {name:'mount', form:'mount', seed:61, box:[-46,-46,46,46], radius:15, crest:5.6, spurs:7, groove:2.1}
 ];
 
 export const skirt = 9; // The turtle can start to rise this far outside a kind's box.
@@ -60,7 +60,7 @@ const beyond = x=>x<-2 ? 0 : x>2 ? x : (x+2)**2/8;
 // The hard ground of one kind of reef in its own axes, before any coral grows.
 // Returns its depth, and how sandy it is from 0 to 1.
 export function terrain(kind) {
-  const {form,seed,crest,wide,radius,side=1.2,spurs,groove} = kind;
+  const {form,seed,crest,wide,radius,spurs,groove} = kind, side = 1.2; // Metres down for each one out past the edge.
   const broad = noise(seed), fine = noise(seed+1), path = noise(seed+2), lumps = noise(seed+3);
   return (x,z)=>{
     const rough = 1.5*(broad(x/9,z/9)-.5)+.7*(fine(x/3.1,z/3.1)-.5);
@@ -114,8 +114,8 @@ const zones = {
 const large = {table:2,brain:2.2,head:2.6,whorl:.6,plate:1.6,fan:.7,antler:2.4,finger:.8};
 const small = {table:.1,fan:.5,plate:.6};
 
-function plant(kind) {
-  const {seed,box:[left,back,right,front]} = kind, random = randomSource(seed*131), ground = terrain(kind), sand = seabed(kind);
+function plant(kind,ground,sand) {
+  const {seed,box:[left,back,right,front]} = kind, random = randomSource(seed*131);
   const stand = noise(seed+4), tone = noise(seed+5), colonies = [], cells = new Map();
   const cell = (x,z)=>Math.floor(x/2)+200*Math.floor(z/2);
   function crowded(x,z,r) {
@@ -162,7 +162,7 @@ function plant(kind) {
       const tip = form==='table' || form==='plate' ? .22 : .5;
       grown.push({form,x,y:-depth,z,r,size,tall:tall[form]*r,yaw:turn*2*Math.PI,
         lean:[clamp(dz,-1,1)*tip*.8+.16*(lean-.5),-clamp(dx,-1,1)*tip*.8+.16*(turn-.5)],
-        tone:tone(x/6.5,z/6.5),hue,sandy});
+        tone:tone(x/6.5,z/6.5),hue});
     }
     for (const c of grown) {
       const key = cell(c.x,c.z);
@@ -175,8 +175,8 @@ function plant(kind) {
 }
 
 // How deep the turtle can go at each point of a grid over a reef.
-function limits(kind,colonies) {
-  const {box:[left,back,right,front]} = kind, ground = terrain(kind), sand = seabed(kind), cell = .6, pad = skirt;
+function limits(kind,ground,sand,colonies) {
+  const {box:[left,back,right,front]} = kind, cell = .6, pad = skirt;
   const wide = Math.ceil((right-left+2*pad)/cell)+1, long = Math.ceil((front-back+2*pad)/cell)+1;
   const x0 = left-pad, z0 = back-pad, tops = new Float32Array(wide*long).fill(99);
   for (let j=0; j<long; j++) for (let i=0; i<wide; i++) {
@@ -194,11 +194,12 @@ function limits(kind,colonies) {
   }
   // Widen each top by the turtle's own size, then slope away from it. The
   // turtle starts to rise before it reaches a wall.
-  const floor = new Float32Array(tops.length).fill(99), n = Math.ceil(growth.body/cell);
+  const floor = new Float32Array(tops.length).fill(99), n = Math.ceil(growth.body/cell), around = [];
+  for (let b=-n; b<=n; b++) for (let a=-n; a<=n; a++) if (Math.hypot(a,b)*cell<=growth.body) around.push([a,b]);
   for (let j=0; j<long; j++) for (let i=0; i<wide; i++) {
     let least = 99;
-    for (let b=Math.max(0,j-n); b<=Math.min(long-1,j+n); b++) for (let a=Math.max(0,i-n); a<=Math.min(wide-1,i+n); a++) {
-      if (Math.hypot(a-i,b-j)*cell<=growth.body) least = Math.min(least,tops[b*wide+a]);
+    for (const [a,b] of around) {
+      if (i+a>=0 && i+a<wide && j+b>=0 && j+b<long) least = Math.min(least,tops[(j+b)*wide+i+a]);
     }
     floor[j*wide+i] = least-growth.clear;
   }
@@ -234,8 +235,8 @@ function limits(kind,colonies) {
 
 // Open water between the ridges and beside the edges, where a school of fish
 // has room: the depth of the ground there and of the coral around it.
-function hollows(kind) {
-  const {box:[left,back,right,front]} = kind, ground = terrain(kind), sand = seabed(kind), found = [];
+function hollows(kind,ground,sand) {
+  const {box:[left,back,right,front]} = kind, found = [];
   for (let z=back+4; z<front-4; z+=1.5) for (let x=left+4; x<right-4; x+=1.5) {
     const floor = Math.min(ground(x,z)[0],sand(z));
     if (floor>24) continue;
@@ -253,8 +254,8 @@ function hollows(kind) {
 const built = [];
 export function reefShape(k) {
   if (built[k]) return built[k];
-  const kind = kinds[k], colonies = plant(kind);
+  const kind = kinds[k], ground = terrain(kind), sand = seabed(kind), colonies = plant(kind,ground,sand);
   let gaps;
-  return built[k] = {kind,ground:terrain(kind),sand:seabed(kind),colonies,...limits(kind,colonies),
-    get hollows() { return gaps ??= hollows(kind); }};
+  return built[k] = {kind,ground,sand,colonies,...limits(kind,ground,sand,colonies),
+    get hollows() { return gaps ??= hollows(kind,ground,sand); }};
 }

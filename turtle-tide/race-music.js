@@ -1,3 +1,4 @@
+import { hz, overtones } from './instruments.js';
 import { lasts, windup } from './race.js';
 
 // An original piece for a race, for low strings, violins, horns and deep drums, in
@@ -74,10 +75,8 @@ const beats = [
 ];
 const ready = ['X . . . . . . .', 'X . . . o . . .', 'X . o . X o X X'];
 
-const hz = note => 440 * 2 ** ((note - 69) / 12);
-
 export function createRaceMusic(context, output, impulse) {
-  const wave = parts => context.createPeriodicWave(new Float32Array(parts.length + 1), new Float32Array([0, ...parts]));
+  const wave = levels => overtones(context, levels);
   const bowed = wave([1, .62, .5, .34, .27, .19, .14, .1, .07, .05]);
   const mellow = wave([1, .75, .5, .3, .17, .09, .04]), bright = wave([.2, .45, .7, .8, .75, .62, .5, .38, .28, .2, .13, .08]);
   const sources = new Set();
@@ -156,6 +155,12 @@ export function createRaceMusic(context, output, impulse) {
   const tap = (when, strength, side) => hiss(side ? right : left, when, .06, 1900, 1400, 1.4, struck(levels.tap * strength, when, .06, .002));
   const tick = (when, strength) => hiss(right, when, .035, 3000, 2600, 3, struck(levels.tick * strength, when, .035, .001));
   const crash = (when, strength) => hiss(centre, when, 1.4, 3600, 1500, .4, struck(levels.crash * strength, when, 1.4, .006));
+  // A hiss that grows and climbs, then stops on the next downbeat.
+  const rush = (when, length, from, to, level) => hiss(centre, when, length, from, to, .6, gain => {
+    gain.setValueAtTime(.0002, when);
+    gain.exponentialRampToValueAtTime(level, when + length - .03);
+    gain.linearRampToValueAtTime(0, when + length);
+  });
   // One short stroke of the bow.
   function bow(place, pitch, when, level, length = .17) {
     for (const detune of [-7, 6]) note(place, hz(pitch), when, length, bowed, detune, struck(level, when, length, .008));
@@ -199,11 +204,7 @@ export function createRaceMusic(context, output, impulse) {
     const rest = windup - second;
     grow([38, 45, 50][second], when, rest, levels.low * 1.1, [centre, left, right][second]);
     grow([50, 57, 62][second], when, rest, levels.low * .6, [centre, right, left][second]);
-    if (!second) hiss(centre, when, windup, 500, 3200, .6, gain => {
-      gain.setValueAtTime(.0002, when);
-      gain.exponentialRampToValueAtTime(levels.swell, when + windup - .03);
-      gain.linearRampToValueAtTime(0, when + windup);
-    });
+    if (!second) rush(when, windup, 500, 3200, levels.swell);
   }
   function race(second, i, when) {
     const [name, line, full] = score[second], chord = chords[name], tune = line.split(' ');
@@ -227,11 +228,7 @@ export function createRaceMusic(context, output, impulse) {
       if (ends) {
         tom(when, .35 + .09 * i);
         tap(when, .4 + .12 * i, i % 2);
-        if (!i) hiss(centre, when, bar, 700, 3400, .6, gain => {
-          gain.setValueAtTime(.0002, when);
-          gain.exponentialRampToValueAtTime(levels.swell * .8, when + bar - .03);
-          gain.linearRampToValueAtTime(0, when + bar);
-        });
+        if (!i) rush(when, bar, 700, 3400, levels.swell * .8);
       }
     }
     // The violas run up and down the chord, and higher from the second part on.
@@ -275,7 +272,7 @@ export function createRaceMusic(context, output, impulse) {
     // Call on every frame of a race. `since` is how many seconds ago the rainbow
     // fish was caught. After a break it comes back in at the start of a bar. `joined`
     // is called for each quick note, for a part that plays along: its chord, its
-    // place in the race, when it is and how long it lasts.
+    // place in the bar, when it is and how long it lasts.
     play(since, wanted = 1, joined) {
       const now = context.currentTime, clock = now - since;
       if (!running) {
@@ -296,7 +293,7 @@ export function createRaceMusic(context, output, impulse) {
         at++;
         // Skip what a slow frame has already missed.
         if (when < now - .02) continue;
-        if (second < windup + lasts) joined?.(score[second - windup]?.[0] ?? 'Dm', at - 1, when, sixteenth);
+        if (second < windup + lasts) joined?.(score[second - windup]?.[0] ?? 'Dm', i, when, sixteenth);
         if (second < windup) countIn(second, i, when);
         else if (second < windup + lasts) race(second - windup, i, when);
         else if (!i) finish(when);

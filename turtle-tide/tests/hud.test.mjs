@@ -32,6 +32,7 @@ class Element {
     return animation;
   }
   focus() { globalThis.document.activeElement = this; }
+  addEventListener(name, listener) { this[name] = listener; }
 }
 
 function page({still = false, best = 0} = {}) {
@@ -62,6 +63,12 @@ test('one cue shows at a time and each stays until the next', () => {
   assert.deepEqual(shown(), ['Swim!']);
   game.update({cue: ''});
   assert.deepEqual(shown(), []);
+  // It goes once it has faded out, and not when a bubble inside it finishes.
+  const [last] = get('cue').children;
+  last.animationend({target: new Element()});
+  assert.equal(get('cue').children.length, 1);
+  last.animationend({target: last});
+  assert.equal(get('cue').children.length, 0);
 });
 
 test('stopping during a cue leaves nothing to show again on return', () => {
