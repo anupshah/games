@@ -44,6 +44,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [3i.1. Whales, divers and a busier sea](progress-log/phase-3i.1.md#phase-3i1-whales-divers-and-a-busier-sea)
 - [ ] [3h.2. A more detailed map](progress-log/phase-3h.2.md#phase-3h2-a-more-detailed-map)
 - [ ] [3i.2. Friendly divers](progress-log/phase-3i.2.md#phase-3i2-friendly-divers)
+- [ ] [3h.3. A 3D map](progress-log/phase-3h.3.md#phase-3h3-a-3d-map)
 - [ ] [3i.3. A pod of dolphins](progress-log/phase-3i.3.md#phase-3i3-a-pod-of-dolphins)
 - [ ] [3i.4. Big gentle animals](progress-log/phase-3i.4.md#phase-3i4-big-gentle-animals)
 - [ ] [3i.5. A shipwreck and a submarine](progress-log/phase-3i.5.md#phase-3i5-a-shipwreck-and-a-submarine)
@@ -137,7 +138,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: 3i.2, 3i.3, 3i.4, 3i.5, 3j, 3k, 3l, 4a, 5, 5a, 5c, 5d, 4b and 5b. That's the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md), [Phase 3f.1](progress-log/phase-3f.1.md), [Phase 3f.2](progress-log/phase-3f.2.md), [Phase 3f.3](progress-log/phase-3f.3.md), [Phase 3g](progress-log/phase-3g.md), [Phase 3g.1](progress-log/phase-3g.1.md), [Phase 3h](progress-log/phase-3h.md), [Phase 3h.1](progress-log/phase-3h.1.md), [Phase 3i](progress-log/phase-3i.md) and [Phase 3i.1](progress-log/phase-3i.1.md) are built and wait for the player's review.
+Next: 3h.3, 3i.3, 3i.4, 3i.5, 3j, 3k, 3l, 4a, 5, 5a, 5c, 5d, 4b and 5b. That's the order of the checklist. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md), [Phase 3f.1](progress-log/phase-3f.1.md), [Phase 3f.2](progress-log/phase-3f.2.md), [Phase 3f.3](progress-log/phase-3f.3.md), [Phase 3g](progress-log/phase-3g.md), [Phase 3g.1](progress-log/phase-3g.1.md), [Phase 3h](progress-log/phase-3h.md), [Phase 3h.1](progress-log/phase-3h.1.md), [Phase 3i](progress-log/phase-3i.md) and [Phase 3i.1](progress-log/phase-3i.1.md) are built and wait for the player's review.
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

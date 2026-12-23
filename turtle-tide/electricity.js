@@ -1,0 +1,262 @@
+import { smooth } from './sand.js';
+
+// Electricity for a jellyfish, made the way real sparks and arcs sound. It's an effect,
+// so it has no notes and keeps no beat. Mains power peaks 100 times a second, and an arc
+// strikes again at each peak, never quite on time or equally hard. That gives a rough
+// buzz, with noise over it from the sparks themselves. Loose snaps come in bunches with
+// quiet between them, many small and a few big, and the bigger ones are longer and duller.
+//
+// Every value that sets how it sounds is here. Where there are two, they're for far and
+// near. Nearness runs from 0 to 1, as in danger.js.
+export const mains = 100; // Peaks a second.
+// When each layer starts to be heard, and when it's at its full level.
+export const layers = {fizz: [0, .7], snap: [0, .8], buzz: [.12, .9], arc: [.3, .95]};
+export const levels = {fizz: .038, snap: .4, buzz: .11, arc: .22};
+export const bursts = {snap: [1, 6], arc: [.12, 1.7]}; // How many a second.
+export const bunch = [1.7, 6]; // How many snaps are in a bunch, on average.
+export const brightness = [3200, 7500]; // Higher than this fades, in hertz. Far away sounds duller, and nothing is ever piercing.
+export const most = 14; // How many snaps and arcs can sound at once.
+const faint = .45; // How loud a layer is when it starts to be heard, for the ones that are there from the start.
+const sides = [-.75, -.4, 0, .4, .75];
+const kinds = 30, slot = .1; // How many different snaps there are, smallest first, and the seconds kept for each.
+const rate = 22050; // Samples a second. There's nothing here above 8 kHz, so more would only be slower to make.
+const slice = 3; // Milliseconds a frame can spend making them, so the game never waits.
+
+const between = ([far, close], near) => far * (close / far) ** near;
+export const strength = (layer, near) => {
+  const grown = smooth(...layers[layer], near);
+  return layers[layer][0] ? grown : near && faint + (1 - faint) * grown;
+};
+const wait = () => -Math.log(1 - Math.random()); // Until something that happens at random, 1 on average.
+// Many small ones and a few big ones. `rank` runs from 0 for the smallest to 1 for the biggest.
+const size = (rank = Math.random()) => Math.min(1, .12 * (1 - Math.min(rank, .999)) ** -.75);
+const wobble = () => Math.random() + Math.random() - 1;
+
+// One spark is a sharp edge, then noise that dies away in a few thousandths of a second.
+function spark(track, at, level, fade) {
+  const length = Math.ceil(fade * 6);
+  track[at % track.length] += level * (Math.random() < .5 ? -1.5 : 1.5);
+  for (let i = 1; i < length; i++) track[(at + i) % track.length] += level * Math.exp(-i / fade) * (Math.random() * 2 - 1);
+}
+// Takes out what's below and above two pitches. It starts from the end, so a loop has no join.
+function* tone(track, low, high) {
+  const slow = 1 - Math.exp(-2 * Math.PI * low / rate), quick = 1 - Math.exp(-2 * Math.PI * high / rate);
+  let under = 0, over = 0;
+  for (let i = -Math.min(track.length, Math.round(rate / 20)); i < track.length; i++) {
+    const value = i < 0 ? track[track.length + i] : track[i];
+    under += slow * (value - under);
+    over += quick * (value - under - over);
+    if (i >= 0) track[i] = over;
+    if (i % 8192 === 0) yield;
+  }
+  return track;
+}
+function average(track) {
+  let sum = 0;
+  for (const value of track) sum += value * value;
+  return Math.sqrt(sum / track.length) || 1;
+}
+// Wanders between about .3 and 1 a few times a second, and ends where it began.
+function flicker(seconds) {
+  const points = Array.from({length: Math.round(seconds * 7)}, () => .3 + .7 * Math.random());
+  return t => {
+    const place = t / seconds * points.length, i = Math.floor(place);
+    const from = points[i % points.length], to = points[(i + 1) % points.length];
+    return from + (to - from) * smooth(0, 1, place - i);
+  };
+}
+
+// Each stops now and then, so it can be made over several frames.
+const makes = {
+  // A row of different snaps, each at the same peak level.
+  * snaps() {
+    const length = Math.round(slot * rate), track = new Float32Array(length * kinds);
+    for (let n = 0; n < kinds; n++) {
+      const big = size((n + .5) / kinds), snap = new Float32Array(length);
+      spark(snap, 0, 1, (.0009 + .006 * big ** 1.5) * rate);
+      // The big ones split into smaller sparks as they die away.
+      for (let i = Math.floor(big * 7 * Math.random()); i > 0; i--) {
+        spark(snap, Math.floor((.003 + .035 * Math.random()) * rate), .1 + .3 * Math.random(), .0008 * rate);
+      }
+      yield* tone(snap, 260 - 140 * big, 8000 - 5200 * big);
+      const peak = snap.reduce((top, value) => Math.max(top, Math.abs(value)), 0) || 1;
+      track.set(snap.map(value => value / peak), n * length);
+    }
+    return track;
+  },
+  // Hundreds of tiny sparks a second, thicker around each peak of the mains.
+  * fizz() {
+    const seconds = 7.3, track = new Float32Array(Math.round(seconds * rate)), sway = flicker(seconds);
+    for (let t = wait() / 900; t < seconds; t += wait() / 900) {
+      const peak = Math.abs(Math.sin(Math.PI * mains * t));
+      if (Math.random() < .1 + .9 * peak ** 6) spark(track, Math.floor(t * rate), Math.min(.6, size()) * sway(t), .00025 * rate);
+      if (Math.random() < .01) yield;
+    }
+    yield* tone(track, 900, 6500);
+    const level = average(track);
+    yield;
+    return track.map(value => value / level);
+  },
+  // An arc that strikes again at every peak, over a hum with rough edges.
+  * buzz() {
+    const seconds = 6.1, length = Math.round(seconds * rate), bright = new Float32Array(length), body = new Float32Array(length);
+    const sway = flicker(seconds);
+    for (let peak = 0; peak < seconds * mains; peak++) {
+      if (peak % 16 === 0) yield;
+      if (Math.random() < .07) continue;
+      // It strikes harder one way round than the other, so every second one is weaker.
+      const level = sway(peak / mains) * (peak % 2 ? .65 : 1) * (.45 + .55 * Math.random());
+      const at = (peak + .5) / mains + .0007 * wobble();
+      spark(bright, Math.floor(at * rate), level, (.0006 + .0012 * Math.random()) * rate);
+      spark(body, Math.floor(at * rate), level, .0022 * rate);
+      // Smaller sparks follow while the voltage is still high.
+      for (let i = Math.floor(4 * Math.random()); i > 0; i--) {
+        spark(bright, Math.floor((at + .004 * Math.random()) * rate), level * (.15 + .4 * Math.random()), .0004 * rate);
+      }
+      // The push of hot air at each strike is always the same way, which is what hums.
+      const push = Math.floor(at * rate), swell = .0016 * rate;
+      for (let i = 0; i < swell * 5; i++) body[(push + i) % length] += level * 1.1 * (i / swell) * Math.exp(1 - i / swell);
+    }
+    yield* tone(bright, 1100, 6500);
+    yield* tone(body, 220, 1800); // A phone's speaker can play these overtones, but not the hum itself.
+    const crisp = average(bright);
+    yield;
+    const full = average(body);
+    yield;
+    // The tallest peaks are rounded off, so no strike is a bang.
+    return bright.map((value, i) => 2 * Math.tanh((.73 * value / crisp + .68 * body[i] / full) / 2));
+  }
+};
+
+export function createElectricity(context, output, room) {
+  const filter = context.createBiquadFilter(), send = context.createGain();
+  filter.type = 'lowpass';
+  filter.frequency.value = brightness[0];
+  filter.Q.value = .5;
+  send.gain.value = .35;
+  filter.connect(output);
+  filter.connect(send).connect(room);
+  const seats = sides.map(side => {
+    const pan = context.createStereoPanner();
+    pan.pan.value = side;
+    pan.connect(filter);
+    return pan;
+  });
+  const buffers = {}, sources = new Set(), charge = {snap: 0, arc: 0};
+  let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0;
+
+  // Called on every frame until they're all made. The snaps and the fizz are first, because they're heard first.
+  function prepare() {
+    const until = performance.now() + slice;
+    while (performance.now() < until) {
+      const name = Object.keys(makes).find(name => !buffers[name]);
+      if (!name) return;
+      making ??= makes[name]();
+      const {done, value} = making.next();
+      if (!done) continue;
+      making = undefined;
+      buffers[name] = context.createBuffer(1, value.length, rate);
+      buffers[name].getChannelData(0).set(value);
+    }
+  }
+  function begin(name, seat, when, offset, length) {
+    const source = context.createBufferSource(), gain = context.createGain();
+    source.buffer = buffers[name];
+    source.connect(gain).connect(seat);
+    sources.add(source);
+    source.onended = () => {
+      sources.delete(source);
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.loop = name !== 'snaps';
+    source.start(when, offset);
+    if (length) source.stop(when + length);
+    return gain.gain;
+  }
+  // Bunches are planned ahead and overlap, so it counts what else will be sounding then.
+  const book = (when, length) => {
+    busy = busy.filter(([, end]) => end > context.currentTime);
+    if (busy.filter(([start, end]) => start < when + length && end > when).length >= most) return false;
+    busy.push([when, when + length]);
+    return true;
+  };
+  function snap(when, level, rank, seat) {
+    const length = slot * (.22 + .6 * size(rank));
+    if (!book(when, length)) return;
+    const gain = begin('snaps', seat, when, Math.floor(rank * kinds) * slot, length);
+    gain.value = level * size(rank);
+  }
+  // Mostly at peaks of the mains, some of them missed. The rest are loose.
+  const gap = () => Math.random() < .7 ? (1 + Math.floor(wait() * 1.6)) / mains + .0012 * wobble() : .003 + .04 * wait();
+  function burst(when, level, near) {
+    const seat = seats[Math.floor(Math.random() * seats.length)];
+    let count = Math.min(12, 1 + Math.floor(wait() * (between(bunch, near) - .5)));
+    for (; count > 0; count--) {
+      snap(when, level, Math.random(), seat);
+      when += gap();
+    }
+  }
+  // It crackles on for up to two thirds of a second, jumping from side to side, and gets
+  // stronger until it breaks off with a snap.
+  function arc(when, level) {
+    const jumps = 2 + Math.floor(4 * Math.random());
+    snap(when, level, .6 + .3 * Math.random(), seats[side ? 4 : 0]);
+    for (let i = 0; i < jumps; i++) {
+      const length = .05 + .1 * Math.random(), loud = level * (.55 + .45 * (i + 1) / jumps) * (.75 + .25 * Math.random());
+      if (!book(when, length + .01)) return;
+      side = 1 - side;
+      const gain = begin('buzz', seats[side ? 4 - i % 2 : i % 2], when, Math.random() * 4, length + .01);
+      gain.setValueAtTime(0, when);
+      gain.linearRampToValueAtTime(loud, when + .002);
+      gain.setValueAtTime(loud, when + length);
+      gain.linearRampToValueAtTime(0, when + length + .008);
+      when += length;
+    }
+    snap(when, level * 1.3, .8 + .2 * Math.random(), seats[side ? 4 : 0]);
+  }
+  // The two sides of the fizz are different parts of the same loop.
+  const places = {fizz: [1, 3], buzz: [2]};
+  function hold(name, near, when) {
+    const level = levels[name] * strength(name, near) * (.45 + .55 * Math.min(1, mood));
+    if (!buffers[name] || !level && !loops[name]) return;
+    if (!loops[name]) {
+      loops[name] = {level, gains: places[name].map(seat => {
+        const gain = begin(name, seats[seat], when, Math.random() * 4);
+        gain.value = level;
+        return gain;
+      })};
+    } else if (Math.abs(level - loops[name].level) > .01 * levels[name]) {
+      loops[name].level = level;
+      for (const gain of loops[name].gains) gain.setTargetAtTime(level, context.currentTime, .06);
+    }
+  }
+  return {
+    // The electricity between two times, for a jellyfish this near.
+    play(near, from, to) {
+      prepare();
+      filter.frequency.setTargetAtTime(between(brightness, near), context.currentTime, .1);
+      // It flares up and dies down, so there are pauses even when it's very near.
+      if (from >= changes) {
+        mood = 3 * Math.random() ** 2; // 1 on average.
+        changes = from + .15 + .5 * wait();
+      }
+      hold('fizz', near, from);
+      hold('buzz', near, from);
+      for (const [name, needs, make] of [['snap', 'snaps', burst], ['arc', 'buzz', arc]]) {
+        const level = levels[name] * strength(name, near);
+        if (!level || !buffers[needs] || !buffers.snaps) continue;
+        charge[name] -= between(bursts[name], near) * mood * (to - from);
+        for (; charge[name] < 0; charge[name] += wait()) make(from + Math.random() * (to - from), level, near);
+      }
+    },
+    stop(when) {
+      for (const {gains} of Object.values(loops)) for (const gain of gains) gain.setTargetAtTime(0, context.currentTime, .012);
+      for (const source of sources) source.stop(when);
+      sources.clear(); // So that asking again never puts it off.
+      loops = {};
+      busy = [];
+      charge.snap = charge.arc = changes = 0;
+    }
+  };
+}

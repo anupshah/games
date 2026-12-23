@@ -5,9 +5,13 @@ const element = id => document.getElementById(id);
 const versions = [
   {name: 'Shark', kind: 'shark', about: 'Two low notes, again and again. They start slowly and quietly, then get faster, louder and heavier, but stay on the same two notes. This is the one in the game.'},
   {name: 'Shark, creeping upwards', kind: 'creeping', about: 'The same, but the pair climbs by two semitones on the way from far to near. This one is only here, to compare.'},
-  {name: 'Jellyfish', kind: 'jellyfish', about: 'The same two low notes as an electric buzz, with crackles and small zaps. It has no drums.'},
-  {name: 'Shark in a race', kind: 'shark', race: true, about: 'Low pairs and drums join the race music, on its beat. The race starts again when it ends.'}
+  {name: 'Jellyfish', kind: 'jellyfish', about: 'Real electricity, with the shark\'s two notes further back. Far off it\'s a faint fizz with a snap now and then. Very near, it buzzes and crackles, and arcs jump from side to side. This is the one in the game.'},
+  {name: 'Jellyfish, electricity only', kind: 'electricity', about: 'The same electricity on its own, without the two notes. This one is only here, to compare.'},
+  {name: 'Shark in a race', kind: 'shark', race: true, about: 'Low pairs and drums join the race music, on its beat. The race starts again when it ends.'},
+  {name: 'Jellyfish in a race', kind: 'jellyfish', race: true, about: 'The same pairs, further back, with the electricity over them. The electricity doesn\'t follow the beat.'}
 ];
+// Only a shark is heard before its warning, and not in a race.
+const stalks = item => !item?.race && !['jellyfish', 'electricity'].includes(item?.kind);
 const approach = 6, inRace = 4; // Seconds for an animal to reach the turtle.
 const lead = 4; // A shark is heard coming for this long first.
 const game = {phase: 'playing', sound: true, music: true, warning: '', breathing: false, watch() {}};
@@ -64,7 +68,7 @@ function start(item) {
 element('near').oninput = () => {
   passing = -1;
   near = Number(element('near').value) / 100;
-  coming = near || current?.kind !== 'jellyfish' && !current?.race ? 1 : 0;
+  coming = near || stalks(current) ? 1 : 0;
 };
 for (const button of document.querySelectorAll('[data-near]')) button.onclick = () => {
   passing = -1;
@@ -86,7 +90,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) stop(
 function pass(dt) {
   if (passing < 0) return;
   passing += dt;
-  const early = current.race || current.kind === 'jellyfish' ? 0 : lead;
+  const early = stalks(current) ? lead : 0;
   if (passing < early) {
     move(0);
     coming = passing / lead;

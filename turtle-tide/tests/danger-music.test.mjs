@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sounds } from '../audio.js';
-import { apart, beneath, limp, loud, pair, parts, pitches, race, rest, strength, under } from '../danger-music.js';
+import { apart, beneath, limp, loud, pair, parts, pitches, race, rest, strength, themes, under } from '../danger-music.js';
+import { createElectricity, layers, mains, most as limit, strength as charged } from '../electricity.js';
 import { createMusic } from '../music.js';
 import { lasts, windup } from '../race.js';
 import { chords } from '../race-music.js';
@@ -14,12 +15,12 @@ const FRAME = .02;
 function dive(seconds, how = () => ({}), {music: from, context = new Context()} = {}) {
   const music = from ?? createMusic(context, context.destination);
   const begun = context.currentTime, before = context.nodes.length;
-  let most = 0;
+  let most = 0; // Notes at once. The electricity has a limit and a test of its own.
   for (let i = 0; i < Math.round(seconds / FRAME); i++) {
     const {near = 0, kind = near ? 'shark' : '', since = -1, hush = false, volume = 1, drift = 0, coming} = how(i * FRAME);
     music.play(volume, hush, 5, .5, since, drift, {near, kind, coming});
     context.advance(FRAME);
-    most = Math.max(most, context.nodes.filter(n => n.source && n.connected).length);
+    most = Math.max(most, context.nodes.filter(n => n.source && !n.buffer && n.connected).length);
   }
   const notes = context.nodes.slice(before).filter(n => n.source && n.started !== undefined);
   return {context, music, begun, notes, most};
@@ -81,7 +82,7 @@ test('the game\'s pairs never climb, and the one to compare rises by two semiton
     assert.ok(strings.length && strings.every(n => pair.some(note => (midi(n) - note) % 12 === 0) && midi(n) <= pair[1] + 12));
   }
   for (const file of ['main.js', 'danger.js', 'encounters.js']) {
-    assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /creeping/);
+    assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /creeping|'electricity'/);
   }
 });
 
@@ -146,18 +147,69 @@ test('the closer the danger, the fuller and louder it is, without a step', () =>
   assert.ok(Math.abs(beneath('race', 1) - under.race.left) < 1e-9);
 });
 
-test('a jellyfish buzzes and crackles more and more, and a shark never does', () => {
-  const crackles = (near, kind) => extra(8, () => ({near, kind})).added.filter(n => n.buffer).length;
-  const [far, half, close] = [.1, .5, .95].map(near => crackles(near, 'jellyfish'));
-  assert.ok(far >= 5 && half > far * 1.5 && close > half * 1.5, `${far} ${half} ${close}`);
-  assert.equal(crackles(.95, 'shark'), 0);
-  const {added} = extra(8, () => ({near: .95, kind: 'jellyfish'})), {added: strings} = extra(8, () => ({near: .95}));
-  const buzzing = notes => notes.filter(n => ['sawtooth', 'square'].includes(n.type)).length;
-  assert.ok(buzzing(added) > 50 && !buzzing(strings));
-  // Zaps fall, start below 1.6 kHz and are the only notes that slide, so there are no drums and no shrieks.
-  const zaps = added.filter(n => n.frequency.events.length);
-  assert.ok(zaps.length > 10);
-  for (const {type, frequency: {events: [[, from], [, to]]}} of zaps) assert.ok(type === 'sawtooth' && from <= 1600 && to < from);
+test('a jellyfish has the shark\'s music further back, and only it has electricity', () => {
+  const steady = kind => extra(8, () => ({near: .95, kind})).added;
+  const shark = steady('shark'), jellyfish = steady('jellyfish'), alone = steady('electricity');
+  const electric = notes => notes.filter(n => n.buffer), strings = notes => notes.filter(n => !n.buffer);
+  // The same notes at the same times.
+  assert.deepEqual(strings(jellyfish).map(key), strings(shark).map(key));
+  assert.ok(themes.jellyfish.back < .7 && strings(shark).length > 50);
+  assert.equal(electric(shark).length, 0);
+  assert.ok(electric(jellyfish).length > 50);
+  // On the listening page it can be heard with no notes at all.
+  assert.ok(electric(alone).length > 50 && !strings(alone).length);
+});
+
+// Every snap and arc in some seconds of electricity, without any music.
+function electricity(near, seconds) {
+  const context = new Context(), made = createElectricity(context, context.destination, context.createConvolver());
+  let together = 0;
+  for (let t = 0; t < seconds; t += FRAME) {
+    made.play(near, t, t + FRAME);
+    context.advance(FRAME);
+    together = Math.max(together, context.nodes.filter(n => n.source && n.started <= context.currentTime && !n.ended).length);
+  }
+  const all = context.nodes.filter(n => n.source);
+  return {context, made, together, loops: all.filter(n => n.ends === undefined), at: all.filter(n => n.ends !== undefined).map(n => n.started).sort((a, b) => a - b)};
+}
+
+test('the closer the jellyfish, the more electricity there is, without a step', () => {
+  for (const layer of Object.keys(layers)) for (let near = .02; near <= 1; near += .01) {
+    const change = charged(layer, near) - charged(layer, near - .01);
+    assert.ok(change >= 0 && change < .05, layer);
+  }
+  assert.ok(charged('fizz', .02) > 0 && charged('snap', .02) > 0 && !charged('buzz', .1) && !charged('arc', .25));
+  const [far, half, close] = [.1, .5, .95].map(near => electricity(near, 40).at.length);
+  assert.ok(far >= 20 && half > far * 1.5 && close > half * 1.5, `${far} ${half} ${close}`);
+});
+
+test('the snaps come in bunches with pauses, on no beat, and follow no notes', () => {
+  for (const near of [.1, .5, .95]) {
+    const {at, context} = electricity(near, 80), gaps = at.slice(1).map((t, i) => t - at[i]);
+    const mean = gaps.reduce((sum, gap) => sum + gap) / gaps.length;
+    const spread = Math.sqrt(gaps.reduce((sum, gap) => sum + (gap - mean) ** 2, 0) / gaps.length);
+    // Even timing would be 0, and purely random timing 1.
+    assert.ok(spread / mean > 1.15, `${near}: ${spread / mean}`);
+    assert.ok(Math.max(...gaps) > .5);
+    // Nothing slides or has a pitch. It's all noise, made once.
+    assert.ok(context.nodes.every(n => !n.source || n.buffer && !n.detune.events.length));
+    assert.equal(context.buffers, 3);
+  }
+  assert.equal(mains, 100);
+});
+
+test('the electricity never has too many sounds at once, and all of it stops', () => {
+  const {context, made, together, loops} = electricity(1, 30);
+  assert.ok(together <= limit + loops.length && loops.length === 3, `${together}`);
+  made.stop(context.currentTime + .05);
+  context.advance(.1);
+  assert.equal(context.nodes.filter(n => n.source && n.connected).length, 0);
+  made.play(1, context.currentTime, context.currentTime + FRAME);
+  assert.equal(context.nodes.filter(n => n.source && n.connected && n.ends === undefined).length, 3);
+  // A shark that takes over from a jellyfish doesn't keep its electricity.
+  const run = dive(6, t => ({near: .8, kind: t < 4 ? 'jellyfish' : 'shark'}));
+  assert.ok(run.context.nodes.some(n => n.buffer && n.source));
+  assert.equal(run.context.nodes.filter(n => n.buffer && n.source && n.connected).length, 0);
 });
 
 test('Golden trail carries on underneath, note for note, and is back to full once the danger has gone', () => {
@@ -279,5 +331,5 @@ test('a slow frame never piles up missed notes, and few enough play at once for 
 test('the game passes on what its warnings say, and never loads the listening page', () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   assert.match(read('main.js'), /audio\.update\([^;]*,\s*threat\)/);
-  for (const file of ['danger-music.js', 'race-music.js', 'music.js']) assert.doesNotMatch(read(file), /themes\//);
+  for (const file of ['danger-music.js', 'electricity.js', 'race-music.js', 'music.js']) assert.doesNotMatch(read(file), /themes\//);
 });
