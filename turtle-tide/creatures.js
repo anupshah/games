@@ -1,30 +1,13 @@
+import * as THREE from 'three';
+import { bottlenose } from './bottlenose.js';
+import { sway as rippling } from './dolphin.js';
 import { animals } from './encounters.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
 import { smooth } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
-import { eyes, jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
+import { jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
 import { clearing, rate, sway as fluking } from './whale.js';
-
-// Pale below and dark above, as sea animals are, with a soft edge between.
-const shaded = (back,side,belly,low=-.55,high=.35)=>(p,v)=>
-  v<low ? belly : v<high ? mix(belly,side,smooth(low,low+.35,v)) : mix(side,back,smooth(high,high+.45,v));
-
-function dolphin() {
-  const s = sculpt(), back = [.17,.28,.42], flank = [.42,.56,.68], belly = [.96,.95,.93];
-  s.body([
-    [-1.22,-.035,.018,.014],[-1.17,-.035,.05,.036],[-1.04,-.03,.066,.05],[-.95,-.02,.08,.066],[-.9,.012,.12,.112],
-    [-.8,.04,.168,.16],[-.62,.03,.215,.205],[-.35,.015,.245,.24],[-.02,.012,.242,.245],[.3,.015,.2,.21],
-    [.58,.02,.138,.155],[.82,.025,.082,.105],[1.0,.03,.045,.066],[1.12,.03,.03,.035]
-  ],20,shaded(back,flank,belly,-.5,.3));
-  s.fin([0,.2,-.02],[0,.50,.26],.42,.06,.026,back,.10);
-  for (const side of [-1,1]) {
-    s.fin([side*.03,.03,1.05],[side*.38,.03,1.25],.27,.07,.022,back,.09);
-    s.fin([side*.17,-.1,-.5],[side*.42,-.3,-.2],.22,.05,.02,back,.09,4);
-  }
-  eyes(s,.178,.02,-.76,.024);
-  return s.geometry();
-}
 
 function jellyfish() {
   const s = sculpt(), violet = [.50,.25,.86], rim = [.94,.66,1.0], pale = [1.0,.80,.96], pink = [1.0,.50,.80];
@@ -77,6 +60,7 @@ const bared = `
 // A great white holds the front of its body stiff and swings its tail. More of a tiger shark bends.
 const stiff = gape(jaws.white)+`p.x += .40*smoothstep(.1,2.7,p.z)*sin(beat-1.*p.z) - .02*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
 const loose = gape(jaws.tiger)+`p.x += .36*smoothstep(-.3,2.9,p.z)*sin(beat-1.2*p.z) - .04*sin(beat)*(1.-smoothstep(-2.2,-.6,p.z));`;
+const most = 12; // The biggest pod of dolphins.
 const looks = {
   white:[whiteShark,skin+`
     // White below a sharp line, which wanders along the side.
@@ -103,14 +87,33 @@ const looks = {
     float gills = step(-1.24,local.z)*step(local.z,-.8)*step(-.2,local.y)*step(local.y,.08)*step(.2,abs(local.x));
     hide *= 1.-.4*gills*smoothstep(.2,.05,gill);
   `+bared,loose,1,3.1],
-  dolphin:[dolphin,skin+`
-    float smile = abs(local.y+.045-.34*max(0.,local.z+.93)*step(local.z,-.8));
-    hide *= 1.-.42*smoothstep(.009,.003,smile)*step(local.z,-.8)*step(-1.2,local.z)*step(.02,abs(local.x));
-    float hole = length(vec2(local.x,local.z+.66));
-    hide *= 1.-.6*smoothstep(.03,.018,hole)*step(.15,local.y);
+  dolphin:[bottlenose,skin+`
+    if (own<.5) {
+      vec2 side = local.zy;
+      float flank = step(.02,abs(local.x));
+      // The line of its mouth turns up at the corner, like a smile.
+      float smile = -.086-.012*smoothstep(-1.22,-1.08,side.x)+.036*smoothstep(-1.05,-.90,side.x);
+      hide *= 1.-.62*smoothstep(.0065,.0015,abs(side.y-smile))*step(side.x,-.898);
+      // Darker round the eye, with a faint stripe from there to the flipper.
+      float eye = length((side-vec2(-.86,-.036))*vec2(1.,1.5));
+      hide *= 1.-.34*smoothstep(.060,.026,eye)*flank;
+      float stripe = abs(side.y+.052+.24*(side.x+.80));
+      hide *= 1.-.16*smoothstep(.022,.006,stripe)*smoothstep(-.80,-.77,side.x)*smoothstep(-.52,-.60,side.x)*flank;
+      // The crease between its beak and its forehead.
+      hide *= 1.-.22*smoothstep(.020,.0,abs(side.x+1.068-.16*abs(local.x)))*smoothstep(-.03,.0,side.y);
+      float hole = length(vec2(local.x,(local.z+.82)*1.5+3.*local.x*local.x));
+      hide *= 1.-.75*smoothstep(.030,.018,hole)*step(.12,side.y);
+      // Fine pale scratches from other dolphins' teeth, which are different on each one.
+      float rake = abs(fract(side.y*13.+side.x*2.6+self*7.+.3*sin(side.x*6.+self*20.))-.5);
+      float where = smoothstep(.60,.74,texture2D(ripple,side*.42+self).b);
+      hide += .11*smoothstep(.07,.0,rake)*where*flank*step(-.12,side.y)*step(-.7,side.x)*step(fin,0.);
+    } else hide = tint;
     colour = lit(hide);
-    colour += .10*exp(min(0.,world.y)*.1)*pow(max(0.,dot(normalize(norm),normalize(normalize(sun)+normalize(cameraPosition-world)))),18.);
-  `,`p.y += .15*smoothstep(-.3,1.25,p.z)*sin(beat-1.6*p.z)*effort - .02*sin(beat);`,3,7],
+    // Wet skin catches the light along its back.
+    colour += (1.-own)*.13*exp(min(0.,world.y)*.1)*pow(max(0.,dot(normalize(norm),normalize(normalize(sun)+normalize(cameraPosition-world)))),22.);
+    // The mirror under the surface only shows what's in the water.
+    if (reflecting && world.y>.05) discard;
+  `,'self = fract(float(gl_InstanceID)*.618);'+rippling,most,7],
   whale:[humpback,skin+`
     if (own<.5) {
       // Grooves run back from the chin, below the smooth side of the jaw, to the navel. They go by
@@ -243,6 +246,12 @@ export function creatures(scene,solid) {
         // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
         declare(material,'flat varying float self;','flat varying float self; uniform bool calm;');
       }
+      if (name==='dolphin') {
+        const parts = 'varying float fin, own; flat varying float self;';
+        declare(material,'attribute vec2 marks; attribute vec4 moves;'+parts,parts);
+        made.moves = new THREE.InstancedBufferAttribute(new Float32Array(4*size),4);
+        made.mesh.geometry.setAttribute('moves',made.moves);
+      }
       pools.set(name,made);
     }
     return pools.get(name);
@@ -270,8 +279,19 @@ export function creatures(scene,solid) {
     }
     animals.done();
   }
-  // `still` is for reduced motion. `whales` are the ones from faraway.js.
-  function draw(group,time,still,whales=[]) {
+  // A dolphin in a pod has a `beat` of its own. One that's only crossing beats at a steady rate.
+  function dolphins(members,time) {
+    const found = poolOf('dolphin');
+    for (const m of members) {
+      const {x,z,depth,yaw,pitch,roll,scale,effort,curve=0,arch=0,flipper=0,wag=0} = m;
+      found.moves.setXYZW(found.mesh.count,curve,arch,flipper,wag);
+      found.add({x,y:-depth,z,yaw,pitch,roll,scale,effort,phase:m.beat ?? m.phase+time*looks.dolphin[4]});
+    }
+    found.moves.needsUpdate = true;
+    found.done();
+  }
+  // `still` is for reduced motion. `whales` are the ones from faraway.js, and `pod` from pod.js.
+  function draw(group,time,still,whales=[],pod=[]) {
     for (const name of Object.keys(looks)) pools.get(name)?.clear();
     const whale = pools.get('whale');
     if (whale) whale.mesh.material.uniforms.noticed.value = -1;
@@ -288,7 +308,8 @@ export function creatures(scene,solid) {
       }
       found.done();
     }
-    if (!group) return;
+    if (pod.length || group?.kind==='dolphin') dolphins([...pod,...group?.kind==='dolphin' ? group.members : []],time);
+    if (!group || group.kind==='dolphin') return;
     calm.value = still;
     const name = group.kind==='shark' ? group.breed ?? 'white' : group.kind, animals = poolOf(name), rate = looks[name][4];
     for (const m of group.members) {

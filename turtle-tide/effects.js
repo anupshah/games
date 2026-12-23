@@ -123,11 +123,26 @@ export function effects(scene,solid) {
       p.size *= large ? 4.6 : 2.8;
     }
   }
+  // A dolphin diving back in after a leap pulls a trail of bubbles down with it, and leaves rings
+  // of foam on the waterline.
+  function splash({x,z,yaw}) {
+    const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    for (let i=0; i<26; i++) {
+      const along = 1.5*Math.random(), side = (Math.random()-.5)*.7;
+      emit(x+sin*along+cos*side,-.15-.75*along,z-cos*along+sin*side,sin*(1+3*Math.random())+(Math.random()-.5)*1.4,-1.8*Math.random(),-cos*(1+3*Math.random())+(Math.random()-.5)*1.4,false).size *= 1.6+2.2*Math.random();
+    }
+    for (let i=0; i<20; i++) {
+      const a = i*2.4, p = emit(x,0,z,0,0,0,false);
+      Object.assign(p,{ring:{x,z,a,r:.15+.3*Math.random(),out:1.1+.5*(i%2),spin:.6},life:1.5+.5*Math.random()});
+      p.size *= 3.4;
+    }
+  }
   // Near the surface, where the water is full of air, animals leave a loose
-  // wake. Deeper down they leave none.
+  // wake. Deeper down they leave none. Dolphins only do right at the top, since a dozen of them
+  // would leave rows of bubbles like strings of beads.
   function wake(group) {
     for (const m of group?.members ?? []) {
-      if (group.kind==='jellyfish' || m.depth>2.2 || m.distance>34 || Math.random()>step*(group.kind==='whale' ? 16 : 11)) continue;
+      if (group.kind==='jellyfish' || m.depth>(group.kind==='dolphin' ? .8 : 2.2) || m.distance>34 || Math.random()>step*(group.kind==='whale' ? 16 : 11)) continue;
       const large = group.kind==='whale' ? 1.1 : .22, side = (Math.random()-.5)*2*large, back = large*(1+Math.random());
       emit(m.x-Math.sin(m.yaw)*back+Math.cos(m.yaw)*side,-m.depth+.1,m.z+Math.cos(m.yaw)*back+Math.sin(m.yaw)*side,0,.1,0,false);
     }
@@ -262,5 +277,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,splash,wake,reset};
 }

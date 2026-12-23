@@ -50,6 +50,12 @@ export const slowing = {
   urgent:.12 // and when it needs air.
 };
 const neck = [.3,1]; // How far its head turns as it waves, in radians. It always turns a little, so it's clear who the wave is for.
+// Which way the turtle's head turns to someone it's waving to with one flipper. It follows them,
+// but never turns away from the side it's waving on, even once they're right behind it.
+export function gazeAt(body,friend,flipper) {
+  const off = flipper*turned(angle(body,friend)-body.heading);
+  return flipper*clamp(off<-Math.PI/2 ? Math.PI : off,...neck);
+}
 export const nose = .92; // From the middle of the turtle to its nose.
 // They swim together this far to either side of the turtle's way.
 const beside = 1.5;
@@ -290,12 +296,7 @@ export class Meeting {
     this.gaze = this.#look(body);
   }
 
-  // Its head follows them, but never turns away from the side it's waving on, even once they're
-  // right behind it.
-  #look(body) {
-    const off = this.flipper*turned(angle(body,this.#friend)-body.heading);
-    return this.flipper*clamp(off<-Math.PI/2 ? Math.PI : off,...neck);
-  }
+  #look(body) { return gazeAt(body,this.#friend,this.flipper); }
 
   // Everything about the turtle that eases in and out, whatever has just happened.
   #settle(body) {

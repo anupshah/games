@@ -27,6 +27,7 @@
 - [ ] Check that the restored view matches a picture taken before closing the page, near the start, by a reef and far out.
 - [ ] Add the welcome back choice, for touch, keyboard and screen readers.
 - [ ] Decide how the ten minute session works after a long gap. Today its timer is lost when the tab closes.
+- [ ] Carry on in the same dive after the one minute break, with the same place, score and energy. The player asked for this on 2026-12-23. Today the break ends the dive and the next one starts by the beach. Save the score once, when the dive really ends.
 - [ ] Test pause, a sudden close, two tabs, private browsing, full storage, a damaged save and an old version.
 - [ ] Player review.
 

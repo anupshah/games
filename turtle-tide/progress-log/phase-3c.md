@@ -24,6 +24,8 @@
 - [x] Let the music follow it without clicks, gaps or doubled notes, including at the repeat and after a pause.
 - [x] Let the strokes follow it without jumps, and check that the swimming sounds still match them.
 - [x] Add the tired pose, the look back and the perking up. Look at them from the player's view at both phone sizes, and with reduced motion.
+- [ ] Let the tired turtle ask for fish in every dive, not only the first three on a browser, and more than once in a long tired spell without nagging. The player missed the words on 2026-12-23.
+- [ ] Play an ordinary dive with low energy, and check that it looks back more than once. In a test of the timing alone it looks back about every 15 seconds.
 - [ ] Player review: does the tired turtle look sweet, not sad or ill? Is the music change noticeable but gentle?
 
 **Pass when** a player can tell a lively turtle from a tired one with the bars covered, and low energy still feels relaxed.

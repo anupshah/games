@@ -14,6 +14,7 @@ import { Guide } from '../guide.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
+import { Pod } from '../pod.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
 import { ReefShark } from '../reef-shark.js';
@@ -415,6 +416,42 @@ for (const kind of ['dolphin', 'whale']) {
     assert.ok(Math.abs(bodies.at(-1)-bodies[60]) > .05, 'it never turned aside');
   });
 }
+
+test('a pod comes to play, holds everything else back, and goes at once when the air runs low', async t => {
+  const seen = company(t, 'shark'), pods = [], {advance} = Pod.prototype;
+  let live;
+  seen.place = false;
+  Pod.prototype.advance = function(body, ...rest) { live = this; return advance.call(this, body, ...rest); };
+  t.after(() => { Pod.prototype.advance = advance; });
+  const game = await load('?try=dolphins&seed=3', {turtleTidePractice: String(guiding.enough)});
+  begin(game);
+  while (game.air() > 12 && game.phase() === 'playing') {
+    game.frame();
+    if (!live) continue;
+    if (live.state !== pods.at(-1)) pods.push(live.state);
+    if (live.busy) assert.ok(!seen.live.current);
+  }
+  assert.deepEqual(pods.filter(Boolean).slice(0, 3), ['coming', 'playing', 'leaving']);
+  // Bring them back, then run out of breath in the middle of it.
+  live = undefined;
+  const again = await load('?try=dolphins&seed=3', {turtleTidePractice: String(guiding.enough)});
+  const {advance: breathe} = Air.prototype;
+  let low = false;
+  Air.prototype.advance = function(...rest) { while (low && this.level > 9) breathe.call(this, -1); return breathe.apply(this, rest); };
+  t.after(() => { Air.prototype.advance = breathe; });
+  begin(again);
+  while (live?.state !== 'playing' || live.age < 5) again.frame();
+  const {members} = live, {clock} = seen.live;
+  again.get('pause').onclick();
+  again.run(5);
+  assert.ok(live.state === 'playing' && live.members === members && live.age < 5.2 && seen.live.clock === clock);
+  begin(again);
+  low = true;
+  again.frame();
+  again.frame();
+  assert.equal(live.state, 'leaving');
+  assert.equal(again.phase(), 'playing');
+});
 
 test('a first shark and a first jellyfish are explained in words, and by the sign alone once each is learnt', async t => {
   for (const [kind, key, said] of [['shark', 'turtleTideSharks', 'Watch out! A shark!\nSwim around it'], ['jellyfish', 'turtleTideJellyfish', 'Jellyfish sting!\nSwim around it']]) {

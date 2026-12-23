@@ -327,6 +327,40 @@ test('animal sounds follow their side, stop for the low air warning and stay sil
   assert.equal(playing(), 0);
 });
 
+test('a pod clicks and whistles more as it comes near, and is quiet for a warning, a danger and a pause', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const listen = (near, side, seconds, danger) => {
+    const before = context.nodes.filter(n => n.source).length;
+    let most = 0;
+    for (let t = 0; t < seconds; t += .05) {
+      audio.pod(near, side, .05, danger);
+      most = Math.max(most, playing());
+      context.advance(.05);
+    }
+    return {made: context.nodes.filter(n => n.source).length - before, most};
+  };
+  const far = listen(.1, -1, 30), close = listen(1, -1, 30);
+  assert.ok(far.made > 5 && close.made > 2 * far.made, `${far.made} then ${close.made}`);
+  assert.ok(close.most <= 5 + 2 * 3, `${close.most} at once`);
+  const sides = context.nodes.map(n => n.pan?.value).filter(Boolean);
+  assert.ok(sides.reduce((a, b) => a + b, 0) / sides.length < -.4);
+  for (const hush of [() => { game.warning = 'low'; }, () => { game.warning = ''; }]) {
+    hush();
+    const danger = !game.warning;
+    audio.pod(1, 0, .05, danger);
+    context.advance(.1);
+    assert.equal(listen(1, 0, 5, danger).made, 0);
+    assert.equal(playing(), 0);
+    listen(1, 0, 3, false);
+  }
+  audio.splash('dolphin', 1, 8);
+  assert.ok(playing());
+  audio.mute();
+  context.advance(.1);
+  assert.equal(playing(), 0);
+});
+
 test('a nudge is a short, soft sound of its own, made in code, on the side they touched', async () => {
   const {audio, game, context} = await setup();
   const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;

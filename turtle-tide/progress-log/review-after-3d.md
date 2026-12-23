@@ -491,3 +491,13 @@ This is [Phase 3i.6](phase-3i.6.md). A different LLM may build it in its own cop
 > Idea for future phase: also show on map where some things like wrecks, whales, etc are - could be far too busy though. Maybe instead an interactive things like where do you want to go - you choose, and it charts a course, and asks if you would like to go there; when in the game, the compass is replaced by some kind of navigation aide (or map stays to help). There's much more to this and may not be worth doing at the moment.
 
 The first is [Phase 3h.5](phase-3h.5.md), straight after the round compass. The second is an idea for later, written up as [Phase 3m](phase-3m.md) and not scheduled.
+
+## The break, and the tired turtle asking for fish (2026-12-23)
+
+> One to also queue - after resuming from the 10 minute break, it looks like you restart. However, that may have been as I was starting from a game with a specific querystring to test a specific feature. I also noticed when tired the turtle does turn to me, but it doesn't do it another time and with no speech to ask for more fish. Again that may have been a feature test I was running and not the full game maybe.
+
+Neither is caused by the test links.
+
+- **The break** - The game starts a new dive after it, in the full game too. The dive is finished and scored when the ten minutes are up. Carrying on in the same dive needs the saved dive from [Phase 3j](phase-3j.md), so it's a task there.
+- **The words** - The turtle only says them in the first three dives on each browser, once a dive, on its second look back with energy below 25. After that it never says them again.
+- **The second look** - It should look back about every 15 seconds while its energy is below 33, but not during a climb, near an animal, or just after a fish. Follow-up tasks are in [Phase 3c](phase-3c.md).

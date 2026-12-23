@@ -134,7 +134,7 @@ function wander(seed,seconds,watch=()=>{},{only,gentle=false}={}) {
 // Several long dives, shared by the pacing and counting tests. A first dive is `gentle`.
 const dives = {};
 function records(gentle=false) {
-  dives[gentle] ??= [1,2,3,4,5,6].map(seed=>{
+  dives[gentle] ??= [1,2,3,4,5,6,7,8,9,10,11,12].map(seed=>{
     const starts = [], ends = [];
     let hits = 0, hit = false;
     const e = wander(seed,600,({e,body,air,before,offsets,time})=>{
