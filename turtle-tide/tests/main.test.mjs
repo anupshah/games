@@ -13,10 +13,11 @@ import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
+import { Meeting } from '../meeting.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
 import { ReefShark } from '../reef-shark.js';
-import { advance, plunge, step, swimmer } from '../swim.js';
+import { advance, from, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
 // tests can move and frames they ask for.
@@ -1304,4 +1305,84 @@ test('trying the map starts far out with places found, and changes nothing thatâ
     game.get('finish').onclick();
     for (const [key, value] of Object.entries(saved)) assert.equal(localStorage.getItem(key), value, key);
   }
+});
+
+// A meeting with the divers, followed as the real game plays it.
+function friends(t) {
+  const seen = {live: null, body: null, air: null, group: null, race: null};
+  for (const [type, run] of [[Meeting, (m, [body, now]) => { seen.live = m; seen.body = body; seen.now = now; }], [Air, a => { seen.air = a; }],
+    [Encounters, e => { seen.group = e.current; }], [Race, r => { seen.race = r; }]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { const out = advance.apply(this, args); run(this, args); return out; };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  return seen;
+}
+
+test('the link for trying the divers brings a whole meeting, with its question, and nothing else comes', async t => {
+  const seen = friends(t), said = new Set();
+  let up = '';
+  globalThis.written = (...args) => { up = args[7]; };
+  t.after(() => { delete globalThis.written; });
+  for (const seed of [3, 4, 5]) {
+    const game = await load(`?try=hello&seed=${seed}`), states = [];
+    begin(game);
+    let time = 0;
+    for (; time < 60 && seen.live?.state !== 'leaving'; time += .05) {
+      const {live, body} = seen;
+      if (live && states.at(-1) !== live.state) states.push(live.state);
+      if (live?.state === 'greeting') {
+        // Steer by hand: the keys here can't be let go.
+        const r = from(body, live.hand);
+        body.heading += Math.max(-.05, Math.min(.05, Math.atan2(r.side, r.ahead)));
+        body.depth += Math.max(-.05, Math.min(.05, r.down));
+      }
+      if (live?.on && live.age > .2) {
+        if (hint(game)) said.add(hint(game));
+        assert.ok(!seen.group && !seen.race.busy && !seen.air.warning);
+        assert.ok(live.state === 'greeting' || !/weird|friendly/.test(hint(game)) || live.age < 1.5);
+      }
+      game.frame();
+      // The question is never by the turtle, where it would hide the divers. On a phone held
+      // sideways it goes on the same side as the hand.
+      if (/weird|friendly/.test(hint(game))) assert.equal(up, live.side < 0 ? 'left' : 'right');
+      else assert.equal(up, '');
+    }
+    assert.deepEqual(states.filter(Boolean), ['coming', 'greeting', 'nuzzling', 'together', 'goodbye'], `seed ${seed}`);
+    seen.live = null;
+  }
+  assert.ok([...said].some(s => /weird/.test(s)));
+});
+
+test('low oxygen ends a meeting in one frame and clears its question', async t => {
+  const seen = friends(t), game = await load('?try=hello&seed=3');
+  begin(game);
+  for (let i = 0; i < 1200 && !(seen.live?.state === 'greeting' && hint(game)); i++) game.frame();
+  assert.match(hint(game), /weird/);
+  while (!seen.air.warning) seen.air.advance(-1);
+  game.frame();
+  assert.deepEqual([seen.live.state, seen.live.on, hint(game)], ['leaving', false, '']);
+  assert.match(game.get('notice').textContent, /Swim up/);
+});
+
+test('a pause holds a meeting still, a replay starts without one, and a new player learns to fish first', async t => {
+  const seen = friends(t), game = await load('?try=hello&seed=3');
+  begin(game);
+  for (let i = 0; i < 1200 && seen.live?.state !== 'greeting'; i++) game.frame();
+  game.run(.5);
+  const {live} = seen, {age} = live, at = live.people.map(p => [p.x, p.z]);
+  game.get('pause').onclick();
+  game.run(10);
+  assert.deepEqual([live.age, live.people.map(p => [p.x, p.z])], [age, at]);
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.live === live && live.age > age && live.age < age+.5);
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.live !== live && seen.live.state === '');
+  const fresh = await load('?seed=3');
+  begin(fresh);
+  while (fresh.phase() === 'playing' && fresh.get('score').value < guiding.enough) { fresh.frame(); assert.equal(seen.now.quiet && seen.live.state === 'coming', false); }
 });

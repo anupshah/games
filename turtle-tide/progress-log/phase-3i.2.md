@@ -32,20 +32,46 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 
 ## Phase 3i.2 tasks
 
-- [ ] Give the divers faces, eyes and a smile that can be seen at both phone sizes.
-- [ ] Build the meeting: the look and wave, the question, the open hand, the nuzzle and head turn, swimming together, falling behind and the flipper wave.
-- [ ] Make it give way at once to low oxygen, and end kindly when the player steers away.
-- [ ] Make the bubbles bigger and in time with each breath out.
-- [ ] Add the breathing and the crackle, and check their levels against the music and fish sounds.
-- [ ] Check it with reduced motion, and measure frame times against the Phase 3i.1 build.
+- [x] Give the divers faces, eyes and a smile that can be seen at both phone sizes.
+- [x] Build the meeting: the look and wave, the question, the open hand, the nuzzle and head turn, swimming together, falling behind and the flipper wave.
+- [x] Make it give way at once to low oxygen, and end kindly when the player steers away.
+- [x] Make the bubbles bigger and in time with each breath out.
+- [x] Add the breathing and the crackle, and check their levels against the music and fish sounds.
+  - Measured, not heard.
+- [x] Check it with reduced motion, and measure frame times against the Phase 3i.1 build.
 - [ ] Player review.
 
 **Pass when** a child smiles at it, and nobody feels that it got in the way of their dive.
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+The preview is on this computer at port 65054 until it restarts: `http://localhost:65054/turtle-tide.html`, or `http://192.168.1.36:65054/turtle-tide.html` on the same Wi-Fi.
+
+1. **The whole meeting** - Open the address with `?try=hello` on the end, and press Swim. Two divers appear after about 3 seconds, and stop about 10 seconds in. Swim up to the open hand. Is it warm and funny? Is it long enough to enjoy, and not too long?
+2. **Saying no** - Do the same, but turn away from the hand. Does it feel fine to say no?
+3. **Sound, with headphones and then a phone speaker** - Listen to the breathing in and out, the bubbles and the short radio crackle. Nobody has heard these yet. Is anything too loud, too quiet or unpleasant?
+4. **On a phone, both ways up** - Can a child see the smile? The second diver is at the edge of an upright screen during the nuzzle.
+5. **An ordinary dive** - Leave out `?try=hello`. After a first dive or two, a meeting should come about once in five minutes. Is that often enough?
+6. **Watch a child** - Do they understand that swimming to the hand is how they say yes?
 
 ## Progress log
 
-No progress recorded yet.
+- **2026-12-23, first version** - The whole meeting plays in the browser, from the first look to the goodbye, with new divers whose faces can be seen. `meeting.js` holds the meeting and its values, and `diver-bodies.js` draws the divers. Next: landscape, swimming away, low oxygen, new tests, sound levels and frame times.
+- **2026-12-23, tuned and tested** - The hand is now out of the way of a turtle that swims straight on, so only a player who steers to it gets the nuzzle. The bubbles no longer hide the faces, and both divers show on an upright phone. All 582 tests pass, 21 of them new. Next: how often a meeting comes, sound levels, reduced motion, frame times and playing it through.
+- **2026-12-23, finished and waiting for the player**
+  - **How it goes** - The two divers come out of the haze, notice the turtle, look and wave, and the question shows. The nearer one holds out an open hand and keeps still. If the turtle swims to it, it nuzzles the hand with its eyes half closed. They swim together, the divers fall behind, and everyone waves. It takes about 20 seconds from the question to the end.
+  - **The child's choice** - Steering and climbing are never changed, and a test compares every step with a turtle on its own. Only the forward speed eases down, while the turtle faces the hand. A turtle that swims straight on passes the hand without touching it.
+  - **The divers keep to the rule** - Once they've noticed the turtle, they never move towards it before the nuzzle. Afterwards they swim on a fixed course and leave on another. They don't turn to follow.
+  - **How often** - It was measured with a simulated player who looks at divers it sees and breathes on time. A meeting came in 10 of 12 five-minute dives, usually about 2 minutes in, and never twice. No danger and no race came during one. A player who ignores the divers has far fewer.
+  - **New players** - It waits until they've learnt to catch fish, so a very first dive has none.
+  - **Oxygen** - They only set out with 46 seconds or more. When the warning starts, the meeting ends in the same frame, and the turtle is back to full speed within half a second.
+  - **The faces** - Heads are about a third bigger than real ones, and the masks are clear over the whole face. At a real size, the smile was too small to see on a phone.
+  - **The camera** - It moves in slowly by up to 30%, and doesn't with reduced motion. The nuzzle and the wave stay, because they're small.
+  - **Loudness** - Average levels, measured from the game's own audio code: music and sea 0.044, a breath in beside the turtle 0.036, a breath out 0.054, one fish 0.084, the crackle 0.010.
+  - **Frame times** - On this Mac at 390 x 844, an ordinary dive took 6.9 to 8.9 ms a frame, and 6.8 to 9.1 ms in the Phase 3i.1 build. A meeting took 2.1 to 2.4 ms, because it's in open water. No phone was measured.
+  - **Played in the browser** - A whole meeting at both phone sizes, turning away, low oxygen during the nuzzle, three ordinary dives, a race, a pause during the nuzzle and a replay. There were no errors.
+  - **Tests** - Another session was changing the jellyfish music in this folder at the same time, and two tests of that music were failing. So this phase was also tested in a copy of the committed version with only this phase's files added: all 582 pass, 21 of them new.
+  - **The link ending** is `?try=hello`, because `?try=friends` already brings fish that swim along.
+  - **For Phase 3k** - Add the diver to the "What is this?" boxes, with the line about real divers keeping their distance.
+  - **For Phase 6** - The new files to cache are `meeting.js`, `diver-bodies.js`, `sounds/scuba-in.m4a` and `sounds/scuba-out.m4a`.
+- **2026-12-23, the question moved clear of the divers** - It used to appear by the turtle, which hid both divers for the first second and a half on an upright phone. It appears under the bars straight away and stays there. On a phone held sideways it goes in the top corner above the open hand, because the other diver is on the other side. Measured on every frame of the greeting, for both questions, whether the turtle swims to the hand or straight on: never nearer to a diver than 189 pixels at 390 x 844, 76 at 320 x 568, 103 at 844 x 390 and 18 at 568 x 320. If the turtle dives hard for the whole greeting, the divers pass overhead behind the words for about a second on an upright phone. No other message moved.

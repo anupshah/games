@@ -213,6 +213,8 @@ Both files are in `progress-log/phase-2.1-sounds/`. Each covers the last ten sec
 
 **Making them again** - Run `node turtle-tide/listening/export.mjs`. It uses versions `k` and `l` of `air` in `listening/sketches.js`, with the clips `scuba-in`, `scuba-out`, `voice-kid-2` and `voice-kid-close-2`. If `listening/` is ever removed, archive it with these notes.
 
+**The divers' breathing** (Phase 3i.2) - `sounds/scuba-in.m4a` and `sounds/scuba-out.m4a` are short, softened copies of `scuba-in` and `scuba-out` from the same recording, Pixabay 429804, under the same [Pixabay licence](https://pixabay.com/service/license-summary/). To make them again, run `node turtle-tide/progress-log/phase-3i.2-sounds.mjs` on a Mac. The radio crackle is made in code, because no source or licence is recorded for `radio-1` and `radio-2`.
+
 ### 2026-12-22 - Low air builds up from 10 seconds
 
 - **Feedback** - After playing more, the player found the panting and heartbeat came on too suddenly at 6 seconds. They asked for a soft heartbeat from 10 seconds that grows into it. They also wanted the message to be larger, in a panel that throbs and goes from orange to red.

@@ -3,7 +3,8 @@ import { banks } from './banks.js';
 import { along, overReef, roundPillars } from './circuits.js';
 import { chance } from './outcrops.js';
 import { chanceOn, reefsNear } from './reef-places.js';
-import { rocksAround } from './swim.js';
+import { turned } from './sand.js';
+import { clamp, rocksAround, smooth } from './swim.js';
 
 // Pairs of divers who belong to a bank of pillars or a wide reef, and swim slowly round it.
 // They keep so close to the rock that no race and no dangerous animal ever comes between
@@ -17,6 +18,23 @@ export const diving = {
   apart:2.3, // Between the two of a pair.
   most:8 // The most in the water at once. There are hardly ever more than 4, and leaving one out would show.
 };
+// What the divers do when a turtle comes by, away from a meeting: look at it, smile and wave.
+export const greeting = {
+  look:[13,9], // They start to turn their heads this far away, and are looking by the second.
+  wave:[10,7.5],
+  apart:.8 // Seconds from one waving to the other.
+};
+// One breath, in seconds from the start of the breath in. The bubbles and the sounds both use it.
+export const breath = {
+  every:5.2,
+  out:1.75, // The breath out starts here,
+  lasts:1.45, // and takes this long.
+  apart:2.3, // From one of a pair to the other.
+  bubbles:46, // A second, at the start of a breath out,
+  large:3.2, // and how much bigger they are than the smallest ones in the sea.
+  heard:15 // Metres. Only the nearest diver is heard.
+};
+export const breathing = (p,time)=>(time+p.own*breath.apart)%breath.every;
 const spread = [.66,.5,.36]; // How far out over a reef they swim, if there's room for it.
 
 // The way round a place, or null. It's always the same, so it's kept with the place.
@@ -46,7 +64,7 @@ export function diversNear(swim,time,seed=1) {
     const start = random()*way.length, back = random()<.5;
     for (let i=0; i<2; i++) {
       const p = along(way,start+(time*diving.speed-i*diving.apart),back), depth = p.depth+.35*i+.15*Math.sin(time*.5+i*2+start);
-      if (Math.hypot(p.x-swim.x,p.z-swim.z)<diving.seen) found.push({...p,depth,y:-depth,pitch:p.pitch+.05,phase:time*3.1+i*2+start,own:i});
+      if (Math.hypot(p.x-swim.x,p.z-swim.z)<diving.seen) found.push({...p,depth,y:-depth,pitch:p.pitch+.05,phase:time*3.1+i*2+start,own:i,...greet(p,swim,i)});
     }
   }
   banks.forEach((_,k)=>{
@@ -56,3 +74,50 @@ export function diversNear(swim,time,seed=1) {
   for (const place of reefsNear(swim,diving.seen)) visit(place,chanceOn(place,own));
   return found;
 }
+
+// Someone who's swimming past looks at a turtle in front of them or beside them.
+export function greet(p,swim,i) {
+  const away = Math.hypot(p.x-swim.x,p.z-swim.z,p.depth-(swim.depth ?? p.depth));
+  const off = Math.cos(Math.atan2(swim.x-p.x,p.z-swim.z)-p.yaw), front = smooth(-.55,.1,off), look = front*smooth(...greeting.look,away);
+  const late = i*greeting.apart;
+  return {look,smile:.35+.65*look,wave:front*smooth(greeting.wave[0]-late,greeting.wave[1]-late,away),hold:0,hand:1};
+}
+
+// Which way a head turns to look at the turtle: right, then up. Both are in radians from
+// the way the body faces.
+const turns = {side:1.25,up:.75,down:-.6};
+export function lookAt(p,to) {
+  const {look=0,pitch=0} = p, dx = to.x-p.x, dz = to.z-p.z, side = turned(Math.atan2(dx,-dz)-p.yaw);
+  const up = Math.atan2(p.depth-to.depth,Math.hypot(dx,dz) || .01);
+  return [look*clamp(side,-turns.side,turns.side),look*clamp(up-pitch*Math.cos(side),turns.down,turns.up)];
+}
+
+// The arms, in the diver's own directions: right, up and back. Distances are in metres.
+const shoulder = [.19,0,-.46], lean = (v,pitch)=>[v[0],v[1]*Math.cos(pitch)+v[2]*Math.sin(pitch),v[2]*Math.cos(pitch)-v[1]*Math.sin(pitch)];
+const unit = v=>{ const n = Math.hypot(...v) || 1; return v.map(a=>a/n); };
+export const hand = {ahead:.98, side:.36, down:.12}; // The middle of an open hand that's held out, from the middle of the diver.
+export const arms = {
+  upper:.27,
+  lower:.27,
+  palm:.065, // From the wrist to the middle of the palm.
+  // The joints of one arm, the way its hand points and the way its palm faces. `side` is 1 for the
+  // right arm. A level body and one that leans back both hold the hand in the same place.
+  reach(p,side,time) {
+    const {pitch=0} = p, used = p.hand===side, hold = used ? p.hold ?? 0 : 0, wave = used ? p.wave ?? 0 : 0, rest = Math.max(0,1-hold-wave);
+    const level = v=>lean(v,pitch), all = hold+wave+rest, swing = .42*Math.sin(time*8.2);
+    const poses = [
+      [rest,[.215,-.15,-.02],[-.2,-.12,.95],[-.5,.6,.1]],
+      [hold,level([hand.side,-hand.down-.01,-hand.ahead+this.palm]),level([.02,.02,-1]),level([-.1,1,-.35])],
+      [wave,level([.42+.05*swing,.27,-.62]),level([.1+swing,1,-.12]),level([0,.12,-1])]
+    ];
+    const add = n=>[0,1,2].map(k=>poses.reduce((sum,[share,...pose])=>sum+share/all*pose[n][k],0));
+    const from = shoulder.slice(), to = add(0), way = to.map((n,k)=>n-from[k]), long = Math.hypot(...way);
+    const far = Math.min(long,this.upper+this.lower-.004), along = way.map(n=>n/long);
+    const wrist = from.map((n,k)=>n+along[k]*far);
+    // The elbow bends down and out.
+    const half = (this.upper**2-this.lower**2+far*far)/(2*far), bend = Math.sqrt(Math.max(0,this.upper**2-half**2));
+    const pole = [.55,-.8,.25], dot = pole.reduce((sum,n,k)=>sum+n*along[k],0), out = unit(pole.map((n,k)=>n-dot*along[k]));
+    const elbow = from.map((n,k)=>n+along[k]*half+out[k]*bend), mirror = ([x,y,z])=>[side*x,y,z];
+    return {shoulder:mirror(from),elbow:mirror(elbow),wrist:mirror(wrist),point:mirror(unit(add(1))),up:mirror(unit(add(2)))};
+  }
+};

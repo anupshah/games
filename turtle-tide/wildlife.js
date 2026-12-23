@@ -3,7 +3,8 @@ import { nearestPlace, onBank, remember } from './areas.js';
 import { banks } from './banks.js';
 import { Companions } from './companions.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
-import { diversNear, diving } from './divers.js';
+import { diverBodies } from './diver-bodies.js';
+import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
 import { hiding, Lookout, octopus, paint as disguise, sway as curl } from './octopus.js';
 import { center, randomSource } from './outcrops.js';
@@ -38,27 +39,6 @@ function stingray() {
   for (const side of [-1,1]) {
     s.ball([side*.13,.095,-.44],[.05,.045,.06],top,8,5);
     s.ball([side*.15,.115,-.455],[.022,.022,.026],dark,6,4);
-  }
-  return s.geometry();
-}
-
-function diver() {
-  const s = sculpt(), suit = [.10,.13,.19], trim = [.10,.72,.80], face = [.80,.58,.46], fins = [.55,.95,.35];
-  // Swimming level, face forward.
-  s.body([[-.62,.03,.06,.05],[-.55,.02,.12,.09],[-.42,0,.20,.125],[-.2,-.01,.185,.12],[.02,-.01,.15,.105],[.16,-.01,.165,.11],[.26,-.01,.12,.09]],12,
-    (p)=>Math.abs(Math.abs(p[0])-.13)<.045 ? trim : suit);
-  s.ball([0,.08,-.76],[.105,.115,.125],[.20,.13,.10],12,8);
-  s.ball([0,.035,-.80],[.092,.09,.11],face,10,7);
-  // Mask and regulator.
-  s.ball([0,.07,-.885],[.085,.05,.045],[.62,.95,1.05],10,6);
-  s.ball([0,-.02,-.90],[.04,.034,.045],dark,8,5);
-  s.tube([[[.05,-.02,-.89],[.013,0,0],[0,.013,0]],[[.17,.03,-.74],[.013,0,0],[0,.013,0]],[[.13,.16,-.55],[.013,0,0],[0,.013,0]]],5,dark);
-  s.body([[-.56,.2,.03,.03],[-.5,.2,.085,.085],[-.3,.2,.088,.088],[-.02,.2,.088,.088],[.05,.2,.05,.05]],12,[.86,.90,.94]);
-  for (const side of [-1,1]) {
-    // Arms rest along the body and legs trail behind.
-    s.tube([[[side*.2,-.02,-.44],[.05,0,0],[0,.05,0]],[[side*.27,-.07,-.2],[.043,0,0],[0,.043,0]],[[side*.2,-.13,-.02],[.034,0,0],[0,.034,0]],[[side*.12,-.15,-.12],[.034,0,0],[0,.025,0]]],8,(p)=>p[2]>-.09 && p[2]<.05 ? face : suit);
-    s.tube([[[side*.09,-.01,.22],[.082,0,0],[0,.08,0]],[[side*.1,-.01,.5],[.062,0,0],[0,.062,0]],[[side*.1,0,.8],[.048,0,0],[0,.048,0]],[[side*.1,0,.95],[.045,0,0],[0,.035,0]]],9,suit);
-    s.tube([[[side*.1,0,.9],[.05,0,0],[0,.032,0]],[[side*.105,.0,1.1],[.085,0,0],[0,.014,0]],[[side*.12,.0,1.42],[.115,0,0],[0,.007,0]]],8,fins);
   }
   return s.geometry();
 }
@@ -141,7 +121,8 @@ export function reefDen(place) {
   return place.den = den;
 }
 
-export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
+// `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are.
+export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
   const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape);
   const rays = pool(scene,solid,stingray(),5,`
     float speckle = texture2D(ripple,local.xz*.5).b;
@@ -154,13 +135,10 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
   const den = pool(scene,solid,octopus(),1,disguise,curl);
   declare(den.mesh.material,'varying float mood;','varying float mood;');
   const crabs = pool(scene,solid,crab(),4,'colour = mix(lit(tint),tint,.35);',scurry,false);
-  const buddies = pool(scene,solid,diver(),diving.most+2,'colour = lit(tint);',`
-    float leg = smoothstep(.18,1.4,p.z);
-    p.y += .34*leg*sin(beat+(p.x>0. ? 0. : 3.1416)-1.1*p.z);
-  `);
+  const buddies = diverBodies(scene,solid,diving.most+4);
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
-  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [];
+  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [], heard;
 
   function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
@@ -199,7 +177,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
     reset(seed,soon) { small.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera}={}) {
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[]}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
@@ -271,14 +249,30 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
         for (let i=0; i<s.pair; i++) {
           const sin = Math.sin(s.yaw), cos = Math.cos(s.yaw), back = i*1.7, over = i*1.3;
           const depth = s.depth+i*.5;
-          people.push({x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-depth,depth,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,own:i});
+          const p = {x:s.x-sin*back+cos*over,z:s.z+cos*back+sin*over,y:-depth,depth,yaw:s.yaw,pitch:.05,phase:time*3.1+i*2,own:i};
+          people.push({...p,...greet(p,swim,i)});
         }
       }
       if (!look) people.push(...diversNear(swim,time,seed));
+      people.push(...friends);
+      let close, away = breath.heard;
       for (const p of people) {
-        buddies.add({...p,roll:.06*Math.sin(time*.7+p.own)});
-        // A breath out every few seconds, one diver after the other.
-        if (dt && (time+p.own*2.3)%4.6<1.1 && Math.random()<dt*16) bubble(p.x+Math.sin(p.yaw)*.9,p.y+.02,p.z-Math.cos(p.yaw)*.9);
+        buddies.add(p,swim,time);
+        const d = Math.hypot(p.x-swim.x,p.z-swim.z,p.depth-swim.depth);
+        if (d<away) [close,away] = [p,d];
+        // Two streams of bubbles, one on each side of the head and on the far side of it from
+        // the turtle, so they never hide a face. Most of them come early in the breath.
+        const since = breathing(p,time)-breath.out;
+        if (dt && since>0 && since<breath.lasts && Math.random()<dt*breath.bubbles*(1-.6*since/breath.lasts)*(d<20 ? 1 : .5)) {
+          const ahead = .72*Math.cos(p.pitch), side = Math.random()<.5 ? -.2 : .2, sin = (p.x-swim.x)/(d || 1), cos = (swim.z-p.z)/(d || 1);
+          bubble(p.x+Math.sin(p.yaw)*ahead+sin*.2+cos*side,p.y+.72*Math.sin(p.pitch)+.02,p.z-Math.cos(p.yaw)*ahead-cos*.2+sin*side,breath.large);
+        }
+      }
+      if (close && dt) {
+        const at = breathing(close,time), way = at<breath.out ? 'in' : at<breath.out+breath.lasts ? 'out' : '';
+        // Only from the start of a breath, so nobody is heard half way through one.
+        if (way && way!==heard && at-(way==='in' ? 0 : breath.out)<.25) breathe(way,close,away);
+        heard = way;
       }
       buddies.done();
     }

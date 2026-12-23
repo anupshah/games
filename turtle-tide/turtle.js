@@ -290,16 +290,18 @@ export function turtle(scene, solid) {
 
   const nose = new THREE.Vector3(), lips = new THREE.Vector3();
   let phase, lastTime;
-  // `mood` is the turtle's effort.
-  function pose(swim, time, greeting, breath = 0, mood) {
+  // `mood` is the turtle's effort, and `friend` is the meeting with the divers.
+  function pose(swim, time, greeting, breath = 0, mood, friend) {
     // Slow the greeting without jumping to a different stroke on Swim.
-    const slow = 1-.4*greeting, {stroke,look:worn,lids} = mood;
+    const slow = 1-.4*greeting, {stroke,look:worn} = mood;
+    // Its eyes close a little as it nuzzles, because it likes it.
+    const lids = Math.max(mood.lids,.62*(friend?.nuzzle ?? 0));
     // The sweep and the glide each have their own rate, so a tired turtle can
     // glide for longer. The flippers are still where one changes to the other.
     const rate = slow*(phase-Math.floor(phase)<gliding ? gliding/stroke.sweep : (1-gliding)/stroke.glide);
     phase = lastTime === undefined ? time*slow/strokeSeconds : phase+(time-lastTime)*rate;
     lastTime = time;
-    const p = motion(swim,phase,greeting,time,mood);
+    const p = motion(swim,phase,greeting,time,mood,friend);
     body.rotation.set(p.pitch,p.yaw,p.roll);
     const exhale = breath < exhaleDuration ? Math.sin(Math.PI*breath/exhaleDuration) : 0;
     const inhale = breath > exhaleDuration && breath < 1
@@ -328,8 +330,9 @@ export function turtle(scene, solid) {
       if (rear) {
         fin.rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
       } else {
-        fin.rotation.set(p.twist, side*p.sweep - .12*p.steer,
-          side*p.elevation + .14*p.steer, 'YZX');
+        const up = side===friend?.side ? p.wave : 0, keep = 1-up;
+        fin.rotation.set(p.twist*keep-.35*up, side*(p.sweep*keep+.28*up) - .12*p.steer,
+          side*(p.elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
       }
     }
     return p.bob;
