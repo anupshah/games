@@ -46,51 +46,55 @@ The player's words are in [the review](review-after-3d.md#the-danger-music-2026-
 
 ### Second version tasks
 
-- [ ] Write the shark's two-note theme, and the electric one for the jellyfish.
-- [ ] Give the race the new pair.
-- [ ] Update the listening page, with the version whose pair creeps upwards to compare.
-- [ ] Check levels, clicks, clipping, low oxygen, a breath, pause and replay again, and that the low notes can be heard on a small phone speaker.
+- [x] Write the shark's two-note theme, and the electric one for the jellyfish.
+- [x] Give the race the new pair.
+- [x] Update the listening page, with the version whose pair creeps upwards to compare.
+- [x] Check levels, clicks, clipping, low oxygen, a breath, pause and replay again, and that the low notes can be heard on a small phone speaker.
+  - All measured, not heard. For the phone, everything below 250 Hz was filtered out. No phone was tried.
 - [ ] Player review of the second version.
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 
 ## Waiting for the player
 
-Nobody has heard this music, including Claude. It was only measured.
+Nobody has heard the second version, including Claude. It was only measured.
 
-The links use https, so tilting works on a phone too. The browser warns about the certificate, as before.
+**The listening page** - https://192.168.1.36:64784/turtle-tide/themes/danger.html
 
-**The listening page** - https://192.168.1.36:64690/turtle-tide/themes/danger.html
+1. Play **Shark** and drag the slider slowly from far to near. Is it frightening enough now? Is it too much for a young child?
+2. Play **Shark, creeping upwards** the same way. Its pair climbs by two semitones. Which of the two did you mean by "slowly rising in a pair"? The game uses the one that stays put.
+3. Is it close enough to Jaws in feel, without sounding like a copy?
+4. Do the same with **Jellyfish**. Does the electric buzz sound dangerous? With your eyes shut, can you tell it from the shark?
+5. Press **Swim past** on each. Does it clear away naturally once the animal has gone?
+6. Do the same with **Shark in a race**. Can you hear the pairs join in, and is the race still exciting?
+7. Play **Shark** and press **Far**. Could those first pairs be mistaken for the low oxygen heartbeat? Then press **Very near** and **Run low on oxygen** to hear the heartbeat itself.
+8. Try it with headphones, then on a phone's own speaker. Can you hear the first pairs on the phone?
 
-1. Play **Shark** and drag the slider slowly from far to near. Does it sound like something is coming? Is it tense and punchy, or too frightening for a young child?
-2. Press **Swim past**. Does it clear away naturally once the shark has gone?
-3. Do the same with **Jellyfish**. Is it eerie, and easy to tell from the shark?
-4. Do the same with **Shark in a race**. Can you hear the shark join in, and is the race still exciting?
-5. Press **Very near**, then **Run low on oxygen**. Is the warning clear from the first heartbeat?
-6. Tick **Tired turtle**, then play the shark. Does it sound right with the off-key tune?
-7. Try it with headphones, then on a phone's own speaker. Can you hear the first faint pulse on the phone?
+**In the game** - The shark or jellyfish comes about 25 to 35 seconds after **Swim**. These links also have the reef from Phase 3h, and dragging and tilting together from 3f.3.
 
-**In the game** - The shark or jellyfish comes about 25 to 35 seconds after **Swim**.
+- [Great white](https://192.168.1.36:64784/turtle-tide.html?try=white&guide=1)
+- [Jellyfish](https://192.168.1.36:64784/turtle-tide.html?try=jellyfish&guide=1)
+- [A race with a shark](https://192.168.1.36:64784/turtle-tide.html?rainbow=shark&guide=1)
 
-- [Great white](https://192.168.1.36:64690/turtle-tide.html?try=white&guide=1)
-- [Jellyfish](https://192.168.1.36:64690/turtle-tide.html?try=jellyfish&guide=1)
-- [A race with a shark](https://192.168.1.36:64690/turtle-tide.html?rainbow=shark&guide=1)
-
-8. Ask someone to keep their eyes on the fish. Can they tell from the music alone that something dangerous is getting closer?
-9. Do the whales and dolphins need any music, or are their own calls enough?
+9. Ask someone to keep their eyes on the fish. Can they tell from the music alone that something dangerous is getting closer?
 
 ## Changing it
 
-These are all at the top of `danger-music.js`.
+These are all at the top of `danger-music.js`. Where there are two numbers, they're for far and near.
 
 | Name | Now | What it changes |
 | --- | --- | --- |
 | `loud` | .85 | How loud all the danger music is |
-| `levels` | | How loud each part is |
-| `steps` | Shark .3 to .15 s, jellyfish .42 to .2 s | How long one step lasts, from far to near |
+| `pair` | G and A flat | The two notes |
+| `apart` | Shark .42 to .16 s, jellyfish .46 to .19 s | Time from the first note of a pair to the second |
+| `rest` | Shark 1.4 to .15 s, jellyfish 1.3 to .17 s | Time from there to the next pair |
+| `limp` | 1, .8, 1.5 | How uneven the rests are, over three pairs |
+| `creep` | 0, or 2 on the listening page | How many semitones the pair climbs. For the rising version in the game, set the shark's to 2 |
 | `parts` | | How near the danger is when each part starts, and when it's at its full level |
-| `under` | Shark .12, jellyfish .4, race .68 | How much of the other music is left. `by` is how near the danger is by then |
-| `shark`, `jellyfish`, `race` | | The notes, the rhythms and the drums |
+| `levels` | | How loud each part is. `rough`, `growl` and `drum` do most to make the shark harsher |
+| `sparks` | Crackles 1.5 to 13, zaps .3 to 3.2 | How many a second for a jellyfish |
+| `under` | Shark .05, jellyfish .08, race .68 | How much of the other music is left. `by` is how near the danger is by then |
+| `race` | | Which beats the pairs are on, and the two notes for each chord |
 
 When it starts and how quickly it rises come from `warning` in `danger.js`.
 
@@ -169,3 +173,62 @@ These are average levels. The danger always grows, but the total dips a little o
 ### 2026-12-23 · Coordinator's check
 
 All 432 tests pass. In real time in the browser, with a meter on the music: a shark and a jellyfish that touched the turtle, a shark very near as oxygen ran low (the danger music was silent within a second, and the breath completed), and a race that passed a shark at full speed without the music stopping. There were no page errors. Nobody has listened to it yet.
+
+### 2026-12-23 · Second version built
+
+**The shark** is G then A flat, low down, again and again. The first pairs are quiet bowed notes that fade almost to silence before the next pair. As the shark comes closer the rests shrink from 1.4 to .15 seconds. The same two notes an octave lower join in, then a rougher bowed edge, drums, and a growl made of both notes held together. The pair itself never moves. The four-note figure, the horn call and the high strings are gone.
+
+**The jellyfish** plays the same pair as an electric buzz. It has crackles from the start, up to 13 a second when it's very near, and short falling zaps. It has no drums. The glass is gone.
+
+**In a race** there's one pair in each bar at first, then three, on the beats that the race already leans on. The first note of each pair belongs to the race's chord, and the second is the off-key one just above it. The drums stay, and the horn is gone.
+
+**How it differs from Jaws** - I worked from written descriptions, and didn't listen to the score or look at it. What they share is the old technique: two neighbouring low notes that take turns and speed up.
+
+- **Notes** - [Wikipedia](https://en.wikipedia.org/wiki/Jaws_(soundtrack)) says the film's pair is described in two different ways. No pair here is either of them, including those in the race and where the creeping version ends. A test only lets a pair start on D, G or A.
+- **Rhythm** - The film's is known for becoming a steady, even beat. This never does. The second note is longer than the first, and the rests follow a pattern of three: one normal, one short, one long.
+- **Accents** - The weight is always on the second, off-key note of the pair.
+- **Build** - The film adds orchestral chords and a melody. This has neither. It only gets rougher and heavier on the same two notes, and closes the gaps.
+
+**Choices made**
+
+- **G and A flat** - A flat isn't in Golden trail's key, so it sounds off key. Neither clashes with golden fish, which ring on C. G is high enough for a phone to play its overtones. The creeping version ends on A and B flat, which also keep clear of C.
+- **Golden trail almost disappears** - It drops to a twentieth of its level by the time a shark is .2 near, so there's near silence between the first pairs. Every note is still played underneath.
+- **A shark that rushes in cuts the rest short**, so the music is never waiting to catch up.
+- **Telling it from the heartbeat** - In the low oxygen sound the two thumps are .2 seconds apart, short and mostly below 200 Hz. The first pairs are bowed, twice as far apart, and step up in pitch. There are no drums until the shark is over a third of the way in.
+- **The creeping version is only on the listening page.** The game never asks for it, and a test checks that.
+- `music.js` and `race-music.js` didn't need to change.
+
+**Checked**
+
+- **Tests** - All 434 pass. The one that forbade neighbouring notes is replaced by tests for the new rules.
+- **Without a danger** Golden trail and the race match the last commit to within .0000001.
+- **Low oxygen and a breath** - With a shark very near, the sound is the same as without one from one second after the warning starts, until the breath ends. The music then comes back over about half a second.
+- **Pause** - Silent within a tenth of a second.
+- **Clicks** - With a shark, the sharpest jump between two samples was .061, and the race music alone has .067. A jellyfish reaches .10, because the buzz and crackles are sharp-edged sounds.
+- **Clipping** - None. The loudest with everything on is still .84 of full level, at the end of the low oxygen warning.
+- **Phones** - Fewer than 90 oscillators play at once outside a race, and fewer than 160 in one.
+
+| How near | Shark alone | First version | Shark, phone | Jellyfish alone | Jellyfish, phone | Race with a shark |
+| --- | --- | --- | --- | --- | --- | --- |
+| .15 | .013 | .010 | .012 | .010 | .006 | .057 |
+| .3 | .024 | .018 | .021 | .016 | .009 | .054 |
+| .5 | .047 | .027 | .036 | .036 | .018 | .068 |
+| .7 | .061 | .037 | .043 | .049 | .025 | .082 |
+| .95 | .079 | .045 | .055 | .055 | .029 | .086 |
+
+These are average levels. The race alone is .059 and Golden trail alone is .040. "Phone" leaves out everything below 250 Hz.
+
+| Loudest peak, with all the game's sounds | Without | Danger very near |
+| --- | --- | --- |
+| Catching groups of fish | .51 | .65 shark, .53 jellyfish |
+| A race with fish and mouthfuls | .51 | .60 |
+
+**Played in the browser**, in real time on localhost, by a script with a meter on the sound: a shark that touched the turtle and a replay straight afterwards, a race that passed a shark, a jellyfish that touched the turtle, and a jellyfish with a pause while it was near. There were no page errors, and the end screen was silent. On the listening page at 375 x 812, all four versions, Swim past, Run low on oxygen with a shark very near, Tired turtle and Catch a fish.
+
+**Not checked** - How any of it sounds, including whether it's frightening enough, too frightening, or too close to the film. Low oxygen with a danger near was only checked in renders and on the listening page, not in a dive. A phone, its speaker and its frame times. Safari and Firefox.
+
+**Preview** - Port 64744, from `/tmp/turtle-3g1b-64744`, with these changes uncommitted on top of 08cc3f6. The Wi-Fi address was checked with curl only.
+
+### 2026-12-23 · Coordinator's check of the second version
+
+All 456 tests pass together with Phases 3h and 3f.3. Played in the browser with a great white that swam right up: the music's peak went from .10 far away to .39 beside it, and faded again as it left. With the shark .55 near and low oxygen it dropped to .03. A breath, a pause, a touch and a replay all worked, with no page errors. Nobody has heard it yet.
