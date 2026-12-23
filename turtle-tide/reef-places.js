@@ -71,6 +71,10 @@ function remember(group,i,j,make) {
   return place;
 }
 
+// The reef with this id, or null.
+const groups = {shelf:along,lagoon,deep};
+export const reefAt = (group,i,j)=>remember(group,i,j,groups[group]);
+
 // Every reef that's within `range` of a point, measured from its middle.
 export function reefsNear({x,z},range) {
   const found = [];
@@ -81,15 +85,15 @@ export function reefsNear({x,z},range) {
   const squares = (k,moved,size)=>Math.ceil((range+reach[k]+skirt+moved)/size);
   if (z>-100-range) {
     const n = Math.round((x-siting.first.x)/siting.along), most = squares(headland,12,siting.along);
-    for (let i=n-most; i<=n+most+1; i++) add(remember('shelf',i,0,along));
+    for (let i=n-most; i<=n+most+1; i++) add(reefAt('shelf',i,0));
   }
   if (z>-range) {
     const i = Math.round((x-siting.behind.x)/siting.lagoon), j = Math.round((z-siting.behind.z)/siting.lagoon), most = squares(garden,27,siting.lagoon);
-    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('lagoon',a,b,lagoon));
+    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(reefAt('lagoon',a,b));
   }
   if (z<-80+range) {
     const i = Math.round(x/siting.deep), j = Math.floor((siting.from-z)/siting.deep), most = squares(mount,70,siting.deep);
-    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('deep',a,b,deep));
+    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(reefAt('deep',a,b));
   }
   return found;
 }

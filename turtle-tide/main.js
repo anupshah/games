@@ -13,6 +13,9 @@ import { diveLog } from './dives.js';
 import { preferences } from './preferences.js';
 import { ease, guiding } from './catching.js';
 import { Guide } from './guide.js';
+import { Homeward } from './homeward.js';
+import { compass } from './compass.js';
+import { Chart, charting, trial } from './chart.js';
 import { arrow } from './arrow.js';
 import { Danger, warning } from './danger.js';
 import { sign } from './sign.js';
@@ -81,8 +84,9 @@ if (spot) assume(spot);
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
 // Animals need deep, open water, so trying one starts there. `reef` starts on the
-// sand in front of the nearest wide reef, facing it.
-const starts = {diver:{}, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, friends:{x:0,z:-470,heading:0,yaw:0}};
+// sand in front of the nearest wide reef, facing it. `map` starts far out in deep water, with a
+// few places already found.
+const starts = {diver:{}, map:{x:62,z:-520,heading:.6,yaw:.6}, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, friends:{x:0,z:-470,heading:0,yaw:0}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -101,7 +105,7 @@ const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),app
 // `rainbow` brings a rainbow fish early in a real dive, and `rainbow=shark` also
 // brings a shark into every race.
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
-let air, energy, effort, shoal, encounters, race, dare, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn;
+let air, energy, effort, shoal, encounters, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn;
 // Everything that starts again with each dive.
 function renew() {
   air = new Air();
@@ -111,6 +115,7 @@ function renew() {
   encounters = company();
   race = treat();
   dare = 0;
+  homeward = new Homeward();
   guide = new Guide();
   hints = new Hints();
   praise = false;
@@ -125,7 +130,9 @@ function renew() {
 renew();
 if (weary) effort = new Effort([3,3]);
 let away = [0,0,0], countdown = 0, cheer = 0, afterBreak = false, plunging = false;
-const {values,dives,latest,save,remember} = study ? {} : preferences();
+// Trying the map leaves everything that's saved as it was.
+const trying = params.get('try')==='map', unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
+const {values,dives,latest,save,remember,places,keepPlaces} = study ? {} : preferences(trying ? ()=>unsaved : undefined);
 const log = study ? null : diveLog(dives,save,latest);
 if (values) {
   game.update(values);
@@ -133,6 +140,8 @@ if (values) {
   // Start the lessons again, for trying the guide, the turtle's words and the warnings.
   if (params.has('guide')) game.update({practice:0,asked:0,jellyfish:0,shark:0});
 }
+const chart = study ? null : new Chart(trying ? trial : places());
+let search = 0;
 const finger = new Finger(), leaning = new Tilt();
 let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
 // How the player last steered without tilting, or probably will on this screen.
@@ -140,7 +149,7 @@ let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
 const awake = study ? null : phone(game);
 const warn = bindHUD(game,study);
-const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
+const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -191,6 +200,7 @@ function transition(phase,values={}) {
   // Record a dive however it ends. A pause doesn't end it.
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
+  if (game.phase==='playing' && phase!=='playing') chart.save(places,keepPlaces);
   // However the phone is held as a dive starts or carries on counts as level.
   if (game.phase==='playing') rested = leaning.resting;
   if (phase==='playing') {
@@ -271,7 +281,7 @@ function pause() {
     transition('ready');
     clock();
   } else if (game.phase==='playing') {
-    if (session.pause()) transition('paused',{next:log.next(game.score)});
+    if (session.pause()) transition('paused',{next:log.next(game.score),map:chart.view(swim)});
     else clock();
   }
   // Leaving the game, or a cancelled countdown, is quiet until the next tap.
@@ -628,6 +638,18 @@ function teach() {
   game.update({hint:hints.text,hinting:hints.from});
 }
 
+// Note the reefs and pillars the turtle passes, and which way the shallows are. The compass
+// waits for anything the player has to read or act on. A turtle can swim home along the surface,
+// so only the breath itself hides it there. "Follow the arrow" must never seem to mean the compass.
+function wayfind() {
+  if ((search -= step)<=0) {
+    search = charting.every;
+    chart.look(swim);
+  }
+  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near
+    && !(hints.text && hints.from==='guide'));
+}
+
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
   const said = effort.asked;
@@ -701,6 +723,7 @@ function simulate(horizontal,vertical) {
   const touched = encounters.advance(swim,air,shoal.nearby,noticed);
   brush();
   teach();
+  wayfind();
   if (!touched) return;
   if (!session.pause()) return clock();
   parting = 1.8;
@@ -758,6 +781,7 @@ function frame(now) {
   // A sign left from the last dive goes at once, before the countdown shows.
   if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
+  if (!study) show(homeward,game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);

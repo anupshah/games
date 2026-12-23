@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { capacity } from '../air.js';
+import { Chart, trial } from '../chart.js';
 import { asking } from '../effort.js';
 import { starting } from '../energy.js';
 import { bindHUD } from '../hud.js';
@@ -126,6 +127,19 @@ test('goals and controls show whenever the player is about to swim', () => {
     assert.ok(get('goals').hidden && get('controls').hidden && !get('info').hidden, phase);
     assert.ok(get('info').textContent, phase);
   }
+});
+
+test('a pause shows the map where the goals were, with words for a screen reader', () => {
+  const {game, get} = page(), map = new Chart(trial).view({x: 62, z: -520, heading: 0});
+  game.update({phase: 'paused', map});
+  assert.ok(!get('map').hidden && get('goals').hidden && !get('controls').hidden && !get('finish').hidden);
+  assert.equal(get('map').attributes['aria-label'], 'Map. '+map.words);
+  assert.match(get('map').innerHTML, /#swimmer.*rotate\(0\)/s);
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  for (const [, id] of get('map').innerHTML.matchAll(/href="#(\w+)"/g)) assert.ok(html.includes(`<g id="${id}">`), id);
+  // Nothing about the map is left for the next screen to read out.
+  game.update({phase: 'finished'});
+  assert.ok(get('map').hidden && !get('map').attributes['aria-label']);
 });
 
 test('Drag or Tilt is shown beside every button that starts a dive, and isn’t a button itself', () => {

@@ -64,7 +64,7 @@ registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, c
 const {arrow} = await import('../arrow.js');
 function bubble(width = 390, height = 844) {
   const element = {style: {}, dataset: {}, clientWidth: 56}, box = bottom => ({getBoundingClientRect: () => ({bottom})});
-  globalThis.document = {getElementById: id => id === 'guide' ? element : box(150), querySelector: () => box(98)};
+  globalThis.document = {getElementById: id => id === 'guide' ? element : {style: {}, ...box(150)}, querySelector: () => box(98)};
   Object.assign(globalThis, {innerWidth: width, innerHeight: height});
   const draw = arrow({matrixWorldInverse: ({x, y, z}) => [x, y-.6, z-3], projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.2]}});
   const swim = {x: 0, z: 0, yaw: 0, pitch: 0};

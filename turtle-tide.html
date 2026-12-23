@@ -12,6 +12,12 @@
   </script>
 </head>
 <body>
+  <svg width="0" height="0" aria-hidden="true" class="pictures"><defs>
+    <g id="beach"><circle cx="11" cy="-9" r="7.5" fill="#ffd94a" stroke="#e39a2d" stroke-width="1.2"/><path d="M-21 12Q-17 0 0 0T21 12Q0 17 -21 12Z" fill="#ffe3a0" stroke="#c98f3c" stroke-width="1.5"/><path d="M-3 3Q-2 -8 -7 -15" stroke="#8a5a2b" stroke-width="3.4"/><path d="M-7 -15Q-14 -20 -20 -11Q-13 -14 -7 -15Q-15 -12 -14 -3Q-9 -9 -7 -15Q-2 -11 1 -4Q3 -13 -7 -15Q0 -20 7 -13Q3 -23 -7 -15Q-10 -24 -16 -22Q-9 -21 -7 -15Z" fill="#2fae5b" stroke="#17693a" stroke-width="1.2"/></g>
+    <g id="reef"><path d="M-15 8Q-13 -1 0 -1T15 8Q0 12 -15 8Z" fill="#b45fc4" stroke="#4e1f63" stroke-width="1.5"/><path d="M-8 1V-7M-8 -2l-4 -5M-8 -2l4 -5" stroke="#ff7f6b" stroke-width="3.2"/><circle cx="1" cy="-2" r="4.8" fill="#ffc04d" stroke="none"/><path d="M9 2V-8M9 -1l-3.500 -5M9 -1l4 -5" stroke="#ff86c0" stroke-width="3.2"/></g>
+    <g id="pillar"><path d="M-10 11Q-12 -2 -8 -5H-3Q0 -3 0 1Q1 -10 4 -13H9Q13 -9 12 11Q1 14 -10 11Z" fill="#5d8f93" stroke="#1d4650" stroke-width="1.5"/><path d="M-8.500 -5.500H-2.500M4 -13H9" stroke="#ff8b70" stroke-width="4"/></g>
+    <g id="swimmer"><path d="M0 -13 11 -36Q0 -41 -11 -36Z" fill="#fffbe0" opacity=".45" stroke="none"/><path d="M-6 -6Q-17 -9 -19 1Q-12 -2 -6 0ZM6 -6Q17 -9 19 1Q12 -2 6 0ZM-5 8L-10 14L-3 11ZM5 8L10 14L3 11Z" fill="#9fc45a" stroke="#24402a" stroke-width="1.5"/><circle cy="-13" r="4.600" fill="#9fc45a" stroke="#24402a" stroke-width="1.5"/><path d="M0 -11Q10 -9 9 1Q7 11 0 13Q-7 11 -9 1Q-10 -9 0 -11Z" fill="#6f8f3a" stroke="#24402a" stroke-width="1.8"/><path d="M0 -6 4 -2 3 4H-3L-4 -2Z" fill="none" stroke="#c9dc86" stroke-width="1.5"/></g>
+  </defs></svg>
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
@@ -25,11 +31,12 @@
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg><span>Swim up for <b>oxygen</b></span></li>
       </ul>
     </header>
+    <div id="map" role="img" hidden></div>
     <div class="start">
       <p id="result" class="pill" hidden></p>
       <p id="nearly" class="pill" hidden></p>
       <div class="choices">
-        <button id="play" aria-describedby="title result nearly info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button id="play" aria-describedby="title result nearly map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
           <span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/></svg> Drag</span>
@@ -75,6 +82,7 @@
     </div>
     <div id="notice" class="pill" role="status"></div>
     <div id="hint" class="pill" role="status"></div>
+    <div id="compass" aria-hidden="true"><div><svg viewBox="-24 -26 48 44"><use href="#beach"/></svg></div></div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>
