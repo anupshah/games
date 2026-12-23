@@ -1,0 +1,389 @@
+import * as THREE from 'three';
+import { charting } from './chart.js';
+import { kinds, noise, species } from './coral-reef.js';
+import { Effort } from './effort.js';
+import { palmTree } from './palm.js';
+import { smooth } from './sand.js';
+import { declare } from './sculpt.js';
+
+// The map is a small model of the sea, like a fish tank seen from above and behind. Every value
+// that sets how it looks is here. It's about 20 metres wide, so that the dive's own light and
+// colours suit it, and lengths are in those metres. chart.js says where on the picture each thing
+// goes, in the map's units, and it's put wherever it will be seen there.
+export const model = {
+  unit:1/16, // Metres for each of the map's units, across the middle.
+  away:34, // The camera is this far from the middle,
+  tilt:46, // and looks down by this many degrees.
+  murk:1.15, // How much the water colours what's under it.
+  place:3.3, // How wide a reef or a bank of pillars is.
+  nearer:.55, // For this share of the way, things further off are made larger to make up for it.
+  turtle:{size:1.95, clear:.6, tip:.5}, // The turtle is near the top of the water, at least this far above the sand and tipped towards the camera.
+  palm:1.12,
+  grid:[80,92] // Squares of sand across and up.
+};
+
+// Fewer and larger corals than the real ones, which would be specks.
+const few = {
+  reef:{apart:9.5,grown:5.4},
+  bank:{ledge:.8,every:4,grown:1.9}, // Every ledge, and one small coral in this many,
+  garden:{every:11,grown:3.6} // and of the plants on them.
+};
+// One pair of pillars stands for a whole row of them: its middle, how far it reaches and how much
+// nearer to each other the two sides are.
+const gates = {start:{x:1,z:-18}, channel:{x:17,z:-95}}, gate = {wide:15,long:10,closer:4,scale:1.3/15};
+
+const sun = [-.32,-.46]; // How far the light moves across for each metre down, as in water.js.
+
+export function tank(renderer,sea,landscape,player) {
+  const {solid,uniforms} = sea, {wide:reefs} = landscape;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(24,1,5,90), tilt = model.tilt*Math.PI/180;
+  camera.position.set(0,model.away*Math.sin(tilt),model.away*Math.cos(tilt));
+  camera.lookAt(0,0,0);
+
+  // Everything but the sand is drawn first in black from where the sun is. The sand reads that for its shadows.
+  const cover = new THREE.WebGLRenderTarget(512,512,{depthBuffer:false,generateMipmaps:true,minFilter:THREE.LinearMipmapLinearFilter});
+  const reach = {value:new THREE.Vector4(0,0,1,1)}; // The middle of what the shadows cover, and half its size.
+  const shelf = {value:new THREE.Vector2()}; // Where the shore is, and how far out the shallows end.
+  const black = new THREE.ShaderMaterial({uniforms:{reach,shelf},side:THREE.DoubleSide,depthTest:false,depthWrite:false,
+    vertexShader:`uniform vec4 reach;
+      uniform vec2 shelf;
+      varying float above;
+      void main() {
+        mat4 transform = modelMatrix;
+        #ifdef USE_INSTANCING
+          transform *= instanceMatrix;
+        #endif
+        vec3 world = (transform*vec4(position,1.)).xyz;
+        // Rock goes on down a long way under the sand, where it casts no shadow. This is 'slope'.
+        float off = shelf.x-world.z;
+        above = world.y+.13*min(off,shelf.y)+1.15*smoothstep(.55*shelf.y,1.5*shelf.y,off)+1.5*smoothstep(shelf.y,26.,off);
+        gl_Position = vec4((world.xz-vec2(${sun})*world.y-reach.xy)/reach.zw,0.,1.);
+      }`,
+    fragmentShader:`varying float above;
+      void main() {
+        if (above<-.1) discard;
+        gl_FragColor = vec4(0.,0.,0.,1.);
+      }`});
+
+  const [across,along] = model.grid, ground = new THREE.PlaneGeometry(1,1,across,along);
+  const sand = solid(`
+    float grain = texture2D(ripple,world.xz*.31).b, drift = texture2D(ripple,world.xz*.05).b, fine = .5*texture2D(ripple,world.xz*.77).b+.5*texture2D(ripple,world.zx*vec2(1.13,-1.27)).b;
+    float ridge = sin(9.*world.z+9.*drift+world.x*1.4)*smoothstep(.2,1.4,-world.y);
+    vec3 base = vec3(.99,.88,.65)*(.62+.20*grain+.24*drift+.16*fine+.03*ridge);
+    vec3 n = normalize(norm);
+    float diffuse = max(0.,dot(n,normalize(sun)));
+    vec2 at = .5+.5*(world.xz-sun.xz*world.y-reach.xy)/reach.zw;
+    float shadow = 1.-.5*textureLod(cover,at,1.2).r-.5*textureLod(cover,at,3.2).r, around = 1.-textureLod(cover,at-.012,4.6).r;
+    float light = (1.-.8*shadow)*(1.-.5*around);
+    // A thin sheet of water runs up the beach and back, with foam where it stops.
+    float edge = world.y+.03*sin(world.x*1.1)+.02*sin(world.x*2.7+1.)+.10*(texture2D(ripple,world.xz*.045).b-.5);
+    vec3 dry = base*(vec3(.52,.53,.58)+vec3(.60,.55,.42)*diffuse*light)*mix(.74,1.,smoothstep(.015,.10,edge));
+    vec3 wet = base*(vec3(.44,.52,.56)+vec3(.62,.58,.48)*diffuse*light)+vec3(.55,.60,.50)*caustic(world)*light*exp(world.y*.35);
+    colour = mix(wet,dry,smoothstep(-.03,.02,edge));
+    float foam = smoothstep(.035+.03*fine,.0,abs(edge+.015))+.5*smoothstep(.02,.0,abs(edge+.10+.09*grain));
+    colour = mix(colour,vec3(.96,1.,1.)*(1.-.3*shadow),clamp(foam*(.35+.95*fine),0.,.9));
+  `,{cover:{value:cover.texture},reach});
+  declare(sand,'','uniform sampler2D cover;\nuniform vec4 reach;');
+  const bed = new THREE.Mesh(ground,sand);
+  bed.frustumCulled = false;
+
+  const leaf = solid(`
+    vec3 n = normalize(norm);
+    if (!gl_FrontFacing) n = -n;
+    colour = seen*(vec3(.60,.62,.64)+vec3(.52,.48,.36)*max(0.,dot(n,normalize(sun)))+.12*n.y);
+  `,{},'seen = color;');
+  declare(leaf,'varying vec3 seen;','varying vec3 seen;');
+  leaf.vertexColors = true;
+  leaf.side = THREE.DoubleSide;
+  const palm = new THREE.Mesh(palmTree(),leaf);
+  palm.scale.setScalar(model.palm);
+
+  // Soft light round the turtle, and a beam the way it's facing.
+  const lamp = new THREE.Mesh(new THREE.PlaneGeometry(2,2).rotateX(-Math.PI/2),new THREE.ShaderMaterial({depthTest:false,depthWrite:false,
+    blending:THREE.AdditiveBlending,
+    vertexShader:`varying vec2 at;
+      void main() { at = position.xz; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`varying vec2 at;
+      void main() {
+        float r = length(at), a = abs(atan(at.x,-at.y));
+        float glow = .5*smoothstep(.66,.15,r), beam = .95*smoothstep(.42,.30,a)*smoothstep(1.,.45,r)*smoothstep(.12,.4,r);
+        gl_FragColor = vec4(1.,.97,.78,glow+beam*(1.-glow));
+      }`}));
+  const stand = new THREE.Group(), places = new THREE.Group();
+  scene.add(bed,palm,places,lamp,stand);
+  lamp.renderOrder = 2;
+
+  const inert = mesh=>{ mesh.frustumCulled = false; return mesh; };
+  // The rock and ledges of a bank or a row of pillars, with the plants on them. Its middle is at
+  // the origin and its top is the same height as in the dive.
+  const banks = new Map();
+  function bankOf(look) {
+    if (banks.has(look)) return banks.get(look);
+    const [name,k] = look.split('/'), row = gates[name], from = row ?? {x:0,z:0};
+    const group = row ? landscape.rows[name==='start' ? 0 : 1+Number(k)] : landscape.offshore[k];
+    const kept = e=>!row || Math.abs(e[12]-from.x)<gate.wide && Math.abs(e[14]-from.z)<gate.long;
+    const settle = m=>{
+      const e = m.elements;
+      if (row) e[12] -= Math.sign(e[12]-from.x)*gate.closer;
+      e[12] -= from.x;
+      e[14] -= from.z;
+      return m;
+    };
+    const parts = [], plants = [], {gardens} = group.userData, colour = new THREE.Color();
+    for (const mesh of group.children) {
+      if (!['rock','coral'].includes(mesh.name)) continue;
+      const found = [], tints = [];
+      for (let i=0; i<mesh.count; i++) {
+        const m = new THREE.Matrix4(), e = m.elements;
+        mesh.getMatrixAt(i,m);
+        if (!kept(e)) continue;
+        if (Math.hypot(e[0],e[1],e[2])<few.bank.ledge) {
+          if (i%few.bank.every) continue;
+          for (let n=0; n<11; n++) e[n] *= few.bank.grown;
+        }
+        found.push(settle(m));
+        mesh.getColorAt(i,colour);
+        tints.push(...colour.toArray());
+      }
+      parts.push({geometry:mesh.geometry,material:mesh.material,count:found.length,
+        matrix:new THREE.InstancedBufferAttribute(new Float32Array(found.flatMap(m=>m.elements)),16),
+        colour:new THREE.InstancedBufferAttribute(new Float32Array(tints),3)});
+    }
+    for (const {kind,batch} of gardens) for (let i=0; i<batch.length; i+=few.garden.every) {
+      const {matrix,colour:{r,g,b}} = batch[i];
+      if (kept(matrix.elements)) plants.push({kind,matrix:settle(matrix.clone()),tint:[r,g,b],grown:few.garden.grown});
+    }
+    const scale = row ? gate.scale : model.place/38;
+    const bank = {parts,plants,scale,tall:(row ? 14 : 20)*scale,pool:[]};
+    banks.set(look,bank);
+    return bank;
+  }
+  // The same buffers can be drawn in many places.
+  function standing(bank) {
+    return bank.pool.find(g=>!g.visible) ?? (()=>{
+      const group = new THREE.Group();
+      for (const {geometry,material,count,matrix,colour} of bank.parts) {
+        const mesh = inert(new THREE.InstancedMesh(geometry,material,0));
+        mesh.count = count;
+        mesh.instanceMatrix = matrix;
+        mesh.instanceColor = colour;
+        group.add(mesh);
+      }
+      places.add(group);
+      bank.pool.push(group);
+      return group;
+    })();
+  }
+
+  // The ground of each kind of wide reef, more roughly than in the dive, and its largest corals.
+  const most = 24;
+  const lands = kinds.map(({box:[left,back,right,front],form},k)=>{
+    const ground = inert(reefs.rough(k,1.7,most)), all = [], plants = [];
+    for (const {matrices,tints,forms,sizes,radii} of reefs.stock(k)) for (let i=0; i<matrices.length; i++) {
+      if (!sizes[i]) all.push({kind:forms[i],matrix:matrices[i],r:radii[i],tint:[...tints.subarray(3*i,3*i+3)],grown:few.reef.grown});
+    }
+    all.sort((a,b)=>b.r-a.r);
+    for (const p of all) {
+      const e = p.matrix.elements;
+      if (plants.every(({matrix:{elements:o}})=>Math.hypot(o[12]-e[12],o[14]-e[14])>few.reef.apart)) plants.push(p);
+    }
+    places.add(ground);
+    return {ground,plants,scale:model.place/(form==='mount' ? 62 : right-left),x:(left+right)/2,z:(back+front)/2,sunk:form==='mount' ? 17 : form==='patch' ? 6.4 : 10};
+  });
+  // All the coral goes in the buffers that the dive fills again before each time it's drawn.
+  const coral = reefs.shapes.map(([,far])=>{
+    const mesh = inert(new THREE.InstancedMesh(far.geometry,far.material,0));
+    mesh.instanceMatrix = far.instanceMatrix;
+    mesh.instanceColor = far.instanceColor;
+    places.add(mesh);
+    return mesh;
+  });
+  const moved = new THREE.Matrix4();
+  function plant(at,{kind,matrix,tint,grown}) {
+    const mesh = coral[typeof kind==='number' ? kind : species.indexOf(kind)];
+    if (16*(mesh.count+1)>mesh.instanceMatrix.array.length) return;
+    const e = moved.multiplyMatrices(at,matrix).elements;
+    for (let n=0; n<11; n++) e[n] *= grown;
+    mesh.instanceMatrix.array.set(e,16*mesh.count);
+    mesh.instanceColor.array.set(tint,3*mesh.count++);
+  }
+
+  // Where the map's units are in the model.
+  const ray = new THREE.Vector3();
+  let width, tall, shore, brink;
+  function level(x,y,height) {
+    ray.set(2*x/width-1,1-2*y/tall,.5).unproject(camera).sub(camera.position).normalize();
+    const far = (height-camera.position.y)/ray.y;
+    return {x:camera.position.x+far*ray.x,y:height,z:camera.position.z+far*ray.z,far};
+  }
+  const rough = noise(77);
+  // How high the sand is this far from the shore, before any dunes. It falls away past the shallows.
+  const slope = out=>out<0 ? -.13*out : -(.13*Math.min(out,brink)+1.15*smooth(.55*brink,1.5*brink,out)+1.5*smooth(brink,26,out));
+  const dunes = (x,z)=>.62*(rough(x/2.9,z/2.9)-.5)+.24*(rough(x/1.15+9,z/1.15)-.5);
+  const floor = (x,z)=>slope(shore-z)+dunes(x,z)*(.12+.88*smooth(0,3,shore-z));
+  // The point this far above the sand that's seen at one place on the map.
+  function over(x,y,above) {
+    let p = level(x,y,above);
+    for (let i=0; i<7; i++) p = level(x,y,floor(p.x,p.z)+above);
+    return p;
+  }
+
+  const heights = new Float32Array((across+1)*(along+1));
+  function shapeSand() {
+    const {position,normal} = ground.attributes, n = across+1;
+    let left = 0, right = 0, back = 0, front = 0;
+    for (let j=0; j<=along; j++) {
+      const y = tall*(-.05+1.1*j/along);
+      let at = 0;
+      for (let i=0; i<3; i++) at = slope(shore-level(0,y,at).z);
+      const a = level(-.06*width,y,at), b = level(1.06*width,y,at);
+      if (!j) [left,right,back] = [a.x,b.x,a.z];
+      front = a.z;
+      for (let i=0; i<n; i++) {
+        const x = a.x+(b.x-a.x)*i/across;
+        position.setXYZ(j*n+i,x,heights[j*n+i] = floor(x,a.z),a.z);
+      }
+    }
+    for (let j=0; j<=along; j++) for (let i=0; i<n; i++) {
+      const k = j*n+i, w = i ? k-1 : k, e = i<across ? k+1 : k, u = j ? k-n : k, d = j<along ? k+n : k;
+      const x = (heights[w]-heights[e])/(position.getX(e)-position.getX(w)), z = (heights[u]-heights[d])/(position.getZ(d)-position.getZ(u)), size = Math.hypot(x,1,z);
+      normal.setXYZ(k,x/size,1/size,z/size);
+    }
+    position.needsUpdate = normal.needsUpdate = true;
+    reach.value.set((left+right)/2,(back+front)/2,(right-left)/2+1,(front-back)/2+2);
+  }
+
+  const calm = new Effort(), put = new THREE.Object3D(), viewport = new THREE.Vector4();
+  // Puts everything where it goes on this map.
+  function arrange({turtle,spots,shallows},palmAt) {
+    camera.fov = 2*Math.atan(tall*model.unit/2/model.away)*180/Math.PI;
+    camera.aspect = width/tall;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    const size = p=>(p.far/model.away)**model.nearer;
+    shore = level(width/2,tall-charting.sand+4,0).z;
+    brink = Math.max(2.2,shore-level(width/2,shallows,-.5).z);
+    shelf.value.set(shore,brink);
+    shapeSand();
+
+    for (const {pool} of banks.values()) for (const g of pool) g.visible = false;
+    for (const {ground} of lands) ground.count = 0;
+    for (const mesh of coral) mesh.count = 0;
+    for (const {look,x,y} of spots) {
+      const k = kinds.findIndex(kind=>kind.name===look), p = over(x,y,k<0 ? .5 : .3), grown = size(p);
+      if (k<0) {
+        const bank = bankOf(look), group = standing(bank);
+        group.visible = true;
+        group.position.set(p.x,p.y-.5+bank.tall*grown,p.z);
+        group.scale.setScalar(bank.scale*grown);
+        group.updateMatrixWorld();
+        for (const c of bank.plants) plant(group.matrixWorld,c);
+      } else {
+        const {ground,plants,scale,x,z,sunk} = lands[k], s = scale*grown;
+        if (ground.count===most) continue;
+        put.position.set(p.x-x*s,p.y-.3+sunk*s,p.z-z*s);
+        put.scale.setScalar(s);
+        put.updateMatrix();
+        ground.setMatrixAt(ground.count++,put.matrix);
+        for (const c of plants) plant(put.matrix,c);
+      }
+    }
+    for (const {ground} of lands) {
+      ground.visible = ground.count>0;
+      ground.instanceMatrix.needsUpdate = true;
+    }
+    for (const mesh of coral) {
+      mesh.visible = mesh.count>0;
+      for (const buffer of [mesh.instanceMatrix,mesh.instanceColor]) {
+        buffer.clearUpdateRanges();
+        buffer.addUpdateRange(0,mesh.count*buffer.itemSize);
+        buffer.needsUpdate = true;
+      }
+    }
+
+    const {size:big,clear,tip} = model.turtle, under = over(turtle.x,turtle.y,clear), at = under.y>-.2 ? under : level(turtle.x,turtle.y,-.2), grown = at.far/model.away;
+    stand.position.copy(at);
+    stand.rotation.x = tip;
+    stand.scale.setScalar(big*grown);
+    lamp.position.set(at.x,at.y-.3,at.z);
+    lamp.rotation.set(tip,-turtle.turn*Math.PI/180,0);
+    lamp.scale.setScalar(3.2*grown);
+    const foot = over(palmAt.x,palmAt.y,0);
+    palm.position.copy(foot);
+  }
+
+  // Draws a map of the sea in `canvas`, with everything where `view` from chart.js says. The game's
+  // own canvas is used to draw it, so the next frame of the dive has to be drawn after this.
+  function draw(canvas,view,palmAt,scale,swim,time) {
+    ({width,height:tall} = view);
+    const {domElement:screen} = renderer, ratio = renderer.getPixelRatio();
+    const sharp = Math.min(scale*Math.min(devicePixelRatio,2),screen.width/width,screen.height/tall);
+    canvas.width = Math.floor(width*sharp);
+    canvas.height = Math.floor(tall*sharp);
+    const {body} = player, home = body.parent, turn = view.turtle.turn*Math.PI/180;
+    arrange(view,palmAt);
+    renderer.getViewport(viewport);
+    try {
+      stand.add(body);
+      player.pose({...swim,x:0,z:-400,depth:8,heading:turn,yaw:turn,turn:0,pitch:0},time,0,0,calm);
+      body.position.set(0,0,0);
+      uniforms.tank.value = model.murk;
+      bed.visible = lamp.visible = false;
+      scene.overrideMaterial = black;
+      renderer.setRenderTarget(cover);
+      renderer.setClearColor(0xffffff);
+      renderer.render(scene,camera);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0);
+      scene.overrideMaterial = null;
+      bed.visible = lamp.visible = true;
+      renderer.setViewport(0,0,canvas.width/ratio,canvas.height/ratio);
+      // The light falls on everything below the turtle, and then the turtle goes over it.
+      stand.visible = false;
+      renderer.render(scene,camera);
+      stand.visible = true;
+      renderer.autoClear = false;
+      renderer.render(stand,camera);
+      canvas.getContext('2d').drawImage(screen,0,screen.height-canvas.height,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
+    } finally {
+      home.add(body);
+      uniforms.tank.value = 0;
+      scene.overrideMaterial = null;
+      renderer.autoClear = true;
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0);
+      renderer.setViewport(viewport);
+    }
+  }
+
+  // The palm tree by itself, on nothing, for the compass.
+  function picture(canvas) {
+    const {width,height} = canvas, target = new THREE.WebGLRenderTarget(width,height), eye = new THREE.PerspectiveCamera(17.5,width/height,1,30);
+    const pixels = new Uint8Array(4*width*height), image = new ImageData(width,height), alone = new THREE.Scene(), tree = new THREE.Mesh(palmTree(true),leaf);
+    tree.position.y = .3; // Clear of the water.
+    alone.add(tree);
+    eye.position.set(.2,3,7.5);
+    eye.lookAt(.2,1.36,0);
+    uniforms.tank.value = model.murk;
+    renderer.setRenderTarget(target);
+    renderer.setClearColor(0,0);
+    renderer.render(alone,eye);
+    renderer.setRenderTarget(null);
+    renderer.setClearColor(0,1);
+    uniforms.tank.value = 0;
+    renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+    for (let y=0; y<height; y++) image.data.set(pixels.subarray(4*width*(height-1-y),4*width*(height-y)),4*width*y);
+    canvas.getContext('2d').putImageData(image,0,0);
+    target.dispose();
+    tree.geometry.dispose();
+  }
+
+  // Draws a map with one of everything while the game loads, so that the first pause is as quick as the rest.
+  function prepare(swim,compass) {
+    picture(compass);
+    const looks = ['start',...landscape.rows.slice(1).map((_,k)=>'channel/'+k),...landscape.offshore.map((_,k)=>'bank/'+k),...kinds.map(k=>k.name)];
+    const {width,height} = charting, spots = looks.map((look,i)=>({look,x:40+48*(i%6),y:40+45*Math.floor(i/6)}));
+    draw(document.createElement('canvas'),{width,height,spots,turtle:{x:width/2,y:height/2,turn:0},shallows:150},{x:60,y:height-10},1,swim,0);
+  }
+  return {draw,prepare};
+}

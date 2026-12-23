@@ -158,8 +158,8 @@ function stock(k) {
 
 // The hard ground, coloured as if it's covered in small coral, so that it still
 // looks like a reef from too far away to draw each piece.
-function ground(k,paint) {
-  const {kind:{box:[left,back,right,front],seed},ground,sand} = reefShape(k), cell = .7;
+function ground(k,paint,cell = .7,copies = 1) {
+  const {kind:{box:[left,back,right,front],seed},ground,sand} = reefShape(k);
   const wide = Math.ceil((right-left)/cell)+1, long = Math.ceil((front-back)/cell)+1;
   const points = [], tints = [], bare = [], indices = [], kept = new Int32Array(wide*long).fill(-1), tone = noise(seed+5), patch = noise(seed+9);
   const depths = [], sunk = [];
@@ -189,9 +189,11 @@ function ground(k,paint) {
   }
   const geometry = surface(points,indices,tints);
   geometry.setAttribute('bare',new THREE.Float32BufferAttribute(bare,1));
-  const m = new THREE.InstancedMesh(geometry,paint,1);
-  m.setMatrixAt(0,new THREE.Matrix4());
-  m.setColorAt(0,new THREE.Color(1,1,1));
+  const m = new THREE.InstancedMesh(geometry,paint,copies);
+  for (let i=0; i<copies; i++) {
+    m.setMatrixAt(i,new THREE.Matrix4());
+    m.setColorAt(i,new THREE.Color(1,1,1));
+  }
   m.frustumCulled = false;
   m.renderOrder = 1.5; // After the coral on it, which hides a good deal of it.
   m.visible = false;
@@ -293,5 +295,5 @@ export function coralBanks(scene,solid) {
       send(m.count,m.instanceMatrix,m.instanceColor);
     }
   }
-  return {settle,cull};
+  return {settle,cull,shapes,stock,rough:(k,cell,copies)=>ground(k,carpet,cell,copies)};
 }

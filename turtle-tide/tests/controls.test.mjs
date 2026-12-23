@@ -21,6 +21,7 @@ const stubs = {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
+  './tank.js': 'export const tank = () => ({draw: () => globalThis.mapped?.(), prepare() {}});',
   './compass.js': 'export const compass = () => () => {};',
   './arrow.js': 'export const arrow = () => () => {};',
   './speech.js': 'export const speech = () => () => {};',
@@ -123,6 +124,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
     screen: {orientation},
     requestAnimationFrame: run => frames.push(run),
     addEventListener: (name, run) => (events[name] ??= []).push(run),
+    dispatchEvent: event => events[event.type]?.forEach(run => run(event)),
     removeEventListener: (name, run) => { events[name] = events[name].filter(r => r !== run); }
   });
   globalThis.window = globalThis;
@@ -580,16 +582,26 @@ test('from the deepest water, a drag or tilt reaches air as soon as a key does, 
   for (const [name, s] of Object.entries(others)) assert.ok(s > key-.25, `${name} left ${s} s`);
 });
 
-test('a dive waits when the phone takes the picture away', async () => {
+test('a dive waits when the phone takes the picture away, and the map is drawn again afterwards', async t => {
+  let maps = 0;
+  globalThis.mapped = () => maps++;
+  t.after(() => { delete globalThis.mapped; });
   const game = await load();
   await game.begin();
   assert.equal(game.phase(), 'playing');
   game.get('canvas').on.webglcontextlost();
   game.run(.2);
   assert.equal(game.phase(), 'paused');
+  assert.equal(maps, 1);
   game.get('canvas').on.webglcontextrestored();
   game.run(.2);
   assert.equal(game.phase(), 'paused');
+  assert.equal(maps, 2);
+  // In a dive there's no map to draw.
+  await game.begin();
+  assert.equal(game.phase(), 'playing');
+  game.get('canvas').on.webglcontextrestored();
+  assert.equal(maps, 2);
 });
 
 test('a dive never starts by itself when the iPhone’s question closes on a hidden page', async () => {
