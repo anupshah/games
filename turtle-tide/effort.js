@@ -42,9 +42,9 @@ const plea = 'More fish, please!\nI need energy';
 export const asking = {
   words:plea,
   look:2, // On this look back at red in a dive, or on the next one if that's cut short.
+  again:40, // The shortest wait before it asks again, on its next look back at red. Those in between are quiet, and a fish doesn't shorten it.
   hold:4.6, // It looks at the player for longer then, so there's time to read.
-  read:reading(plea), // It has been said once it has been up for this long.
-  dives:3 // It stops after saying it in this many dives.
+  read:reading(plea) // It has been said once it has been up for this long.
 };
 
 export class Effort {
@@ -54,11 +54,10 @@ export class Effort {
   drift = 0; // How far off key the music is, from 0 to 1.
   side = 1; // 1 looks back over the right flipper, -1 over the left.
   rush = 0; // How much of a race's speed there is, from 0 to 1.
-  asked = false; // True once it has asked for fish.
   puff = false; // True on the step a slow bubble leaves its mouth.
   #pull = this.level; #cheer = 0; #strength = 0;
   #wait = lookingBack.first; #turned = 0; #held = 0; #looking = false; #puffs = 0;
-  #still = false; #reds = 0; #asking = false;
+  #still = false; #reds = 0; #asking = false; #rest = 0;
   #every;
 
   constructor(every=lookingBack.every) { this.#every = every; }
@@ -125,6 +124,7 @@ export class Effort {
   #lookBack(clear,energy,pointing,turn,chatty,dt) {
     const {first,calm,patience,turn:time,hold,hurry,bubbles,apart} = lookingBack;
     this.puff = false;
+    this.#rest -= dt;
     if (!clear) this.#stop();
     if (this.#looking) {
       this.#turned = Math.min(1,this.#turned+dt/time);
@@ -151,12 +151,12 @@ export class Effort {
       this.#held = this.#puffs = 0;
       const red = Math.round(energy*100)<short;
       if (red) this.#reds++;
-      this.#asking = chatty && red && !this.asked && this.#reds>=asking.look;
+      this.#asking = chatty && red && this.#rest<=0 && this.#reds>=asking.look;
     }
   }
 
   #stop() {
-    if (this.#asking && this.#held>=asking.read) this.asked = true;
+    if (this.#asking && this.#held>=asking.read) this.#rest = asking.again;
     this.#looking = this.#asking = false;
   }
 }
