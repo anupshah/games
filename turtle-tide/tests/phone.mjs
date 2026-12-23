@@ -14,3 +14,23 @@ export function angles({hold = 50, right = 0, away = 0, screen = 0} = {}) {
   const facing = Math.sign(out) || 1, gamma = Math.atan(-x/(out || 1e-12));
   return [Math.atan2(y, facing*Math.hypot(x, out))/D, gamma/D];
 }
+
+// The same for a phone that's rolled clockwise by `round` degrees without changing
+// how far its screen leans back, as when someone turns it on its side.
+export function rolled(hold, round) {
+  const flat = Math.sin(hold*D), out = Math.cos(hold*D);
+  const x = -flat*Math.sin(round*D), y = flat*Math.cos(round*D);
+  return [Math.atan2(y, Math.hypot(x, out))/D, Math.atan2(-x, out)/D];
+}
+
+// The way an Android phone turns its page: only once it's well past half way, and
+// after a wait. 270 is a phone rolled clockwise.
+export function page(wait = .2) {
+  let angle = 0, since;
+  return (round, time) => {
+    const to = round > 60 ? 270 : round < -60 ? 90 : Math.abs(round) < 30 ? 0 : angle;
+    if (to === angle) since = undefined;
+    else if (time-(since ??= time) >= wait) { angle = to; since = undefined; }
+    return angle;
+  };
+}

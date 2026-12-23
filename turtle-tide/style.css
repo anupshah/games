@@ -60,7 +60,7 @@ kbd {
   text-shadow: none;
 }
 kbd + kbd { margin-left: 0; }
-@media not (any-pointer: coarse) { .touch { display: none; } }
+@media not (any-pointer: coarse) { .touch { display: none !important; } }
 @media not (any-pointer: fine) { .keys { display: none; } }
 button {
   cursor: pointer;
@@ -114,19 +114,38 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   justify-content: flex-end;
   gap: 8px;
 }
-#music, #sound, #tilt {
+#music, #sound {
   min-width: 96px;
   min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
 }
-/* Away from the sound buttons, because it changes how to play. */
-#tilt {
-  margin-right: auto;
-  gap: .3em;
-  & b { font-weight: inherit; }
-  &[aria-pressed=true] { background: #fff7ce; color: #044973; text-shadow: none; }
-  @media (max-width: 379px) { & span { display: none; } }
+/* The tick and the thick edge mark the choice as well as the colour. */
+#steering {
+  display: flex;
+  flex-basis: 100%;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-size: clamp(16px, 2.3dvh, 19px);
+  font-weight: 750;
+  & #steer { margin-right: 2px; }
+  & button {
+    min-width: 104px;
+    min-height: 48px;
+    gap: .4em;
+    border-width: 3px;
+  }
+  & svg { width: 1.3em; stroke-width: 2.2; }
+  & #tilt svg:not(.tick) { width: 1.7em; }
+  & .tick { display: none; width: 1em; stroke-width: 4.5; }
+  & [aria-pressed=true] {
+    border-color: #ffd34f;
+    background: #fff7ce;
+    color: #044973;
+    text-shadow: none;
+    & .tick { display: block; }
+  }
 }
 #way { white-space: pre-line; }
 #untilted {
@@ -493,7 +512,7 @@ main[data-phase=met] {
 }
 @media (max-height: 500px) {
   .audio { flex-direction: column; left: auto; }
-  #tilt { margin: 0; & span { display: none; } }
+  #steering { flex-basis: auto; }
   header { top: max(env(safe-area-inset-top), 3%); }
   h1 { font-size: 13dvh; }
   /* Leave room for the audio buttons on the right. */
@@ -522,5 +541,6 @@ main[data-phase=met] {
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {
+  #steer { display: none; }
   :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
 }

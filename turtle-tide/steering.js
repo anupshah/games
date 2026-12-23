@@ -20,6 +20,11 @@ export const tilting = {
   steady:3, // The phone is being held still if it stays within this many degrees.
   settle:.25, // It's level once it's been still for this long, in seconds.
   wait:1, // Or after this long, if it's never still.
+  square:12, // The phone has followed the page round once it's within this many degrees of square to it.
+  nearer:1, // Or once it's been nearer to that than to the old way up for this long, in seconds.
+  blend:.3, // Seconds to change over from steering one way up to the other.
+  again:2, // For this long after that, level can still change if the phone is leaned back differently.
+  sure:.6, // But only once it's been still for this long. A pause half way is shorter.
   missing:2 // Seconds without a reading before deciding there's no sensor.
 };
 export const hurry = 2; // With little air left, a drag or tilt to rise counts for this much more.
@@ -83,25 +88,35 @@ function upright(beta,gamma) {
 // Steers by how far the phone is from the angle it was held at. The right side
 // down turns right, the top away dives and the top nearer rises.
 export class Tilt {
-  #reading; #smooth; #screen = 0; #level; #rest; #still = 0; #waited = 0;
+  #reading; #smooth; #level; #rest; #still = 0; #waited = 0;
+  // How far the page is turned, and how far it was when the steering last followed it.
+  #screen = 0; #followed = 0;
+  #from = [0,0]; #blend = 1;
+  // How much the player was diving or climbing before the phone went round, and how
+  // much longer level can change afterwards if they weren't.
+  #busy = 0; #again = 0;
+  short = false; // Set this while there's little air left.
 
   // `screen` is how far the page is turned from the phone's usual way up, in
   // degrees. The sensor's axes stay with the phone, so the page has to allow for it.
   read(beta,gamma,screen = 0) {
     this.#reading = upright(beta,gamma);
-    if (screen!==this.#screen) {
-      // Smoothing right across a turn of the phone would only delay the new level.
-      this.#smooth = undefined;
-      this.level();
-    }
-    this.#screen = screen;
     this.#smooth ??= this.#reading;
+    if (screen===this.#screen) return;
+    this.#waited = 0;
+    if (this.#level) {
+      this.#from = this.axes;
+      this.#blend = 0;
+    } else this.#followed = screen;
+    this.#screen = screen;
   }
 
   // Count however it's held next as level, once it's being held still.
   level() {
     this.#level = undefined;
-    this.#waited = 0;
+    this.#followed = this.#screen;
+    this.#waited = this.#again = this.#busy = 0;
+    this.#blend = 1;
   }
 
   // Forget the last reading, for when the sensor is turned off.
@@ -115,27 +130,78 @@ export class Tilt {
     if (!this.#reading) return;
     const rate = 1-Math.exp(-dt/tilting.smooth);
     this.#smooth = this.#smooth.map((v,i)=>v+(this.#reading[i]-v)*rate);
-    const now = this.#held;
-    if (!this.#rest || this.#from(this.#rest,now).some(a=>Math.abs(a)>tilting.steady)) {
+    this.#blend = Math.min(1,this.#blend+dt/tilting.blend);
+    this.#settle(dt);
+    if (this.#level) return this.#follow(dt);
+    this.#waited += dt;
+    if (this.#still>=tilting.settle || this.#waited>=tilting.wait) this.#level = this.#held(this.#screen);
+  }
+
+  #settle(dt) {
+    const now = this.#held(this.#screen);
+    if (!this.#rest || this.#between(this.#rest,now).some(a=>Math.abs(a)>tilting.steady)) {
       this.#rest = now;
       this.#still = 0;
     } else this.#still += dt;
-    if (this.#level) return;
-    this.#waited += dt;
-    if (this.#still>=tilting.settle || this.#waited>=tilting.wait) this.#level = now;
   }
 
-  // How far the right side is down, and how far the top is raised.
-  get #held() {
-    const [x,y,z] = this.#smooth, s = this.#screen/degrees, sin = Math.sin(s), cos = Math.cos(s);
-    const right = x*cos-y*sin, top = x*sin+y*cos;
-    return [-Math.asin(clamp(right/Math.hypot(x,y,z),-1,1))*degrees,Math.atan2(top,z)*degrees];
+  // The page can turn because someone leaned the phone a long way to steer, or
+  // because they're turning it round. So steer as before until the phone has gone
+  // round too, and then keep how far back it leans as level. Someone who was
+  // swimming level may lean it back differently that way up, so that's measured
+  // again, but never while they're diving or climbing for air.
+  #follow(dt) {
+    const crooked = Math.abs(Math.atan2(...this.#across(this.#screen)))*degrees;
+    if (this.#followed===this.#screen) {
+      if (this.#again>0) {
+        this.#again -= dt;
+        const now = this.#held(this.#screen), [side,raised] = this.#between(this.#level,now);
+        // Leaned this far to one side they're turning, and this far towards them
+        // they're climbing. Nothing may get in the way of reaching air.
+        if (this.short || this.#still<tilting.sure || Math.abs(side)>tilting.square || raised>tilting.full) return;
+        this.#again = 0;
+        this.#change(now);
+      } else if (crooked<tilting.square) this.#busy += (Math.abs(this.axes[1])-this.#busy)*(1-Math.exp(-dt/tilting.sure));
+      return;
+    }
+    this.#waited = crooked<45 ? this.#waited+dt : 0;
+    if (crooked>tilting.square && this.#waited<tilting.nearer) return;
+    this.#change([0,this.#level[1]],this.#screen);
+    this.#rest = undefined;
+    this.#still = 0;
+    this.#again = this.#busy>.3 ? 0 : tilting.again;
   }
-  #from(a,b) { return [b[0]-a[0],turn(b[1]-a[1])]; }
+
+  // Ease from how it's steering now into a new level, or a page that's turned.
+  #change(level,followed = this.#followed) {
+    this.#from = this.axes;
+    this.#blend = 0;
+    this.#level = level;
+    this.#followed = followed;
+  }
+
+  // Which way is up, to the right of the page and towards its top.
+  #across(screen) {
+    const [x,y] = this.#smooth, s = screen/degrees, sin = Math.sin(s), cos = Math.cos(s);
+    return [x*cos-y*sin,x*sin+y*cos];
+  }
+  // How far the right side is down, and how far the top is raised.
+  #held(screen) {
+    const [right,top] = this.#across(screen);
+    return [-Math.asin(clamp(right/Math.hypot(...this.#smooth),-1,1))*degrees,Math.atan2(top,this.#smooth[2])*degrees];
+  }
+  #between(a,b) { return [b[0]-a[0],turn(b[1]-a[1])]; }
 
   get axes() {
     if (!this.#level || !this.#smooth) return [0,0];
-    const [side,raised] = this.#from(this.#level,this.#held);
-    return pull(side,-raised,tilting,tilting.full);
+    let [side,raised] = this.#between(this.#level,this.#held(this.#followed));
+    if (this.#followed!==this.#screen) {
+      // Rolling a phone round lowers its top without leaning it away, so only count
+      // what's left when it's measured both ways.
+      const [x,y,z] = this.#smooth, leant = turn(Math.atan2(Math.hypot(x,y),z)*degrees-this.#level[1]);
+      raised = raised*leant<0 ? 0 : Math.sign(raised)*Math.min(Math.abs(raised),Math.abs(leant));
+    }
+    const now = pull(side,-raised,tilting,tilting.full);
+    return now.map((v,i)=>this.#from[i]+(v-this.#from[i])*this.#blend);
   }
 }

@@ -67,8 +67,8 @@ export function bindHUD(game,study) {
       : 'Tilt to steer. Away dives, towards you rises.\nHold it how you like, then '+(game.phase==='paused' ? 'carry on.' : 'swim.');
   }
   game.watch('tilt',on=>{
+    element('drag').setAttribute('aria-pressed',!on);
     element('tilt').setAttribute('aria-pressed',on);
-    element('tilting').textContent = on ? 'on' : 'off';
     explain();
   });
   game.watch('untilted',why=>{
@@ -86,7 +86,7 @@ export function bindHUD(game,study) {
     element('news').textContent = ''; // Or it's read out again after a pause.
     const [heading,action,message] = screens[phase][game.reason] ?? screens[phase];
     title.textContent = heading;
-    play.hidden = !action;
+    play.hidden = element('steering').hidden = !action;
     play.firstChild.textContent = action+' ';
     finish.hidden = phase!=='paused';
     const {next} = game;
