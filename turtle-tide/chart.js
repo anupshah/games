@@ -16,11 +16,17 @@ export const charting = {
   width:320, height:236, // The smallest it is. One of these grows to fill the room there is,
   widest:460, tallest:330, // up to this.
   top:27, side:27, // Room for a picture at the edges.
-  sand:50, // How tall the beach along the bottom is.
+  sand:50, // How tall the beach along the bottom is when the turtle is near it.
   least:270, // The map always goes at least this far out,
   ahead:1.3, // or this many times as far as the turtle, so there's sea in front of it.
-  apart:[46,33], // Two pictures are at least this far apart, across or up.
-  clear:36 // And this far from the turtle. The place it's at is moved a little to be beside it.
+  // Further out the map shows more of the sea, so everything but the turtle is smaller. The beach
+  // and its palm tree shrink as much as the sea does, which makes the distance plain. Places shrink
+  // less than that, or they'd be specks.
+  places:.5, // The power of the sea's scale that they follow,
+  gaps:.4, // and the one for the room between them. It's less, so that many of them aren't a clutter.
+  tiniest:.2, // The sea's scale stops counting here, about a kilometre out.
+  apart:[46,33], // Two pictures are at least this far apart, across or up, near the beach.
+  clear:[19,17] // This much room for the turtle, and for a picture beside it. The place it's at is moved a little to be there.
 };
 // The places in `?try=map`, all on one way out from the shallows.
 export const trial = ['start','shelf/0/0','shelf/-1/0','channel/0','bank/7/0/0','bank/5/0/-1','bank/0/0/-2','deep/0/1'];
@@ -94,10 +100,13 @@ export class Chart {
   }
 
   // What the map shows: the turtle and the places around it, with the beach along the bottom.
-  // `look` is the name of a place's picture.
+  // `look` is the name of a place's picture. `sand` is how tall the beach is, and `size` how large
+  // the places are next to how they look near the beach.
   view({x,z,heading},{width,height} = charting) {
-    const {top,side,sand,least,ahead,apart,clear} = charting;
-    const shore = Math.max(25,z+20), tall = Math.max(least,ahead*(shore-z)), scale = (height-sand-top)/tall;
+    const {top,side,least,ahead} = charting;
+    const shore = Math.max(25,z+20), tall = Math.max(least,ahead*(shore-z)), shrunk = Math.max(charting.tiniest,least/tall);
+    const sand = charting.sand*shrunk, size = shrunk**charting.places, apart = charting.apart.map(v=>v*shrunk**charting.gaps), clear = charting.clear[0]+charting.clear[1]*size;
+    const lowest = height-.88*sand, scale = (height-sand-top)/tall;
     // The way out from the start stays in the middle until the turtle would be too near an edge.
     const most = (width/2-2.5*side)/scale, middle = clamp(0,x-most,x+most);
     const at = p=>({x:width/2+(p.x-middle)*scale,y:height-sand-(shore-p.z)*scale});
@@ -114,14 +123,14 @@ export class Chart {
         // Under the turtle it would be hidden.
         const [across,up] = off>1 ? [dx/off,dy/off] : [0,1];
         spot.x = clamp(turtle.x+clear*across,side,width-side);
-        spot.y = clamp(turtle.y+clear*up,top,height-sand+6);
+        spot.y = clamp(turtle.y+clear*up,top,lowest);
       }
-      if (spot.x<side || spot.x>width-side || spot.y<top || spot.y>height-sand+6) continue;
+      if (spot.x<side || spot.x>width-side || spot.y<top || spot.y>lowest) continue;
       if (place!==nearest && off<clear) continue;
       if (spots.some(s=>Math.abs(s.x-spot.x)<apart[0] && Math.abs(s.y-spot.y)<apart[1])) continue;
       spots.push(spot);
     }
-    return {width,height,turtle,spots:spots.sort((a,b)=>a.y-b.y),shallows:clamp(at({x,z:-homing.home}).y,-12,height-sand),words:describe({x,z,heading},this.found.size)};
+    return {width,height,sand,size,turtle,spots:spots.sort((a,b)=>a.y-b.y),shallows:clamp(at({x,z:-homing.home}).y,-12,height-sand),words:describe({x,z,heading},this.found.size)};
   }
 }
 
