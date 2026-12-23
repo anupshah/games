@@ -805,7 +805,7 @@ const untilAsks = (game, seen) => {
   assert.equal(says(game), asking.words);
 };
 
-test('a tired turtle asks for fish on its second look back at red, in three dives at most', async t => {
+test('a tired turtle asks for fish on its second look back at red, in every dive', async t => {
   quiet(t);
   const seen = moods(t), arrows = [], {advance} = Guide.prototype;
   let spoke = 0, game;
@@ -818,14 +818,16 @@ test('a tired turtle asks for fish on its second look back at red, in three dive
   globalThis.spoke = () => spoke++;
   globalThis.pointed = way => arrows.push([way, game && says(game)]);
   t.after(() => { Guide.prototype.advance = advance; delete globalThis.spoke; delete globalThis.pointed; });
-  game = await load('?seed=5');
+  // A browser that had used up the old limit of three dives.
+  game = await load('?seed=5', {turtleTideAsked: '3'});
   assert.equal(says(game), '');
-  for (let dive = 1; dive <= asking.dives+1; dive++) {
+  for (let dive = 1; dive <= 5; dive++) {
     begin(game);
     assert.equal(says(game), '');
     seen.tired = true;
     game.run(.1);
     let looks = 0, was = 0, heard = 0;
+    const spoke = new Set();
     while (game.phase() === 'playing' && game.air() > 14) {
       game.frame();
       const {look} = seen.live;
@@ -833,14 +835,14 @@ test('a tired turtle asks for fish on its second look back at red, in three dive
       was = look;
       if (!says(game)) continue;
       heard++;
+      spoke.add(looks);
       assert.equal(says(game), asking.words);
-      assert.ok(looks === asking.look && look === 1);
+      assert.equal(look, 1);
       assert.equal(game.get('hint').textContent, '');
     }
-    assert.ok(looks > asking.look);
-    if (dive > asking.dives) assert.equal(heard, 0);
-    else assert.ok(Math.abs(heard/20-asking.hold) < .2, String(heard/20));
-    assert.equal(localStorage.getItem('turtleTideAsked'), String(Math.min(dive, asking.dives)));
+    assert.ok(looks > asking.look && looks > spoke.size);
+    assert.equal(Math.min(...spoke), asking.look);
+    assert.ok(Math.abs(heard/20/spoke.size-asking.hold) < .2, String(heard/20));
     seen.tired = false;
     game.get('pause').onclick();
     game.get('finish').onclick();
@@ -863,7 +865,6 @@ test('an animal or a race stops its words at once, and it asks again on the next
   game.run(.1);
   assert.ok(near.live.current);
   assert.equal(says(game), '');
-  assert.equal(localStorage.getItem('turtleTideAsked'), null);
   near.live.current = null;
   untilAsks(game, seen);
   const {busy} = Object.getOwnPropertyDescriptors(Race.prototype);
@@ -936,12 +937,16 @@ test('with reduced motion it asks for fish without turning round', async t => {
   t.after(() => { delete globalThis.reduced; });
   begin(game);
   seen.tired = true;
-  let heard = 0;
+  const heard = [];
+  let was = '';
   while (game.phase() === 'playing' && game.air() > 14) {
     game.frame();
-    if (says(game)) heard++;
+    if (says(game) && !was) heard.push(0);
+    was = says(game);
+    if (was) heard[heard.length-1]++;
   }
-  assert.ok(Math.abs(heard/20-asking.hold) < .2, String(heard/20));
+  // The last one can be cut short by the end of the air.
+  assert.ok(Math.abs(heard[0]/20-asking.hold) < .2, String(heard));
   assert.ok(seen.looks.every(look => !look));
 });
 

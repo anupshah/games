@@ -1,11 +1,10 @@
 import { guiding } from './catching.js';
 import { add } from './dives.js';
 import { warning } from './danger.js';
-import { asking } from './effort.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
-  asked:'turtleTideAsked', jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends'};
+  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends'};
 const placesKey = 'turtleTidePlaces';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -15,7 +14,7 @@ function list(text) {
 
 // Storage can be blocked, so every read and write is optional.
 export function preferences(storage = () => localStorage) {
-  const values = {best:0, practice:0, asked:0, jellyfish:0, shark:0, friends:0, sound:true, music:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
     try {
@@ -48,7 +47,6 @@ export function preferences(storage = () => localStorage) {
     // Someone who caught plenty before there was a guide doesn't need one.
     values.practice = storage().getItem(keys.practice)===null && values.best>=guiding.enough ? guiding.enough
       : count('practice',guiding.enough);
-    values.asked = count('asked',asking.dives);
     for (const name of ['jellyfish','shark']) values[name] = count(name,warning.lessons);
     values.friends = count('friends',Infinity);
     values.sound = storage().getItem(keys.sound)!=='false';

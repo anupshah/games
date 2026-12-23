@@ -129,13 +129,13 @@ test('a tired turtle looks back now and then, for a few seconds, with a few bubb
   for (let i = 1; i < looks.length; i++) assert.ok(looks[i][0]-looks[i-1][0] > lookingBack.every[0]);
 });
 
-test('it asks for fish on the second look back at red, for long enough to read', () => {
+test('it asks for fish on the second look back at red, for long enough to read, and then goes quiet', () => {
   const chatty = {clear: true, chatty: true}, watch = (effort, energy, options) => {
     const looks = [];
     // Leave out a look that has already started.
     while (effort.look) effort.advance(energy, step, options);
     let last = 0;
-    run(effort, 60, energy, options, e => {
+    run(effort, 50, energy, options, e => {
       if (e.look && !last) looks.push(0);
       last = e.look;
       if (e.asks) looks[looks.length-1] += step;
@@ -154,7 +154,7 @@ test('it asks for fish on the second look back at red, for long enough to read',
     assert.ok(watch(fresh(), .2, open).every(time => !time));
     // Without turning round, for reduced motion.
     let asked = 0;
-    run(fresh(), 60, .2, {...chatty, still: true}, e => {
+    run(fresh(), 50, .2, {...chatty, still: true}, e => {
       assert.ok(!e.look && !e.puff);
       if (e.asks) asked += step;
     });
@@ -168,12 +168,53 @@ test('words that were cut short are said again on the next look', () => {
   wait();
   run(effort, 1, .2, chatty);
   effort.advance(.2, step, {chatty: true});
-  assert.ok(!effort.asks && !effort.asked);
-  wait();
+  assert.ok(!effort.asks);
+  let waited = 0;
+  while (!effort.asks) { effort.advance(.2, step, chatty); waited += step; }
+  assert.ok(waited < lookingBack.every[1]+2);
   run(effort, asking.read+.1, .2, chatty);
   effort.advance(.2, step, {chatty: true});
-  assert.ok(!effort.asks && effort.asked);
-  run(effort, 60, .2, chatty, e => assert.ok(!e.asks));
+  assert.ok(!effort.asks);
+  run(effort, asking.again, .2, chatty, e => assert.ok(!e.asks));
+});
+
+test('in a long tired spell it asks again about once a minute, with quiet looks back in between', () => {
+  const chatty = {clear: true, chatty: true};
+  for (const options of [chatty,{...chatty, still: true}]) {
+    const effort = new Effort(), starts = [];
+    let asks = false, look = 0, quiet = 0;
+    run(effort, 600, .2, options, (e, t) => {
+      if (e.look && !look) quiet++;
+      if (e.asks && !asks) {
+        if (starts.length && !options.still) assert.ok(quiet >= 3, String(quiet)); // Two quiet ones, and this one.
+        starts.push(t);
+        quiet = 0;
+      }
+      ({asks, look} = e);
+    });
+    assert.ok(starts.length >= 9, String(starts.length));
+    for (let i = 1; i < starts.length; i++) {
+      const gap = starts[i]-starts[i-1];
+      assert.ok(gap > 44 && gap < 65, String(gap));
+    }
+  }
+});
+
+test('a fish stops the words, and it only asks again once it is red and has been quiet for a while', () => {
+  const chatty = {clear: true, chatty: true}, effort = new Effort();
+  while (!effort.asks) effort.advance(.2, step, chatty);
+  run(effort, asking.read+.1, .2, chatty);
+  effort.cheer();
+  effort.advance(.25, step, chatty);
+  assert.ok(!effort.asks);
+  run(effort, 90, .26, chatty, e => assert.ok(!e.asks));
+  let waited = 0;
+  while (!effort.asks) { effort.advance(.24, step, chatty); waited += step; }
+  assert.ok(waited < lookingBack.every[1]+4);
+  // One fish at red soon after the words doesn't bring them back early.
+  run(effort, asking.read+.1, .2, chatty);
+  effort.cheer();
+  run(effort, asking.again, .22, chatty, e => assert.ok(!e.asks));
 });
 
 test('only the first fish after the music has gone clearly off key brings it back', () => {

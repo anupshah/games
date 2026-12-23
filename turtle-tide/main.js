@@ -5,7 +5,7 @@ import { reef } from './reef.js';
 import { turtle } from './turtle.js';
 import { Air, capacity } from './air.js';
 import { Energy, resting, starting } from './energy.js';
-import { asking, Effort } from './effort.js';
+import { Effort } from './effort.js';
 import { createSession } from './session.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
@@ -162,8 +162,8 @@ dived = !!dives?.length;
 if (values) {
   game.update(values);
   remember(game);
-  // Start the lessons again, for trying the guide, the turtle's words and the warnings.
-  if (params.has('guide')) game.update({practice:0,asked:0,jellyfish:0,shark:0});
+  // Start the lessons again, for trying the guide and the warnings.
+  if (params.has('guide')) game.update({practice:0,jellyfish:0,shark:0});
 }
 const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
@@ -747,10 +747,8 @@ function wayfind() {
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
 function tire(level,clear,dt) {
-  const said = effort.asked;
   effort.advance(level,dt,{turn:swim.turn,rush:race.rush,brisk:pressing() || swim.pitch>.2,urgent:!!air.warning,
-    clear:clear && swim.depth>1.3, still:gentle.matches, chatty:game.asked<asking.dives && !race.busy, pointing:guide.pointing});
-  if (effort.asked && !said) game.update({asked:game.asked+1});
+    clear:clear && swim.depth>1.3, still:gentle.matches, chatty:!race.busy, pointing:guide.pointing});
   game.update({asking:effort.asks});
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }

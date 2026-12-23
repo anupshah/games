@@ -501,3 +501,27 @@ Neither is caused by the test links.
 - **The break** - The game starts a new dive after it, in the full game too. The dive is finished and scored when the ten minutes are up. Carrying on in the same dive needs the saved dive from [Phase 3j](phase-3j.md), so it's a task there.
 - **The words** - The turtle only says them in the first three dives on each browser, once a dive, on its second look back with energy below 25. After that it never says them again.
 - **The second look** - It should look back about every 15 seconds while its energy is below 33, but not during a climb, near an animal, or just after a fish. Follow-up tasks are in [Phase 3c](phase-3c.md).
+
+## More kinds of fish (2026-12-23)
+
+> More ideas: puffer fish, sun fish, many other fish
+
+The sunfish is as big as the grey nurse shark or bigger, so it's in [Phase 3i.4](phase-3i.4.md). The pufferfish and the others are [Phase 3i.7](phase-3i.7.md).
+
+## A wall of jellyfish, and the dolphins (2026-12-23)
+
+> Another idea: wall of jelly fish - some danger some that this type of turtle eats (so needs a text thing to explain that, and to swim with care!)
+>
+> Dolphins are awesome
+
+The jellyfish are [Phase 3i.8](phase-3i.8.md). The dolphins are [Phase 3i.3](phase-3i.3.md).
+
+> These various fish including those 15 can also have What's this
+
+This is about the small reef fish as well as the new ones. It's in [Phase 3k](phase-3k.md).
+
+## Learning to play (2026-12-23)
+
+> Another idea: game onboarding - more guidance on navigation (up/down confusion - terminology can be to pull back to go up, and go forward to dive down, or something like that). The possibilities on normal game onboarding (naturally as part of the game maybe) needs exploring
+
+This is [Phase 3n](phase-3n.md).

@@ -40,7 +40,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - [x] Test it from both sides, near reefs, near the surface and over many simulated dives.
 - [x] Measure frame times with the whole pod in view against the last commit, `dc60872`.
   - Measured on this Mac. No phone was measured.
-- [ ] Player review.
+- [x] Player review. "Dolphins are awesome" on 2026-12-23. The questions below about the sounds, a phone and a child are still open.
 
 **Pass when** a child feels that a pod of fast, friendly dolphins came to play, and wants to meet them again.
 

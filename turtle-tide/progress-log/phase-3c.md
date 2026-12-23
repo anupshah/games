@@ -24,8 +24,8 @@
 - [x] Let the music follow it without clicks, gaps or doubled notes, including at the repeat and after a pause.
 - [x] Let the strokes follow it without jumps, and check that the swimming sounds still match them.
 - [x] Add the tired pose, the look back and the perking up. Look at them from the player's view at both phone sizes, and with reduced motion.
-- [ ] Let the tired turtle ask for fish in every dive, not only the first three on a browser, and more than once in a long tired spell without nagging. The player missed the words on 2026-12-23.
-- [ ] Play an ordinary dive with low energy, and check that it looks back more than once. In a test of the timing alone it looks back about every 15 seconds.
+- [x] Let the tired turtle ask for fish in every dive, not only the first three on a browser, and more than once in a long tired spell without nagging. The player missed the words on 2026-12-23.
+- [x] Play an ordinary dive with low energy, and check that it looks back more than once. In a test of the timing alone it looks back about every 15 seconds.
 - [ ] Player review: does the tired turtle look sweet, not sad or ill? Is the music change noticeable but gentle?
 
 **Pass when** a player can tell a lively turtle from a tired one with the bars covered, and low energy still feels relaxed.
@@ -56,6 +56,7 @@ Most values are at the top of `effort.js`.
 | `lookingBack.turn`, `hold`, `hurry` | .9 s, 2.4 s, .3 s | Turning, looking, and turning back early |
 | `lookingBack.calm` | 2 s | The wait after a warning, a breath, an animal or an arrow |
 | `lookingBack.bubbles`, `apart` | 4, .42 s | The slow bubbles |
+| `asking.look`, `again` | 2, 40 s | The look back at red it first speaks on in a dive, and the shortest wait before it asks again |
 | `tempo`, `lively` in `tune.js` | 84, 92 | Beats a minute with the least and the most effort |
 | `quicken` in `music.js` | 1.5 | The most the tempo changes from one bar to the next |
 
@@ -128,3 +129,48 @@ The size of the tired pose and of the turn are in `motion.js`.
 - **3d** - Holding energy at 100 is enough for the fastest music and strokes. From a dive's starting energy the music gets within a quarter of a beat of its fastest in about 12 seconds. Raise `quicken` if that's too slow for a 20 second treat.
 - **4** - Pass `wanted`, from 0 to 1, to `effort.advance()` for an effort that doesn't come from energy.
 - **6** - Add `effort.js` to the `worker.js` cache.
+
+### 2026-12-23 - Asking for fish in every dive
+
+The player saw the tired turtle look back once, with no words. The words stopped for good after three dives on a browser. The turtle now asks in any dive where it gets tired enough, and asks again in a long tired spell.
+
+**When it asks**
+
+- **The first time** - On its second look back with energy below 25, as before.
+- **Again** - On its next look back at red once 40 seconds have passed since the last words (`asking.again`). With nothing in the way, that's about 45 to 65 seconds from one to the next, with at least two quiet looks back in between.
+- **After a fish** - The words stop at once. It doesn't ask again until it's back at red, and the 40 seconds still apply. One fish at very low energy only keeps it out of red for about 10 seconds, so starting the wait again there would nag.
+- **Cut short** - Words that were up for less than 2.5 seconds don't count, so it says them again on its next look back at red.
+
+The saved count, `turtleTideAsked`, isn't used any more. An old one in a browser is ignored.
+
+**How often it looks back** - Measured in the game loop, with the drawing and sound replaced. A made-up player wandered about, climbed for air and mostly caught fewer than six fish. There were 24 dives of 4 minutes with the guide's lessons finished, and 24 as a new player.
+
+| | Lessons finished | New player |
+| --- | --- | --- |
+| Looks back in a dive | 6 to 10 | 5 to 9 |
+| Usual time between them | 24 s | 25 s |
+| Longest time between them | 72 s | 79 s |
+| Dives where it asked | 22 of 24 | 21 of 24 |
+
+- The time between looks includes any spell when energy was above 33.
+- Each of the 5 dives without words had two looks back at red at most, and any second one was cut short before the words came up. Energy was only red for 8 seconds in two of them, and for 55 to 88 seconds in the rest.
+- Climbing took up about 35% of the time with low energy, and it never looks back then. Animals, whales, dolphins, divers and shallow water took up about 10%. None of those rules changed, and nor did how often it looks back.
+- Of 66 repeats, 26 came less than 40 seconds after the one before. In every case those words had been cut short before there was time to read them.
+
+**Played in the browser** at 390 x 844, driven by a script, from energy 26 on a browser that had already used up its three dives.
+
+- **First dive** - It looked back at 3 and 18 seconds, asked at 33 and looked back quietly at 50. A dangerous animal ended the dive at 60.
+- **Second dive** - It looked back at 3 and 20 seconds, asked at 35, looked back quietly at 50 and 63, and asked again at 124. That gap was long because it climbed for air and then a family of whales was within 28 m. It started catching fish at 131 seconds, and there were no more looks or words up to 187. The script kept other animals away in this dive.
+- The browser pane went back to its own width during parts of both dives. The words were seen on the screen at 390 x 844 once in each.
+
+**Not checked** - A real phone. A fish caught while the words are up, and reduced motion, are only covered by the tests.
+
+**Try it** - Port **65161**, a copy in `/tmp/turtle-asks-65161`. It's this uncommitted build on top of `2ef1d09`.
+
+1. Open <http://192.168.1.36:65161/turtle-tide.html?energy=26> on a phone on the same Wi-Fi and tap Swim.
+2. Swim about without catching fish. It looks back after a few seconds, then asks for fish on the second or third look, at about 20 to 35 seconds.
+3. Carry on without fish, and come up for air when you need to. It looks back quietly, then asks again about a minute after the first time. It takes longer if you're climbing or an animal is close.
+4. Catch a few fish. It stops asking.
+5. Finish, and start another dive. It asks again.
+
+Does it ask often enough, or too often? Change `asking.again` in `effort.js`.
