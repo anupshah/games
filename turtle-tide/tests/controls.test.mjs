@@ -502,14 +502,14 @@ test('a phone that refuses to stay on or stay put plays just the same', async ()
   assert.deepEqual(wrong, []);
 });
 
-test('the low oxygen warning shows the way to drag or tilt, and is unchanged for the keys', async () => {
+test('the low oxygen warning shows the way to drag or tilt, and is only words for the keys', async () => {
   const game = await load({coarse: false});
   await game.begin();
   game.press('ArrowRight');
   game.run(.1);
   game.drain(9.9);
   game.run(.1);
-  assert.deepEqual(game.warning(), ['↑ Swim up for air', '']);
+  assert.deepEqual(game.warning(), ['Swim up for air', '']);
   // It follows a change of mind.
   game.release('ArrowRight');
   game.pointer('down', 1, 200, 500);

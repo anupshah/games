@@ -304,7 +304,7 @@ test('the bars, goals and end screen all say energy and oxygen, and the warning 
     assert.doesNotMatch(text.replace(/<[^>]*>/g, ''), /\bair\b/i);
   }
   const {game, get} = page();
-  for (const [warning, words] of [['up', '↑ Swim up for air'], ['urgent', '↑↑ Go up now!']]) {
+  for (const [warning, words] of [['up', 'Swim up for air'], ['urgent', 'Go up now!']]) {
     game.update({phase: 'playing', warning});
     assert.equal(get('notice').textContent, words);
   }
