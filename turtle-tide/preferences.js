@@ -6,6 +6,7 @@ import { asking } from './effort.js';
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   asked:'turtleTideAsked', jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks'};
+const placesKey = 'turtleTidePlaces';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
 function list(text) {
@@ -24,6 +25,11 @@ export function preferences(storage = () => localStorage) {
   }
   // Another tab may have added a dive since this one was opened.
   const latest = ()=>{ try { return list(storage().getItem('turtleTideDives')); } catch { return []; } };
+  // The ids of the places found, for the map. chart.js leaves out any that make no sense.
+  function places() {
+    try { return JSON.parse(storage().getItem(placesKey)).filter(id=>typeof id==='string'); } catch { return []; }
+  }
+  const keepPlaces = ids=>save(placesKey,JSON.stringify(ids));
   // Anything that isn't a proper count is 0.
   function count(name,most) {
     const saved = Number(storage().getItem(keys[name]));
@@ -62,5 +68,5 @@ export function preferences(storage = () => localStorage) {
       });
     }
   }
-  return {values,dives,latest,save,remember};
+  return {values,dives,latest,save,remember,places,keepPlaces};
 }

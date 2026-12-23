@@ -19,7 +19,7 @@ export const channels = [
   {seed:9043, side:-1, wide:1.5, lower:1.2}
 ];
 const visits = [{origin:0,kind:0}];
-function visit(n) {
+export function visit(n) {
   while (visits.length<=n) {
     const last = visits.at(-1), random = chance(seed,visits.length,99);
     // The route repeats every 108 m, so each reef still lines up with it.

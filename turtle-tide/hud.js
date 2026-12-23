@@ -2,6 +2,7 @@ import { capacity } from './air.js';
 import { asking } from './effort.js';
 import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
+import { drawMap } from './map.js';
 import { lasts } from './race.js';
 
 const element = id=>document.getElementById(id);
@@ -18,6 +19,7 @@ export function bindHUD(game,study) {
   const nearly = element('nearly');
   const goals = element('goals');
   const controls = element('controls');
+  const map = element('map');
   const info = element('info');
   const score = element('score');
   const caught = document.querySelector('.catch');
@@ -77,7 +79,12 @@ export function bindHUD(game,study) {
     nearly.hidden = phase!=='paused' || !next;
     nearly.textContent = nearly.hidden ? '' : next.more+' more fish for '+
       (next.place===1 ? 'a new best!' : 'your '+ordinal(next.place)+' best dive!');
-    goals.hidden = controls.hidden = message!==undefined;
+    // The map takes the place of the goals, which the player has seen by now.
+    map.hidden = phase!=='paused' || !game.map;
+    if (map.hidden) map.setAttribute('aria-label','');
+    else drawMap(map,game.map);
+    controls.hidden = message!==undefined;
+    goals.hidden = controls.hidden || !map.hidden;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
     result.textContent = phase==='error' ? '' : [

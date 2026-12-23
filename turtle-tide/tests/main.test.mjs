@@ -28,6 +28,7 @@ const stubs = {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
+  './compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
@@ -1108,4 +1109,94 @@ test('study views have no races', async t => {
   const seen = treats(t), game = await load('?study&at=9&rainbow');
   game.run(20);
   assert.equal(seen.live, null);
+});
+
+// What the compass was last told.
+function compassed(t) {
+  const seen = {shown: false, angle: 0, count: 0};
+  globalThis.homed = ({shown, angle}) => Object.assign(seen, {shown, angle, count: seen.count+Number(shown)});
+  t.after(() => { delete globalThis.homed; });
+  return seen;
+}
+const places = () => JSON.parse(localStorage.getItem('turtleTidePlaces'));
+
+test('the compass waits for deep water, and hides for low oxygen and the breath but not for swimming along the surface', async t => {
+  const seen = compassed(t), game = await load('?seed=5');
+  begin(game);
+  game.run(6);
+  assert.equal(seen.count, 0);
+  game.run(14);
+  assert.ok(seen.shown && Math.abs(seen.angle) > 90);
+  while (game.phase() === 'playing' && !game.get('aside').dataset.warning) game.frame();
+  assert.equal(game.phase(), 'playing');
+  assert.ok(!seen.shown);
+  game.press('ArrowDown');
+  while (game.get('notice').textContent !== 'Taking a breath') {
+    game.frame();
+    assert.ok(!seen.shown);
+  }
+  game.run(3);
+  assert.ok(seen.shown);
+});
+
+test('the compass hides for a dangerous animal, and not for a friendly one', async t => {
+  for (const [kind, hides] of [['shark', true], ['dolphin', false]]) {
+    const seen = compassed(t), near = company(t, kind, 26), game = await load('?try=map');
+    near.place = false;
+    begin(game);
+    game.run(6);
+    assert.ok(seen.shown);
+    near.place = true;
+    game.run(1.5);
+    assert.ok(near.live.current);
+    assert.equal(seen.shown, !hides, kind);
+  }
+});
+
+test('the compass hides for the whole race', async t => {
+  const compass = compassed(t), seen = treats(t), game = await load('?try=map&rainbow&seed=5');
+  enjoy(game, seen, () => seen.live?.on);
+  game.frame();
+  while (seen.live.on && game.phase() === 'playing') {
+    assert.ok(!compass.shown);
+    game.frame();
+  }
+});
+
+test('places found are saved when the dive stops, and are still on the map after a reload', async t => {
+  const game = await load('?seed=5');
+  begin(game);
+  game.run(8);
+  assert.equal(places(), null, 'nothing is written in the middle of a dive');
+  game.get('pause').onclick();
+  assert.ok(places().includes('start') && places().includes('shelf/0/0'));
+  assert.match(game.get('map').attributes['aria-label'], /You’ve found \d places/);
+  const again = await load('', {turtleTidePlaces: '["deep/0/1","start"]'});
+  begin(again);
+  again.run(2);
+  again.get('pause').onclick();
+  assert.ok(places().includes('deep/0/1'));
+});
+
+test('damaged, blocked or full storage still gives a map', async () => {
+  for (const saved of [null, {turtleTidePlaces: '{'}, {turtleTidePlaces: '[1,null,"bank/99/0/0","channel/99999999"]'}]) {
+    const game = await load('', saved);
+    begin(game);
+    game.run(3);
+    game.get('pause').onclick();
+    assert.equal(game.phase(), 'paused');
+    assert.match(game.get('map').attributes['aria-label'], /You’ve found [1-4] places?\./);
+  }
+});
+
+test('trying the map starts far out with places found, and changes nothing that’s saved', async () => {
+  const saved = {turtleTideBest: '7', turtleTideDives: '[7]', turtleTidePractice: '3', turtleTidePlaces: '["start"]', turtleTideMusic: 'true'};
+  const game = await load('?try=map&seed=5', saved);
+  begin(game);
+  game.run(20);
+  game.get('music').onclick();
+  game.get('pause').onclick();
+  assert.match(game.get('map').attributes['aria-label'], /shallows are [45]\d\d metres away.*found \d+ places/);
+  game.get('finish').onclick();
+  for (const [key, value] of Object.entries(saved)) assert.equal(localStorage.getItem(key), value, key);
 });

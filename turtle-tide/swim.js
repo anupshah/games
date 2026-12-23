@@ -53,7 +53,7 @@ function wall(rocks) {
 const shallows = wall(outcrops(true));
 const channelWalls = channels.map(style => wall(outcrops(false,undefined,style)));
 const offshore = banks.map(bank => wall(buildBank(bank)));
-const clearance = 1.25;
+export const clearance = 1.25; // Between a rock and the middle of the turtle.
 // A clear line can pass this far under where a wide reef lifts the turtle. That is about level
 // with the top of its coral, so whatever is at the other end can still be seen.
 const lift = 1;
@@ -82,6 +82,10 @@ function worldRocks(body, range = Infinity) {
   });
   return bounds;
 }
+
+// Every rock within this far of a point, for planning a way past them. It's more work
+// than `obstacles`, so ask now and then and not on every step.
+export const rocksAround = (point,range)=>worldRocks(point,range);
 
 // Refresh after 8 m, leaving another 14 m for the turn, boom and padding. The
 // widest turn is in a race.

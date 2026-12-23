@@ -11,8 +11,8 @@ body {
   touch-action: none;
 }
 canvas, main, aside { position: fixed; inset: 0; width: 100%; height: 100%; }
-main { text-shadow: 0 2px 6px #004361; }
-header { position: absolute; width: 100%; top: max(env(safe-area-inset-top), 9%, 56px); } /* Clear of the audio buttons. */
+main { --top: max(env(safe-area-inset-top), 9dvh, 56px); --bottom: max(env(safe-area-inset-bottom), 9dvh); text-shadow: 0 2px 6px #004361; }
+header { position: absolute; width: 100%; top: var(--top); } /* Clear of the audio buttons. */
 h1 {
   margin: 0;
   font-size: min(14vw, 11dvh);
@@ -42,7 +42,7 @@ h1:focus { outline: none; } /* It's only focused for screen readers. */
 }
 #goals li:first-child svg, .catch svg { fill: #ffcf35; stroke: none; }
 #goals circle, .catch circle { fill: #193d4d; }
-.start { position: absolute; bottom: max(env(safe-area-inset-bottom), 9%); width: 100%; }
+.start { position: absolute; bottom: var(--bottom); width: 100%; }
 p { margin: 1.15em auto 0; font-size: clamp(14px, 2dvh, 18px); font-weight: 700; }
 #controls, #info {
   max-width: 44ch;
@@ -351,6 +351,24 @@ aside {
   40% { opacity: 1; }
   100% { opacity: 0; transform: scale(1.75); }
 }
+/* The way to the shallows: a little beach that slides along a faint line, with a mark in the
+   middle for straight ahead. compass.js moves it. */
+.pictures { position: absolute; }
+#compass {
+  position: absolute;
+  left: 50%;
+  bottom: max(8px, env(safe-area-inset-bottom));
+  width: min(280px, 66vw);
+  translate: -50%;
+  visibility: hidden;
+  &::before, &::after { content: ''; position: absolute; border-radius: 4px; background: #e6fdff80; }
+  &::before { inset: auto 0 5px; height: 2px; }
+  &::after { left: calc(50% - 1.5px); bottom: 1px; width: 3px; height: 10px; }
+  & div { position: relative; z-index: 1; }
+  & svg { display: block; width: 40px; margin: auto; stroke-width: 2; filter: drop-shadow(0 0 2px #002e49); opacity: .85; }
+  @media (max-height: 500px) { bottom: max(5px, env(safe-area-inset-bottom)); & svg { width: 34px; } } /* Clear of the turtle's feet. */
+  &[data-facing=true] svg { opacity: 1; filter: drop-shadow(0 0 2px #002e49) drop-shadow(0 0 7px #ffe77a); }
+}
 /* A road sign's shape, so it doesn't rely on its colour, with a pointer that goes
    round it. sign.js sets where it is and how big. */
 #danger {
@@ -485,6 +503,24 @@ main[data-phase]:not([data-phase=ready]) {
   background: linear-gradient(#00274066,transparent 45%,#00274099);
   & h1 { font-size: min(11vw,9dvh); rotate: none; }
 }
+/* The map fills whatever is left between the title and the buttons, however tall the
+   screen is. The other screens put those two at the top and bottom themselves. */
+main[data-phase=paused] {
+  display: flex;
+  flex-direction: column;
+  padding: var(--top) 0 var(--bottom);
+  & header, & .start { position: static; flex: none; }
+}
+#map {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: clamp(8px, 2.5dvh, 24px) 16px;
+  & > svg { display: block; width: 100%; height: 100%; max-height: 340px; stroke: none; }
+  & .deep { fill: #0b5f94; }
+  & .shallows { fill: #2fb7c9; }
+  & .sand { fill: #f3d391; }
+  & .edge { fill: none; stroke: #c2faffa6; stroke-width: 3; }
+}
 /* The end of a meeting fades in over the two of them drifting apart. */
 main[data-phase=met] {
   & h1 { font-size: min(9.5vw,9dvh); }
@@ -507,11 +543,10 @@ main[data-phase=met] {
 @media (max-height: 500px) and (orientation: landscape) {
   .audio { flex-direction: column; left: auto; }
   #steering { flex-basis: auto; }
-  header { top: max(env(safe-area-inset-top), 3%); }
+  main { --top: max(env(safe-area-inset-top), 3dvh); --bottom: max(env(safe-area-inset-bottom), 4dvh); }
   h1 { font-size: 13dvh; }
   /* Leave room for the audio buttons on the right. */
   #goals { margin-top: .3em; padding-inline: calc(118px + env(safe-area-inset-right)); }
-  .start { bottom: max(4%, env(safe-area-inset-bottom)); }
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
   #controls { margin-top: .6em; max-width: 80ch; }
@@ -534,5 +569,5 @@ main[data-phase=met] {
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {
-  :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
+  :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(var(--top) + 13dvh); }
 }

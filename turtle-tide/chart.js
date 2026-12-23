@@ -1,0 +1,120 @@
+import { channelsNear, middle, onBank, placeOf, placesNear, visit } from './areas.js';
+import { banks } from './banks.js';
+import { kinds } from './coral-reef.js';
+import { farOut, homing } from './homeward.js';
+import { center } from './outcrops.js';
+import { beside, reefAt, reefsNear } from './reef-places.js';
+import { clamp, turned } from './sand.js';
+
+// Every value that sets what counts as found, and what the map shows, is here. In the
+// world distances are in metres, and on the map they're in its own units.
+export const charting = {
+  close:18, // A place is found once the turtle has been this near its edge, so it has had a good look.
+  every:.5, // Seconds between looking for new ones.
+  kept:300, // Only this many places are saved. The ones found longest ago go first.
+  farthest:400, // No saved place can be more squares away than this, or finding it would take too long.
+  width:320, height:236,
+  top:26, side:18, // Room for a picture at the edges.
+  sand:50, // How tall the beach along the bottom is.
+  least:270, // The map always goes at least this far out,
+  ahead:1.3, // or this many times as far as the turtle, so there's sea in front of it.
+  apart:[25,20], // Two pictures are at least this far apart, across or up.
+  clear:20 // And this far from the turtle.
+};
+// The places in `?try=map`, all on one way out from the shallows.
+export const trial = ['start','shelf/0/0','shelf/-1/0','channel/0','bank/7/0/0','bank/5/0/-1','bank/0/0/-2','deep/0/1'];
+
+// The rows of pillars, as the length and width of a box around them.
+const rows = {start:{from:10,to:37,wide:9}, channel:{from:middle-26,to:middle+26,wide:12}};
+const row = (id,origin,{from,to,wide})=>({id,kind:'pillar',x:center((from+to)/2),z:-origin-(from+to)/2,long:(to-from)/2,wide});
+const channel = n=>row('channel/'+n,visit(n).origin,rows.channel);
+const opening = row('start',0,rows.start);
+const bank = place=>({id:['bank',place.k,place.i,place.j].join('/'),kind:'pillar',x:place.x,z:place.z,radius:place.radius});
+function reef(place) {
+  const [left,back,right,front] = kinds[place.k].box, [x,z] = onBank(place,(left+right)/2,(back+front)/2);
+  return {id:place.id,kind:'reef',x,z,place};
+}
+function away(p,{x,z}) {
+  if (p.place) return beside(p.place,{x,z});
+  const dx = Math.abs(x-p.x), dz = Math.abs(z-p.z);
+  return p.radius ? Math.hypot(dx,dz)-p.radius : Math.hypot(Math.max(0,dx-p.wide),Math.max(0,dz-p.long));
+}
+export function placesBy(point) {
+  const near = charting.close;
+  return [opening,...channelsNear(-point.z,40+near).map(({n})=>channel(n)),
+    ...banks.flatMap((_,k)=>placesNear(k,point,near+30).map(bank)),...reefsNear(point,near).map(reef)].filter(p=>away(p,point)<near);
+}
+
+// The place with this id, or null if there isn't one. Anything could be in the storage.
+export function placeAt(id) {
+  if (id==='start') return opening;
+  const [group,...parts] = String(id).split('/');
+  if (!parts.every(p=>/^(0|-?[1-9]\d{0,3})$/.test(p))) return null;
+  const n = parts.map(Number);
+  if (n.some(v=>Math.abs(v)>charting.farthest)) return null;
+  if (group==='channel' && n.length===1 && n[0]>=0) return channel(n[0]);
+  if (group==='bank' && n.length===3 && banks[n[0]]) {
+    const place = placeOf(...n);
+    return place && bank(place);
+  }
+  if (!['shelf','lagoon','deep'].includes(group) || n.length!==2 || group==='shelf' && n[1]) return null;
+  const place = reefAt(group,...n);
+  return place && reef(place);
+}
+
+// The reefs and pillars found so far, over any number of dives.
+export class Chart {
+  found = new Map();
+  fresh = false; // Whether any aren't saved yet.
+  constructor(ids = []) { this.add(ids); }
+
+  add(ids) {
+    for (const id of ids) {
+      const place = !this.found.has(id) && placeAt(id);
+      if (place) this.found.set(id,place);
+    }
+  }
+  look(body) {
+    for (const place of placesBy(body)) if (!this.found.has(place.id)) {
+      this.found.set(place.id,place);
+      this.fresh = true;
+    }
+  }
+  // `latest` has the places saved by now, because another tab may have added some.
+  save(latest,write) {
+    if (!this.fresh) return;
+    const mine = [...this.found.keys()];
+    this.add(latest());
+    const others = [...this.found.keys()].slice(mine.length);
+    if (write([...others,...mine].slice(-charting.kept))) this.fresh = false;
+  }
+
+  // What the map shows: the turtle and the places around it, with the beach along the bottom.
+  view({x,z,heading}) {
+    const {width,height,top,side,sand,least,ahead,apart,clear} = charting;
+    const shore = Math.max(25,z+20), tall = Math.max(least,ahead*(shore-z)), scale = (height-sand-top)/tall;
+    // The way out from the start stays in the middle until the turtle would be too near an edge.
+    const most = (width/2-2.5*side)/scale, middle = clamp(0,x-most,x+most);
+    const at = p=>({x:width/2+(p.x-middle)*scale,y:height-sand-(shore-p.z)*scale});
+    const turtle = {...at({x,z}),turn:Math.round(turned(heading)*180/Math.PI)};
+    const spots = [], from = p=>Math.hypot(p.x-x,p.z-z);
+    // Far out they'd be on top of each other, so the nearest ones come first, after the start.
+    const places = [...this.found.values()].sort((a,b)=>(b.id==='start')-(a.id==='start') || from(a)-from(b));
+    for (const {id,kind,...p} of places) {
+      const spot = {id,kind,...at(p)};
+      if (spot.x<side || spot.x>width-side || spot.y<top || spot.y>height-sand+6) continue;
+      if (Math.hypot(spot.x-turtle.x,spot.y-turtle.y)<clear) continue;
+      if (spots.some(s=>Math.abs(s.x-spot.x)<apart[0] && Math.abs(s.y-spot.y)<apart[1])) continue;
+      spots.push(spot);
+    }
+    return {turtle,spots:spots.sort((a,b)=>a.y-b.y),shallows:clamp(at({x,z:-homing.home}).y,-12,height-sand),words:describe({x,z,heading},this.found.size)};
+  }
+}
+
+// The map for someone who can't see it.
+export function describe(body,found) {
+  const far = Math.ceil(farOut(body)/10)*10, off = turned(Math.PI-body.heading)*180/Math.PI;
+  const way = Math.abs(off)<30 ? 'ahead of you' : Math.abs(off)>150 ? 'behind you' : off<0 ? 'to your left' : 'to your right';
+  const where = far ? 'The shallows are '+far+' metres away, '+way+'.' : 'You’re in the shallows.';
+  return where+' You’ve found '+(found===1 ? '1 place' : (found || 'no')+' places')+'.';
+}
