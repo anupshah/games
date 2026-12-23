@@ -121,17 +121,21 @@ test('goals and controls show whenever the player is about to swim', () => {
   }
 });
 
-test('Drag and Tilt are offered beside every button that starts a dive, with one marked', () => {
+test('Drag or Tilt is shown beside every button that starts a dive, and isn’t a button itself', () => {
   const {game, get} = page();
   for (const phase of ['ready', 'paused', 'finished', 'over', 'met', 'rested', 'break', 'error']) {
     game.update({phase, reason: phase === 'met' ? 'shark' : ''});
     assert.equal(get('steering').hidden, ['break', 'error'].includes(phase), phase);
     assert.equal(get('steering').hidden, get('play').hidden, phase);
   }
-  const marked = () => ['drag', 'tilt'].map(name => String(get(name).attributes['aria-pressed']));
-  assert.deepEqual(marked(), ['true', 'false']);
+  assert.ok(get('tilt').hidden);
   game.update({tilt: true});
-  assert.deepEqual(marked(), ['false', 'true']);
+  assert.ok(!get('tilt').hidden);
+  assert.match(get('way').textContent, /tilt away to dive/);
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  const labels = html.match(/<p id="steering".*?<\/p>/s)[0];
+  assert.doesNotMatch(labels, /<button|role=|tabindex|aria-pressed/);
+  assert.equal(labels.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), 'Drag or Tilt');
 });
 
 test('the break counts down on screen', () => {

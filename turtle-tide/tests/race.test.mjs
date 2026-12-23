@@ -6,8 +6,8 @@ import { Encounters } from '../encounters.js';
 import { Energy, fade, fastest, resting } from '../energy.js';
 import { position, Shoal } from '../fish.js';
 import { Guide } from '../guide.js';
-import { ball, coming, danger, groups, lasts, pace, Race, windup } from '../race.js';
-import { advance, clearLine, depthLimit, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { ball, coming, danger, easier, groups, lasts, pace, Race, windup } from '../race.js';
+import { advance, clearLine, deepest, depthLimit, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { play } from './player.mjs';
 
 const game = {step, advance, swimmer, Shoal, Energy, Air, capacity, ease, Race, Encounters};
@@ -349,4 +349,64 @@ test('about a third of races may have an animal, never while a ball could hide i
     may += open;
   }
   assert.ok(may/count>.18 && may/count<.52, `${may} of ${count}`);
+});
+
+// The hand that steers changes only the race's own rules here. The person is the same,
+// and slower than usual, as someone who misses a lot has the most to gain.
+const handed = how => class extends Race {
+  advance(body,time,options,on) { return super.advance(body,time,{...options,...how},on); }
+};
+
+test('a finger or tilting reaches more groups on a phone either way up, and keys change nothing', t => {
+  const mean = (how,screen) => {
+    let reached = 0, races = 0;
+    for (let seed=1; seed<=16; seed++) {
+      const {groups:caught,racing} = play({...game,Encounters:undefined,Race:handed(how),trial:true},seed,{seconds:58,slow:2.3,touch:true,screen});
+      reached += caught.length;
+      races += racing.length;
+    }
+    return reached/races;
+  };
+  for (const [screen,narrow] of [[[390,844],1],[[844,390],0]]) {
+    const usual = mean({},screen), easy = mean({hand:true,narrow},screen);
+    t.diagnostic(`${screen.join(' x ')}: ${usual.toFixed(1)} groups a race, and ${easy.toFixed(1)} with a hand`);
+    assert.ok(easy>usual*1.08);
+    // `narrow` alone, with keys, is the same race.
+    assert.equal(mean({hand:false,narrow},screen),usual);
+  }
+});
+
+test('a group comes a little nearer to a turtle that only just misses it, but never towards a danger or a reef', () => {
+  const steerPast = (race,body) => {
+    const next = race.shoals.find(s=>!s.ball && !s.leaving);
+    if (!next) return [0,0];
+    // Aim to pass it on the right by a bit too much.
+    const away = far(next,body), angle = Math.atan2(next.x-body.x,body.z-next.z)+3.4/Math.max(4,away)-body.heading;
+    return [Math.max(-1,Math.min(1,3*Math.atan2(Math.sin(angle),Math.cos(angle)))),0];
+  };
+  let moved = 0;
+  for (const how of [{hand:true},{hand:true,calm:false},{hand:true,crossed:true},{}]) {
+    let most = 0;
+    for (let seed=1; seed<=8; seed++) {
+      const {race,body} = going(seed), from = new Map();
+      swim(race,body,lasts-4,{steer:(b,r)=>steerPast(r,b),options:()=>{
+        const next = race.shoals.find(s=>!s.ball && !s.leaving);
+        // An animal that has gone past the turtle, whose way leads through the group.
+        const animals = how.crossed && next ? [{x:next.x,z:next.z+3,yaw:0,visible:false}] : [];
+        return {...good,...how,animals};
+      },watch:()=>{
+        for (const s of race.shoals) {
+          if (s.ball) continue;
+          if (!from.has(s)) from.set(s,{x:s.x,z:s.z,depth:s.depth});
+          const gone = far(s,from.get(s));
+          most = Math.max(most,gone);
+          assert.ok(gone<=easier.most+1e-9);
+          if (gone) assert.ok(roomFor(s,groups.room,s.depth) && s.depth<=deepest(s)-.6+1e-9 && s.depth>=groups.depth[0]);
+        }
+      }});
+    }
+    if (how.hand && how.calm!==false && !how.crossed) moved = most;
+    else assert.equal(most,0,JSON.stringify(how));
+  }
+  assert.ok(moved>.5, `${moved}`);
 });

@@ -120,42 +120,30 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   padding: 0 14px;
   font-size: 14px;
 }
-/* The tick and the thick edge mark the choice as well as the colour. */
+/* These say how to steer. They're flat, small and see-through, so they don't look
+   like buttons. */
 #steering {
   display: flex;
   flex-basis: 100%;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  font-size: clamp(16px, 2.3dvh, 19px);
+  gap: .5em;
+  margin: 0;
+  font-size: clamp(15px, 2.1dvh, 18px);
   font-weight: 750;
-  & #steer { margin-right: 2px; }
-  & button {
-    min-width: 104px;
-    min-height: 48px;
+  & #tilt { display: flex; align-items: center; gap: .5em; }
+  & .pill {
+    display: flex;
+    align-items: center;
     gap: .4em;
-    border-width: 3px;
+    padding: .15em .8em;
+    border-color: transparent;
+    background: #002e4973;
   }
-  & svg { width: 1.3em; stroke-width: 2.2; }
-  & #tilt svg:not(.tick) { width: 1.7em; }
-  & .tick { display: none; width: 1em; stroke-width: 4.5; }
-  & [aria-pressed=true] {
-    border-color: #ffd34f;
-    background: #fff7ce;
-    color: #044973;
-    text-shadow: none;
-    & .tick { display: block; }
-  }
+  & svg { width: 1.2em; stroke-width: 2.2; }
+  & #tilt svg { width: 1.6em; }
 }
 #way { white-space: pre-line; }
-#untilted {
-  width: fit-content;
-  max-width: min(36ch, 100% - 24px);
-  margin: 0 auto .9em;
-  padding: .45em 1em;
-  font-size: clamp(16px, 2.3dvh, 19px);
-  text-wrap: balance;
-}
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {
@@ -521,7 +509,6 @@ main[data-phase=met] {
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
   #controls { margin-top: .6em; max-width: 80ch; }
-  #untilted { max-width: 80ch; margin-bottom: .5em; }
   #result {
     position: fixed;
     top: max(8px, env(safe-area-inset-top));
@@ -541,6 +528,5 @@ main[data-phase=met] {
 }
 /* The score with its place is too wide to sit beside the title. */
 @media (max-height: 500px) and (max-width: 760px) {
-  #steer { display: none; }
   :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(max(env(safe-area-inset-top), 3%) + 13dvh); }
 }

@@ -10,6 +10,7 @@ export const dragging = {
   full:68, // At most. A small screen needs less.
   share:.14, // Of the screen's width or height, whichever is smaller.
   slant:.35,
+  far:12, // A finger that goes this far is dragging. Less may be a resting thumb that slipped.
   leash:1.6 // The middle follows a finger that goes further than this times `full`.
 };
 export const tilting = {
@@ -25,6 +26,10 @@ export const tilting = {
   blend:.3, // Seconds to change over from steering one way up to the other.
   again:2, // For this long after that, level can still change if the phone is leaned back differently.
   sure:.6, // But only once it's been still for this long. A pause half way is shorter.
+  // After a drag, tilting rests, so that hands moving about don't steer. A clear tilt wakes it.
+  wake:10, // How far that is, in degrees. Half as far is enough to rise with little air left.
+  held:.15, // It has to last this long, in seconds.
+  creep:1.5, // Until then, level follows the phone, in about this many seconds.
   missing:2 // Seconds without a reading before deciding there's no sensor.
 };
 export const hurry = 2; // With little air left, a drag or tilt to rise counts for this much more.
@@ -54,11 +59,13 @@ export class Finger {
   get #last() { return [...this.#down.values()].at(-1); }
   // It takes over from tilting once it has moved, until it's lifted.
   get dragging() { return !!this.#last?.moved; }
+  // It has gone far enough that it can't be a resting thumb.
+  get far() { return !!this.#last?.far; }
   get axes() { return this.#last?.axes ?? [0,0]; }
 
   press(id,x,y) {
     this.#down.delete(id);
-    this.#down.set(id,{x,y,axes:[0,0],moved:false});
+    this.#down.set(id,{x,y,axes:[0,0],moved:false,far:false});
   }
   move(id,x,y,full) {
     const f = this.#down.get(id);
@@ -69,6 +76,7 @@ export class Finger {
     f.y = clamp(f.y,y-most,y+most);
     f.axes = drag(x-f.x,y-f.y,full);
     f.moved ||= f.axes.some(Boolean);
+    f.far ||= Math.hypot(x-f.x,y-f.y)>dragging.far;
   }
   lift(id) { this.#down.delete(id); }
   clear() { this.#down.clear(); }
@@ -95,7 +103,12 @@ export class Tilt {
   // How much the player was diving or climbing before the phone went round, and how
   // much longer level can change afterwards if they weren't.
   #busy = 0; #again = 0;
+  // Resting after a drag, how long it's been tilted clearly since, and how much
+  // longer the phone going round would mean that wasn't a tilt after all.
+  #resting = false; #clear = 0; #woke = 0;
   short = false; // Set this while there's little air left.
+
+  get resting() { return this.#resting; }
 
   // `screen` is how far the page is turned from the phone's usual way up, in
   // degrees. The sensor's axes stay with the phone, so the page has to allow for it.
@@ -104,6 +117,12 @@ export class Tilt {
     this.#smooth ??= this.#reading;
     if (screen===this.#screen) return;
     this.#waited = 0;
+    // Turning the phone round isn't a clear tilt, though it starts like one.
+    if (this.#woke>0) this.rest();
+    if (this.#resting) {
+      this.#screen = screen;
+      return this.level();
+    }
     if (this.#level) {
       this.#from = this.axes;
       this.#blend = 0;
@@ -119,6 +138,28 @@ export class Tilt {
     this.#blend = 1;
   }
 
+  // Steer straight until the next clear tilt, because the player is dragging.
+  rest() {
+    this.#resting = true;
+    this.#clear = this.#woke = 0;
+  }
+
+  // The finger has lifted, so however the phone is held now is level. With little
+  // air left, a phone that's already tilted to rise carries on rising.
+  lifted() {
+    this.rest();
+    if (!this.#level) return;
+    const now = this.#held(this.#screen);
+    if (this.short && this.#between(this.#level,now)[1]>tilting.still) {
+      now[1] = this.#level[1];
+      this.#resting = false;
+    } else if (this.#followed!==this.#screen) return this.level();
+    this.#level = now;
+    this.#followed = this.#screen;
+    this.#blend = 1;
+    this.#again = this.#busy = 0;
+  }
+
   // Forget the last reading, for when the sensor is turned off.
   clear() {
     this.#reading = this.#smooth = this.#rest = undefined;
@@ -132,9 +173,28 @@ export class Tilt {
     this.#smooth = this.#smooth.map((v,i)=>v+(this.#reading[i]-v)*rate);
     this.#blend = Math.min(1,this.#blend+dt/tilting.blend);
     this.#settle(dt);
+    this.#woke = Math.max(0,this.#woke-dt);
+    if (this.#level && this.#resting) this.#doze(dt);
     if (this.#level) return this.#follow(dt);
     this.#waited += dt;
     if (this.#still>=tilting.settle || this.#waited>=tilting.wait) this.#level = this.#held(this.#screen);
+  }
+
+  #doze(dt) {
+    const by = this.#between(this.#level,this.#held(this.#screen));
+    const rising = this.short && by[1]>tilting.wake/2;
+    if (rising || by.some(a=>Math.abs(a)>tilting.wake)) {
+      if ((this.#clear += dt)<tilting.held && !rising) return;
+      this.#resting = false;
+      this.#woke = tilting.again;
+      this.#from = [0,0];
+      this.#blend = 0;
+      return;
+    }
+    this.#clear = 0;
+    // Never lose any of a tilt to rise while air is short.
+    if (this.short && by[1]>0) by[1] = 0;
+    this.#level = this.#level.map((v,i)=>v+by[i]*(1-Math.exp(-dt/tilting.creep)));
   }
 
   #settle(dt) {
@@ -193,7 +253,7 @@ export class Tilt {
   #between(a,b) { return [b[0]-a[0],turn(b[1]-a[1])]; }
 
   get axes() {
-    if (!this.#level || !this.#smooth) return [0,0];
+    if (!this.#level || !this.#smooth || this.#resting) return [0,0];
     let [side,raised] = this.#between(this.#level,this.#held(this.#followed));
     if (this.#followed!==this.#screen) {
       // Rolling a phone round lowers its top without leaning it away, so only count

@@ -1,5 +1,6 @@
 import { randomSource } from '../outcrops.js';
-import { danger } from '../race.js';
+import { danger, view as camera } from '../race.js';
+import { cameraReach, smooth } from '../swim.js';
 
 // A stand-in for a person who follows the fish. They see everything a quarter
 // of a second late, judge heights and angles roughly, and can't tap a key for
@@ -7,8 +8,16 @@ import { danger } from '../race.js';
 // same person can play two versions of the game. With `Race` they go for the
 // rainbow fish and its race as well, and `Encounters` only sets when animals are about.
 // `steer` can take over the keys, by returning [across, up]. With `touch`, `hand`
-// turns what they'd like into what their hand does to the controls.
+// turns what they'd like into what their hand does to the controls. `screen` is the
+// width and height of what they play on, and then they only go for fish they can see.
+// `slow` is how many times slower and rougher they are than usual.
 const press = .1, gap = .08; // The shortest press, and the shortest wait before the next.
+
+// The view from main.js, as an angle from the middle to one side.
+function sight([width,height],rush) {
+  const narrow = smooth(1.08,.43,width/height), up = (59+22*narrow+camera.wider*rush)*Math.PI/360;
+  return {side:Math.atan(Math.tan(up)*width/height), behind:2.32+(cameraReach-2.32)*narrow};
+}
 
 function person(seed) {
   const next = randomSource(seed*7919+13);
@@ -38,21 +47,29 @@ function finger(hand,error,allowed,full,time) {
   return hand.way;
 }
 
-export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved}={}) {
+export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved,screen,slow=1}={}) {
   const {step,advance,swimmer,Shoal,Energy,Air} = game;
   const who = person(seed), body = swimmer(), shoal = new Shoal(), energy = new Energy(), air = new Air();
   const treat = game.Race && new game.Race(seed,game.trial), company = game.Encounters && new game.Encounters(seed);
-  const history = [], late = Math.round(who.reaction/step), glance = Math.round(.1/step);
+  const history = [], late = Math.round(slow*who.reaction/step), glance = Math.round(.1/step);
   const up = hand(), across = hand();
   const seen = {caught:0, chased:0, missed:0, high:0, wide:0, presses:0, reversals:0, path:0, races:0, offered:0, racing:[], groups:[], score:[]};
   let raced = false;
+  // Whether a fish is on the screen. Without one, they see all round.
+  function shown(f,from) {
+    if (!screen) return true;
+    const {side,behind} = sight(screen,treat?.rush ?? 0), dx = f.x-from.x, dz = f.z-from.z;
+    const ahead = dx*Math.sin(from.heading)-dz*Math.cos(from.heading)+behind, across = dx*Math.cos(from.heading)+dz*Math.sin(from.heading);
+    return Math.abs(Math.atan2(across,ahead))<side;
+  }
+  let hidden = 0; // How long the fish they're after has been off the screen.
   let target, noise = [0,0], breathing = false, last = 0, nearest;
   function choose(view) {
     let best, least = Infinity;
     for (const f of treat?.targets?.length ? treat.targets : shoal.nearby) {
       const dx = f.x-view.x, dz = f.z-view.z, away = Math.hypot(dx,dz);
       const ahead = dx*Math.sin(view.heading)-dz*Math.cos(view.heading);
-      if (away>30 || ahead<2.5 || ahead<away*.6) continue;
+      if (away>30 || ahead<2.5 || ahead<away*.6 || !shown(f,view)) continue;
       const cost = away+2.5*Math.abs(f.depth-view.depth);
       if (cost<least) [best,least] = [f,cost];
     }
@@ -70,7 +87,8 @@ export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved}=
       const gone = shoal.collected.has(target.id) || target.at && !treat.targets?.includes(target), away = Math.hypot(dx,dz);
       if (away<nearest.away) nearest = {away,high:Math.abs(target.depth-body.depth)};
       const ahead = dx*Math.sin(body.heading)-dz*Math.cos(body.heading);
-      if (gone || ahead<-.5 || breathing) {
+      hidden = shown(target,view) ? 0 : hidden+step;
+      if (gone || ahead<-.5 || breathing || hidden>.5) {
         if (!breathing || gone) {
           seen.chased++;
           if (!gone) {
@@ -86,7 +104,8 @@ export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved}=
     if (treat?.targets?.length && target && !target.at) target = undefined;
     if (!target && !breathing && (target = choose(view))) {
       nearest = {away:Infinity,high:0};
-      noise = [who.next()-.5,who.next()-.5];
+      hidden = 0;
+      noise = [slow*(who.next()-.5),slow*(who.next()-.5)];
     }
     let height = 0, angle = 0, allowed = who.care, turn = .06;
     if (target) {
@@ -105,11 +124,11 @@ export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved}=
       let least = 45;
       for (const f of shoal.nearby) {
         const away = Math.hypot(f.x-view.x,f.z-view.z);
-        if (away<6 || away>least) continue;
+        if (away<6 || away>least || !shown(f,view)) continue;
         least = away;
         angle = Math.atan2(f.x-view.x,view.z-f.z)-view.heading;
       }
-      if (least===45) angle = -view.heading;
+      if (least===45) angle = screen && treat?.on ? 0 : -view.heading;
       angle = Math.atan2(Math.sin(angle),Math.cos(angle));
       turn = .3;
     }

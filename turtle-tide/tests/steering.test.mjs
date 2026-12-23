@@ -61,9 +61,12 @@ test('the newest finger steers, and a thumb resting on the screen never blocks i
   finger.press(1, 20, 600);
   finger.move(1, 22, 601, full);
   assert.equal(finger.dragging, false);
+  // It slips far enough to steer, but not to count as a drag.
+  finger.move(1, 30, 600, full);
+  assert.deepEqual([finger.dragging, finger.far], [true, false]);
   finger.press(2, 300, 500);
   finger.move(2, 300+full, 500, full);
-  assert.equal(finger.dragging, true);
+  assert.deepEqual([finger.dragging, finger.far], [true, true]);
   near(finger.axes, [1, 0]);
   // The resting thumb moving a little changes nothing.
   finger.move(1, 20, 640, full);
@@ -157,7 +160,7 @@ test('it answers a quick tilt within a fifth of a second', () => {
 
 // Follow a movement, given as how far the phone leans back and how far it's rolled
 // round at each moment. The page turns by itself, as on a phone.
-function follow(tilt, seconds, move, {wait, shake = () => 0} = {}) {
+function follow(tilt, seconds, move, {wait, shake = () => 0, most = .35} = {}) {
   const seen = [], screen = page(wait);
   for (let i = 0; i < seconds*60; i++) {
     const time = i/60, [hold, round] = move(time), angle = screen(round, time);
@@ -168,7 +171,7 @@ function follow(tilt, seconds, move, {wait, shake = () => 0} = {}) {
   // No sudden changes from when the page turns. A quick tilt changes about this fast too.
   for (let i = Math.max(1, seen.findIndex(s => s.angle)); i < seen.length; i++) for (const n of [0, 1]) {
     const change = Math.abs(seen[i].axes[n]-seen[i-1].axes[n]);
-    assert.ok(change < .35, `jumped by ${change} at ${seen[i].time} s`);
+    assert.ok(change < most, `jumped by ${change} at ${seen[i].time} s`);
   }
   return seen;
 }
@@ -291,4 +294,89 @@ test('turning the sensor off forgets the last reading', () => {
   near(p.tilt.axes, [0, 0]);
   p.tilt.advance(.1);
   near(p.tilt.axes, [0, 0]);
+});
+
+// After a drag that ended with the phone held at 50.
+function dragged(hold = 50) {
+  const p = phone(hold);
+  p.hold(.5);
+  p.tilt.rest();
+  p.tilt.lifted();
+  return p;
+}
+
+test('a phone held loosely doesn’t steer someone who only drags', t => {
+  const next = randomSource(5), wander = size => {
+    const [a, b, c, d] = Array.from({length: 4}, () => 6.28*next());
+    return time => [size*Math.sin(time*.9+a)+.25*size*Math.sin(time*7+b), size*Math.sin(time*.7+c)+.25*size*Math.sin(time*8+d)];
+  };
+  const shares = [];
+  for (const size of [3, 6]) {
+    let steered = 0, bare = 0;
+    for (let n = 0; n < 40; n++) {
+      const p = dragged(), fresh = phone(), shake = wander(size);
+      fresh.hold(.5);
+      for (let i = 0; i < 600; i++) {
+        const [right, away] = shake(i/60);
+        for (const q of [p, fresh]) q.hold(1/60, {right, away});
+        steered += p.tilt.axes.some(Boolean);
+        bare += fresh.tilt.axes.some(Boolean);
+      }
+    }
+    shares.push(`${size} degrees: ${(steered/240).toFixed(1)}% of the time, and ${(bare/240).toFixed(1)}% without the rest`);
+    assert.equal(steered, 0);
+    assert.ok(bare > 0);
+  }
+  t.diagnostic(shares.join('; '));
+  // Nor does lowering it slowly, a long way.
+  const p = dragged();
+  for (let i = 0; i < 600; i++) near(p.hold(1/60, {away: i/600*30, right: i/600*20}), [0, 0]);
+});
+
+test('a clear tilt after a drag steers within half a second, and tilting is then as usual', () => {
+  for (const [changes, way] of [[{right: 20}, [1, 0]], [{right: -20}, [-1, 0]], [{away: 20}, [0, 1]], [{away: -20}, [0, -1]]]) {
+    const p = dragged();
+    p.hold(.25, changes);
+    const axes = p.hold(.35);
+    assert.ok(axes.every((v,i) => Math.abs(v-way[i]) < .3), `${axes} for ${way}`);
+    near(p.hold(.6, {right: 0, away: 0}), [0, 0], .03);
+    assert.ok(p.tilt.resting === false && p.hold(.5, {right: 8})[0] > .15);
+  }
+});
+
+test('turning the phone on its side after a drag veers a little at most, and tilting still rests', () => {
+  for (const long of [.4, .8, 1.5]) for (const wait of [.05, .2, .5]) {
+    const tilt = dragged().tilt, seen = follow(tilt, 6, time => [50, between(time, 1, 1+long, 0, 90)], {wait, most: 1.01}); // It stops at once.
+    assert.ok(tilt.resting);
+    const veered = seen.reduce((sum, s) => sum+s.axes[0], 0);
+    assert.ok(veered < 60, `${veered} degrees in ${long} s`);
+    for (const s of seen) if (s.time > Math.max(1+long, seen.find(q => q.angle).time)) near(s.axes, [0, 0]);
+  }
+});
+
+test('when a finger lifts, that angle is level, but with little air left it never stops a climb', () => {
+  const p = phone();
+  p.hold(.5);
+  p.hold(.5, {right: 25, away: -25});
+  p.tilt.lifted();
+  near(p.tilt.axes, [0, 0]);
+  near(p.hold(1), [0, 0]);
+  for (const away of [-6, -12, -25]) {
+    const low = phone();
+    low.hold(.5);
+    low.tilt.short = true;
+    const before = low.hold(.5, {right: 25, away})[1];
+    low.tilt.lifted();
+    const [across, down] = low.hold(.5);
+    assert.equal(across, 0);
+    assert.ok(before < 0 && down <= before, `${before}, then ${down}`);
+  }
+  // Leaned away, it's level again, so nothing dives.
+  const low = phone();
+  low.hold(.5);
+  low.tilt.short = true;
+  low.hold(.5, {away: 25});
+  low.tilt.lifted();
+  near(low.hold(.5), [0, 0]);
+  assert.ok(low.hold(.5, {away: 17})[1] < -.2);
 });

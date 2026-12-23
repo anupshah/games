@@ -174,8 +174,6 @@ function transition(phase,values={}) {
   if (place) values = {...values,place};
   // However the phone is held as a dive starts or carries on counts as level.
   if (phase==='playing') leaning.level();
-  // Say why tilting is off once, and never again behind a later screen.
-  if (['countdown','playing'].includes(phase)) values = {...values,untilted:''};
   game.update({cue:'',...values,phase});
 }
 
@@ -204,7 +202,7 @@ function enterPlay(values) {
   transition('playing',values);
 }
 
-let answering = false; // The phone is asking the player about tilting.
+let answering = false; // An iPhone is asking the player about tilting.
 function start() {
   if (study) {
     if (game.phase==='ready') transition('study');
@@ -216,7 +214,7 @@ function start() {
   if (motion.asks) {
     // Start once they've answered, whatever the answer is.
     answering = true;
-    motion.turnOn().then(()=>{
+    motion.ask().then(()=>{
       answering = false;
       start();
     });
@@ -291,8 +289,6 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
-document.querySelector('#drag').onclick = ()=>motion.turnOff();
-document.querySelector('#tilt').onclick = ()=>motion.turnOn();
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
@@ -335,6 +331,7 @@ window.addEventListener('keyup',event=>keys.delete(event.key));
 canvas.addEventListener('pointerdown',event=>{
   if ((!swimming() && game.phase!=='countdown') || event.button!==0) return;
   finger.press(event.pointerId,event.clientX,event.clientY);
+  if (habit==='keys') leaning.level();
   habit = 'drag';
   canvas.setPointerCapture(event.pointerId);
 });
@@ -342,14 +339,21 @@ canvas.addEventListener('pointermove',event => {
   finger.move(event.pointerId,event.clientX,event.clientY,reach(innerWidth,innerHeight));
 });
 for (const name of ['pointerup','pointercancel','lostpointercapture']) {
-  canvas.addEventListener(name,event => finger.lift(event.pointerId));
+  canvas.addEventListener(name,event => {
+    const {far} = finger;
+    finger.lift(event.pointerId);
+    if (far && !finger.far) leaning.lifted();
+  });
 }
-// Keys come first, then a finger, then tilting.
+// Keys come first, then a finger, then tilting. A laptop that can feel tilting
+// isn't steered by it while the keys are in use.
 function steering() {
-  const how = keys.size ? 'keys' : finger.dragging ? 'drag' : game.tilt ? 'tilt' : habit;
-  if (how!==game.steering) game.update({steering:how});
-  let [across,down] = finger.dragging ? finger.axes : game.tilt ? leaning.axes : [0,0];
+  if (finger.far) leaning.rest();
   leaning.short = !!air.warning;
+  const tilts = game.tilt && habit!=='keys';
+  const how = keys.size ? 'keys' : finger.dragging ? 'drag' : tilts && !leaning.resting ? 'tilt' : habit;
+  if (how!==game.steering) game.update({steering:how});
+  let [across,down] = finger.dragging ? finger.axes : tilts ? leaning.axes : [0,0];
   // Half a drag or tilt climbs at the full rate when air is low.
   if (air.warning && down<0) down = Math.max(-1,hurry*down);
   return [Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || across,
@@ -503,7 +507,7 @@ const chase = {
 function enjoyRace() {
   const calm = !entering && !air.warning && !air.breathing;
   race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !reefLife.busy,calm,
-    singles:shoal.nearby,animals:encounters.current?.members},(event,...rest)=>chase[event](...rest));
+    singles:shoal.nearby,animals:encounters.current?.members,hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
     const number = String(Math.ceil(race.windup));
     if (game.cue!==number) {

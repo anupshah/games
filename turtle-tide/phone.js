@@ -1,6 +1,6 @@
 // Looks after the phone's screen from the countdown until the player pauses or the
-// dive ends: it stays on, and while tilting it doesn't turn round. A phone can refuse
-// either one at any time, and the game carries on just the same.
+// dive ends: it stays on, and where tilting works it doesn't turn round. A phone can
+// refuse either one at any time, and the game carries on just the same.
 export function phone(game) {
   const swimming = ()=>['countdown','playing'].includes(game.phase);
   let lit, asking = false, fixed = false;
