@@ -273,8 +273,10 @@ export function createRaceMusic(context, output, impulse) {
     // When the last chord has rung for a bar, for whatever comes next.
     get after() { return origin + windup + lasts + bar; },
     // Call on every frame of a race. `since` is how many seconds ago the rainbow
-    // fish was caught. After a break it comes back in at the start of a bar.
-    play(since, wanted = 1) {
+    // fish was caught. After a break it comes back in at the start of a bar. `joined`
+    // is called for each quick note, for a part that plays along: its chord, its
+    // place in the race, when it is and how long it lasts.
+    play(since, wanted = 1, joined) {
       const now = context.currentTime, clock = now - since;
       if (!running) {
         running = true;
@@ -294,6 +296,7 @@ export function createRaceMusic(context, output, impulse) {
         at++;
         // Skip what a slow frame has already missed.
         if (when < now - .02) continue;
+        if (second < windup + lasts) joined?.(score[second - windup]?.[0] ?? 'Dm', at - 1, when, sixteenth);
         if (second < windup) countIn(second, i, when);
         else if (second < windup + lasts) race(second - windup, i, when);
         else if (!i) finish(when);

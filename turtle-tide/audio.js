@@ -270,16 +270,18 @@ export function sounds(game, theme) {
       whistle.frequency.exponentialRampToValueAtTime(top, now + when + .2);
     }
   }
-  function score(depth, effort, race, drift) {
+  function score(depth, effort, race, drift, danger) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && ['ready', 'playing'].includes(game.phase)) {
       music.play(game.warning ? .5 : game.breathing ? .6 : 1, !!game.warning, game.phase === 'playing' ? depth : 0, effort,
-        game.phase === 'playing' ? race : -1, game.phase === 'playing' ? drift : 0);
+        game.phase === 'playing' ? race : -1, game.phase === 'playing' ? drift : 0,
+        // Oxygen and a breath come first.
+        game.phase === 'playing' && !game.warning && !game.breathing ? danger : undefined);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0) {
-    score(depth, effort, race, drift);
+  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger) {
+    score(depth, effort, race, drift, danger);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
