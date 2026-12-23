@@ -1,8 +1,10 @@
 import * as tune from './tune.js';
 import { createInstruments } from './instruments.js';
 import { createRaceMusic } from './race-music.js';
+import { beneath, createDangerMusic } from './danger-music.js';
 
 const lookahead = .25;
+const safe = {near: 0, kind: ''};
 const splash = 1.2; // A dive opens with a splash. The music waits for it to clear.
 // Seconds for the music to follow most of a change in depth. A full dive takes
 // about seven, and a small bob should pass unnoticed.
@@ -49,7 +51,10 @@ export function createMusic(context, output, theme = tune) {
   const out = context.createGain(), room = context.createConvolver(), wet = context.createGain();
   out.gain.value = 0;
   wet.gain.value = .34;
-  out.connect(output);
+  // The tune and the race both go through this, so they can drop back for a danger.
+  const front = context.createGain();
+  front.gain.value = 1;
+  out.connect(front).connect(output);
   room.connect(wet).connect(out);
   const impulse = context.createBuffer(2, Math.ceil(context.sampleRate * 1.8), context.sampleRate);
   for (let channel = 0; channel < 2; channel++) {
@@ -259,14 +264,14 @@ export function createMusic(context, output, theme = tune) {
   // tune fades under its first drum, then starts a new section a bar after the
   // last chord.
   let chase, racing = false;
-  function race(since, volume) {
+  function race(since, volume, joined) {
     if (!racing) {
       racing = true;
       running = true;
       level(0, .1);
-      chase ??= createRaceMusic(context, output, impulse);
+      chase ??= createRaceMusic(context, front, impulse);
     }
-    chase.play(since, volume);
+    chase.play(since, volume, joined);
   }
   function rejoin(volume, hush) {
     racing = thin = false;
@@ -278,15 +283,31 @@ export function createMusic(context, output, theme = tune) {
     quiet = volume;
     level(volume, .02, next - .02);
   }
+  // The danger theme plays over the tune, on a clock of its own, or joins a race on
+  // the race's. `near` and `kind` are the ones in danger.js.
+  let threat, share = 1;
+  function approach({near, kind}, since) {
+    const wanted = near ? beneath(since >= 0 ? 'race' : kind, near) : 1;
+    if (wanted !== share && (Math.abs(wanted - share) > .01 || wanted === 1)) {
+      share = wanted;
+      front.gain.setTargetAtTime(share, context.currentTime, .15);
+    }
+    if (!near) return threat?.stop(.1);
+    threat ??= createDangerMusic(context, output, impulse);
+    if (since < 0) return threat.play(kind, near);
+    return (...beat) => threat.join(kind, near, ...beat);
+  }
   return {
     // Call on every frame while music should be heard. `volume` drops it behind
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
     // `effort` runs from 0 to 1 and sets the tempo. `since` is how many seconds ago
     // a race's rainbow fish was caught, or -1 when there isn't a race. `drift` runs from 0, in tune, to 1, the most off key.
-    play(volume = 1, hush = false, metres = 0, effort = 0, since = -1, drift = 0) {
+    // `danger` is how near a dangerous animal is, and its kind.
+    play(volume = 1, hush = false, metres = 0, effort = 0, since = -1, drift = 0, danger = safe) {
       const now = context.currentTime;
       stray(hush ? 0 : drift);
-      if (since >= 0 && !hush) return race(since, volume);
+      const joined = approach(hush ? safe : danger, since);
+      if (since >= 0 && !hush) return race(since, volume, joined);
       if (racing) rejoin(volume, hush);
       if (hush) thin = true;
       follow(metres);
@@ -321,6 +342,7 @@ export function createMusic(context, output, theme = tune) {
       if (!running) return;
       running = racing = false;
       chase?.stop();
+      threat?.stop();
       level(0, .012);
       for (const source of sources.keys()) source.stop(context.currentTime + .07);
       step = Math.ceil(step / metre) * metre % end;

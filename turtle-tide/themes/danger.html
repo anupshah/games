@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <link rel="icon" href="../../icon.svg">
+  <title>Turtle Tide - danger music</title>
+  <meta name="theme-color" content="#033f5e">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <main>
+    <h1>Danger music for Turtle Tide</h1>
+    <p>Play one, then move the slider or let the animal swim past. The music, ocean and game sounds are at the same levels as in the game.</p>
+    <nav><a href="./">Compare the tunes</a></nav>
+    <ul id="versions"></ul>
+    <section aria-labelledby="distance">
+      <h2 id="distance">How near it is</h2>
+      <label>Far <input type="range" id="near" min="0" max="100" step="1" value="0" aria-label="How near the danger is"> Near</label>
+      <div class="row">
+        <button data-near="0">None</button>
+        <button data-near="15">Far</button>
+        <button data-near="50">Halfway</button>
+        <button data-near="95">Very near</button>
+        <button id="pass" disabled>Swim past</button>
+      </div>
+      <p class="hint">Swim past takes about ten seconds: six to reach the turtle, or four in a race, then it clears.</p>
+    </section>
+    <section aria-labelledby="under">
+      <h2 id="under">What's underneath</h2>
+      <label><input type="checkbox" id="ocean" checked> Ocean and game sounds</label>
+      <label><input type="checkbox" id="tired"> Tired turtle, with the tune off key</label>
+      <div class="row">
+        <button id="fish" disabled>Catch a fish</button>
+        <button id="low" disabled>Run low on oxygen</button>
+      </div>
+      <p id="status" role="status">Play something first.</p>
+      <p class="hint">Low oxygen lasts ten seconds and ends with a breath. The danger music stops for both, then comes back if the animal is still near.</p>
+    </section>
+  </main>
+  <script type="module" src="./danger.js"></script>
+</body>
+</html>

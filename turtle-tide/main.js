@@ -729,7 +729,7 @@ function frame(now) {
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,race.since,effort.drift);
+  if (!study) audio.update(swim.depth,player.stroke,Math.min(.1,interval),sandDepth(-swim.z)>18,effort.level,race.since,effort.drift,threat);
   measure(interval);
 }
 requestAnimationFrame(frame);

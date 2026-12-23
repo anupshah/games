@@ -139,7 +139,9 @@ async function load({search = '', saved = {}} = {}) {
   const masters = () => context()?.nodes.filter(n => n.to === context().destination) ?? [];
   const opened = node => node?.gain.events.filter(e => e[0] === 'target' || e[0] === 'linear').at(-1)?.[1] > 0;
   const effects = () => masters().find(n => n.gain.value !== .42);
-  const tuneOut = () => context()?.nodes.find(n => n.to === masters().find(m => m.gain.value === .42));
+  // The tune goes through the control that drops it back for a danger.
+  const front = () => context()?.nodes.find(n => n.to === masters().find(m => m.gain.value === .42));
+  const tuneOut = () => front() && context().nodes.find(n => n.to === front());
   const waves = () => context()?.nodes.filter(n => n.source && n.loop && !n.buffer?.duration && n.ends === undefined) ?? [];
 
   const game = {

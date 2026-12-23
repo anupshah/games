@@ -43,3 +43,5 @@ input[type=checkbox] { width: 22px; height: 22px; accent-color: #ffd257; }
 .row { display: flex; flex-wrap: wrap; gap: 10px; }
 #status { font-weight: 700; margin-top: 12px; }
 .hint { font-size: 15px; color: #c5edf5; }
+nav { margin-top: 12px; }
+a { color: #ffd257; }
