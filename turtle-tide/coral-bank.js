@@ -69,7 +69,7 @@ function materials(solid) {
     p.xz += ${much}*max(0.,p.y)*vec2(sin(swing+p.x*2.),cos(swing*.83+p.z*2.));`;
   // Darker low down, where the coral around it keeps the light out.
   const root = 'float root = .5+.5*smoothstep(-.12,.42,local.y);';
-  return {
+  const all = {
     stone:material(solid,`${root}
       float grain = texture2D(ripple,skinned()*.7).b;
       colour = living(tint*root*(.46+.44*grain+.56*polyps(skinned())));`),
@@ -97,6 +97,8 @@ function materials(solid) {
       if (max(branch,web)<.31*close) discard;
       colour = living(tint*(.7+.8*smoothstep(.2,.5,branch)));`,drift('.09','.9'))
   };
+  all.fan.side = THREE.DoubleSide; // It's a single flat sheet.
+  return all;
 }
 const skins = {table:'table',brain:'maze',soft:'soft',fan:'fan'};
 
@@ -241,25 +243,25 @@ export function coralBanks(scene,solid) {
   // Built while the game loads, because it would hold up a frame later on.
   const beds = [...kinds.keys()].map(k=>{
     stock(k);
-    return ground(k,carpet);
+    const bed = ground(k,carpet);
+    return [bed,bed.clone(),bed.clone(),bed.clone()];
   }), shown = [];
-  scene.add(...beds);
+  scene.add(...beds.flat());
   const frustum = new THREE.Frustum(), projection = new THREE.Matrix4(), sphere = new THREE.Sphere(), world = new THREE.Matrix4();
 
-  // One of each kind is drawn at a time, whichever is nearest.
+  // Near the beach, up to four of a kind can be in sight at once.
   function settle(swim) {
     shown.length = 0;
-    for (const m of beds) m.visible = false;
-    for (const place of reefsInSight(swim)) {
-      const m = beds[place.k], away = Math.hypot(place.x-swim.x,place.z-swim.z);
-      if (m.visible && m.userData.away<=away) continue;
-      if (m.visible) shown.splice(shown.findIndex(p=>p.k===place.k),1);
-      m.userData.away = away;
+    for (const m of beds.flat()) m.visible = false;
+    const away = place=>Math.hypot(place.x-swim.x,place.z-swim.z);
+    for (const place of reefsInSight(swim).sort((a,b)=>away(a)-away(b))) {
+      const m = beds[place.k].find(m=>!m.visible);
+      if (!m) continue;
       m.position.set(place.x,0,place.z);
       m.rotation.y = place.yaw;
       m.updateMatrixWorld();
       m.visible = true;
-      shown.push(place);
+      shown.push({k:place.k,matrixWorld:m.matrixWorld});
     }
   }
 
@@ -269,9 +271,8 @@ export function coralBanks(scene,solid) {
     if (shown.length) {
       frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
       const cells = [], {x:cx,y:cy,z:cz} = camera.position;
-      for (const place of shown) {
-        const {matrixWorld} = beds[place.k];
-        for (const cell of stock(place.k)) {
+      for (const {k,matrixWorld} of shown) {
+        for (const cell of stock(k)) {
           sphere.copy(cell.sphere).applyMatrix4(matrixWorld);
           const away = sphere.center.distanceTo(camera.position)-sphere.radius;
           if (away<far[0] && frustum.intersectsSphere(sphere)) cells.push({away,cell,matrixWorld});

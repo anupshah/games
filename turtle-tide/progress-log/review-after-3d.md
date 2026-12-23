@@ -94,10 +94,16 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 ## Rules for the run
 
 - **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, a second version of the danger music (in the 3g.1 file), 3f.3 (drag and tilt together, and easier racing on a phone), 3g.2 (a code review), 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, a second version of the danger music (in the 3g.1 file), 3f.3 (drag and tilt together, and easier racing on a phone), 3g.2 (a code review), 3i, 3h.1, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
-- **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, with smaller ones after 3i.3, 5a and 4b. Start one only after a usage reset. Balance reuse against tying unrelated things together.
+- **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, and covers everything before it. Balance reuse against tying unrelated things together.
+- **A quick review after each big phase** - The player asked for this on 2026-12-23, because the first review had grown so large. It replaces the later reviews planned after 3i.3, 5a and 4b.
+  - The big phases are 3i, 3i.1, 3i.2, 3i.3, 3k, 4a, 5a and 4b. The review also covers any smaller phase finished since the last one, such as 3h.1, 3j or 5.
+  - It only looks at what changed since the last review: `/code-review medium` for bugs, then `/simplify` on the same changes.
+  - It runs once the coordinator has checked and committed the phase, and before the next phase starts. Its fixes get their own commit.
+  - Its findings go in the phase's own file, and the rules below about small parts and finished subagents apply.
+  - Check the usage limit first. If too little is left, wait for the reset.
 - **Reviews in small parts** - On 2026-12-23 the player asked for the code review to "work in small parts and save the findings after each one. Check that every subagent really finished, and rerun any that stopped at a limit. Don't treat an empty result as a pass." The steps are in [Phase 3g.2](phase-3g.2.md), and apply to the later reviews too.
 - **Side by side when it's safe** - On 2026-12-23 the player asked not to waste a usage limit that's about to reset. So work that doesn't change the same files can run at the same time, in its own copy of the project or as research that only adds a new file. Phases that change the same code still go one at a time. Measure frame times again when nothing else is running.
 - **If a session can't be started** - Also on 2026-12-23: "If the app won't let you start a session, use a subagent for that phase instead. Same brief, one at a time. If one is cut off by a limit, check what it finished and carry on from there. Don't wait for me."
@@ -334,3 +340,21 @@ The player's words, copied exactly:
 > Another idea. Occasionally have some fish join the turtle and swim away. Their bodies have very fast swim motions as they are small as they wriggle rapidly side to side. More small schools in from of turtle that wriggle rapidly like this as they momentarily swim in same direction but then disperse as turtle approaches closely because they can't keep up.
 
 This is in [Phase 3i](phase-3i.md).
+
+## The reef (2026-12-23)
+
+The player's words, copied exactly, after four questions about the reef (does it look real, can you find it, is the deep reef a nice surprise, does it stay smooth on a phone):
+
+> Looks great
+>
+> Missing lots of life there, shall colourful fish going about their lives, or is that separate plan
+
+It's a separate plan, [Phase 3i](phase-3i.md). Because the player missed the fish straight away, the coordinator moved 3i ahead of 3h.1 (finding the way). The reef stayed smooth on the player's own phone, a high-end one.
+
+### A mid-range phone (2026-12-23)
+
+The player tried commit `5cc77bb` (the reef, the second danger music, and Drag or Tilt) on a Samsung Galaxy A16 4G:
+
+> midrange phone works very well. No lags noticed.
+
+They didn't say which parts they played. That phone is on another Wi-Fi network, so it used a link that loads a pushed commit from GitHub: `https://rawcdn.githack.com/anupshah/games/<full commit>/turtle-tide.html`. `?try=reef` and the other endings go after it. It works on any network over https, but only for what's been pushed. After each push, give the player this link as well as the Wi-Fi one.

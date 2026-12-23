@@ -15,7 +15,7 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './water.js': 'export const water = () => ({solid: null, update() {}});',
+  './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
   './reef.js': 'export const reef = () => () => {};',
   './turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
@@ -140,6 +140,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
   const key = (type, name) => events[type].forEach(run => run({key: name, code: name, target: element(), preventDefault() {}}));
   const pointer = (type, id, x = 0, y = 0) => get('canvas').on['pointer'+type]({pointerId: id, clientX: x, clientY: y, button: 0});
   const game = {
+    session, emit: (name, event) => events[name].forEach(run => run(event)), wait: ms => { wall += ms; },
     get, frame, phone, send, settle, pointer,
     press: name => key('keydown', name), release: name => key('keyup', name),
     // Looking at another app, and coming back.
@@ -245,6 +246,15 @@ test('a finger wins over tilting once it moves, and a resting thumb doesn’t', 
   assert.ok(game.moved(1)[0] > .8);
 });
 
+test('a resting thumb that slips and stays down never stops a tilt', async () => {
+  const game = await load();
+  await game.begin();
+  game.pointer('down', 1, 40, 600);
+  game.pointer('move', 1, 47, 600);
+  assert.ok(game.moved(1, {away: 20})[1] > 1.5);
+  assert.ok(game.moved(1, {away: -20})[1] < -1);
+});
+
 test('after a drag it swims straight however the phone is held, until a clear tilt', async () => {
   const game = await load();
   await game.begin();
@@ -274,6 +284,16 @@ test('someone who drags isn’t steered by the phone in the next dive either', a
   game.run(1);
   still(game.moved(.5, {right: 6}));
   still(game.moved(.5, {right: 0, away: -6}));
+  // Putting the phone down and picking it up again isn't a tilt to steer.
+  game.pointer('up', 1);
+  await game.tap('pause');
+  game.moved(1, {right: 30, away: 25});
+  await game.tap('play');
+  game.run(1.5);
+  still(game.moved(.5, {right: 36, away: 25}));
+  still(game.moved(.5, {right: 30, away: 19}));
+  // A clear tilt while swimming still steers.
+  assert.ok(game.moved(1, {right: 50, away: 25})[0] > .7);
 });
 
 test('lifting a finger never gets in the way of rising when oxygen is low', async () => {
@@ -557,4 +577,62 @@ test('from the deepest water, a drag or tilt reaches air as soon as a key does, 
   t.diagnostic(`left with a key ${key.toFixed(2)} s, ` + Object.entries(others).map(([name, s]) => `${name} ${s.toFixed(2)} s`).join(', '));
   assert.ok(key > 5);
   for (const [name, s] of Object.entries(others)) assert.ok(s > key-.25, `${name} left ${s} s`);
+});
+
+test('a dive waits when the phone takes the picture away', async () => {
+  const game = await load();
+  await game.begin();
+  assert.equal(game.phase(), 'playing');
+  game.get('canvas').on.webglcontextlost();
+  game.run(.2);
+  assert.equal(game.phase(), 'paused');
+  game.get('canvas').on.webglcontextrestored();
+  game.run(.2);
+  assert.equal(game.phase(), 'paused');
+});
+
+test('a dive never starts by itself when the iPhone’s question closes on a hidden page', async () => {
+  const game = await load({answer: 'granted'});
+  game.get('play').onclick();
+  document.hidden = true;
+  await game.settle();
+  assert.equal(game.phase(), 'ready');
+  document.hidden = false;
+  await game.tap('play');
+  assert.equal(game.phase(), 'countdown');
+  assert.equal(game.phone.asked, 1);
+});
+
+test('an iPhone is asked to stay on during the tap on Swim, before the question about tilting', async () => {
+  const game = await load({answer: 'granted'});
+  game.get('play').onclick();
+  assert.deepEqual([game.phase(), game.phone.tries], ['ready', 1]);
+  await game.settle();
+  assert.deepEqual([game.phase(), game.phone.locks], ['countdown', 1]);
+  // If it lets go during the dive, the next touch asks again.
+  await game.phone.lights[0].release();
+  assert.equal(game.phone.locks, 0);
+  game.emit('pointerup', {target: game.get('canvas')});
+  await game.settle();
+  assert.equal(game.phone.locks, 1);
+});
+
+test('a page brought back by the back button uses the session as it is now', async () => {
+  const game = await load();
+  await game.begin();
+  await game.tap('pause');
+  // Another copy of the game has used up the time since.
+  const start = 'turtleTideSessionStart', stopped = 'turtleTideSessionPausedAt';
+  game.session.delete(stopped);
+  game.session.set(start, String(Number(game.session.get(start))-601_000));
+  game.emit('pageshow', {persisted: false});
+  assert.equal(game.phase(), 'paused');
+  game.emit('pageshow', {persisted: true});
+  assert.equal(game.phase(), 'break');
+  // And then it took its break and started again.
+  game.session.set(start, String(Date.now()-5000));
+  game.emit('pageshow', {persisted: true});
+  assert.equal(game.phase(), 'ready');
+  await game.tap('play');
+  assert.equal(game.phase(), 'countdown');
 });

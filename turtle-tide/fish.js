@@ -62,6 +62,9 @@ function neighbourhood(column,row) {
   return fish;
 }
 
+// The fish around a place, wherever the turtle is.
+export const fishAround = ({x,z})=>neighbourhood(Math.round(x/sector),Math.round(z/sector));
+
 export class Shoal {
   collected = new Set();
   nearby = [];

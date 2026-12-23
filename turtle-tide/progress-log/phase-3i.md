@@ -16,6 +16,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 
 - **Lots of little fish** - Schools of very colourful fish around the coral, of many kinds, with some darting about at speed, like a real reef.
 - **Schools near most reefs** - Added later the same day: "there should be LOTS of those near most of the reefs, to show a thriving ecosystem". That means the coral pillars and banks as well as the proper reefs from Phase 3h.
+- **Going about their lives** - Added on 2026-12-23, after the player saw the new reef: "Missing lots of life there", small colourful fish "going about their lives".
 - **They can't be caught** - They speed away as the turtle approaches.
 - **Other animals more often** - The stingrays are great. The sea should feel full of life.
 - **Crabs** - Maybe one or two.
@@ -27,6 +28,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 **Choices made by the coordinator** (the player can change them)
 
 - **Easy to tell apart** - The gold fish are the only ordinary fish to catch, so no reef fish is gold or orange-gold. Reef fish are smaller and always escape. Most keep close to the coral.
+- **Going about their lives** - Seen from far enough away not to scare them, the fish are busy: some nibble at the coral, some dart in and out of gaps, some chase each other, and schools drift over the reef together. A few stay by their own coral and come back to it. The wide reefs from Phase 3h need the most, because they look empty now. `hollowsOf(place)` in `reef-places.js` gives the gaps to use.
 - **The wriggle** - A wave runs down the body to the tail, small at the head and wide at the tail. Many beats a second, faster still as they dart away, and each fish slightly out of step with the next. Look up how fast small fish really beat their tails, and note the source. Check that it doesn't flicker or look jerky at 30 frames a second. Use the same wriggle for the other small reef fish, at a pace that suits their size.
 - **Fish that swim along** - They come in from behind or the side where the player can see them, stay clear of the turtle's face, and leave after several seconds. They follow gentle turns, and leave at a sharp one.
 - **Schools ahead** - They swim a little slower than the turtle, so it gains on them. Then they burst away to the sides, and never straight at the player's view or into a reef.

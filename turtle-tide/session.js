@@ -17,14 +17,17 @@ export function createSession({ now = Date.now, storage } = {}) {
   let pausedAt = null;
   let pausedMs = 0;
   let available = true;
-  try {
-    storage = storage === undefined ? globalThis.sessionStorage : storage;
-    started = readTime(storage, sessionKey);
-    pausedAt = readTime(storage, pausedAtKey);
-    pausedMs = readTime(storage, pausedMsKey) ?? 0;
-  } catch {
-    available = false;
+  function read() {
+    try {
+      storage = storage === undefined ? globalThis.sessionStorage : storage;
+      started = readTime(storage, sessionKey);
+      pausedAt = readTime(storage, pausedAtKey);
+      pausedMs = readTime(storage, pausedMsKey) ?? 0;
+    } catch {
+      available = false;
+    }
   }
+  read();
 
   function statusAt(time) {
     const adjustedStart = started + pausedMs;
@@ -97,5 +100,5 @@ export function createSession({ now = Date.now, storage } = {}) {
     });
   }
 
-  return { duration: sessionLength, status: () => statusAt(now()), start, pause };
+  return { duration: sessionLength, status: () => statusAt(now()), start, pause, read };
 }

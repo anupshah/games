@@ -5,6 +5,7 @@ import { channelsNear } from '../areas.js';
 import { ease } from '../catching.js';
 import { animals, Encounters, inView, pacing, shell, spheres } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
+import { Shoal } from '../fish.js';
 import { center, outcrops, randomSource } from '../outcrops.js';
 import { advance, cameraReach, cameraRise, roomFor, sandDepth, smooth, step, swimmer } from '../swim.js';
 
@@ -765,6 +766,22 @@ test('jellyfish never drift where fish are waiting to be caught', ()=>{
     const fish = alone.members.map(m=>({x:m.x+1,z:m.z,depth:m.depth+1}));
     assert.equal(new Encounters(seed,'jellyfish').plan('jellyfish',body,1,fish),undefined,`seed ${seed}`);
   }
+});
+
+test('a jellyfish never starts in a trail of fish that is still too far off to be loaded', ()=>{
+  let tried = 0;
+  for (let seed=1; seed<=500; seed++) {
+    const next = random(seed), body = turtle(-250+500*next(),-120-500*next(),6+6*next(),6.28*next());
+    const e = new Encounters(seed,'jellyfish');
+    if (!roomFor(body,3,body.depth) || !e.begin(body,full,[])) continue;
+    for (const m of e.current.members) {
+      tried++;
+      const shoal = new Shoal();
+      shoal.locate(m);
+      assert.ok(!shoal.nearby.some(f=>Math.hypot(f.x-m.x,f.z-m.z)<2.6 && Math.abs(f.depth-m.depth-1)<3.4),`seed ${seed}`);
+    }
+  }
+  assert.ok(tried>300);
 });
 
 test('an animal is announced once, and breathes only at the surface', ()=>{

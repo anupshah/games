@@ -19,7 +19,7 @@
       <button id="sound" class="pill" aria-pressed="true">Sound on</button>
     </div>
     <header>
-      <h1 id="title">Turtle Tide</h1>
+      <h1 id="title" tabindex="-1" aria-describedby="info">Turtle Tide</h1>
       <ul id="goals">
         <li><svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg><span>Fish give <b>energy</b> and <b class="speed">speed</b></span></li>
         <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg><span>Swim up for <b>oxygen</b></span></li>
@@ -29,7 +29,7 @@
       <p id="result" class="pill" hidden></p>
       <p id="nearly" class="pill" hidden></p>
       <div class="choices">
-        <button id="play" aria-describedby="title result nearly info" disabled>Swim <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
+        <button id="play" aria-describedby="title result nearly info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
           <span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/></svg> Drag</span>
@@ -59,7 +59,7 @@
       </div>
       <div class="pill catch">
         <svg viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>
-        <output id="score" aria-label="Fish collected">0</output>
+        <output id="score" aria-label="Fish collected" aria-live="off">0</output>
       </div>
       <time id="clock" class="pill" aria-label="Session left">10:00</time>
       <button id="pause" class="pill" aria-label="Pause" title="Pause (Esc)">
@@ -87,8 +87,14 @@
       document.querySelector('#controls').hidden = document.querySelector('#steering').hidden = true;
       const info = document.querySelector('#info');
       info.hidden = false;
-      info.textContent = 'Check your connection and WebGL support, then try again.';
       const button = document.querySelector('#play');
+      // Safari before 16.4 can't load the game at all, so trying again won't help.
+      if (!HTMLScriptElement.supports?.('importmap')) {
+        info.textContent = 'This browser is too old for Turtle Tide. Try a newer phone, tablet or computer.';
+        button.hidden = true;
+        return;
+      }
+      info.textContent = 'Check your connection and WebGL support, then try again.';
       button.textContent = 'Retry';
       button.disabled = false;
       button.onclick = () => location.reload();

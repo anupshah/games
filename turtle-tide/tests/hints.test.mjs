@@ -120,6 +120,8 @@ test('it slides or shrinks to keep clear of the fish it points to, and only smal
       assert.ok(Math.hypot(at.x-fish.x, at.y-fish.y) > fish.size+28*1.36*at.small, target.id);
       assert.ok(side*(at.x-width/2) > 0);
     }
+    const rainbow = {...still(side*1.4, .2, -1), radius: 1.6}, by = run(way, [rainbow], 1, true, rainbow), middle = seen(rainbow, width, height);
+    assert.ok(Math.hypot(by.x-middle.x, by.y-middle.y) > Math.hypot(rest.x-middle.x, rest.y-middle.y) || by.small < 1);
     // A big fish moves it, but a small one far away behind it doesn't.
     assert.ok(Math.abs(run(way, [beside(side)], 1).y-rest.y) > 28);
     const scale = 1.2*height/2/33, far = still((rest.x-width/2)/scale, (height/2-rest.y)/scale+.6, -30);

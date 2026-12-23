@@ -12,7 +12,7 @@ body {
 }
 canvas, main, aside { position: fixed; inset: 0; width: 100%; height: 100%; }
 main { text-shadow: 0 2px 6px #004361; }
-header { position: absolute; width: 100%; top: max(env(safe-area-inset-top), 9%); }
+header { position: absolute; width: 100%; top: max(env(safe-area-inset-top), 9%, 56px); } /* Clear of the audio buttons. */
 h1 {
   margin: 0;
   font-size: min(14vw, 11dvh);
@@ -22,6 +22,7 @@ h1 {
   text-shadow: 0 .055em #007683, 0 .095em #034c68, 0 .11em .28em #01455c99;
   rotate: -3deg;
 }
+h1:focus { outline: none; } /* It's only focused for screen readers. */
 #goals {
   display: flex;
   flex-wrap: wrap;
@@ -85,6 +86,7 @@ button {
   min-height: 48px;
   padding: .48em 1.4em;
   &:hover { filter: brightness(1.06); }
+  &:disabled { filter: saturate(.35); cursor: default; & svg { display: none; } } /* While the game loads. */
 }
 #finish {
   min-width: 132px;
@@ -498,7 +500,8 @@ main[data-phase=met] {
   aside { padding-inline: 6px; }
   .instruments { font-size: 13px; & .pill:not(button) { padding-inline: 8px; } }
 }
-@media (max-height: 500px) {
+/* A phone held sideways. */
+@media (max-height: 500px) and (orientation: landscape) {
   .audio { flex-direction: column; left: auto; }
   #steering { flex-basis: auto; }
   header { top: max(env(safe-area-inset-top), 3%); }

@@ -191,7 +191,11 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
     colour = mix(lit(scale),scale,.32);
     float eye = length(vec2(local.z+.103,local.y-.012));
     if (eye<.011) colour = vec3(.04,.07,.10);
-  `,'p.x += .035*smoothstep(-.05,.14,p.z)*sin(beat-9.*p.z);',false);
+  `,`
+    p.x += .035*smoothstep(-.05,.14,p.z)*sin(beat-9.*p.z);
+    // The camera follows the turtle through a school, so shrink one that's about to fill the screen.
+    p *= smoothstep(.5,1.6,distance(cameraPosition,instanceMatrix[3].xyz));
+  `,false);
   const rays = pool(scene,solid,stingray(),3,`
     float speckle = texture2D(ripple,local.xz*.5).b;
     colour = lit(tint*(.82+.36*speckle));
@@ -229,7 +233,9 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
       // Head gently away from the turtle's way.
       const yaw = force ? h+Math.PI/2 : h+s*(close ? 1.3 : .45), depth = clamp(swim.depth+(force || close ? 0 : 1),3,18);
       const room = t=>roomFor({x:x+Math.sin(yaw)*t,z:z-Math.cos(yaw)*t},3,depth);
-      if (!force && (sandDepth(-z)<depth+4 || ![0,8,16,24,32].every(room))) continue;
+      // They swim on for a minute or more, so leave them deep enough water all the way.
+      const shore = z-Math.cos(yaw)*64;
+      if (!force && (sandDepth(-z)<depth+4 || sandDepth(-shore)<depth+2 || ![0,8,16,24,32].every(room))) continue;
       return {x,z,yaw,depth,pair,start:time,force};
     }
     return null;

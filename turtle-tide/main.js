@@ -111,8 +111,8 @@ let threat = new Danger(), taught = null, apart = Infinity;
 let parting = 0, away = [0,0,0];
 let countdown = 0, cheer = 0, afterBreak = false;
 let plunging = false, entering = false, inhaling = 0, noseIn = 6;
-const {values,dives,save,remember} = study ? {} : preferences();
-const log = study ? null : diveLog(dives,save);
+const {values,dives,latest,save,remember} = study ? {} : preferences();
+const log = study ? null : diveLog(dives,save,latest);
 if (values) {
   game.update(values);
   remember(game);
@@ -120,10 +120,11 @@ if (values) {
   if (params.has('guide')) game.update({practice:0,asked:0,jellyfish:0,shark:0});
 }
 const finger = new Finger(), leaning = new Tilt();
+let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
 // How the player last steered without tilting, or probably will on this screen.
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
-if (!study) phone(game);
+const awake = study ? null : phone(game);
 const warn = bindHUD(game,study);
 const point = arrow(camera), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const ready = !params.has('at');
@@ -173,7 +174,12 @@ function transition(phase,values={}) {
   const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
   if (place) values = {...values,place};
   // However the phone is held as a dive starts or carries on counts as level.
-  if (phase==='playing') leaning.level();
+  if (game.phase==='playing') rested = leaning.resting;
+  if (phase==='playing') {
+    leaning.level();
+    // Putting the phone down between dives isn't a tilt to steer.
+    if (rested) leaning.rest();
+  }
   game.update({cue:'',...values,phase});
 }
 
@@ -214,9 +220,10 @@ function start() {
   if (motion.asks) {
     // Start once they've answered, whatever the answer is.
     answering = true;
+    awake.ask(); // It needs this tap, which may be too long ago once they've answered.
     motion.ask().then(()=>{
       answering = false;
-      start();
+      if (!document.hidden) start();
     });
     return;
   }
@@ -280,6 +287,7 @@ function inspect() {
 if (!study) {
   animals.prepare();
   renderer.compile(scene,camera);
+  if (!economy) sea.prepare(renderer,camera);
 }
 if (!ready) start();
 clock();
@@ -296,8 +304,9 @@ function welcomeAudio(event) {
   if (!study && game.phase==='ready' && !event.target.closest?.('.audio')) audio.unlock();
 }
 if (!study) audio.unlock();
-window.addEventListener('pointerdown',welcomeAudio);
-window.addEventListener('keydown',welcomeAudio);
+// A phone only lets sound start as a finger lifts.
+for (const name of ['pointerdown','pointerup','keydown']) window.addEventListener(name,welcomeAudio);
+if (!study) for (const name of ['pointerup','click','keydown']) window.addEventListener(name,()=>audio.wake());
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
   if (event.altKey || event.metaKey || event.ctrlKey) return;
@@ -351,9 +360,11 @@ function steering() {
   if (finger.far) leaning.rest();
   leaning.short = !!air.warning;
   const tilts = game.tilt && habit!=='keys';
-  const how = keys.size ? 'keys' : finger.dragging ? 'drag' : tilts && !leaning.resting ? 'tilt' : habit;
+  // A resting thumb can slip a little, and mustn't stop a tilt that's steering.
+  const drags = finger.far || finger.dragging && !(tilts && leaning.axes.some(Boolean));
+  const how = keys.size ? 'keys' : drags ? 'drag' : tilts && !leaning.resting ? 'tilt' : habit;
   if (how!==game.steering) game.update({steering:how});
-  let [across,down] = finger.dragging ? finger.axes : tilts ? leaning.axes : [0,0];
+  let [across,down] = drags ? finger.axes : tilts ? leaning.axes : [0,0];
   // Half a drag or tilt climbs at the full rate when air is low.
   if (air.warning && down<0) down = Math.max(-1,hurry*down);
   return [Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')) || across,
@@ -365,6 +376,18 @@ function suspend() {
 }
 window.addEventListener('blur',suspend);
 window.addEventListener('pagehide',suspend);
+// Going back can bring this page back as it was, after the session has moved on in another.
+window.addEventListener('pageshow',({persisted}) => {
+  if (!persisted || study) return;
+  session.read();
+  if (['break','rested'].includes(game.phase) && !session.status().expired) transition('ready',{reason:''});
+  clock();
+});
+// A phone short of memory can take the picture away. Three puts it back later.
+canvas.addEventListener('webglcontextlost',suspend);
+canvas.addEventListener('webglcontextrestored',() => {
+  last = undefined;
+});
 // Optional phone benchmark. Keep frame intervals out of the normal HUD.
 const timings = params.has('stats') ? document.createElement('span') : null;
 if (timings) {
@@ -556,7 +579,7 @@ function brush() {
 function inTheWay() {
   const {current:group} = encounters, fish = race.floating ?? (hints.from==='guide' && guide.target), found = [];
   for (const m of group?.members ?? []) spheres(group.kind,m,(x,depth,z,radius)=>found.push({x,y:-depth,z,radius:radius+.3}));
-  if (fish) found.push({...position(fish,time),radius:race.floating ? 1.6 : .36});
+  if (fish) found.push({...position(fish,time),radius:fish.radius ?? .36});
   return found;
 }
 
@@ -728,7 +751,8 @@ function frame(now) {
   // The arrow waits for the turtle to face forward again.
   if (game.asking) speak(player.mouth(0));
   if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,Math.min(.1,interval));
-  if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,Math.min(.1,interval));
+  // A sign left from the last dive goes at once, before the countdown shows.
+  if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : Math.min(.1,interval));
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,Math.min(.1,interval),guide.target,encounters.current);
   if (!study && swimming()) {
     const {near,side} = passing(swim);

@@ -13,7 +13,7 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './water.js': 'export const water = () => ({solid: null, update() {}});',
+  './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
   './reef.js': 'export const reef = () => () => {};',
   './turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
@@ -145,7 +145,7 @@ async function load({search = '', saved = {}} = {}) {
   const waves = () => context()?.nodes.filter(n => n.source && n.loop && !n.buffer?.duration && n.ends === undefined) ?? [];
 
   const game = {
-    get, frame, settle, context, contexts: () => Context.instances.length,
+    get, frame, settle, context, emit, act, contexts: () => Context.instances.length,
     skip: ms => { wall += ms; },
     phase: () => get('main').dataset.phase,
     state: () => states.at(-1),
@@ -230,6 +230,68 @@ test('nothing sounds until the first tap or key press', async () => {
     assert.equal(game.context().state, 'running');
     assert.match(game.hear(), /ocean/);
   }
+});
+
+test('on a phone, where sound only starts as the finger lifts, a tap on the start screen is enough', async () => {
+  const game = await load();
+  game.emit('pointerdown', {target: {closest: () => null}});
+  assert.equal(game.hear(), '');
+  game.act(() => game.emit('pointerup', {target: {closest: () => null}}));
+  assert.equal(game.hear(), 'ocean music');
+});
+
+test('the 3 is heard when the audio takes a moment to start, and only the number on the screen after a long one', async () => {
+  for (const seconds of [.05, 1.5]) {
+    const game = await load();
+    const context = game.context(), from = context.nodes.length;
+    let start;
+    context.resume = () => new Promise(done => { start = () => { context.state = 'running'; done(); }; });
+    game.tap('play');
+    game.run(seconds);
+    assert.equal(game.recordings(from).length, 0);
+    start();
+    await game.settle();
+    assert.equal(game.recordings(from).length, 1);
+  }
+});
+
+test('sound that a phone call stops in a dive comes back by itself, or at the next touch', async () => {
+  const game = await load();
+  game.begin();
+  assert.equal(game.hear(), 'ocean music');
+  const context = game.context();
+  context.state = 'interrupted';
+  context.onstatechange();
+  assert.equal(game.hear(), '');
+  game.act(() => game.emit('pointerup', {target: {closest: () => null}}));
+  assert.equal(game.phase(), 'playing');
+  assert.equal(game.hear(), 'ocean music');
+  context.state = 'suspended';
+  game.act(() => context.onstatechange());
+  assert.equal(game.hear(), 'ocean music');
+  // A touch on the pause screen is still quiet.
+  game.tap('pause');
+  context.state = 'interrupted';
+  game.act(() => { game.emit('pointerup', {target: {closest: () => null}}); context.onstatechange(); });
+  assert.equal(context.state, 'interrupted');
+});
+
+test('the audio is turned off a few seconds into a pause, and carries on afterwards', async t => {
+  const game = await load();
+  game.begin();
+  await game.settle();
+  t.mock.timers.enable({apis: ['setTimeout']});
+  game.tap('pause');
+  t.mock.timers.tick(3000);
+  assert.equal(game.context().state, 'running');
+  game.tap('play');
+  t.mock.timers.tick(10_000);
+  assert.equal(game.context().state, 'running');
+  game.tap('pause');
+  t.mock.timers.tick(6000);
+  assert.equal(game.context().state, 'suspended');
+  game.tap('play');
+  assert.equal(game.hear(), 'ocean music');
 });
 
 test('a first tap on an audio button is enough to start the other one', async () => {

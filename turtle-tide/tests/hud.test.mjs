@@ -158,6 +158,16 @@ test('the main button takes focus when a dive stops, but never from another cont
   assert.equal(document.activeElement, get('music'));
 });
 
+test('the title takes focus for a break, so that it is read out, and the button does afterwards', () => {
+  const {game, get} = page();
+  game.update({phase: 'playing'});
+  document.activeElement = get('pause');
+  game.update({phase: 'break', seconds: 60});
+  assert.equal(document.activeElement, get('h1'));
+  game.update({phase: 'rested'});
+  assert.equal(document.activeElement, get('play'));
+});
+
 test('the gauge is full at full air and drains to nothing', () => {
   const {game, get} = page();
   const read = air => {

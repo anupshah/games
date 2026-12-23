@@ -32,7 +32,9 @@ export function sign(camera) {
     const half = (element.clientWidth || 52)/2, head = project(mouth.x,mouth.y,mouth.z);
     const words = text.dataset.from==='danger' && text.textContent;
     if (target) {
-      const edges = [margin+half,innerWidth-margin-half], top = bars.getBoundingClientRect().bottom+margin+half, low = innerHeight-margin-half;
+      // The bars already keep clear of a notch at either side.
+      const row = bars.getBoundingClientRect(), edges = [Math.max(margin,row.left)+half,Math.min(innerWidth-margin,row.right)-half];
+      const top = row.bottom+margin+half, low = innerHeight-margin-half;
       const boxes = [text,...others].map(e=>e.getBoundingClientRect()).filter(b=>b.width);
       const spots = parts.map(({x,depth,z,radius})=>({...project(x,-depth,z),radius}));
       const seen = spots.filter(p=>p.near>.5 && p.x>0 && p.x<innerWidth && p.y>0 && p.y<innerHeight);
@@ -56,7 +58,7 @@ export function sign(camera) {
       } else {
         // The nearest edge in its direction, whichever way it is from the turtle.
         const [p] = [...spots].sort((a,b)=>Math.hypot(a.near,a.right,a.up)-Math.hypot(b.near,b.right,b.up));
-        const across = p.right || .01, down = -p.up, w = edges[1]-innerWidth/2, h = innerHeight/2-margin-half;
+        const across = p.right || .01, down = -p.up, w = Math.abs(edges[Number(across>0)]-innerWidth/2), h = innerHeight/2-margin-half;
         const reach = Math.min(w/Math.abs(across),h/Math.max(.001,Math.abs(down)));
         goal = {x:innerWidth/2+across*reach,y:clamp(innerHeight/2+down*reach,top,low)};
         facing = {x:goal.x+across,y:goal.y+down};

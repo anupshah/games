@@ -289,7 +289,14 @@ function reflections(scene, uniforms) {
   uniforms.mirrorView = { value: new THREE.Matrix4() };
   uniforms.mirrorStrength = { value: 0 };
   uniforms.reflecting = { value: false };
-  return (renderer, view, economy) => {
+  // A material needs a second version for the reflection. Making one in the middle of
+  // a dive, when an animal first comes near the surface, can stop the game for a moment.
+  function prepare(renderer, view) {
+    renderer.setRenderTarget(target);
+    renderer.compile(scene,view);
+    renderer.setRenderTarget(null);
+  }
+  function reflect(renderer, view, economy) {
     const strength = THREE.MathUtils.smoothstep(view.position.y,-5,-1);
     uniforms.mirrorStrength.value = economy ? 0 : .56*strength;
     if (!uniforms.mirrorStrength.value) return;
@@ -314,7 +321,8 @@ function reflections(scene, uniforms) {
     renderer.setRenderTarget(null);
     renderer.setClearAlpha(alpha);
     uniforms.reflecting.value = false;
-  };
+  }
+  return {prepare, reflect};
 }
 
 // Colours are authored directly in display space throughout the study.
@@ -322,7 +330,7 @@ export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
     forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false } };
   const illuminate = lightField(uniforms);
-  const reflectScene = reflections(scene,uniforms);
+  const {prepare,reflect} = reflections(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
@@ -408,7 +416,7 @@ export function water(scene) {
     uniforms.forwardRay.value.set(Math.sin(heading),.08,-Math.cos(heading)).normalize();
     roof.position.set(Math.round(camera.position.x/.3)*.3,0,Math.round(camera.position.z/.3)*.3);
     illuminate(renderer);
-    reflectScene(renderer,camera,economy);
+    reflect(renderer,camera,economy);
   }
-  return { solid, update, uniforms };
+  return { solid, update, prepare, uniforms };
 }

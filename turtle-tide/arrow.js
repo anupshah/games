@@ -41,7 +41,7 @@ export function arrow(camera) {
     const keep = [{x:head.x,y:head.y,size:.24*head.scale}], others = [];
     for (const f of new Set(target ? [target,...fish] : fish)) {
       const at = position(f,time), {near,scale,x,y} = project(at.x,at.y,at.z);
-      if (near>.5 && near<42) (f===target ? keep : others).push({x,y,size:.36*scale});
+      if (near>.5 && near<42) (f===target ? keep : others).push({x,y,size:(f.radius ?? .36)*scale});
     }
     for (const m of group?.members ?? []) spheres(group.kind,m,(x,depth,z,radius)=>{
       const p = project(x,-depth,z);
