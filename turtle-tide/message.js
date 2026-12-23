@@ -18,10 +18,12 @@ export function message(camera,element) {
 
   // `age` is how long the text has been up. `mouth` is the turtle's, and `body`
   // is the turtle. `keep` has spheres the message must not cover, in metres.
-  // `still` is for reduced motion.
-  return function(text,age,mouth,body,keep,still,dt) {
+  // `still` is for reduced motion, and `up` is 'left' or 'right' for one that
+  // must leave the way ahead clear. It stays up there, and the styles may put it on that side.
+  return function(text,age,mouth,body,keep,still,dt,up='') {
+    element.dataset.up = up;
     if (!text) return void (last = '');
-    const {home,alpha,size} = stage(text,age,still);
+    const {home,alpha,size} = stage(text,age,still,!!up);
     element.style.opacity = alpha.toFixed(2);
     // Its usual place, which the styles can move while it's on its way.
     const {offsetLeft:left,offsetTop:top,offsetWidth:width,offsetHeight:height} = element;

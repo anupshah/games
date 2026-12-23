@@ -104,8 +104,8 @@ export function effects(scene,solid) {
     return Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
       follow:0,size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
   }
-  function bubble(x,y,z) {
-    emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false).size *= 1.5;
+  function bubble(x,y,z,large=1.5) {
+    emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false).size *= large;
   }
   // A puff from the top of the head, then a ring that spreads out and turns
   // on the waterline.

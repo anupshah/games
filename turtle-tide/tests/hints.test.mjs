@@ -22,6 +22,17 @@ test('one line shows at a time, the most important first', () => {
   assert.equal(hints.text, 'Boost');
 });
 
+test('the divers\' question comes before the lesson, and after a race or a danger', () => {
+  const hints = new Hints();
+  hints.say('guide', 'Fish');
+  hints.say('friend', 'Humans');
+  hints.advance(.1);
+  assert.equal(hints.text, 'Humans');
+  hints.say('danger', 'Shark');
+  hints.advance(.1);
+  assert.equal(hints.text, 'Shark');
+});
+
 test('a line stays until there has been time to read it, unless something more important or urgent comes', () => {
   const hints = new Hints();
   for (const next of ['', 'treat']) {

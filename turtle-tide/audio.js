@@ -10,7 +10,7 @@ const between = (low, high) => low + Math.random() * (high - low);
 // which are generated. A sound that fails to load stays silent.
 const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fizz-1', 'fizz-2',
   'fish-1', 'fish-2', 'fish-3', 'nose-1', 'nose-2', 'nose-3', 'sweep-1', 'sweep-2', 'sweep-3',
-  'urgent', 'breath'];
+  'urgent', 'breath', 'scuba-in', 'scuba-out'];
 const effectsLevel = .55;
 const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
@@ -261,11 +261,11 @@ export function sounds(game, theme) {
     tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
     wash(v, 420, 260, now, length, .035, .8, 3);
   }
-  // One of the animals, on its own side and quieter further off. Nothing plays
+  // One of the animals or a diver, on its own side and quieter further off. Nothing plays
   // during the low air warning.
-  function animal(side, distance) {
+  function animal(side, distance, kind = 'animal') {
     if (!playing() || game.warning) return;
-    const v = voice('animal', 2), pan = context.createStereoPanner();
+    const v = voice(kind, 2), pan = context.createStereoPanner();
     v.gain.gain.value = clamp(1.2 - distance / 60, .45, 1);
     v.gain.disconnect();
     v.gain.connect(pan).connect(effects);
@@ -467,7 +467,7 @@ export function sounds(game, theme) {
     urgent(left) {
       if (!playing() || live('urgent').length) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
-      for (const v of live('animal')) v.stop();
+      for (const kind of ['animal', 'diver']) for (const v of live(kind)) v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },
     calm() {
@@ -497,6 +497,26 @@ export function sounds(game, theme) {
       if (!v) return;
       if (kind === 'whale') wash(v, 620, 240, context.currentTime, 1.5, .8, .07, .6);
       else wash(v, 1500, 700, context.currentTime, .45, 1.3, .02, .7);
+    },
+    // A diver breathing `way`, 'in' or 'out', which is quiet until they're close.
+    scuba(way, side = 0, distance = 10) {
+      const clip = clips.get(`scuba-${way}`), v = clip && !game.breathing && animal(side, 0, 'diver');
+      if (!v) return;
+      const source = context.createBufferSource();
+      source.buffer = clip.buffer;
+      v.gain.gain.value = clamp(1.25 - distance / 13, 0, 1) / effectsLevel;
+      source.connect(v.gain);
+      startSource(v, source, context.currentTime, clip.buffer.duration - clip.start, clip.start);
+    },
+    // A soft burst of static from the divers' radio, with no voice in it.
+    crackle(level = 1, side = 0) {
+      const v = !game.breathing && animal(side, 0, 'diver');
+      if (!v) return;
+      const now = context.currentTime, long = between(.3, .5);
+      v.gain.gain.value = 3.6 * level;
+      wash(v, 1900, 2300, now, long, .16, .01, 1.1);
+      for (let at = 0; at < long; at += between(.02, .07)) wash(v, between(1500, 3000), 1800, now + at, .018, between(.2, .6), .002, 2);
+      tone(v, 1250, 900, now + long, .035, .03, 'triangle', .003);
     },
     breath() { if (playing()) play('breath', 'breath', 1); }
   };

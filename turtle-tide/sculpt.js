@@ -142,14 +142,17 @@ export function pool(scene,solid,geometry,size,paint,sway,clear=true) {
   return {
     mesh,
     clear() { mesh.count = 0; mesh.visible = false; },
-    add({x,y,z,yaw=0,pitch=0,roll=0,scale=1,phase=0,effort:strength=1,colour}) {
+    // A part that's joined to something else has a `matrix` in place of where it is and how it's turned.
+    add({matrix,x,y,z,yaw=0,pitch=0,roll=0,scale=1,phase=0,effort:strength=1,colour}) {
       if (mesh.count>=size) return;
       const i = mesh.count++;
-      transform.position.set(x,y,z);
-      transform.rotation.set(pitch,-yaw,roll);
-      transform.scale.setScalar(scale);
-      transform.updateMatrix();
-      mesh.setMatrixAt(i,transform.matrix);
+      if (!matrix) {
+        transform.position.set(x,y,z);
+        transform.rotation.set(pitch,-yaw,roll);
+        transform.scale.setScalar(scale);
+        transform.updateMatrix();
+      }
+      mesh.setMatrixAt(i,matrix ?? transform.matrix);
       if (colour) mesh.instanceColor.setXYZ(i,...colour);
       beat.setX(i,phase);
       effort.setX(i,strength);

@@ -28,7 +28,7 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
   audio.unlock();
   assert.equal(context.buffers, 1);
-  assert.equal(context.decoded, 19);
+  assert.equal(context.decoded, 21);
   assert.equal(Context.instances.length, contexts);
   audio.mute();
   context.advance(.1);
@@ -369,6 +369,38 @@ test('a whale nearby holds back the distant call', async () => {
   assert.ok(sources() > before);
 });
 
+test('divers breathe on their own side and fade with distance, and stop for the low air warning', async () => {
+  const {audio, game, context} = await setup();
+  const heard = run => {
+    const before = context.nodes.length;
+    run();
+    const made = context.nodes.slice(before);
+    return {made, loud: Math.max(0, ...made.map(n => n.gain?.value ?? 0)), sides: made.map(n => n.pan?.value)};
+  };
+  const near = heard(() => audio.scuba('in', -.6, 2)), far = heard(() => audio.scuba('out', .4, 12));
+  assert.ok(near.made.length && far.made.length);
+  assert.ok(near.sides.some(n => Math.abs(n+.42) < 1e-9) && far.sides.some(n => Math.abs(n-.28) < 1e-9));
+  assert.ok(near.loud > 3*far.loud);
+  context.advance(8);
+  assert.ok(heard(() => audio.crackle(.8, 0)).made.length);
+  context.advance(8);
+  const rest = context.active;
+  audio.scuba('out', 0, 2);
+  audio.crackle();
+  assert.ok(context.active > rest);
+  audio.urgent(6);
+  context.advance(.2);
+  game.warning = true;
+  assert.equal(heard(() => audio.scuba('in', 0, 2)).made.length, 0);
+  assert.equal(heard(() => audio.crackle()).made.length, 0);
+  game.warning = false;
+  game.breathing = true;
+  assert.equal(heard(() => audio.scuba('in', 0, 2)).made.length, 0);
+  audio.mute();
+  context.advance(.1);
+  assert.equal(context.active, 2);
+});
+
 test('sounds that fail to load stay silent and leave the rest working', async () => {
   const {audio, context} = await setup();
   globalThis.fetch = () => Promise.reject(Error('offline'));
@@ -386,7 +418,7 @@ test('sounds that fail to load stay silent and leave the rest working', async ()
   silent.unlock();
   await settle();
   silent.unlock();
-  assert.equal(later.decoded, 19);
+  assert.equal(later.decoded, 21);
   assert.notEqual(Context.instances.at(-1), context);
   audio.mute();
 });
@@ -394,6 +426,6 @@ test('sounds that fail to load stay silent and leave the rest working', async ()
 test('every sound the game asks for is in the sounds folder', () => {
   const source = readFileSync(new URL('../audio.js', import.meta.url), 'utf8');
   const names = [...source.match(/const names = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.equal(names.length, 19);
+  assert.equal(names.length, 21);
   for (const name of names) assert.ok(existsSync(new URL(`../sounds/${name}.m4a`, import.meta.url)), name);
 });

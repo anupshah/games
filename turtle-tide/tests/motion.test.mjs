@@ -79,3 +79,24 @@ test('diagonal dive, ascent and the first submerged stroke blend through breathi
     if (i===432) assert.ok(p.sweep < -.3 && p.elevation < -.4);
   }
 });
+
+test('it leans into a diver\'s hand, waves on their side, and is unchanged when there is nobody', () => {
+  const body = swimmer(54,0,6), mood = {tired:0,perk:0,look:0,side:1}, at = (time, friend) => motion(body,time/strokeSeconds,0,time,mood,friend);
+  const alone = {nuzzle:0,toward:0,wave:0,side:1};
+  assert.deepEqual(at(3,alone), at(3));
+  for (const side of [-1,1]) {
+    const nuzzling = {nuzzle:1,toward:.2*side,wave:0,side}, waving = {nuzzle:0,toward:0,wave:1,side};
+    const heads = [], waves = [];
+    for (let time = 0; time < 4; time += .05) {
+      const a = at(time,nuzzling), b = at(time,waving), rest = at(time);
+      heads.push(side*(rest.headYaw-a.headYaw));
+      waves.push(b.waved);
+      // It turns towards the hand, rubs its cheek on it, and its flippers hardly move.
+      assert.ok(heads.at(-1) > .2 && heads.at(-1) < 1.2);
+      assert.ok(Math.abs(a.elevation-.035) < .3*Math.abs(rest.elevation-.035)+.02);
+      assert.ok(side*(rest.headYaw-b.headYaw) > .5);
+    }
+    assert.ok(Math.max(...heads)-Math.min(...heads) > .4);
+    assert.ok(Math.max(...waves) > .95 && Math.min(...waves) < -.95);
+  }
+});

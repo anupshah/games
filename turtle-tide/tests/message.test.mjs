@@ -45,13 +45,13 @@ const {screen} = await import('../screen.js');
 const sizes = [[390, 844, 370, 80], [844, 390, 280, 60], [1920, 1080, 540, 58]];
 function page(width, height, wide, tall) {
   const camera = {matrixWorldInverse: ({x, y, z}) => [x, y-.6, z-3], projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.6]}};
-  const element = {style: {}, offsetLeft: (width-wide)/2, offsetTop: 62, offsetWidth: wide, offsetHeight: tall};
+  const element = {style: {}, dataset: {}, offsetLeft: (width-wide)/2, offsetTop: 62, offsetWidth: wide, offsetHeight: tall};
   globalThis.document = {querySelector: () => ({getBoundingClientRect: () => ({bottom: 54})})};
   Object.assign(globalThis, {innerWidth: width, innerHeight: height});
   const draw = message(camera, element), body = {x: 0, z: 0, yaw: 0};
   // Where it is on the screen after one frame at this age.
-  return {element, project: screen(camera), at(text, age, {mouth = {x: 0, y: 0, z: -.9}, keep = [], still = false, dt = 1/60} = {}) {
-    draw(text, age, mouth, body, keep, still, dt);
+  return {element, project: screen(camera), at(text, age, {mouth = {x: 0, y: 0, z: -.9}, keep = [], still = false, dt = 1/60, up} = {}) {
+    draw(text, age, mouth, body, keep, still, dt, up);
     const [, x = 0, y = 0, scale = 1] = (/translate\((.+)px,(.+)px\) scale\((.+)\)/.exec(element.style.transform) ?? []).map(Number);
     return {left: element.offsetLeft+x, top: element.offsetTop+y, right: element.offsetLeft+x+wide*scale, bottom: element.offsetTop+y+tall*scale,
       scale, alpha: Number(element.style.opacity)};
@@ -120,5 +120,22 @@ test('with reduced motion it fades from one place to the other', () => {
       if (alpha > .02) places.add(Math.round(top));
     }
     assert.equal(places.size, 2);
+  }
+});
+
+test('one that must leave the way ahead clear appears in its usual place and stays there', () => {
+  for (const size of sizes) for (const still of [false, true]) for (const up of ['left', 'right']) {
+    const {at, element} = page(...size);
+    let last = 0;
+    for (let age = 0; age < reading(text)+1.5; age += 1/60) {
+      const {top, left, alpha} = at(text, age, {still, up});
+      assert.deepEqual([top, left, element.dataset.up], [element.offsetTop, element.offsetLeft, up]);
+      assert.ok(alpha >= last && alpha-last < .2);
+      last = alpha;
+    }
+    assert.equal(last, 1);
+    // The next one starts by the turtle as usual.
+    assert.ok(at('Watch out! A shark!', .3).top > element.offsetTop+40);
+    assert.equal(element.dataset.up, '');
   }
 });

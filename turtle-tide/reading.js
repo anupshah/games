@@ -18,10 +18,11 @@ export function reading(text) {
 
 // Where a message is once it has been up for `age` seconds. `home` runs from 0,
 // by the turtle, to 1, in its usual place. With `still` it fades out of one and
-// into the other.
-export function stage(text,age,still) {
+// into the other. With `up` it appears in its usual place and stays there.
+export function stage(text,age,still,up=false) {
   const settled = timing.arrive+reading(text);
   const home = smooth(settled,settled+timing.leave,age), arrived = smooth(0,timing.arrive,age);
+  if (up) return {home:1, alpha:arrived, size:1};
   if (still) return {home:Number(home>=.5), alpha:arrived*Math.abs(1-2*home), size:1};
   return {home, alpha:arrived, size:.7+.3*arrived};
 }

@@ -3,7 +3,7 @@ import { reading, timing } from './reading.js';
 // One short message, shared by everything that explains itself in words. It
 // starts by the turtle and then moves up under the bars. The low oxygen warning
 // isn't in this list, because it always comes first: pass `quiet` while it shows.
-export const ranks = ['guide','treat','danger']; // Later ones win.
+export const ranks = ['guide','friend','treat','danger']; // Later ones win.
 export const least = 1.2; // Seconds before the same speaker can say something else.
 
 const rank = from=>ranks.indexOf(from);

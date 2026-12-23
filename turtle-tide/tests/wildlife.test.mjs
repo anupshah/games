@@ -24,7 +24,8 @@ const three = `
   export class Object3D { position = set; rotation = set; scale = set; updateMatrix() {} }`;
 registerHooks({
   resolve(name, context, next) {
-    return name === 'three' ? {url: 'data:text/javascript,'+encodeURIComponent(three), shortCircuit: true} : next(name, context);
+    const stub = name === 'three' ? three : name === './diver-bodies.js' ? 'export const diverBodies = () => ({clear() {}, add() {}, done() {}});' : '';
+    return stub ? {url: 'data:text/javascript,'+encodeURIComponent(stub), shortCircuit: true} : next(name, context);
   }
 });
 const {hiding, Lookout} = await import('../octopus.js');
