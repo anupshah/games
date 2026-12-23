@@ -1,5 +1,6 @@
 import { guiding } from './catching.js';
 import { add } from './dives.js';
+import { warning } from './danger.js';
 import { asking } from './effort.js';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -9,7 +10,7 @@ function list(text) {
 
 // Storage can be blocked, so every read and write is optional.
 export function preferences(storage = () => localStorage) {
-  const values = {best:0, practice:0, asked:0, sound:true, music:true, tilt:false};
+  const values = {best:0, practice:0, asked:0, jellyfish:0, shark:0, sound:true, music:true, tilt:false};
   let dives = [];
   function save(key,value) {
     try { storage().setItem(key,String(value)); } catch { /* Keep it for this visit. */ }
@@ -30,6 +31,10 @@ export function preferences(storage = () => localStorage) {
       : caught(Number(practice)) ? Math.min(guiding.enough,Number(practice)) : 0;
     const asked = Number(storage().getItem('turtleTideAsked'));
     values.asked = caught(asked) ? Math.min(asking.dives,asked) : 0;
+    for (const [name,key] of [['jellyfish','turtleTideJellyfish'],['shark','turtleTideSharks']]) {
+      const met = Number(storage().getItem(key));
+      values[name] = caught(met) ? Math.min(warning.lessons,met) : 0;
+    }
     values.sound = storage().getItem('turtleTideSound')!=='false';
     values.tilt = storage().getItem('turtleTideTilt')==='true';
     const music = storage().getItem('turtleTideMusic');
@@ -41,7 +46,8 @@ export function preferences(storage = () => localStorage) {
   // Save a setting however it gets changed. Call this once `values` is in the
   // game's state.
   function remember(game) {
-    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['tilt','turtleTideTilt'],['practice','turtleTidePractice'],['asked','turtleTideAsked']]) {
+    for (const [name,key] of [['sound','turtleTideSound'],['music','turtleTideMusic'],['tilt','turtleTideTilt'],['practice','turtleTidePractice'],['asked','turtleTideAsked'],
+      ['jellyfish','turtleTideJellyfish'],['shark','turtleTideSharks']]) {
       let first = true;
       game.watch(name,on=>{
         if (!first) save(key,on);

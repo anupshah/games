@@ -6,6 +6,7 @@ import * as energies from '../energy.js';
 import * as fishes from '../fish.js';
 import { Guide } from '../guide.js';
 import { preferences } from '../preferences.js';
+import { GameState } from '../state.js';
 import { drag } from '../steering.js';
 import * as swims from '../swim.js';
 import { play } from './player.mjs';
@@ -325,4 +326,16 @@ test('the lesson is remembered, and a player with a best dive of 20 has finished
   assert.equal(learnt({turtleTideBest: '30', turtleTidePractice: '0'}), 0);
   const blocked = preferences(() => { throw new Error('blocked'); });
   assert.equal(blocked.values.practice, 0);
+});
+
+test('how often each danger has been explained is remembered on the device', () => {
+  const store = storage({turtleTideSharks: '2'}), {values, remember} = preferences(store), game = new GameState();
+  assert.deepEqual([values.jellyfish, values.shark], [0, 2]);
+  game.update(values);
+  remember(game);
+  game.update({jellyfish: 1, shark: 3});
+  const again = preferences(store).values;
+  assert.deepEqual([again.jellyfish, again.shark], [1, 3]);
+  for (const bad of ['', 'x', '-3', '2.5', 'null']) assert.equal(preferences(storage({turtleTideJellyfish: bad})).values.jellyfish, 0);
+  assert.equal(preferences(() => { throw new Error('blocked'); }).values.shark, 0);
 });

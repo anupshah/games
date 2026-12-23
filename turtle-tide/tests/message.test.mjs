@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { words as warnings } from '../danger.js';
 import { asking } from '../effort.js';
 import { words } from '../race.js';
 import { reading, stage, timing } from '../reading.js';
@@ -17,7 +18,7 @@ test('a message stays for a second for every three words, and never less than th
 });
 
 test('it is by the turtle until it has been read, then in its usual place, with no jump on the way', () => {
-  for (const text of [...['seen', 'race', 'danger'].map(key => words[key]), 'Hi!']) for (const still of [false, true]) {
+  for (const text of [words.seen, words.race, ...Object.values(warnings), 'Hi!']) for (const still of [false, true]) {
     let last = stage(text, 0, still);
     assert.deepEqual([last.home, last.alpha], [0, 0]);
     for (let age = 0; age < 8; age += 1/60) {

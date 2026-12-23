@@ -1,0 +1,96 @@
+import { headroom, screen } from './screen.js';
+import { clamp, smooth } from './swim.js';
+
+const margin = 10; // Pixels to leave clear on every side, like the bars.
+const gap = 12; // Pixels from the edge of the animal to the sign, for its pointer.
+const taller = {shark:.95, jellyfish:.2}; // Metres from the parts that sting or bite up to the top of the fin or the bell, which it leaves clear.
+const start = {size:1.5, wait:.3, move:.4}; // It appears this much bigger by the turtle, waits, then moves to the animal.
+const near = 1.3; // How big it gets as the danger comes close.
+const calm = .85; // How big it is during the low oxygen warning, which matters more.
+const fade = .18; // Seconds to appear or go.
+const follow = 12; // More keeps it closer to the animal, and less is smoother.
+
+// A yellow sign that points at a dangerous animal, or to the edge of the screen
+// nearest to one that's out of view. It starts by the turtle, so the player's eyes
+// follow it to the animal.
+export function sign(camera) {
+  const element = document.getElementById('danger'), pointer = element.querySelector('.pointer');
+  const bars = document.querySelector('.instruments'), text = document.getElementById('hint');
+  const others = ['notice','race'].map(id=>document.getElementById(id)), project = screen(camera);
+  let age = 0, alpha = 0, last = null, at = {x:0,y:0}, from = {x:0,y:0}, turn = 0, side = 'above';
+
+  // `parts` are the target's spheres. `mouth` is the turtle's. `urgent` is true
+  // while the oxygen is low, and `still` is for reduced motion.
+  return function(danger,parts,mouth,urgent,still,dt) {
+    const {target} = danger;
+    alpha = clamp(alpha+(target ? dt : -dt)/fade,0,1);
+    if (!alpha) {
+      last = null;
+      if (element.style.visibility!=='hidden') element.style.visibility = 'hidden'; // Or it would throb unseen.
+      return;
+    }
+    const half = (element.clientWidth || 52)/2, head = project(mouth.x,mouth.y,mouth.z);
+    const words = text.dataset.from==='danger' && text.textContent;
+    if (target) {
+      const edges = [margin+half,innerWidth-margin-half], top = bars.getBoundingClientRect().bottom+margin+half, low = innerHeight-margin-half;
+      const boxes = [text,...others].map(e=>e.getBoundingClientRect()).filter(b=>b.width);
+      const spots = parts.map(({x,depth,z,radius})=>({...project(x,-depth,z),radius}));
+      const seen = spots.filter(p=>p.near>.5 && p.x>0 && p.x<innerWidth && p.y>0 && p.y<innerHeight);
+      let goal, facing;
+      if (seen.length) {
+        const sizes = seen.map(p=>({...p,size:p.radius*p.scale}));
+        const left = Math.min(...sizes.map(p=>p.x-p.size)), right = Math.max(...sizes.map(p=>p.x+p.size));
+        const high = Math.min(...sizes.map(p=>p.y-p.size-taller[danger.kind]*p.scale)), deep = Math.max(...sizes.map(p=>p.y+p.size));
+        const x = (left+right)/2, y = (high+deep)/2, beside = Math.min(y,high+half); // Beside the top of a jellyfish, away from its tentacles.
+        const places = {above:[x,high-gap-half],below:[x,deep+gap+half],left:[left-gap-half,beside],right:[right+gap+half,beside]};
+        let least = Infinity;
+        for (const [name,[px,py]] of Object.entries(places)) {
+          const p = {x:clamp(px,...edges),y:clamp(py,top,Math.max(top,low))};
+          const off = Math.hypot(px-p.x,py-p.y), turtle = Math.max(0,half+.3*head.scale-Math.hypot(p.x-head.x,p.y-head.y));
+          const cover = boxes.reduce((sum,b)=>sum+(p.x+half>b.left && p.x-half<b.right && p.y+half>b.top && p.y-half<b.bottom),0);
+          const shell = Math.abs(p.x-head.x)<half+.55*head.scale && p.y+half>head.y && p.y-half<head.y+head.scale;
+          const cost = off/half+3*turtle/half+4*cover+2*shell+{above:0,below:.4,left:.6,right:.6}[name]-(name===side && last ? .5 : 0);
+          if (cost<least) [least,goal,facing,side] = [cost,p,{x:clamp(p.x,left,right),y:clamp(p.y,high,deep)},name];
+        }
+        if (Math.hypot(facing.x-goal.x,facing.y-goal.y)<half) facing = {x,y};
+      } else {
+        // The nearest edge in its direction, whichever way it is from the turtle.
+        const [p] = [...spots].sort((a,b)=>Math.hypot(a.near,a.right,a.up)-Math.hypot(b.near,b.right,b.up));
+        const across = p.right || .01, down = -p.up, w = edges[1]-innerWidth/2, h = innerHeight/2-margin-half;
+        const reach = Math.min(w/Math.abs(across),h/Math.max(.001,Math.abs(down)));
+        goal = {x:innerWidth/2+across*reach,y:clamp(innerHeight/2+down*reach,top,low)};
+        facing = {x:goal.x+across,y:goal.y+down};
+      }
+      // Drop below any words that are still in the way.
+      for (const b of boxes) if (goal.x+half>b.left && goal.x-half<b.right && goal.y+half>b.top && goal.y-half<b.bottom) {
+        const drop = b.bottom+margin+half-goal.y;
+        goal.y += drop;
+        if (!seen.length) facing.y += drop;
+      }
+      if (last!==target) {
+        // Going from one animal to the next, it only slides across.
+        if (!last) {
+          age = 0;
+          const b = text.getBoundingClientRect(), above = project(mouth.x,mouth.y+headroom,mouth.z);
+          from = words ? {x:b.left+b.width/2,y:b.top-half*start.size-4} : {x:above.x,y:above.y-half*start.size};
+          from = {x:clamp(from.x,...edges),y:Math.max(top,from.y)};
+          at = still || urgent ? {...goal} : {...from};
+        }
+        last = target;
+      }
+      age += dt;
+      const go = still || urgent ? 1 : smooth(start.wait,start.wait+start.move,age);
+      if (go<1) at = {x:from.x+(goal.x-from.x)*go,y:from.y+(goal.y-from.y)*go};
+      else for (const axis of ['x','y']) at[axis] += (goal[axis]-at[axis])*(1-Math.exp(-follow*dt));
+      const wanted = Math.atan2(facing.x-at.x,at.y-facing.y);
+      turn = wanted;
+      const size = (urgent ? calm : start.size+(1+(near-1)*danger.near-start.size)*go);
+      element.style.scale = size.toFixed(3);
+    }
+    element.dataset.calm = urgent || '';
+    element.style.visibility = '';
+    element.style.opacity = alpha.toFixed(2);
+    element.style.translate = (at.x-half).toFixed(1)+'px '+(at.y-half).toFixed(1)+'px';
+    pointer.style.rotate = turn.toFixed(3)+'rad';
+  };
+}

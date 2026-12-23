@@ -33,6 +33,7 @@ const stubs = {
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
+  './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, prepare() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
   './audio.js': 'export const sounds = () => new Proxy({}, {get: (_, name) => (...args) => globalThis.heard?.(name, ...args)});'
@@ -357,8 +358,7 @@ test('the first dive is the same however the keys are eased', async t => {
 
 const recorded = () => JSON.parse(localStorage.getItem('turtleTideDives') ?? '[]').length;
 
-for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['dolphin', 'Oops, a dolphin!'],
-  ['shark', 'Oops, a shark!'], ['whale', 'Oops, a whale!']]) {
+for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['shark', 'Oops, a shark!']]) {
   test(`touching a ${kind} ends the dive once, with its own words, and a replay starts afresh`, async t => {
     const seen = company(t, kind), game = await load();
     begin(game);
@@ -382,6 +382,92 @@ for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['dolphin', 
     assert.ok(seen.live.clock < 1.1 && !seen.live.current);
   });
 }
+
+for (const kind of ['dolphin', 'whale']) {
+  test(`a ${kind} nudges the turtle aside with a soft sound and no warning, and the dive carries on`, async t => {
+    const seen = company(t, kind), sounds = [];
+    const {advance} = Shoal.prototype, bodies = [];
+    let body;
+    Shoal.prototype.advance = function(turtle, ...rest) { body = turtle; return advance.call(this, turtle, ...rest); };
+    globalThis.heard = (name, side) => { if (name === 'nudge') sounds.push(side); };
+    t.after(() => { Shoal.prototype.advance = advance; delete globalThis.heard; });
+    const game = await load('?seed=5', {turtleTidePractice: String(guiding.enough)});
+    begin(game);
+    let nearest = Infinity;
+    for (let i = 0; i < 400; i++) {
+      game.frame();
+      assert.equal(game.phase(), 'playing');
+      assert.doesNotMatch(hint(game), /Watch out|sting/);
+      const m = seen.live?.current?.members[0];
+      if (m) nearest = Math.min(nearest, m.distance);
+      bodies.push(body?.heading);
+    }
+    assert.ok(nearest < 2, `${nearest}`);
+    assert.ok(sounds.length >= 1 && sounds.length <= 4, `${sounds.length} sounds`);
+    assert.ok(sounds.every(side => Math.abs(side) <= 1));
+    assert.ok(Math.abs(bodies.at(-1)-bodies[60]) > .05, 'it never turned aside');
+  });
+}
+
+test('a first shark and a first jellyfish are explained in words, and by the sign alone once each is learnt', async t => {
+  for (const [kind, key, said] of [['shark', 'turtleTideSharks', 'Watch out! A shark!\nSwim around it'], ['jellyfish', 'turtleTideJellyfish', 'Jellyfish sting!\nSwim around it']]) {
+    for (const learnt of [0, 2, 3]) {
+      const seen = company(t, kind, 30), signs = [];
+      globalThis.signed = threat => signs.push(!!threat.target);
+      t.after(() => { delete globalThis.signed; });
+      const game = await load('?seed=5', {turtleTidePractice: String(guiding.enough), [key]: String(learnt)}), words = new Set();
+      begin(game);
+      for (let i = 0; i < 400 && game.phase() === 'playing'; i++) {
+        game.frame();
+        if (game.get('hint').dataset.from === 'danger') words.add(hint(game));
+      }
+      assert.equal(game.phase(), 'met');
+      assert.ok(seen.live && signs.filter(Boolean).length > 40, `${kind} ${learnt}: ${signs.filter(Boolean).length}`);
+      assert.deepEqual([...words].filter(Boolean), learnt < 3 ? [said] : []);
+      assert.equal(localStorage.getItem(key), String(Math.min(3, learnt+1)));
+    }
+  }
+});
+
+test('the links for trying an animal bring it into view soon after a dive starts', async t => {
+  const {advance} = Encounters.prototype;
+  let live;
+  Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
+  t.after(() => { Encounters.prototype.advance = advance; });
+  for (const [name, kind, breed] of [['white', 'shark', 'white'], ['tiger', 'shark', 'tiger'], ['jellyfish', 'jellyfish'], ['whale', 'whale'], ['dolphin', 'dolphin']]) {
+    for (const seed of [1, 2, 3]) {
+      const game = await load(`?try=${name}&guide=1&seed=${seed}`);
+      begin(game);
+      let time = 0;
+      while (time < 40 && !live?.current?.seen && game.phase() === 'playing') { game.frame(); time += .05; }
+      assert.ok(live.current?.seen && time < 30, `${name}, seed ${seed}: ${time.toFixed(0)} s`);
+      assert.equal(live.current.kind, kind);
+      if (breed) assert.equal(live.current.breed, breed);
+      live = null;
+    }
+  }
+});
+
+test('low oxygen clears a danger\'s words at once, but its sign stays', async t => {
+  const seen = company(t, 'shark', 30), signs = [], {advance} = Air.prototype;
+  globalThis.signed = (threat, parts, mouth, urgent) => signs.push([!!threat.target, urgent, threat.near]);
+  t.after(() => { delete globalThis.signed; Air.prototype.advance = advance; });
+  const game = await load('?seed=5', {turtleTidePractice: String(guiding.enough)});
+  begin(game);
+  for (let i = 0; i < 400 && game.get('hint').dataset.from !== 'danger'; i++) game.frame();
+  game.run(.5);
+  assert.match(hint(game), /Watch out! A shark!/);
+  assert.deepEqual(signs.at(-1).slice(0, 2), [true, false]);
+  Air.prototype.advance = function(clearance) {
+    while (!this.warning) advance.call(this, -1);
+    advance.call(this, clearance);
+  };
+  game.frame();
+  assert.match(game.get('notice').textContent, /Swim up/);
+  assert.equal(hint(game), '');
+  assert.deepEqual(signs.at(-1).slice(0, 2), [true, true]);
+  assert.ok(signs.at(-1)[2] > 0 && seen.live.current);
+});
 
 test('animals wait for the countdown, a pause holds them still, and Finish still works beside one', async t => {
   const seen = company(t, 'shark'), game = await load();
