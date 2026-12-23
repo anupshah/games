@@ -1,5 +1,5 @@
 import { animals, shell, spheres } from './encounters.js';
-import { clamp, depthLimit, roomFor, smooth, turnRate } from './swim.js';
+import { clamp, deepest, roomFor, smooth, turnRate } from './swim.js';
 
 // How a friendly animal or a person moves the turtle aside. Distances are in
 // metres and times in seconds.
@@ -58,7 +58,7 @@ export function nudge(body,found,climbing,dt) {
   const far = Math.min(nudging.most*dt,inside+nudging.push*press*dt);
   const to = {x:body.x+x*far,z:body.z+z*far};
   if (roomFor(to,nudging.room)) Object.assign(body,to);
-  body.depth = clamp(body.depth-y*far,0,depthLimit(-body.z));
+  body.depth = clamp(body.depth-y*far,0,deepest(body));
   // Turn along its side, or towards its tail when they meet head-on.
   const ahead = [Math.sin(body.heading),-Math.cos(body.heading)], into = -(ahead[0]*x+ahead[1]*z);
   if (into>0) {

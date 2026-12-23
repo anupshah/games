@@ -8,6 +8,8 @@
 
 **Opus 5.6 · high** · Work solo. The player gave the go-ahead on 2026-12-22.
 
+Read [the draft words, pictures and sounds](research-animal-facts.md) first. The player approves the words and pictures, and none is downloaded before that.
+
 **What the player asked for** (2026-12-22)
 
 - **A pointer** - When some animals appear, a line runs from the animal to a small box that asks "What is this?". The line moves with the animal, like a futuristic head-up display.

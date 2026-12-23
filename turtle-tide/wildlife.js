@@ -122,7 +122,7 @@ export function raysNear({x,z}) {
     random();
     if (random()<.4) continue;
     const px = (a+.5*(random()-.5))*size, pz = (b+.5*(random()-.5))*size;
-    if (pz<-32 || (Math.abs(px)<34 && pz<24) || !roomFor({x:px,z:pz},9)) continue;
+    if (pz<-32 || (Math.abs(px)<34 && pz<24) || !roomFor({x:px,z:pz},9,sandDepth(-pz)-1)) continue;
     found.push({x:px,z:pz,phase:random()*6.28,turn:random()<.5 ? -1 : 1});
   }
   return found;
@@ -228,7 +228,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{}) {
       const x = swim.x+sin*far+cos*s*out, z = swim.z-cos*far+sin*s*out;
       // Head gently away from the turtle's way.
       const yaw = force ? h+Math.PI/2 : h+s*(close ? 1.3 : .45), depth = clamp(swim.depth+(force || close ? 0 : 1),3,18);
-      const room = t=>roomFor({x:x+Math.sin(yaw)*t,z:z-Math.cos(yaw)*t},3);
+      const room = t=>roomFor({x:x+Math.sin(yaw)*t,z:z-Math.cos(yaw)*t},3,depth);
       if (!force && (sandDepth(-z)<depth+4 || ![0,8,16,24,32].every(room))) continue;
       return {x,z,yaw,depth,pair,start:time,force};
     }

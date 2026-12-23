@@ -1,5 +1,5 @@
 import { pace } from './race.js';
-import { clamp, sandDepth, smooth } from './swim.js';
+import { bottom, clamp, sandDepth, smooth } from './swim.js';
 
 export const strokeSeconds = 2.5;
 export const gliding = .76; // The flippers hold still from this point in a stroke.
@@ -13,7 +13,7 @@ function elevationAt(phase) {
     + .335*smooth(.41,.70,phase);
 }
 
-export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, {tired,perk,look,side,rush=0} = rested) {
+export function motion({heading, turn, pitch, depth, x, z}, phase, greeting, time, {tired,perk,look,side,rush=0} = rested) {
   phase -= Math.floor(phase);
   const elevation = elevationAt(phase);
   const delayed = elevationAt(phase-.07);
@@ -23,7 +23,7 @@ export function motion({heading, turn, pitch, depth, z}, phase, greeting, time, 
     - .27*smooth(.56,.76,phase);
   const lift = smooth(.9,0,depth);
   const climb = clamp(pitch/.425,-1,1)*(1-lift);
-  const room = smooth(.76,1.21,sandDepth(-z-1)-depth);
+  const room = smooth(.76,1.21,Math.min(sandDepth(-z-1),bottom(x,z))-depth);
   // Leave the way it floats and breathes at the surface alone.
   const under = smooth(1,1.4,depth), droop = tired*(1-perk)*under, lively = perk*under;
   const effort = (1+.24*Math.max(0,climb))*(1-.52*greeting)*(1-.87*lift)*(.7+.3*room)

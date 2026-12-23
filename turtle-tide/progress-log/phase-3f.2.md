@@ -37,7 +37,7 @@
 - [x] See tilt working on a real phone. The player steered by tilting in Chrome on Android on 2026-12-23.
 - [x] Stop the screen turning during a dive while tilting, where the browser allows it, and let it turn again on the other screens. From what the coordinator knows, Chrome on Android only allows this in full screen, and Safari on an iPhone doesn't allow it, so check both. Where it isn't allowed and the screen turns, steering must not stop or jump. Don't go full screen without the player choosing it.
 - [x] Keep the screen on from the countdown until the player pauses or the dive ends, whether they tilt or drag, and let it sleep as usual after that. It dimmed on the player's phone while tilt was off.
-- [ ] Player review on a phone.
+- [x] Player review on a phone. On 2026-12-23 the player said that it swims straight again after a screen turn and that the screen stays on. The tick on Drag or Tilt was confusing, and racing was harder on a phone, so [Phase 3f.3](phase-3f.3.md) follows.
 
 **What the player's phone reported** (Chrome on Android over https, 48 seconds of tilting)
 

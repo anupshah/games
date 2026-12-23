@@ -8,6 +8,8 @@
 
 **Opus 5.6 · high** · Work solo.
 
+Read [animal bodies and movement](research-animal-bodies.md) first. It has real sizes, markings and swimming for these animals, with what to change in the present models. Figures marked as estimates are only a starting point. It found that the great white looks slim mostly because its fins are too big, but the player asked for a bulkier body too.
+
 **What the player asked for** (2026-12-22, after playing Phase 3f on a phone)
 
 - **Humpback whales** - A group in the distance, with their famous songs.

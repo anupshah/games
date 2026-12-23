@@ -94,11 +94,12 @@ The coordinator is making the second change in Phase 3e, and also the first, bec
 ## Rules for the run
 
 - **Go-ahead** - On 2026-12-22 the player said "Yes, you can run as many of the phases as you can", and asked for "a clear list of things to play to comment on". Later the same day: "Build it all as much as you can before asking me to review". So carry straight on from one phase to the next, make sensible choices, and save questions for the end.
-- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, 3g.2 (a code review), 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
+- One session at a time, in this checkout on `codex/turtle-tide`, in this order: 3f, 3e.1, 3f.1, 3f.2, 3g, 3g.1, 3h, a second version of the danger music (in the 3g.1 file), 3f.3 (drag and tilt together, and easier racing on a phone), 3g.2 (a code review), 3h.1, 3i, 3i.1, 3i.2, 3i.3, 3j, 3k, 4a, 5, 5a, 4b, 5b. Stop before Phase 6, which prepares the game for release.
 - For 3k, build everything except the real photographs. The player approves the list of pictures before any are downloaded.
 - 4b is last, because it's planned for extra high effort and changes the approved swimming. If the coordinator can't start a session at that level, finish everything else first, then ask the player.
 - **Code reviews** - The player asked for `/code-review` and `/simplify` along the way, acting on the main findings that make sense. [Phase 3g.2](phase-3g.2.md) is the first, with smaller ones after 3i.3, 5a and 4b. Start one only after a usage reset. Balance reuse against tying unrelated things together.
 - **Reviews in small parts** - On 2026-12-23 the player asked for the code review to "work in small parts and save the findings after each one. Check that every subagent really finished, and rerun any that stopped at a limit. Don't treat an empty result as a pass." The steps are in [Phase 3g.2](phase-3g.2.md), and apply to the later reviews too.
+- **Side by side when it's safe** - On 2026-12-23 the player asked not to waste a usage limit that's about to reset. So work that doesn't change the same files can run at the same time, in its own copy of the project or as research that only adds a new file. Phases that change the same code still go one at a time. Measure frame times again when nothing else is running.
 - **If a session can't be started** - Also on 2026-12-23: "If the app won't let you start a session, use a subagent for that phase instead. Same brief, one at a time. If one is cut off by a limit, check what it finished and carry on from there. Don't wait for me."
 - **Effort** - On 2026-12-23 the player asked that sessions don't use high effort when they don't need it. So the phone fixes, 3g.1, 3h.1 and 3j run at medium, and 5 runs on Sonnet 5.6 at medium. The rest stay at high. If a medium phase fails the coordinator's checks, the fix can use high. 4b still needs extra high, and waits until the player has tried 4a and raised the coordinator's own effort.
 - The decision about a child diver's voice waits for the final report. Build nothing for it.
@@ -293,3 +294,43 @@ The player's words, copied exactly:
 > Sorry, one other - Whales, depending which ones, will be enourmous, often bulging. So look for realism - humpbacks and others often have barnacles - details matter. Great White is quite bulky etc
 
 Both are in [Phase 3i.1](phase-3i.1.md).
+
+## The phone fixes and danger warnings (2026-12-23)
+
+After trying the build on port 64665. The player was asked:
+
+1. Is the choice next to Swim easy to spot?
+2. Turn the phone on its side during a dive. Does it swim straight again within about a second?
+3. Swim for a minute using Drag. Does the screen stay on?
+4. Do you notice a shark or jellyfish in time to get away?
+
+Their words, copied exactly:
+
+> 1. Saw the choice. Tick confused me. Didn't know it was selection one or three other. Expected both to work, and they did. Would prefer that way so we can keep the pill look and icons but just say or
+> 2. Yes
+> 3. Yes
+> 4. Yes
+>
+> Side note, on phone I found it harder to swim into the schools of fish during speed up. Not sure if something changed or because screen is smaller.
+
+The first and the last are [Phase 3f.3](phase-3f.3.md).
+
+## The danger music (2026-12-23)
+
+After trying the build on port 64690. The player was asked whether the shark's theme is tense and punchy or too frightening for a young child, whether they can tell that it's getting closer, whether the jellyfish is eerie and easy to tell from the shark, and whether they can hear the shark join a race. Their words, copied exactly:
+
+> Not frightening enough! The shark one, where tone gets higher, don't do that. Leave it two toned - a key followed by off key, slowly rising in a pair, very very similar to jaws but not a copy of it
+>
+> Jellyfish. Glassy doesn't work. Doesn't imply danger. Either do something electric sounding, or use same as for sharks
+>
+> Race seemed good (barring improvements I just suggested)
+
+The second version is planned in [Phase 3g.1](phase-3g.1.md#second-version).
+
+## Little fish that swim along (2026-12-23)
+
+The player's words, copied exactly:
+
+> Another idea. Occasionally have some fish join the turtle and swim away. Their bodies have very fast swim motions as they are small as they wriggle rapidly side to side. More small schools in from of turtle that wriggle rapidly like this as they momentarily swim in same direction but then disperse as turtle approaches closely because they can't keep up.
+
+This is in [Phase 3i](phase-3i.md).

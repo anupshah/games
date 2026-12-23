@@ -6,7 +6,7 @@
 
 **Goal** - Find real bugs and needless repetition in everything built so far, before the later phases add more on top. The game plays exactly as before, apart from bugs that are fixed.
 
-The player asked for this on 2026-12-23. It was first meant for the end, but smaller reviews along the way are easier to fix. This one catches up on everything up to Phase 3h. The reef went first on 2026-12-23, to use what was left of a usage limit while the review waited for the reset.
+The player asked for this on 2026-12-23. It was first meant for the end, but smaller reviews along the way are easier to fix. This one catches up on everything up to Phase 3h, and 3f.3 if it is finished first. The reef went first on 2026-12-23, to use what was left of a usage limit while the review waited for the reset.
 
 Two sessions, one after the other. Start them only after a usage reset, because the reviews start other agents, which could be cut off partway.
 

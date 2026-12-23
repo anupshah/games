@@ -1,0 +1,135 @@
+import { channelsNear, onBank, placesNear } from './areas.js';
+import { banks } from './banks.js';
+import { kinds, reefShape, skirt } from './coral-reef.js';
+import { center, randomSource } from './outcrops.js';
+
+// Where the wide reefs are. Each depends only on its own place on the chart, so
+// it's always there on a return. Distances are in metres.
+export const siting = {
+  first:{x:45}, // The headland beside the opening, just past the pillars on the right.
+  beside:{x:-63}, // The terrace on the left of them.
+  behind:{x:-34,z:66}, // The patch back towards the beach.
+  along:210, // One reef for each stretch of shelf this long.
+  lagoon:125, // One patch, or none, for each square of sand this wide behind the shelf.
+  bare:.3, // How many of those squares have none.
+  deep:216, // One mount, or none, for each square of deep water this wide.
+  empty:.15, // How many of those are left out on purpose.
+  away:9, // Clear water between a mount and the pillars.
+  course:46 // Keep the middle of a mount this far from the suggested route.
+};
+export const [headland,terrace,garden,mount] = kinds.keys();
+const sight = 58; // A reef is out of sight this far past its edge.
+
+function chance(...parts) {
+  let n = 2027;
+  for (const part of parts) n = Math.imul(n^part,16777619)^(n>>>13);
+  const random = randomSource(1+(n>>>1)%2147483646);
+  random();
+  return random;
+}
+const reach = kinds.map(({box:[left,back,right,front]})=>Math.max(...[left,right].flatMap(x=>[back,front].map(z=>Math.hypot(x,z)))));
+const footprint = 36; // A mount is this wide from its middle where the turtle can go.
+
+// A clear way past every pillar, bank and channel wall.
+function open(x,z,room) {
+  for (const k of banks.keys()) for (const place of placesNear(k,{x,z},room+20)) {
+    if (Math.hypot(place.x-x,place.z-z)<place.radius+room) return false;
+  }
+  return channelsNear(-z,60+room).every(({origin})=>Math.hypot(x-center(105),z+origin+105)>room+26);
+}
+
+function along(n) {
+  if (n===0) return {k:headland,x:siting.first.x,z:0,yaw:0};
+  if (n===-1) return {k:terrace,x:siting.beside.x,z:0,yaw:0};
+  const random = chance(n,5), x = (n<0 ? siting.beside.x+(n+1)*siting.along : siting.first.x+n*siting.along)+24*(random()-.5);
+  // A headland reaches out to the first line of banks, so it needs a gap in them.
+  const gap = random()<.6 && [-52,-66,-78].every(z=>open(x,z,17));
+  return {k:gap ? headland : terrace,x,z:0,yaw:0};
+}
+function lagoon(i,j) {
+  if (j<0) return null;
+  if (!i && !j) return {k:garden,...siting.behind,yaw:.6};
+  const random = chance(i,j,17);
+  const x = siting.behind.x+(i+.42*(random()-.5))*siting.lagoon, z = siting.behind.z+(j+.42*(random()-.5))*siting.lagoon;
+  return random()<siting.bare ? null : {k:garden,x,z,yaw:random()*2*Math.PI};
+}
+function deep(i,j) {
+  if (j<0) return null;
+  const random = chance(i,j,31);
+  if (random()<siting.empty) return null;
+  // Keep to the middle of the square, so that two never meet.
+  for (let tries=0; tries<40; tries++) {
+    const x = (i+.64*(random()-.5))*siting.deep, z = -130-(j+.18+.64*random())*siting.deep;
+    if (Math.abs(x-center(-z))>siting.course && open(x,z,footprint+siting.away)) return {k:mount,x,z,yaw:random()*2*Math.PI};
+  }
+  return null;
+}
+
+const known = new Map();
+function remember(group,i,j,make) {
+  const key = group+'/'+i+'/'+j;
+  if (known.has(key)) return known.get(key);
+  if (known.size>4000) known.clear();
+  const place = make(i,j);
+  if (place) Object.assign(place,{id:key,reach:reach[place.k]});
+  known.set(key,place);
+  return place;
+}
+
+// Every reef that's within `range` of a point, measured from its middle.
+export function reefsNear({x,z},range) {
+  const found = [];
+  function add(place) {
+    if (place && Math.hypot(place.x-x,place.z-z)<range+place.reach+skirt) found.push(place);
+  }
+  // How many squares away one could be and still reach the point.
+  const squares = (k,moved,size)=>Math.ceil((range+reach[k]+skirt+moved)/size);
+  if (z>-100-range) {
+    const n = Math.round((x-siting.first.x)/siting.along), most = squares(headland,12,siting.along);
+    for (let i=n-most; i<=n+most+1; i++) add(remember('shelf',i,0,along));
+  }
+  if (z>-range) {
+    const i = Math.round((x-siting.behind.x)/siting.lagoon), j = Math.round((z-siting.behind.z)/siting.lagoon), most = squares(garden,27,siting.lagoon);
+    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('lagoon',a,b,lagoon));
+  }
+  if (z<-80+range) {
+    const i = Math.round(x/siting.deep), j = Math.floor((-130-z)/siting.deep), most = squares(mount,70,siting.deep);
+    for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(remember('deep',a,b,deep));
+  }
+  return found;
+}
+export const reefsInSight = point=>reefsNear(point,sight).filter(place=>beside(place,point)<sight);
+
+// From the world to a reef's own axes. `onBank` goes the other way.
+function onReef({x,z,yaw},px,pz) {
+  if (!yaw) return [px-x,pz-z];
+  const sin = Math.sin(yaw), cos = Math.cos(yaw), u = px-x, v = pz-z;
+  return [u*cos-v*sin,u*sin+v*cos];
+}
+// How far a point is outside the box around a reef.
+export function beside(place,{x,z}) {
+  const [u,v] = onReef(place,x,z), [left,back,right,front] = kinds[place.k].box;
+  return Math.hypot(Math.max(0,left-u,u-right),Math.max(0,back-v,v-front));
+}
+
+function lowest(x,z,what) {
+  let least = Infinity;
+  for (const place of reefsNear({x,z},0)) {
+    if (beside(place,{x,z})>skirt) continue;
+    least = Math.min(least,reefShape(place.k)[what](...onReef(place,x,z)));
+  }
+  return least;
+}
+// How deep the turtle can go because of a reef, or Infinity away from them all.
+export const reefLimit = (x,z)=>lowest(x,z,'limit');
+// The depth of the highest coral or rock of a reef there.
+export const reefTop = (x,z)=>lowest(x,z,'top');
+
+// Open water between a reef's ridges and beside it, in the world, for schools of
+// fish: the depth of the ground there, and of the coral around it.
+export function hollowsOf(place) {
+  return place.hollows ??= reefShape(place.k).hollows.map(h=>{
+    const [x,z] = onBank(place,h.x,h.z);
+    return {...h,x,z};
+  });
+}

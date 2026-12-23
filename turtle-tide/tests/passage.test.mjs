@@ -19,7 +19,8 @@ function swim(body, seconds, x = 0, y = 0) {
 
 test('both quarter turns allow 51 m straight swims and an exact return to the original approach', () => {
   for (const side of [-1,1]) {
-    const body = swimmer(16*speed,0,6);
+    // Shallow enough to pass over the wide reefs on both sides.
+    const body = swimmer(16*speed,0,1.65);
     const origin = {...body};
     swim(body,1.5,side);
     const {x,z,heading} = body;
@@ -32,7 +33,7 @@ test('both quarter turns allow 51 m straight swims and an exact return to the or
     swim(body,15);
     swim(body,1.5,side);
     assert.ok(Math.hypot(body.x-origin.x,body.z-origin.z)<1e-8);
-    assert.equal(body.depth,6);
+    assert.equal(body.depth,1.65);
     swim(body,.25,1);
     swim(body,18);
     assert.equal(reefOrigin(body.z),0);

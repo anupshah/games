@@ -30,7 +30,27 @@
   - Compared with written descriptions of the film themes, not by listening to them.
 - [x] Join it to Golden trail, the race music, tired music and low oxygen without clicks or sudden jumps. (Measured only. Nobody has listened to it.)
 - [x] Make a simple page where the player can hear each version from far to near.
-- [ ] Player review.
+- [x] Player review of the first version. It isn't frightening enough, and the glassy jellyfish doesn't suggest danger. The race works.
+
+## Second version
+
+The player's words are in [the review](review-after-3d.md#the-danger-music-2026-12-23). They win over the plan above where the two differ. **Opus 5.6 · medium** · Work solo, after Phase 3h.
+
+- **The shark is two low notes** - One note, then another just above it that sounds off key against it, again and again. The pair stays low. It gets louder, faster and heavier as the shark comes closer, but it never climbs into higher notes. So the four-note figure, the horn call and the high trembling strings all go. Weight can come from more low strings, the low octave, a rougher edge and the drums.
+- **"Slowly rising in a pair"** - The coordinator took this as the second note of each pair rising from the first, while the whole thing builds up slowly. It could also mean that the pair creeps upwards. Put a version on the listening page in which the pair moves up by no more than two semitones in all from far to near, so that the player can compare. The game uses the one that stays put.
+- **Frightening** - Clearly more than the first version. Use near silence between the first pairs, then less and less space. Still no shrieks or sudden loud bangs.
+- **Close to Jaws in feel, but not a copy** - Two neighbouring low notes that alternate and speed up are an old technique, used long before the film. The film's own notes, rhythm, accents, orchestral chords and melody aren't free to use. So choose a different pair of notes, an uneven rhythm of your own and a different build, and record in words how each one differs. Replace the test that forbids neighbouring notes with one for the new rules.
+- **The jellyfish is electric** - Take out the glass. Use the same low pair as the shark, so it says danger, but played by an electric buzz, with crackles and small zaps that come more often as it gets closer. Someone should be able to tell which animal it is with their eyes shut.
+- **In a race** - It works, so keep how it joins. Give it the new pair, on the race's beat and in tune with its chords where it can be, without the higher notes.
+- **Unchanged** - Low oxygen and a breath still come first. The first sounds can still be told from the low oxygen heartbeat, now that they're low and in pairs. Golden trail and the race music keep every note.
+
+### Second version tasks
+
+- [ ] Write the shark's two-note theme, and the electric one for the jellyfish.
+- [ ] Give the race the new pair.
+- [ ] Update the listening page, with the version whose pair creeps upwards to compare.
+- [ ] Check levels, clicks, clipping, low oxygen, a breath, pause and replay again, and that the low notes can be heard on a small phone speaker.
+- [ ] Player review of the second version.
 
 **Pass when** a player with their eyes on the fish can tell from the music that something dangerous is getting closer.
 

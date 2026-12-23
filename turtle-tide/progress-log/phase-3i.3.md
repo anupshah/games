@@ -8,6 +8,8 @@
 
 **Opus 5.6 · high** · Work solo.
 
+Read [animal bodies and movement](research-animal-bodies.md) first. It has real sizes, markings and swimming for these animals, with what to change in the present models. Figures marked as estimates are only a starting point. Read [the draft words, pictures and sounds](research-animal-facts.md) first. The player approves a dolphin recording before it is downloaded.
+
 **What the player asked for** (2026-12-22)
 
 - **A real pod** - Many more than two.

@@ -1,7 +1,7 @@
 import { reach } from './catching.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
-import { clamp, clearLine, depthLimit, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
+import { clamp, clearLine, deepest, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
 // Every value that sets when a rainbow fish comes and what its race is like is
 // here. Distances are in metres and times in seconds.
@@ -223,9 +223,9 @@ export class Race {
   speed(body,normal) {
     const wanted = normal+(pace.speed-normal)*this.rush;
     if (wanted<=normal) return normal;
-    // Racing up a slope would throw the turtle upwards, so ease off for it.
-    const rise = Math.max(...[.1,.6].map(time=>
-      (body.depth-depthLimit(-body.z+Math.cos(body.heading)*wanted*time))/time));
+    // Racing up a slope or a reef would throw the turtle upwards, so ease off for it.
+    const rise = Math.max(...[.03,.08,.15,.25,.4,.6].map(time=>
+      (body.depth-deepest({x:body.x+Math.sin(body.heading)*wanted*time,z:body.z-Math.cos(body.heading)*wanted*time}))/time));
     return rise>pace.climb ? Math.max(normal,wanted*pace.climb/rise) : wanted;
   }
 
@@ -272,7 +272,7 @@ export class Race {
     for (let i=0; i<8; i++) {
       const p = this.#point(body,body.heading+angle(coming.wide)*(2*random()-1),between(coming.away,random()),
         coming.high,coming.depth);
-      if (sandDepth(-p.z)<coming.sand || !roomFor(p,coming.room) || !inView(body,p.x,p.depth,p.z)
+      if (sandDepth(-p.z)<coming.sand || !roomFor(p,coming.room,p.depth) || !inView(body,p.x,p.depth,p.z)
         || !clearLine(body,p) || crowded(p,singles,2.5)) continue;
       this.floating = {...p,id:'rainbow/'+this.#count++,age:0,leaving:0,phase:random()*6.28,yaw:p.heading+Math.PI/2,
         home:{x:p.x,z:p.z},across:p.heading+Math.PI/2};
@@ -284,7 +284,7 @@ export class Race {
 
   #point(start,heading,away,high,[least,most]) {
     const x = start.x+Math.sin(heading)*away, z = start.z-Math.cos(heading)*away;
-    const depth = clamp(start.depth+high*(2*this.#random()-1),least,Math.min(most,depthLimit(-z)-.6));
+    const depth = clamp(start.depth+high*(2*this.#random()-1),least,Math.min(most,deepest({x,z})-.6));
     return {x,z,depth,heading};
   }
 
@@ -340,7 +340,7 @@ export class Race {
     const heading = body.heading+f.turn+.05*Math.sin(f.age*2.3), was = {x:f.x,z:f.z};
     f.x = body.x+Math.sin(heading)*f.away;
     f.z = body.z-Math.cos(heading)*f.away;
-    f.depth = clamp(body.depth-f.high+.12*Math.sin(f.age*3.1),.8,depthLimit(-f.z));
+    f.depth = clamp(body.depth-f.high+.12*Math.sin(f.age*3.1),.8,deepest(f));
     f.yaw += turned(Math.atan2(f.x-was.x,was.z-f.z)-f.yaw)*(1-Math.exp(-7*step));
   }
 
@@ -359,9 +359,9 @@ export class Race {
       const heading = body.heading+angle(ball.wide)*(1+i/5)*(2*random()-1), away = between(ball.away,random());
       const x = body.x+Math.sin(heading)*away, z = body.z-Math.cos(heading)*away;
       if (away/pace.speed>this.left-.5) return;
-      const floor = depthLimit(-z), tall = Math.min(ball.tall,floor-1.4);
+      const floor = deepest({x,z}), tall = Math.min(ball.tall,floor-1.4);
       const p = {x,z,heading,depth:clamp(body.depth,1.2+tall/2,floor-tall/2)};
-      if (tall<ball.short || !roomFor(p,ball.room) || !clearLine(body,p)) continue;
+      if (tall<ball.short || !roomFor(p,ball.room,p.depth+tall/2) || !clearLine(body,p)) continue;
       this.shoals.push(tower('ball/'+this.#count++,tall,p,body,random));
       this.#ball = ball.every;
       return;
@@ -375,7 +375,7 @@ export class Race {
     for (const turn of [0,20,-20,40,-40,60,-60,90,-90,130,-130,180]) {
       const heading = start.heading+sea*angle(turn);
       const p = {x:start.x+Math.sin(heading)*away,z:start.z-Math.cos(heading)*away};
-      if (sandDepth(-p.z)>=danger.deep && roomFor(p,room) && clearLine(start,p)) return sea*angle(turn);
+      if (sandDepth(-p.z)>=danger.deep && roomFor(p,room,start.depth) && clearLine(start,p)) return sea*angle(turn);
     }
     return 0;
   }
@@ -403,7 +403,7 @@ export class Race {
       const p = this.#point(start,start.heading+towards+wide*(2*random()-1),closer*between(last ? groups.gap : groups.first,random()),
         groups.high,groups.depth);
       if (from(body,p).away/pace.speed>time+groups.late) continue;
-      if (!roomFor(p,groups.room) || !clearLine(start,p) || i<12 && crowded(p,singles,groups.single)) continue;
+      if (!roomFor(p,groups.room,p.depth) || !clearLine(start,p) || i<12 && crowded(p,singles,groups.single)) continue;
       if (crossing.some(m=>crosses(m,p)) || this.shoals.some(s=>s.ball && Math.hypot(s.x-p.x,s.z-p.z)<ball.radius+3)) continue;
       this.shoals.push(school('shoal/'+this.#count++,this.#pick(),p,random));
       return;

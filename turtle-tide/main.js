@@ -34,7 +34,7 @@ import { passing } from './streams.js';
 import { sensor } from './sensor.js';
 import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
-import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, depthLimit, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraReach, cameraRise, cameraTrail, clamp, deepest, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -79,8 +79,10 @@ if (spot) for (const [key,value] of Object.entries(spot)) if (!params.has(key)) 
 // position instead leaves the ripples, strokes and currents running.
 const seconds = clamp(Number(params.get('at')) || 0, -600, 600);
 const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)*Math.PI/180 : undefined;
-// Animals need deep, open water, so trying one starts there.
-const opening = ()=>params.has('try') && params.get('try')!=='diver' ? Object.assign(swimmer(),{x:80,z:-420,heading:0,yaw:0}) : swimmer();
+// Animals need deep, open water, so trying one starts there. `reef` starts on the
+// sand in front of the nearest wide reef, facing it.
+const starts = {diver:{}, reef:{x:45,z:9,heading:0,yaw:0}};
+const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
@@ -409,7 +411,7 @@ function place() {
   const reach = back*Math.cos(angle);
   const trail = cameraTrail(swim,reach);
   const cameraZ = z+Math.cos(yaw)*trail;
-  const rise = cameraRise(cameraZ,y,-Math.tan(angle)*trail);
+  const rise = cameraRise(cameraZ,y,-Math.tan(angle)*trail,x-Math.sin(yaw)*trail);
   // Maintain the shell's apparent size as the camera clears a ledge.
   const zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back);
   // A wider view makes a race look faster.
@@ -568,7 +570,7 @@ function part(dt) {
   const pace = 1.7*smooth(0,1,parting)*dt;
   swim.x += away[0]*pace;
   swim.z += away[2]*pace;
-  swim.depth = clamp(swim.depth-away[1]*pace*.6,0,depthLimit(-swim.z));
+  swim.depth = clamp(swim.depth-away[1]*pace*.6,0,deepest(swim));
   encounters.coast(dt);
 }
 
