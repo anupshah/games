@@ -48,6 +48,7 @@ const stubs = {
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
+  './lesson-view.js': 'export const lessonView = () => (...args) => globalThis.lessoned?.(...args);',
   './effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -2313,4 +2314,27 @@ test('the book on the game screen pauses the dive, and closing it counts down an
   game.run(3.3);
   assert.equal(game.phase(), 'playing');
   assert.ok(Math.abs(game.air()-air) <= 1);
+});
+
+test('only the links for a lesson have one, and it holds back the guide and saves nothing', async t => {
+  let lessons = [];
+  globalThis.lessoned = lesson => lessons.push(lesson);
+  t.after(() => { delete globalThis.lessoned; });
+  await load();
+  assert.equal(lessons.length, 0);
+  for (const way of ['learn1','learn2','learn3']) {
+    const seen = lesson(t), saved = [], game = await load('?try='+way+'&seed=3', {getItem: () => null, setItem: (...pair) => saved.push(pair), removeItem() {}});
+    lessons = [];
+    begin(game);
+    game.run(20);
+    const during = seen.ways.length;
+    assert.ok(lessons.at(-1).on && lessons.at(-1).helped && seen.ways.every(way => !way));
+    // It carries on until every step has had its turn.
+    while (lessons.at(-1).on && game.phase()==='playing') game.frame();
+    assert.equal(game.phase(), 'playing');
+    assert.ok(seen.ways.length > during);
+    game.get('pause').onclick();
+    game.get('finish').onclick();
+    assert.deepEqual(saved, [], way);
+  }
 });

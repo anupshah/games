@@ -37,6 +37,8 @@ import { reading, timing } from './reading.js';
 import { speech } from './speech.js';
 import { message } from './message.js';
 import { Hints } from './hints.js';
+import { Lesson, lessons } from './lesson.js';
+import { lessonView } from './lesson-view.js';
 import { bindHUD } from './hud.js';
 import { position, Shoal } from './fish.js';
 import { danger, groups, Race, view } from './race.js';
@@ -97,6 +99,7 @@ const player = turtle(scene,sea.solid);
 // `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wall` brings a crowd of jellyfish. `wreck`
 // starts in front of the nearest sunken ship. `hello` brings the
 // two friendly divers. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
+// `learn1`, `learn2` and `learn3` are three ways to teach a new player, in lesson.js.
 // `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
@@ -125,7 +128,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, leap:roomy, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, leap:roomy, learn1:{}, learn2:{}, learn3:{}, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -142,8 +145,9 @@ const drawSubmarine = submarineBody(scene,sea.solid);
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 // A fixed seed repeats the same animals for the same swim.
 const chosen = Number(params.get('seed'));
+const teaches = study ? undefined : lessons[params.get('try')];
 const whales = ['whale','humpbacks'].includes(params.get('try'));
-const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || (whales ? 'whales' : params.get('try')));
+const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || (whales ? 'whales' : teaches ? undefined : params.get('try')));
 // `rainbow` brings a rainbow fish early in a real dive, and `rainbow=shark` also
 // brings a shark into every race.
 const raced = {wreckrace:'wreck',deeprace:'deep',dolphinrace:'dolphins'}[params.get('try')];
@@ -153,7 +157,7 @@ const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' 
 let dived = false; // Whether the player has finished a dive before.
 let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let world; // The seed for what lives around the reefs.
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, leap, wall;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, leap, wall, lesson;
 // Everything that starts again with each dive.
 function renew(seed) {
   air = new Air();
@@ -181,6 +185,7 @@ function renew(seed) {
   wonder?.begin();
   challenge = new Challenges(encounters.seed,params.get('try')==='challenge');
   hints = new Hints();
+  lesson = teaches && new Lesson(teaches);
   praise = false;
   threat = new Danger();
   taught = null;
@@ -226,6 +231,7 @@ const awake = study ? null : phone(game);
 window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
+const showLesson = teaches && lessonView(camera,scene,sea.solid,gentle);
 const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings);
 const box = study ? null : whatBox(camera,ask), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys()), icon = study ? null : bookIcon(browse,()=>gentle.matches);
 const ready = !params.has('at');
@@ -712,7 +718,7 @@ function draw(dt) {
   if (showFish) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
-    fx.draw(shoal,swim,time,!study,race.fish,[...light,...shining()]);
+    fx.draw(shoal,swim,time,!study,lesson ? [...race.fish,...lesson.treats] : race.fish,[...light,...shining()]);
     rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
@@ -748,6 +754,10 @@ function sociable() {
 function shining() {
   const dim = air.warning ? .3 : 1, pulse = gentle.matches ? 1 : 1+.12*Math.sin(time*2.4);
   const lights = race.shoals.filter(s=>!s.ball).map(({x,z,depth,fish,leaving})=>({x,y:-depth,z,size:.9+.09*fish.length,alpha:.34*dim*fish[0].at(time).size*Math.max(0,1-2*leaving)}));
+  const [bait] = lesson?.treats ?? [];
+  if (bait) lights.push({x:bait.x,y:-bait.depth,z:bait.z,size:1.3,alpha:.34*dim});
+  const baby = lesson?.friend;
+  if (baby) lights.push({x:baby.x,y:-baby.depth,z:baby.z,size:1.1*baby.size,alpha:.4*dim});
   // A little ahead, so the shell hides the middle of it.
   if (race.rush) lights.push({x:swim.x+.7*Math.sin(swim.yaw),y:player.body.position.y,z:swim.z-.7*Math.cos(swim.yaw),size:1.35*pulse,
     alpha:.5*dim*race.rush});
@@ -793,8 +803,8 @@ const chase = {
   fish:gather
 };
 
-// The first dive, low oxygen and a breath come before anything else.
-const pressing = ()=>entering || !!air.warning || air.breathing;
+// The first dive, low oxygen and a breath come before anything else, and so does the lesson.
+const pressing = ()=>entering || !!air.warning || air.breathing || !!lesson?.on;
 
 function enjoyRace() {
   const calm = !pressing();
@@ -964,6 +974,20 @@ function part(dt) {
   wall.coast(dt);
 }
 
+// The first lesson, on the links that have one. Danger and low oxygen come before it.
+let had = 0; // How many fish there were when it last looked.
+function instruct(across,down) {
+  const caught = shoal.collected.size-had;
+  had = shoal.collected.size;
+  lesson.advance(swim,{across,down,entering,caught,breathing:air.breathing,time,
+    clear:!air.warning && !(air.breathing && air.age<1) && !threat.target && !threat.near && !threat.coming},step,(event,p)=>{
+    if (event==='catch') catchFish(p.f,p.x,p.y,p.z);
+    if (event==='ring') fx.burst({x:p.x,y:-p.depth,z:p.z});
+    if (event==='step' && !air.breathing) audio.sparkle();
+    if (event==='end') praise = lesson.helped; // It shows once the breath is over.
+  });
+}
+
 function teach() {
   const met = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal) || alongside(guiding.animal).length || pod.members.some(m=>m.distance<guiding.animal)
     || harmless.whale.members.some(m=>m.distance<guiding.animal) || wall.busy;
@@ -1000,7 +1024,7 @@ function wayfind() {
     search = charting.every;
     chart.look(swim);
   }
-  homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text
+  homeward.advance(swim,!lesson?.on && !entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text
     && !gazing()); // The view swings away from where the turtle's going.
 }
 
@@ -1118,12 +1142,13 @@ function simulate(horizontal,vertical) {
   glide();
   astonish();
   fx.wake({kind:'dolphin',members:pod.members});
-  encounters.hold = visited() || race.busy || occupied() || !!pod.state || pod.due || leap.busy || harmless.due || wall.due;
+  encounters.hold = visited() || race.busy || occupied() || !!pod.state || pod.due || leap.busy || harmless.due || wall.due || !!lesson?.on;
   encounters.whales = whaling();
   encounters.friend = !!tip.shark || harmless.sharks;
   encounters.tilt = tilt;
   const touched = encounters.advance(swim,air,shoal.nearby,noticed), stung = crowd();
   brush(vertical<0);
+  if (lesson) instruct(horizontal,vertical);
   teach();
   wayfind();
   if (!touched && !stung) return;
@@ -1191,6 +1216,7 @@ function frame(now) {
     hints.from==='friend' ? visit.side<0 ? 'left' : 'right' : hints.from==='whale' ? faraway.friend.corner : '');
   // A sign left from the last dive goes at once, before the countdown shows.
   if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
+  showLesson?.(lesson,swim,player.body.position,game.phase==='playing',game.steering,time,dt);
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);

@@ -1,0 +1,133 @@
+/* The first lesson, for ?try=learn1, learn2 and learn3. lesson-view.js adds this file. */
+#lesson {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  gap: .6em;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  padding: 6px .9em 6px 6px;
+  border: 2px solid #ffe77a;
+  border-radius: 20px;
+  background: #06587ae6;
+  box-shadow: 0 3px 10px #00274080;
+  font-size: clamp(19px, 2.7dvh, 25px);
+  font-weight: 900;
+  line-height: 1.15;
+  text-align: left;
+  & p { margin: 0; max-width: 8.5em; font: inherit; text-wrap: balance; }
+  & p b { display: block; color: #ffe77a; font-weight: 1000; }
+  & p kbd { margin: 0; min-width: 1.4em; text-align: center; }
+  @media (orientation: landscape) { flex-direction: column; padding: 6px 10px 8px; & p { text-align: center; } }
+}
+#lesson .scene {
+  --time: 1.9s;
+  position: relative;
+  flex: none;
+  width: 158px;
+  height: 86px;
+  overflow: hidden;
+  border-radius: 14px;
+  background: linear-gradient(#5fdbe6, #0f7fae);
+  & > * { position: absolute; }
+  /* It lies flat, and its far edge is further away. */
+  & .flat {
+    left: 14px;
+    top: -6px;
+    width: 62px;
+    height: 100px;
+    border: 4px solid #14384a;
+    border-radius: 12px;
+    background: #d8f6ff;
+    transform: perspective(150px) rotateX(48deg);
+  }
+  & .path { position: absolute; left: 50%; top: 50%; width: 8px; height: 34px; margin: -34px -4px; border-radius: 8px; background: #ffbd36; transform-origin: 50% 100%; }
+  & .thumb {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 26px;
+    height: 96px;
+    margin: -14px -13px;
+    border: 3px solid #14384a;
+    border-radius: 13px;
+    background: #ffe0a3;
+    &::after { content: ''; position: absolute; inset: 3px 4px auto; height: 15px; border-radius: 7px 7px 5px 5px; background: #fff6df; }
+  }
+  & kbd { position: absolute; display: none; width: 25px; min-width: 0; height: 30px; margin: 0; border: 2px solid #14384a; border-radius: 6px; background: #fffdf0; color: #14384a; font-size: 18px; line-height: 26px; text-align: center; }
+  & .up { left: 28px; top: 8px; }
+  & .left { left: 0; top: 42px; }
+  & .down { left: 28px; top: 42px; }
+  & .right { left: 56px; top: 42px; }
+  & svg { stroke: none; }
+  & .turtle { right: 6px; top: 20px; width: 62px; }
+  & .top { top: 12px; right: 7px; display: none; }
+  & .skin { fill: #8fd07a; stroke: #14384a; stroke-width: 2; }
+  & .shell { fill: #74853b; stroke: #14384a; stroke-width: 2.5; }
+  & .fish { inset: 0; width: 76px; margin: auto; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; display: none; & circle { fill: #193d4d; stroke: none; } }
+  & .tick { inset: 0; width: 60px; margin: auto; display: none; & circle { fill: #1f9d55; stroke: white; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; } }
+}
+#lesson[data-step=turn] { & .side { display: none; } & .top { display: block; } & .path { width: 46px; height: 8px; margin: -4px -23px; } }
+#lesson[data-step=rise] .path { margin-top: 0; }
+#lesson[data-step=fish] .scene { width: 92px; & .flat, & .turtle { display: none; } & .fish { display: block; } }
+#lesson[data-how=keys] .scene {
+  & .flat { left: 6px; top: 2px; width: 84px; height: 80px; border: 0; background: none; transform: perspective(170px) rotateX(40deg); }
+  & .path, & .thumb { display: none; }
+  & kbd { display: block; }
+}
+#lesson[data-how=tilt] .scene { & .path, & .thumb { display: none; } & .flat { top: 6px; width: 50px; height: 74px; left: 18px; background: linear-gradient(#aeeeff, #2fa9cc); } }
+#lesson[data-done=true] .scene { width: 92px; & .flat, & .turtle, & .fish { display: none; } & .tick { display: block; } }
+
+/* With reduced motion, each picture holds still at the end of the movement. */
+#lesson {
+  &[data-step=dive] { --x: 0px; --y: -26px; --lean: 72deg; --roll: 0deg; --tip: 28deg; }
+  &[data-step=rise] { --x: 0px; --y: 26px; --lean: 8deg; --roll: 0deg; --tip: -28deg; }
+  &[data-step=turn] { --x: 19px; --y: 0px; --lean: 40deg; --roll: 20deg; --tip: 40deg; }
+  & .thumb { translate: var(--x) var(--y); }
+  & .turtle { rotate: var(--tip); }
+  &[data-how=tilt] .flat { transform: perspective(150px) rotateX(var(--lean)) rotate(var(--roll)); }
+  &[data-step=dive] .up, &[data-step=rise] .down, &[data-step=turn] :is(.left, .right) { background: #ffbd36; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lesson {
+    & .thumb { animation: lesson-slide var(--time) ease-in-out infinite; }
+    & .turtle { animation: lesson-tip var(--time) ease-in-out infinite; }
+    &[data-how=tilt] .flat { animation: lesson-lean var(--time) ease-in-out infinite; }
+    &[data-step=turn] { --time: 3s; & .thumb { animation-name: lesson-sway; } & .turtle { animation-name: lesson-swing; } &[data-how=tilt] .flat { animation-name: lesson-roll; } }
+    &[data-step=dive] .up, &[data-step=rise] .down { animation: lesson-press var(--time) ease-in-out infinite; }
+    &[data-step=turn] .right { animation: lesson-press-right var(--time) ease-in-out infinite; }
+    &[data-step=turn] .left { animation: lesson-press-left var(--time) ease-in-out infinite; }
+    & .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+  }
+}
+@keyframes lesson-slide { 0%, 15% { translate: 0 0; } 50%, 80% { translate: var(--x) var(--y); } }
+@keyframes lesson-tip { 0%, 15% { rotate: 0deg; } 50%, 80% { rotate: var(--tip); } }
+@keyframes lesson-lean { 0%, 15% { transform: perspective(150px) rotateX(40deg); } 50%, 80% { transform: perspective(150px) rotateX(var(--lean)); } }
+@keyframes lesson-sway { 0%, 50%, 100% { translate: 0 0; } 20%, 35% { translate: var(--x) 0; } 70%, 85% { translate: calc(-1*var(--x)) 0; } }
+@keyframes lesson-swing { 0%, 50%, 100% { rotate: 0deg; } 20%, 35% { rotate: var(--tip); } 70%, 85% { rotate: calc(-1*var(--tip)); } }
+@keyframes lesson-roll {
+  0%, 50%, 100% { transform: perspective(150px) rotateX(40deg); }
+  20%, 35% { transform: perspective(150px) rotateX(40deg) rotate(var(--roll)); }
+  70%, 85% { transform: perspective(150px) rotateX(40deg) rotate(calc(-1*var(--roll))); }
+}
+@keyframes lesson-press { 0%, 15%, 95% { background: #fffdf0; } 40%, 80% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
+@keyframes lesson-press-right { 0%, 45%, 100% { background: #fffdf0; } 15%, 38% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
+@keyframes lesson-press-left { 0%, 55%, 95% { background: #fffdf0; } 68%, 88% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
+
+/* What the baby turtle says. */
+#follow {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  padding: .3em .8em .35em;
+  border: 3px solid #14455a;
+  border-radius: 1.2em;
+  background: #fffdf0;
+  color: #14384a;
+  font-size: clamp(19px, 2.7dvh, 25px);
+  font-weight: 900;
+  &:empty { display: none; }
+}

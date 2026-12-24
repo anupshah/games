@@ -36,9 +36,9 @@
 
 ## Phase 3n tasks
 
-- [ ] Look at how a few well-known games for children teach moving up and down, and write a short list of what works, with sources.
-- [ ] Decide what to do about an arrow that points up while the key for it is down.
-- [ ] Make two or three versions that the player can try from links, on a phone and a keyboard.
+- [x] Look at how a few well-known games for children teach moving up and down, and write a short list of what works, with sources.
+- [x] Decide what to do about an arrow that points up while the key for it is down.
+- [x] Make two or three versions that the player can try from links, on a phone and a keyboard.
 - [ ] **Stop here and ask the player which one they like.**
 - [ ] Build it, with keys, dragging and tilting each using their own words.
 - [ ] Add a way to skip it, and to see it again later.
@@ -50,8 +50,80 @@
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+Which way of teaching do you like? Add one of these to the end of the game's address, such as `turtle-tide.html?try=learn1`. They work with keys, dragging and tilting, and save nothing. To start again, reload the page.
+
+- **`?try=learn1`, a picture by the turtle.** Do nothing for a second or two and it shows what to do. Then dive the wrong way on purpose.
+  - Does the picture make it clear that pushing forward dives?
+  - Is it in a good place, or does your thumb cover it?
+- **`?try=learn2`, a baby turtle to follow.** It goes first and says a few words. The picture only comes if you wait about six seconds or go the wrong way.
+  - Would a child follow it without being told what to press?
+  - Would you like it to come back later in the game?
+- **`?try=learn3`, rings to swim through.** There are no words unless you need help.
+  - Is it clear that you should swim through the rings?
+  - Do they feel like part of the sea?
+
+It would help most to watch someone who hasn't played before, without telling them anything. Two of these can also be put together, such as the baby turtle with the picture coming sooner.
 
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-24 - What other games do, and the arrow
+
+All of this is from reading, not from playing the games.
+
+- **Let the player choose which way up is.** In Star Fox 64, pushing the stick up made the ship go down. Nintendo's own team was split over it, and the 3DS version lets the player choose. ([Iwata Asks, Star Fox 64 3D](https://www.nintendo.com/en-gb/Iwata-Asks/Iwata-Asks-Star-Fox-64/Vol-1-Star-Fox-64-3D/7-It-Feels-Great-to-Play-with-the-Gyro-Sensor/7-It-Feels-Great-to-Play-with-the-Gyro-Sensor-221136.html)) So other people have been confused by this too. Our player has already chosen, so we only explain it.
+- **Practise flying first, somewhere safe.** The same game gives the player a chance to practise flying before the first mission. ([Star Fox 64 3D manual, page 7](https://www.nintendo.com/eu/media/downloads/games_8/emanuals/nintendo_3ds_2/star_fox_64_3d/ElectronicManual_Nintendo3DS_Starfox643D_EN.pdf))
+- **Make the first stretch the lesson.** Miyamoto wanted the first level of Super Mario Bros. to let players "gradually and naturally understand what they're doing". ([Game Developer](https://gamedeveloper.com/design/how-miyamoto-built-i-super-mario-bros-i-legendary-world-1-1))
+- **One thing at a time, by doing it.** Apple's advice for games is short, clear words, one step at a time, letting players show they can do it, and a way to skip it and see it again. ([Apple, Onboarding for games](https://developer.apple.com/app-store/onboarding-for-games/))
+- **Don't rely on reading.** Google's advice for children's apps is to use pictures and sound with words, because many can't read yet, and to point the way with arrows, highlights or something that pulses. ([Google, Designing engaging apps](https://developers.google.com/building-for-kids/designing-engaging-apps))
+- **A moving hand works from about four.** In a study of 34 children aged two to five, no two-year-old understood a cartoon hand that shows a movement, and by four most did at once. Plain drawings that look like the real thing worked better than decorated ones. ([Hiniker and others, 2016](https://faculty.washington.edu/alexisr/HiddenSymbols.pdf))
+
+I looked for how Endless Ocean, ABZÛ and Ecco the Dolphin teach diving, and for a proper account of the Subway Surfers and Temple Run tutorials. I found no source good enough to use.
+
+**The arrow that points up while the key for it is down**
+
+- An arrow in the water always means a place: up is towards the surface. That stays as it is.
+- What to do with a hand is never shown as an arrow alone. It's shown as the real thing being moved: a thumb on a phone, a key being pressed, or a phone being tilted.
+- That picture lies flat, as if on a table, so its far edge is further away. Moving towards the far edge then looks like pushing forward, and not like going up.
+- The words say the movement first and then what happens: "Push forward to dive", "Pull back to go up".
+- If the player likes this, the later part of the phase can put the same small picture under the guide's bubble when it points up or down. The ordinary game's arrow hasn't changed.
+
+**What's next** - Three versions: the picture by the turtle (`learn1`), a baby turtle to follow (`learn2`) and rings to swim through (`learn3`). The steps and their values go in `lesson.js`, and the drawing in `lesson-view.js`.
+
+### 2026-12-24 - Three versions to try
+
+**What they share**
+
+- Four steps: turn, dive, catch a fish and come up for a breath. Each ends as soon as it's done, and the next starts half a second later.
+- Going the wrong way for 0.6 seconds brings the picture at once, with "Other way!".
+- A step that isn't done in 16 seconds is left, so nobody is stuck and all four are over before oxygen is low.
+- Low oxygen, danger and the start of a breath hide the lesson. It carries on afterwards.
+- The guide's arrow, other animals, races, "What is this?" boxes, challenges and the compass wait until it's over.
+
+**How they differ**
+
+- **`learn1`** shows a small picture after 1.3 seconds: a thumb, the keys or a phone, with a turtle doing what that does. Someone who has already climbed by themselves skips the last step.
+- **`learn2`** has a baby turtle that goes first. The picture comes after 6 seconds.
+- **`learn3`** has rings of bubbles, 1.5 metres in radius. The last is partly out of the water, so that aiming for it reaches the air. The picture comes after 6 seconds.
+
+**Choices made while testing**
+
+- Going up before the first dive doesn't count as knowing how to go up, because it may be a mistake.
+- The baby's words go below it on the way down, so they don't cover the player's turtle.
+- The ring to turn to only counts if the player steered.
+
+**Results**
+
+- All 831 tests pass. The new ones use the real swimming: someone who does what's shown, someone who does nothing, someone who goes the wrong way, someone who can already play, and low oxygen.
+- In the browser, a script that follows what's shown finishes `learn1` in about 19 seconds, `learn2` in 12 and `learn3` in 11 to 13. A child will take longer.
+- Every step of all three was looked at with dragging at 390 x 844 and keys at 844 x 390. `learn1` was also tried the other way round.
+- At 320 x 568 with reduced motion, `learn1` was tried with dragging, and `learn2` and `learn3` with keys. Nothing overlapped the bars or went off the screen.
+- Tilting was tried with a pretend sensor, for `learn1` only.
+- Low oxygen on the screen was tried with `learn2`, in a copy where each step waits longer.
+- The script for each frame takes about 5 ms with or without a lesson, on a computer. That leaves out the graphics card's time.
+- The ordinary game makes no lesson and doesn't load its styles.
+
+**Not checked** - Nobody has heard it. It hasn't been tried on a real phone, with real tilting, or by someone new to the game.
+
+**New files to cache in Phase 6** - `lesson.js`, `lesson-view.js` and `lesson.css`.
+
+**What's next** - Stop until the player chooses. Then build that one, take the others out of `lesson.js` and `lesson-view.js`, and add a way to skip it and see it again.
