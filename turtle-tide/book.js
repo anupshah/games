@@ -49,6 +49,7 @@ export const clues = {
   paddler:['sand','They splash about near the beach, behind where you start. Look for legs!'],
   humpback:['open','Listen for a slow song, far from the beach. It’s very, very big.'],
   dolphin:['open','They come in a big gang to leap and play with you.'],
+  ridley:['open','They’re just like you! A few may swim along with you and wave.'],
   whaleshark:['open','It’s huge and spotty, and it swims slowly in deep water.'],
   sunfish:['open','It’s big and round and flat. It likes to lie in the sun.'],
   blacktip:['reef','It’s shy, and it swims round the reefs. Look at the tips of its fins.'],

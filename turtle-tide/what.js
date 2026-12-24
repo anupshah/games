@@ -43,6 +43,7 @@ export const subjects = {
   nurse:{first:2, size:.6, near:15},
   blacktip:{first:2, size:.35, near:13},
   dolphin:{first:2, size:.5, near:16},
+  ridley:{first:2, size:.65, near:14},
   wreck:{first:3, size:1.6, near:30},
   otter:{first:1, size:.8, near:14},
   kelp:{first:4, size:1.1, near:15},

@@ -20,11 +20,12 @@ export function animalsNear(sea,life,swim,time,only) {
   // The ring goes round the head of the longest ones. Their middle is often out of view when they're close.
   const face = (kind,m)=>heads[kind] ? {x:m.x+heads[kind]*Math.sin(m.yaw)*Math.cos(m.pitch ?? 0),z:m.z-heads[kind]*Math.cos(m.yaw)*Math.cos(m.pitch ?? 0),depth:m.depth-heads[kind]*Math.sin(m.pitch ?? 0)} : m;
   const all = (kind,members,quick)=>{ for (const m of members) if (clear(m)) add(kind,m,{...face(kind,m),quick}); };
-  const {encounters:{current:group},faraway,pod,tip,harmless,wall,flyers,shoal,leap} = sea;
+  const {encounters:{current:group},faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap} = sea;
   if (group) all({jellyfish:'mauve',whale:'humpback',shark:group.breed ?? 'white'}[group.kind] ?? group.kind,group.members);
   all(faraway.kind==='humpbacks' ? 'humpback' : faraway.kind,faraway.members);
   if (leap) all('humpback',leap.members,true);
   all('dolphin',pod.members,pod.state==='leaving');
+  if (mates) all('ridley',mates.members);
   all('blacktip',tip.members,tip.shark?.speed>.6*cruising.quick);
   all('nurse',harmless.nurse.members);
   all('whaleshark',harmless.whale.members);

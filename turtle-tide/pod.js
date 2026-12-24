@@ -61,6 +61,7 @@ export class Pod {
   members = [];
   age = 0; // How long this state has lasted.
   met = 0; // How many visits have got as far as playing.
+  late = false; // Whether something else has been in the way of a visit that was due.
   side = 1; // The side they came from: 1 is the right and -1 is the left.
   near = 0; // How close they are, from 0 to 1, for the sound of them,
   pan = 0; // and which side most of it comes from, from -1 on the left to 1.
@@ -83,6 +84,10 @@ export class Pod {
   get busy() { return this.state==='coming' || this.state==='playing'; }
   // Whether other animals should wait, because it's this pod's turn.
   get due() { return !this.state && this.#clock>=this.#due; }
+  // Seconds until the next visit is due, or 0 during one.
+  get wait() { return this.state ? 0 : Math.max(0,this.#due-this.#clock); }
+  // Put off a visit until at least this many seconds from now.
+  delay(seconds) { this.#due = Math.max(this.#due,this.#clock+seconds); }
 
   // `quiet` is true when nothing else is going on, `urgent` when the turtle needs air or is
   // breathing, `other` when something that matters more has started, and `air` is how much it
@@ -98,7 +103,10 @@ export class Pod {
     if (!this.state) {
       if (this.due && (this.#look -= step)<=0) {
         this.#look = podding.retry;
-        if (this.#clock>this.#due+podding.waits) this.#due = this.#clock+podding.yields;
+        if (this.#clock>this.#due+podding.waits) {
+          this.#due = this.#clock+podding.yields;
+          this.late = true;
+        }
         else if (quiet && !urgent && !other && air>=podding.air) this.#begin(body,few);
       }
       return this.#settle(body);
@@ -146,6 +154,7 @@ export class Pod {
     if (!way) return false;
     const count = Math.round(between(few ? podding.few : podding.many,random()));
     this.side = way;
+    this.late = false;
     this.#gather(here,places.slice(0,count),0,()=>place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)),body.heading-way*2);
     this.#go('coming');
     return true;
