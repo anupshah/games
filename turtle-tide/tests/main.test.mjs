@@ -28,6 +28,7 @@ import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
+import { Trawler } from '../trawler.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
 // tests can move and frames they ask for. The sounds and effects have only the
@@ -60,6 +61,7 @@ const stubs = {
   './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
+  './trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
@@ -82,7 +84,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Shoal]
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Shoal, Trawler]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -2454,13 +2456,13 @@ async function caught(t, search = '') {
   };
   return {game, seen};
 }
-const bagShows = game => game.get('snag').hidden === false;
+const snagShows = game => game.get('snag').hidden === false;
 
 test('a bag shows its words, holds everything else back, waits through a pause and comes off at the surface', async t => {
   const {game, seen} = await caught(t);
   seen.catch();
   game.run(.1);
-  assert.ok(bagShows(game));
+  assert.ok(snagShows(game));
   const before = seen.air.level;
   game.run(3);
   assert.ok(Math.abs(before-seen.air.level-6) < .2, `${before-seen.air.level}`);
@@ -2473,13 +2475,13 @@ test('a bag shows its words, holds everything else back, waits through a pause a
   game.get('play').onclick();
   while (game.phase() === 'countdown') game.frame();
   game.run(.2);
-  assert.ok(seen.litter.snag && bagShows(game));
+  assert.ok(seen.litter.snag && snagShows(game));
   game.press('ArrowDown');
   for (let i = 0; i < 200 && seen.litter.snag; i++) game.frame();
   game.emit('keyup', {key: 'ArrowDown'});
   assert.equal(seen.litter.snag, null);
   game.run(1.5);
-  assert.ok(!bagShows(game));
+  assert.ok(!snagShows(game));
   assert.equal(game.air(), capacity);
 });
 
@@ -2493,7 +2495,7 @@ test('a dive closed while a bag is on comes back without it, and a new dive has 
   while (again.phase() === 'countdown') again.frame();
   again.run(1);
   assert.equal(seen.litter.snag, null);
-  assert.ok(!bagShows(again));
+  assert.ok(!snagShows(again));
   assert.ok(again.air() >= saving.air-2);
 });
 
@@ -2507,7 +2509,7 @@ test('running out of oxygen with a bag on ends the dive as usual, and the next o
   game.run(1);
   assert.equal(game.phase(), 'playing');
   assert.equal(seen.litter.snag, null);
-  assert.ok(!bagShows(game));
+  assert.ok(!snagShows(game));
   assert.ok(game.air() > 85);
 });
 
@@ -2548,6 +2550,124 @@ test('the bag link brings a bag ahead that catches a turtle nobody steers, and h
     until(10, () => !seen.litter.snag);
     game.emit('keyup', {key: 'ArrowDown'});
     assert.equal(game.phase(), 'playing');
+  }
+});
+
+// The same for a fishing ship or a net. `saved` is a player's, and `seen.ships` is what's about.
+async function sailing(t, search, saved, realTime) {
+  const seen = {ships: null, air: null};
+  const {advance} = Trawler.prototype;
+  Trawler.prototype.advance = function(turtle, options, on) {
+    Object.assign(seen, {ships: this, turtle, air: options.air, quiet: options.quiet});
+    return advance.call(this, turtle, options, on);
+  };
+  t.after(() => { Trawler.prototype.advance = advance; });
+  const game = await load(search, saved, realTime);
+  const until = (seconds, done, what = '') => {
+    let ran = 0;
+    while (!done() && ran < seconds) { game.frame(); ran += .05; }
+    assert.ok(done(), `${search}: ${what} not within ${seconds}s`);
+    return ran;
+  };
+  return {game, seen, until};
+}
+
+test('the net link warns a turtle nobody steers, catches it, and holding up frees it', async t => {
+  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) {
+    const {game, seen, until} = await sailing(t, `?try=net&seed=${seed}`, {...saved});
+    begin(game);
+    until(1, () => seen.ships?.crafts.some(c => c.net), 'no net');
+    until(6, () => seen.ships.words, 'no words');
+    assert.match(game.get('hint').textContent, /net/);
+    until(9, () => seen.ships?.snag, 'not caught');
+    game.run(.1);
+    assert.ok(snagShows(game));
+    assert.ok(!game.get('hint').textContent, 'one message at a time');
+    game.press('ArrowDown');
+    until(3, () => !seen.ships.snag, 'not free');
+    until(3, () => seen.air.level > 80, 'no breath');
+    game.emit('keyup', {key: 'ArrowDown'});
+    assert.ok(!snagShows(game));
+    assert.equal(game.phase(), 'playing');
+  }
+});
+
+test('the ship link warns a turtle nobody steers, and the ship only moves it aside', async t => {
+  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) {
+    const {game, seen, until} = await sailing(t, `?try=ship&seed=${seed}`, {...saved});
+    begin(game);
+    until(1, () => seen.ships?.crafts.some(c => c.hull), 'no ship');
+    until(6, () => /ship/.test(game.get('hint').textContent), 'no words');
+    until(6, () => seen.ships.near > .9, 'not near');
+    game.run(12);
+    assert.equal(game.phase(), 'playing');
+    assert.equal(seen.ships.snag, null);
+  }
+});
+
+test('a net waits through a pause, and nothing is left of it in the next dive', async t => {
+  const {game, seen, until} = await sailing(t, '?try=net&seed=3', players[1]);
+  begin(game);
+  until(16, () => seen.ships?.snag, 'not caught');
+  game.run(1);
+  game.get('pause').onclick();
+  const {level} = seen.air, {age, craft} = seen.ships.snag, {x, z} = craft;
+  game.run(20);
+  assert.deepEqual([seen.air.level, seen.ships.snag.age, craft.x, craft.z], [level, age, x, z]);
+  game.get('play').onclick();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(.5);
+  assert.ok(seen.ships.snag && snagShows(game));
+  const before = seen.ships;
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  game.get('play').onclick();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(.2);
+  assert.notEqual(seen.ships, before);
+  assert.equal(seen.ships.snag, null);
+  assert.ok(!snagShows(game));
+});
+
+test('a dive closed while a net holds the turtle comes back without it', async t => {
+  const {game, seen, until} = await sailing(t, '', {...players[1]});
+  begin(game);
+  game.run(4);
+  // A net a little way ahead, and a turtle that's away from the beach.
+  Object.assign(seen.turtle, {x: -220, z: -580, heading: 2, yaw: 2, depth: 1.6});
+  const {x, z, heading} = seen.turtle;
+  seen.ships.put('net', {x: x+12*Math.sin(heading), z: z-12*Math.cos(heading), yaw: heading+Math.PI});
+  until(9, () => seen.ships?.snag, 'not caught');
+  game.run(1);
+  game.emit('pagehide');
+  const again = await load('', localStorage, 60_000);
+  again.get('play').onclick();
+  while (again.phase() === 'countdown') again.frame();
+  again.run(1);
+  assert.equal(seen.ships.busy, false);
+  assert.equal(seen.ships.snag, null);
+  assert.ok(!snagShows(again));
+  assert.ok(again.air() >= saving.air-2);
+});
+
+test('the net and ship links save nothing', async t => {
+  const {game, until, seen} = await sailing(t, '?try=net&seed=5', {...players[1]});
+  const before = JSON.stringify(localStorage);
+  begin(game);
+  until(16, () => seen.ships?.snag, 'not caught');
+  game.press('ArrowDown');
+  game.run(8);
+  game.emit('pagehide');
+  assert.equal(JSON.stringify(localStorage), before);
+});
+
+test('a player’s first dive has no ship or net', async t => {
+  const {game, seen} = await sailing(t, '', {});
+  begin(game);
+  for (let i = 0; i < 240; i++) {
+    game.run(1);
+    if (seen.air.level < 40) game.press('ArrowDown'); else if (seen.air.level > 85) game.emit('keyup', {key: 'ArrowDown'});
+    assert.equal(seen.ships.busy || seen.ships.due, false);
   }
 });
 

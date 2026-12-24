@@ -19,6 +19,7 @@ const clicking = .75, whistling = .17; // How loud a dolphin's clicks and whistl
 const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, and the murmur of them talking, are beside the turtle. With 0 there's no murmur.
 // Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
 const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
+const rumbling = .5, thuds = 5, swishes = 1.25; // How loud a ship's engine is right beside the turtle, how many beats a second it has, and how many swishes.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
 
@@ -42,7 +43,7 @@ const whistles = [
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let clicksIn = 0, whistleIn = .6, chat, talk;
+  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound;
   const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
@@ -124,6 +125,7 @@ export function sounds(game, theme) {
           }
         }
         chat = talking();
+        motorSound = engine();
       }
       names.forEach(load);
       effects.gain.cancelScheduledValues(context.currentTime);
@@ -275,6 +277,53 @@ export function sounds(game, theme) {
     talk.v.gain.gain.setTargetAtTime(murmuring * near * (game.breathing ? 1.3 : 1), context.currentTime, .25);
     talk.pan.pan.setTargetAtTime(side * .7, context.currentTime, .25);
   }
+  // Four seconds of a big, slow engine and its propeller, made once and played round and round. Most of it is low, with enough above that for
+  // the small speaker in a phone. Each beat of the engine is a soft thud, and the propeller is a slow swish over it.
+  function engine() {
+    const rate = 8000, long = 4, buffer = context.createBuffer(1, rate * long, rate), samples = buffer.getChannelData(0);
+    const join = rate * .2, raw = new Float32Array(rate * long + join);
+    let rough = 0, dull = 0;
+    for (let i = 0; i < raw.length; i++) {
+      const t = i / rate, beat = t * thuds % 1, thud = Math.min(1, beat * 14) * Math.exp(-4.2 * beat), swish = .5 - .5 * Math.cos(2 * Math.PI * swishes * t);
+      rough += .3 * (Math.random() * 2 - 1 - rough);
+      dull += .09 * (rough - dull);
+      let hum = 0;
+      for (const [pitch, loud] of [[44, .6], [88, .75], [132, .5], [176, .45], [264, .22]]) hum += loud * Math.sin(2 * Math.PI * pitch * t);
+      raw[i] = .26 * hum * (.45 + .55 * thud) + 2.1 * dull * (.35 + .4 * thud) + .42 * (rough - dull) * swish * swish;
+    }
+    // What would come next is mixed into the start, so there's no click where it goes round.
+    for (let i = 0; i < rate * long; i++) samples[i] = i < join ? raw[rate * long + i] * (1 - i / join) + raw[i] * i / join : raw[i];
+    return buffer;
+  }
+  function endEngine() {
+    if (!motor) return;
+    const {v} = motor, now = context.currentTime;
+    motor = undefined;
+    v.gain.gain.setTargetAtTime(0, now, .12);
+    for (const source of v.sources) source.stop(now + .7);
+  }
+  // A fishing ship. `near` runs from 0 to 1. The sea takes the high part of it away, so it's only a low rumble from far off. It stops for the
+  // low oxygen warning.
+  function rumble(near, side) {
+    if (near < .01 || !playing() || game.warning) return endEngine();
+    if (!motor) {
+      const v = voice('engine'), source = context.createBufferSource(), pan = context.createStereoPanner(), low = context.createBiquadFilter();
+      low.type = 'lowpass';
+      low.Q.value = .4;
+      low.frequency.setValueAtTime(260, context.currentTime);
+      source.buffer = motorSound;
+      source.loop = true;
+      v.gain.gain.value = 0;
+      source.connect(low).connect(pan).connect(v.gain);
+      v.nodes.push(low, pan);
+      startSource(v, source, context.currentTime, Infinity);
+      motor = {v, pan, low};
+    }
+    const now = context.currentTime;
+    motor.v.gain.gain.setTargetAtTime(rumbling * near * (game.breathing ? .5 : 1), now, .25);
+    motor.low.frequency.setTargetAtTime(260 + 1100 * near * near, now, .25);
+    motor.pan.pan.setTargetAtTime(side * .7, now, .25);
+  }
   function endBreath() {
     for (const v of live('breath')) v.stop();
   }
@@ -294,7 +343,7 @@ export function sounds(game, theme) {
       layer.lfo.stop(now + .035);
     }
     ocean = [];
-    previousStroke = stream = talk = undefined;
+    previousStroke = stream = talk = motor = undefined;
     underneath = false;
   }
   function layer(frequency, q, rate, offset) {
@@ -505,7 +554,7 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, wake, endBreath, update, chorus, pod, paddlers,
+    unlock, mute, wake, endBreath, update, chorus, pod, paddlers, engine: rumble,
     restartMusic() { music?.restart(); },
     // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {
@@ -604,6 +653,7 @@ export function sounds(game, theme) {
       if (!playing() || live('urgent').length) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
       endTalk();
+      endEngine();
       for (const kind of ['animal', 'diver', 'clicks', 'whistle', 'wade']) for (const v of live(kind)) v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },

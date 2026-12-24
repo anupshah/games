@@ -28,6 +28,7 @@ export class Energy {
   }
 
   feed(amount=reward) { this.level = Math.min(1,this.level+amount); }
+  tire(amount) { this.level = Math.max(resting,this.level-amount); }
 
   // `full` holds it at the top, for a race.
   advance(dt,full=false) {

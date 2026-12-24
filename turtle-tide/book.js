@@ -25,7 +25,7 @@ export const places = {
   ]}
 };
 export const entries = {...facts,...places};
-export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral','kelp','cup','shoe','bag'].includes(kind))],['Things and places',['submarine','coral','kelp','wreck',...Object.keys(places),'cup','shoe','bag']]];
+export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral','kelp','cup','shoe','bag','ship','net','hatch'].includes(kind))],['Things and places',['submarine','coral','kelp','wreck',...Object.keys(places),'ship','net','hatch','cup','shoe','bag']]];
 export const all = pages.flatMap(([,kinds])=>kinds);
 
 // The ones found so far, given the kinds met and the ids of the places on the map. Finding any wreck counts as seeing one, and so does finding the kelp.
@@ -91,6 +91,9 @@ export const clues = {
   cup:['open','Somebody dropped it, and now it tumbles about. Don’t bump it!'],
   shoe:['open','It belongs on a foot, but it’s drifting in the sea.'],
   bag:['open','It floats like a jellyfish, but it has two handles. Keep away!'],
+  ship:['top','Look up for a big dark shape, and listen for a low rumble.'],
+  net:['open','It has orange floats along the top. Look, but swim around it!'],
+  hatch:['open','Some big nets have this hidden way out in the top.'],
   trader:['ship','Swim straight out from the beach, then look to the left.'],
   galleon:['ship','It’s far out from the beach, a little to the right.'],
   jars:['ship','Swim along the coast to the left. Look for a big pile of pots.'],

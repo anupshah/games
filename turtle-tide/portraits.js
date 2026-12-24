@@ -15,6 +15,7 @@ import { declare, pool } from './sculpt.js';
 import { submarineBody } from './submarine-body.js';
 import { flapping, speckled, stingray } from './wildlife.js';
 import { pictured, wrecks } from './wrecks.js';
+import { trawlerBodies } from './trawler-bodies.js';
 import { paddlerBodies } from './paddler-bodies.js';
 import { posing } from './paddlers.js';
 import { shipBody, shipPaint } from './wreck-bodies.js';
@@ -31,6 +32,7 @@ const poses = {
   coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   cup:{wide:1.75, turn:0, above:8, up:.14}, shoe:{wide:1.5, turn:0, above:6}, bag:{wide:2.15, turn:0, above:4, up:.12},
+  ship:{wide:33, turn:-58, above:-6, up:2.2}, net:{wide:21, turn:150, above:16, up:-2.2}, hatch:{wide:5.4, turn:200, above:30, up:-1.6},
   banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
 };
 const small = {wide:1.25, turn:-74, above:4};
@@ -82,6 +84,10 @@ export function portraits(renderer,sea,landscape,player) {
     const bodies = litterBodies(scene,solid);
     return ()=>bodies.portrait(kind,-deep);
   });
+  const trawls = kind=>stage('trawls',scene=>{
+    const bodies = trawlerBodies(scene,solid);
+    return (m,kind)=>bodies.portrait(kind,m.yaw,-deep);
+  });
   const makers = {
     humpback:kind=>beast(kind,({draw},m)=>draw(null,time,true,[m])),
     dolphin:kind=>beast(kind,({draw},m)=>draw(null,time,true,[],[m])),
@@ -126,7 +132,7 @@ export function portraits(renderer,sea,landscape,player) {
       };
     }),
     kelp:grows, urchin:grows,
-    cup:litter, shoe:litter, bag:litter,
+    cup:litter, shoe:litter, bag:litter, ship:trawls, net:trawls, hatch:trawls,
     turtle:()=>stage('turtle',scene=>m=>{
       scene.add(player.body);
       player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);

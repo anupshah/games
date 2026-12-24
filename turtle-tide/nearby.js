@@ -8,6 +8,7 @@ import { cruising } from './reef-shark.js';
 import { offering } from './what.js';
 import { position } from './fish.js';
 import { from, sandDepth } from './swim.js';
+import { hull, netPlace } from './trawler.js';
 
 const heads = {humpback:4.6, whaleshark:3.4}; // How far each one's head is from its middle.
 // Everything about that a "What is this?" box could be about, as {kind, m, x, depth, z}. The kinds are the names in
@@ -34,6 +35,12 @@ export function animalsNear(sea,life,swim,time,only) {
   all('flyingfish',flyers.members,true);
   for (const p of sea.litter?.pieces ?? []) if (!p.spent) add(p.kind,p,p.at);
   for (const p of sea.paddlers?.people ?? []) add('paddler',p,{x:p.x,z:p.z,depth:.6*p.deep});
+  for (const c of sea.ships?.crafts ?? []) {
+    if (c.hull) add('ship',c,{x:c.x,z:c.z,depth:hull.deep/2});
+    if (!c.net) continue;
+    // The ring goes round one side of the front of it, because its middle is open.
+    add('net',c,netPlace(c,2,(from(swim,netPlace(c,2,-4)).away<from(swim,netPlace(c,2,4)).away ? 1 : -1)*4,2.6));
+  }
   if (!only || only==='gold') for (const f of shoal.nearby) {
     const {x,y,z} = position(f,time);
     add('gold',f,{x,depth:-y,z});

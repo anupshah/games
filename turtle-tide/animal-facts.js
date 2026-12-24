@@ -226,6 +226,22 @@ export const facts = {
   bag:{name:'Plastic bag', called:'a plastic bag', link:'Plastic_bag', says:[
     ['It looks like a jellyfish! Turtles eat bags by mistake, or get caught in them.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response'],
     ['Humans can help by using a bag again and again, and not letting it blow away.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  // The fishing ship and its net. Many people who fish take care, and only some nets have a hatch.
+  ship:{name:'Fishing ship', called:'a fishing ship', link:'Fishing_trawler', says:[
+    ['Ships like this pull nets to catch shrimp and fish for people to eat.',wiki('Fishing_trawler'),wiki('Trawling')],
+    ['Ships can bump turtles near the top of the sea, so careful captains look out for them.','https://www.fisheries.noaa.gov/insight/understanding-vessel-strikes']
+  ]},
+  net:{name:'Fishing net', called:'a fishing net', link:'Trawling', says:[
+    ['It’s wide at the front and narrow at the back. Floats hold up the top edge.',wiki('Trawling')],
+    ['Turtles breathe air, so it’s dangerous for them to get stuck in one under water.','https://www.fisheries.noaa.gov/national/bycatch/fishing-gear-midwater-trawls'],
+    ['Many people who fish take care, and some nets have a way out for turtles.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices','https://www.fisheries.noaa.gov/national/bycatch/fishing-gear-midwater-trawls']
+  ]},
+  hatch:{name:'Turtle escape hatch', called:'a turtle escape hatch', link:'Turtle_excluder_device',
+    asks:['What is this?','How did I get out?','How did I get out of the net?'], says:[
+    ['Some fishing nets have a hatch for turtles! Yours was in the top of the net.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices',wiki('Turtle_excluder_device')],
+    ['Shrimp slip between metal bars. A turtle is too big, so the bars stop it by the hatch.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices'],
+    ['Then the turtle swims out. Not every net has a hatch, so it’s best to swim round them.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices']
   ]}
 };
 // The order in the ocean book, which is in book.js with the clues.

@@ -356,7 +356,7 @@ aside {
   white-space: pre-line;
   &:is([data-from=guide], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
-  &:is([data-from=danger], [data-from=litter]) {
+  &:is([data-from=danger], [data-from=litter], [data-from=ship]) {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
     color: #2b1500;
@@ -369,9 +369,10 @@ aside {
   z-index: 1;
 }
 #stats { font-size: 12px; }
-/* A plastic bag has caught a flipper. The red edge and the words stay steady: nothing flashes. */
+/* A plastic bag has caught a flipper, or the turtle is in a net. The red edge and the words stay steady: nothing flashes. */
 #snagged { display: none; position: absolute; inset: 0; pointer-events: none; border: 6px solid #e8362b; box-shadow: inset 0 0 26px 6px #e8362bb3; }
-[data-snag=on] #snagged { display: block; }
+[data-snag]:not([data-snag='']) #snagged { display: block; }
+[data-snag=net] #snag .bag, [data-snag=bag] #snag .net { display: none; }
 #snag {
   display: flex;
   align-items: center;
@@ -397,7 +398,7 @@ aside {
   & small circle { fill: #fff; }
   & small[data-way=tilt] svg { width: 1.8em; }
 }
-/* While the oxygen warning shows, it has the words, and the bag stays as a picture. */
+/* While the oxygen warning shows, it has the words, and the bag or the net stays as a picture. */
 [data-warning]:not([data-warning='']) #snag { margin-top: 18px; padding: .3em; & span { display: none; } }
 /* What a bump has just taken, between the oxygen that's left and the depth. */
 #reserve { position: relative; z-index: 2; }
@@ -981,13 +982,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=danger], [data-from=friend], [data-from=whale]) {
+  #race, #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
   #race { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=danger]) { left: var(--left); max-width: 46vw; }
+  #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {

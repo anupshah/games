@@ -62,6 +62,9 @@ export const subjects = {
   cup:{first:2, size:.35, near:20},
   shoe:{first:2, size:.45, near:20},
   bag:{first:1, size:.6, near:22},
+  net:{first:1, size:2.6, near:34},
+  ship:{first:1, size:2.6, near:36},
+  hatch:{first:0, size:.8, near:9},
   mauve:{first:6, size:.9, near:30, least:11},
   gold:{first:7, size:.3, near:8}
 };
@@ -156,6 +159,11 @@ export class What {
     this.#known[kind] = offering.times;
     this.#close(true);
     return kind;
+  }
+
+  // Ask about something that has just happened to the turtle, as soon as it's quiet enough within `left` seconds.
+  recall(kind,{x,z,depth},left) {
+    if (this.#may(kind)) this.#flash = {kind,x,z,depth,...subjectOf(kind),quick:true,left};
   }
 
   // The dive has stopped, so the box goes without counting.
