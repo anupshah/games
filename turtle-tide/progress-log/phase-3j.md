@@ -80,3 +80,13 @@ A paused dive is still there after closing the page, and the same dive carries o
 **Checked in a browser**, with sizes set in the pane - The view before closing and after coming back was the same near the start, by a reef and 517 m out, except for things that move, such as light, bubbles and small fish. The choice fits at 320 x 568, 390 x 844 and 844 x 390. The keyboard works, and the main button's description for a screen reader has the title and the question. A real break was closed in the middle and opened again, and the dive carried on after it. There were no errors.
 
 **Checked only in tests** - Two pages, blocked and full storage, damaged and old saves, and sudden closes. Not checked: a real phone, a real screen reader, reduced motion in a browser, or how anything sounds.
+
+### 2026-12-24 - The question is beside the buttons
+
+The player tried it on a phone and didn't see "This dive with 12 fish will end." It was at the top of the screen, and their eyes were on the buttons at the bottom.
+
+- **New dive** - Pressing it opens a light box just above the buttons: "New dive? This dive with 12 fish will end." It's the same colour as the turtle's speech bubble, so it stands out from the water.
+- **Coming back** - "Carry on with your dive?" is above the buttons too. Only "Welcome back!" is still at the top.
+- **The number of fish** - It hides while the question shows, because the question says it.
+
+**For later screens** - Put a question or a warning about a button beside that button, not at the top.

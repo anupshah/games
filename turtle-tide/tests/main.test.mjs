@@ -2013,11 +2013,11 @@ test('New dive asks first, a double tap doesn’t answer it, and the old fish st
   game.get('pause').onclick();
   const {score} = seen.now(), again = await load('', localStorage, day), button = again.get('finish');
   button.onclick();
-  assert.equal(heading(again), 'New dive?');
+  assert.match(again.get('welcome').innerHTML, /New dive\?/);
   button.onclick();
   assert.ok(again.phase() === 'ready' && kept());
   again.press('Escape');
-  assert.equal(heading(again), 'Welcome back!');
+  assert.equal(again.get('welcome').innerHTML, 'Carry on with your dive?');
   button.onclick();
   again.run(1);
   button.onclick();
