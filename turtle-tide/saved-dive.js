@@ -23,19 +23,19 @@ const count = value=>Number.isSafeInteger(value) && value>=0;
 // What's in the storage, or null if it's missing, damaged or from another version.
 export function parse(text) {
   try {
-    const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,met,breaths=0} = d;
+    const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,met,breaths=0,rides=[]} = d;
     const good = d.version===saving.version && typeof d.id==='string' && count(d.at)
       && number(x,-farthest,farthest) && number(z,-farthest,farthest) && number(depth,0,100) && number(heading,-longest,longest)
       && number(air,0,capacity+1) && number(energy,0,1) && count(score) && score<=longest && number(lasted,0,longest) && number(time,0,longest)
-      && Number.isSafeInteger(seed) && count(met) && count(breaths) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
+      && Number.isSafeInteger(seed) && count(met) && count(breaths) && Array.isArray(rides) && rides.every(count) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
     return good ? d : null;
   } catch { return null; }
 }
 
 // What to save. A race's fish, and the ones for doing a challenge or from the first lesson, aren't in the sea, so they only count towards the score.
-export function describe({swim:{x,z,depth,heading},air,energy,collected,lasted,time,seed,met,dived,breaths}) {
+export function describe({swim:{x,z,depth,heading},air,energy,collected,lasted,time,seed,met,dived,breaths,rides}) {
   const caught = [...collected].filter(id=>!/^(ball|shoal|gift|lesson|saved)\//.test(id)).slice(-saving.fish);
-  return {x,z,depth,heading,air:air.level,energy:energy.level,score:collected.size,caught,lasted,time,seed,met,dived,breaths};
+  return {x,z,depth,heading,air:air.level,energy:energy.level,score:collected.size,caught,lasted,time,seed,met,dived,breaths,rides};
 }
 
 // The turtle, out of any rock or coral and facing the same way, and the fish it has caught.

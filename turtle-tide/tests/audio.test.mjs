@@ -442,6 +442,42 @@ test('a ship’s engine is one sound that gets louder and clearer as it comes, a
   assert.equal(playing(), 0);
 });
 
+test('the great current is one sound that grows as it comes near, drops back for low oxygen and a breath, and stops when paused', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const last = param => param.events.filter(e => e[0] === 'target').at(-1)[1];
+  const {buffers, nodes: {length: before}} = context;
+  audio.current(0, 0, 0);
+  assert.equal(playing(), 0);
+  audio.current(.2, 1, 0);
+  const made = context.nodes.slice(before), pan = made.find(n => n.pan.events.length), loud = made.find(n => n.gain.events.some(e => e[0] === 'target'));
+  const far = last(loud.gain), sources = playing();
+  assert.ok(last(pan.pan) > 0 && sources > 0);
+  for (let i = 0; i < 100; i++) audio.current(1, 0, 1);
+  assert.equal(playing(), sources);
+  assert.equal(context.buffers, buffers);
+  const usual = last(loud.gain);
+  assert.ok(usual > 3*far);
+  // It has a band above what a phone's small speaker can't play.
+  assert.ok(made.some(n => n.type === 'bandpass' && n.frequency.value > 700));
+  for (const [key, value] of [['breathing', true], ['warning', 'up']]) {
+    const {[key]: was} = game;
+    game[key] = value;
+    audio.current(1, 0, 1);
+    assert.ok(last(loud.gain) < .6*usual, key);
+    game[key] = was;
+  }
+  audio.rush('in', true);
+  audio.rush('out', true);
+  audio.mute();
+  context.advance(3);
+  assert.equal(playing(), 0);
+  game.phase = 'paused';
+  audio.current(1, 0, 1);
+  audio.rush('in', true);
+  assert.equal(playing(), 0);
+});
+
 test('a nudge is a short, soft sound of its own, made in code, on the side they touched', async () => {
   const {audio, game, context} = await setup();
   const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;

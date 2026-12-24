@@ -34,6 +34,7 @@ const stubs = {
   './litter-bodies.js': 'export const litterBodies = () => ({draw() {}});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw() {}});',
   './ride-bodies.js': 'export const rideBodies = () => ({draw() {}});',
+  './current-bodies.js': 'export const currentBodies = () => ({draw() {}});',
   './turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
   './zap-body.js': 'export const zapBody = () => () => {};',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',

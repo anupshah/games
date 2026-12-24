@@ -39,6 +39,7 @@ const stubs = {
   './litter-bodies.js': 'export const litterBodies = () => ({draw() {}});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw() {}});',
   './ride-bodies.js': 'export const rideBodies = () => ({draw() {}});',
+  './current-bodies.js': 'export const currentBodies = () => ({draw() {}});',
   './turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
   './zap-body.js': 'export const zapBody = () => () => {};',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
@@ -178,7 +179,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
       while (game.phase() === 'countdown') frame();
       game.run(1.5);
       // Open water, with plenty of room every way.
-      Object.assign(body, {x: 80, z: -110, depth: 10});
+      Object.assign(body, {x: 80, z: -420, depth: 10});
     },
     // How far it dives and turns over this long.
     moved(seconds, changes = {}) {
@@ -286,7 +287,7 @@ test('after a drag it swims straight however the phone is held, until a clear ti
   assert.ok(game.moved(1, {right: 38})[0] > .7);
   // Then even a small tilt counts, as if nobody had dragged.
   game.moved(.6, {right: 18});
-  Object.assign(body, {x: 80, z: -110}); // Back in open water, or a reef turns it.
+  Object.assign(body, {x: 80, z: -420}); // Back in open water, or a reef turns it.
   assert.ok(game.moved(1, {right: 26})[0] > .2);
 });
 

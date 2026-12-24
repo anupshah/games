@@ -4,6 +4,8 @@ import { cycle, rise } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { between, near, sandDepth, smooth, turned } from './sand.js';
 import { clamp, clearLine, from, place, roomFor, step } from './swim.js';
+import { toCurrent } from './current.js';
+import { apart, level, twist, Way } from './way.js';
 
 // Fast rides: a ring of light in the open sea, and behind it a stream that carries the turtle through nets, past pillars of
 // rock, under ships and through an old wreck. Every value about them is here. Distances are in metres and times in seconds.
@@ -29,6 +31,7 @@ export const riding = {
   fades:1, // How long it takes to come and go.
   // The room it needs, all along its way: this much to each side and this deep, this far from the beach.
   room:12, deep:19, beach:75,
+  current:24, // It keeps this far from the middle of the great current.
   apart:34, // Two parts of one stream are never nearer than this.
   bends:[0,.005,-.005,.01,-.01,.0125,-.0125], // How sharply it can bend, in radians for each metre.
   looks:6, most:900, // How many places it looks at in each step, and before it gives up.
@@ -49,7 +52,7 @@ export const stream = {
   most:.95, // It can turn this far across the stream, in radians. That's enough to swim out of the side, and it still faces the way it's going.
   looks:.55, // The view stays with the stream for this much of a turn, so the next ring doesn't go off the side of a phone.
   start:1.3, finish:18, // How long it takes to reach full speed, and how far before the end it starts to slow down.
-  middle:7.6, // How deep the middle of it is, where it doesn't climb or dive.
+  middle:level, // How deep the middle of it is, where it doesn't climb or dive.
   after:1.6, // How long it takes to let go of the turtle.
   resume:1.6, // After a pause it takes this long to get back to full speed,
   gently:.35 // from this share of it.
@@ -71,8 +74,13 @@ export const words = {
   seen:(n,known)=>known ? 'Fast ride '+n+'!\nSwim through the ring' : 'Swim through the ring\nfor a fast ride!',
   on:'Swim through all the rings!',
   read:3.2, // How long that one stays.
+  tries:'Your best try counts', // With the button for another one.
   stars:n=>'★'.repeat(n)+'☆'.repeat(3-n),
-  over:({stars,score,best,fresh})=>words.stars(stars)+'\n'+score+' fish! '+(fresh ? 'New best!' : 'Best '+best)
+  over:({stars,score,best,fresh})=>words.stars(stars)+'\n'+score+' fish! '+(fresh ? 'New best!' : 'Best '+best),
+  // After another try in the same dive. `added` is how many more fish it was worth than the best one there, `top`. `best` is the best of any
+  // dive before it. There are no stars for a ride that was left.
+  another:({stars,score,added,top,best})=>(stars ? words.stars(stars)+'\n' : '')+score+' fish'
+    +(added ? '! '+(stars && score>best ? 'New best!' : 'Even better!')+'\n'+added+' more fish' : '\nYour best '+(top<best ? 'this dive ' : '')+'is still '+top+' fish')
 };
 
 // The three rides. `own` is how fast the turtle swims, and `water` is how fast the stream carries it on top of that. `stars` are the
@@ -159,17 +167,10 @@ export function choose(bests,random) {
   return Math.max(0,chances.findIndex(c=>(t -= c)<0));
 }
 
-// Which way a twisting stream goes `s` along, next to where it would, and how deep its middle is.
-export function twist(twists,s) {
-  if (!twists) return [0,stream.middle];
-  const k = clamp(twists.findIndex(([at])=>at>s),1,twists.length-1), [a,b] = [twists[k-1],twists[k]], t = s>=b[0] ? 1 : smooth(a[0],b[0],s);
-  return [between([a[1],b[1]],t),between([a[2],b[2]],t)];
-}
-
 // Look for a way through open water, a few places at a time, so it never holds up a frame. It gives each part's middle as [x, z, heading],
 // 8 m apart, or null if there's no room.
-const every = 8, turns = 5;
-const isOpen = (x,z)=>-z>=riding.beach && sandDepth(-z)>=riding.deep+8 && roomFor({x,z},riding.room,riding.deep);
+const every = apart, turns = 5;
+const isOpen = (x,z)=>-z>=riding.beach && toCurrent(x,z)>riding.current && sandDepth(-z)>=riding.deep+8 && roomFor({x,z},riding.room,riding.deep);
 export function *lay({x,z,heading},long,random,twists) {
   const points = [[x,z,heading]], tried = [];
   const options = bend=>riding.bends.filter(b=>Math.abs(b-bend)<.016).map(b=>[Math.abs(b-bend)*60+random(),b]).sort((a,b)=>b[0]-a[0]).map(([,b])=>b);
@@ -202,38 +203,6 @@ export function *lay({x,z,heading},long,random,twists) {
     if (clear) tried.push({left:options(to),bend:to,length:points.length});
   }
   return points;
-}
-
-// The middle of a stream, from points along it, and its twists. `at` gives a place on it and which way it goes, and it goes straight on past both ends.
-export class Way {
-  constructor(points,twists) {
-    this.points = points;
-    this.twists = twists;
-  }
-  level(s) { return twist(this.twists,s)[1]; }
-  at(s) {
-    const {points} = this, k = clamp(Math.floor(s/every),0,points.length-2), a = points[k], b = points[k+1], t = s/every-k;
-    if (t<0 || t>1) {
-      const [x,z,h] = t<0 ? a : b, on = t<0 ? s : s-every*(k+1);
-      return {x:x+on*Math.sin(h),z:z-on*Math.cos(h),yaw:h};
-    }
-    // The curve through both that leaves each in its own direction.
-    const u = t*t*(3-2*t), p = every*t*(1-t)**2, q = every*t*t*(t-1);
-    return {x:a[0]+(b[0]-a[0])*u+p*Math.sin(a[2])+q*Math.sin(b[2]),
-      z:a[1]+(b[1]-a[1])*u-p*Math.cos(a[2])-q*Math.cos(b[2]),yaw:a[2]+(b[2]-a[2])*t};
-  }
-  // A point in the world, from how far along it is, how far to the right and how deep.
-  point(s,x,depth) { return place({...this.at(s),depth:0},0,x,depth); }
-  // The other way round, near a point that's known to be about `s` along.
-  find(p,s) {
-    let x = 0;
-    for (let i=0; i<3; i++) {
-      const c = this.at(s), dx = p.x-c.x, dz = p.z-c.z;
-      s += dx*Math.sin(c.yaw)-dz*Math.cos(c.yaw);
-      x = dx*Math.cos(c.yaw)+dz*Math.sin(c.yaw);
-    }
-    return {s,x};
-  }
 }
 
 const halfAt = back=>{
@@ -306,6 +275,7 @@ export class Rides {
   rush = 0; // How much of a ride's speed there is, from 0 to 1.
   points = 0; // What it's worth so far, in fish.
   jellies = []; // The jellyfish in it, as in jelly-wall.js.
+  counted = rides.map(()=>0); // How many of the player's fish in this dive are from each ride. Only its best try counts.
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
   #random; #clock = 0; #at; #look = 0; #since = -Infinity; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0;
 
@@ -361,7 +331,8 @@ export class Rides {
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score and stars of
-  // each ride. `on` hears 'start', 'ring', 'fish' with the ones caught, 'hit', 'end' or 'left', and 'again' once the turtle is back at the ring.
+  // each ride. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'end' or 'left', and 'again' once the
+  // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
   advance(turtle,{quiet=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#over = Math.max(0,this.#over-step);
@@ -448,7 +419,8 @@ export class Rides {
     this.ring = null;
     this.points = 0;
     this.ride = {n:ring.n,plan,way,rings:gates,fish,door:{...ring,passed:step},things:plan.things.map(t=>({...t,met:false})),
-      s:0,x:0,y:turtle.depth,age:0,drag:0,out:0,over:0,much:0,resumed:Infinity,caught:0,passed:0,hits:0,next:0,row:0,left:false};
+      s:0,x:0,y:turtle.depth,age:0,drag:0,out:0,over:0,much:0,resumed:Infinity,caught:0,passed:0,hits:0,next:0,row:0,left:false,
+      top:this.counted[ring.n]}; // The best try so far in this dive. With one, the fish only count at the end.
     Object.assign(this.ride,way.find(turtle,0));
     this.#own = turtle.speed;
     on('start',this.ride);
@@ -522,7 +494,9 @@ export class Rides {
       r.left = true;
       this.#rest(riding.again);
       this.#suggest(r);
-      on('left',r);
+      // The rings only count at the end of a ride.
+      const {caught:score,top} = r, added = this.#settle(score), best = on('left',{n:r.n,added}) ?? 0;
+      if (top) this.#tell(words.another({score,added,top,best}));
     }
   }
 
@@ -568,17 +542,27 @@ export class Rides {
     if (!eaten.length) return;
     r.fish = r.fish.filter(f=>!eaten.some(e=>e.f===f));
     r.caught += eaten.length;
-    on('fish',eaten);
+    if (!r.top) this.counted[r.n] += eaten.length;
+    on('fish',eaten,!r.top);
   }
 
   #end(on) {
     const r = this.ride, bonus = this.#bonus, score = bonus+r.caught;
     r.over = step;
-    this.#over = prize.shown;
     this.#rest(riding.again);
     this.#suggest(r);
-    const best = on('end',{n:r.n,score,bonus,stars:starsFor(r.plan,score)}) ?? score;
-    this.#said = words.over({stars:starsFor(r.plan,score),score,best:Math.max(best,score),fresh:score>best});
+    const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars}) ?? score;
+    this.#tell(top ? words.another({stars,score,added,top,best}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best}));
+  }
+  // Count a try, and return how many more fish that makes.
+  #settle(score) {
+    const {n} = this.ride, added = Math.max(0,score-this.counted[n]);
+    this.counted[n] += added;
+    return added;
+  }
+  #tell(text) {
+    this.#over = prize.shown;
+    this.#said = text;
   }
 
   #suggest({n,door,way}) {

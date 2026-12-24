@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { ease } from '../catching.js';
 import { fastest, slowest } from '../energy.js';
 import { randomSource } from '../outcrops.js';
 import { lasts, pace as racing } from '../race.js';
-import { choose, drifting, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, starsFor, stream, touch, twist, Way, words } from '../rides.js';
+import { choose, drifting, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, starsFor, stream, touch, words } from '../rides.js';
 import { turned } from '../sand.js';
 import { advance, clearLine, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { go } from './rider.mjs';
+import { twist, Way } from '../way.js';
+import { go, rider } from './rider.mjs';
 
 const numbers = [1, 2, 3], roomy = {x: -220, z: -580, heading: 2, yaw: 2, depth: 6};
 const stars = runs => runs.map(r => r.end?.stars ?? 0), mean = list => list.reduce((a, b) => a + b, 0) / list.length;
@@ -294,6 +296,13 @@ test('stars, words and prices', () => {
   assert.equal(words.stars(2), '★★☆');
   assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true}), '★★★\n80 fish! New best!');
   assert.equal(words.over({stars: 1, score: 20, best: 80, fresh: false}), '★☆☆\n20 fish! Best 80');
+  const more = values => words.another({stars: 2, top: 72, best: 72, added: 0, ...values});
+  assert.equal(more({score: 84, added: 12}), '★★☆\n84 fish! New best!\n12 more fish');
+  // Better than the first one in this dive, but not than one in another dive.
+  assert.equal(more({score: 84, added: 12, best: 100}), '★★☆\n84 fish! Even better!\n12 more fish');
+  assert.equal(more({score: 40}), '★★☆\n40 fish\nYour best is still 72 fish');
+  assert.equal(more({score: 40, best: 100}), '★★☆\n40 fish\nYour best this dive is still 72 fish');
+  assert.equal(more({stars: 0, score: 9}), '9 fish\nYour best is still 72 fish');
   assert.ok(prize.hit <= prize.ring);
   // The turtle's own speed on a ride is near what a well fed one has, whatever its energy is.
   for (const ride of rides) assert.ok(ride.own > slowest && ride.own <= fastest + .5);
@@ -383,6 +392,62 @@ test('a ride can be tried again, after finishing it or leaving it', () => {
     swim(6, 0, () => r.on);
     assert.ok(r.on && !r.veil && r.points === 0 && r.ride.s < 2);
   }
+});
+test('only the best try of a ride counts, whether it is finished or left', () => {
+  const {body, r, swim} = after(1), results = [];
+  // A whole try, then what the player's fish went up by, during it and at the end.
+  const again = (side, steer = () => [side, 0]) => {
+    const first = r.counted[0], seen = {during: 0, added: null, food: 0};
+    r.retry();
+    swim(8, 0, () => r.on);
+    assert.ok(r.on && r.ride.top === first);
+    for (let i = 0; i < 70 / step && r.on; i++) {
+      body.speed = r.speed(4);
+      body.agile = r.agility;
+      const [across, down] = steer(r.ride, body, i * step);
+      advance(body, across, ease(body, down, '', step), step);
+      r.advance(body, {across}, (event, what, counts) => {
+        if (event === 'fish') { seen.food += what.length; if (counts) seen.during += what.length; }
+        if (event === 'end' || event === 'left') Object.assign(seen, what);
+      });
+    }
+    assert.equal(r.counted[0], first + seen.added);
+    results.push(r.result);
+    return seen;
+  };
+  const best = r.counted[0];
+  assert.ok(best > 0);
+  const same = again(0);
+  assert.ok(!same.during && same.food > 0, 'the fish are still food');
+  assert.equal(r.counted[0], Math.max(best, same.score));
+  // As if the first one had gone badly, and then very well.
+  r.counted[0] = 3;
+  const better = again(0, rider('good', 1));
+  assert.equal(better.added, better.score - 3);
+  assert.match(results.at(-1), new RegExp(`${better.score} fish! .*\n${better.added} more fish`));
+  r.counted[0] = 90;
+  assert.equal(again(0).added, 0);
+  assert.match(results.at(-1), /still 90 fish/);
+  assert.equal(again(1).added, 0);
+  assert.match(results.at(-1), /^\d+ fish\nYour best .*still 90 fish/);
+  assert.deepEqual(r.counted.slice(1), [0, 0]);
+});
+test('in a first try the fish count along the way, and leaving it keeps them', () => {
+  const body = Object.assign(swimmer(), roomy), r = new Rides(3, 1);
+  r.settle(body, []);
+  let counted = 0, left = null;
+  for (let t = 0; t < 40 && !left; t += step) {
+    const across = r.on && r.ride.s > 150 ? 1 : 0;
+    body.speed = r.speed(4);
+    body.agile = r.agility;
+    advance(body, across, 0, step);
+    r.advance(body, {across}, (event, what, counts) => {
+      if (event === 'fish' && counts) counted += what.length;
+      if (event === 'left') left = what;
+    });
+    assert.equal(r.counted[0], counted);
+  }
+  assert.ok(counted > 0 && left.added === 0 && !r.result);
 });
 test('the offer goes by itself, and is never there when it could not happen', () => {
   const {r, swim, heard} = after(1);

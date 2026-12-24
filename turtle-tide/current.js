@@ -1,0 +1,311 @@
+import { reach } from './catching.js';
+import { randomSource } from './outcrops.js';
+import { between, near, smooth, turned } from './sand.js';
+import { clamp, step } from './swim.js';
+import { stroking, swimming } from './turtles.js';
+import { level, Way } from './way.js';
+
+// The great current: a river of fast water through the open sea. A turtle that swims into it is carried along and gently rolled round its
+// middle, and can swim out of any side of it. It's always in the same place. Nothing here draws. Every value about it is here. Distances
+// are in metres and times in seconds.
+export const river = {
+  // Its way, as points 40 m apart: [x, z, which way it goes]. It starts near the way out from the beach, goes round through the deep, and
+  // ends near the kelp forest, about 90 m from the shallows. The tests check that there's open water all round it.
+  points:[[65.8,-112,.776],[95.6,-138.6,.936],[128.6,-161.3,.976],[158.3,-187.8,.656],[180.5,-221,.576],[204.4,-253,.736],[234,-279.8,.936],
+    [265.4,-304.6,.816],[295.4,-331,.936],[330.9,-349,1.296],[370.5,-351.9,1.696],[407.6,-338.1,2.176],[433.6,-308.2,2.676],[442.1,-269.5,3.176],
+    [432.3,-231,3.596],[408.1,-199.5,3.996],[373.5,-179.8,4.396],[335.6,-167.4,4.316],[301.9,-146.1,3.956]],
+  every:40,
+  long:705, // How far it goes.
+  wide:7, // From the middle to the side, all the way round. The top of it is just under the top of the water, so a breath is always outside it.
+  room:12, deep:19 // The clear water round its middle, to each side and down.
+};
+export const carrying = {
+  water:7.6, own:3.6, // How fast the water carries the turtle, and how fast the turtle swims in it.
+  start:1.4, resume:1.6, gently:.35, // How long it takes to reach full speed, also after a pause, and the share it has at once then.
+  slows:26, // It slows down over this much of its end,
+  end:.3, // to this share.
+  after:.45, // How long the push of it lasts once the turtle is out.
+  inside:.6, // The turtle has to come this far in through the side to be taken,
+  rests:1, // and at least this long after leaving.
+  turns:1.7, // The most it turns the turtle to face along it, in radians a second,
+  straightens:.6, // or about this long for a small turn, while the player isn't steering.
+  most:.95, // The turtle can face this far across it, in radians, which is enough to swim out.
+  agile:1.3, // How much more sharply it turns.
+  // The roll. The water goes round the middle once in this long, with the turtle about this far from the middle. Steering calms it, so the way
+  // out is always straight, and it never pushes a climbing turtle down.
+  rolls:15, sways:2.6, settles:3, steered:.8, eases:.5,
+  leans:.16, // How far the turtle leans with it, in radians.
+  shares:2 // Oxygen goes down once in this many steps, because the turtle hardly has to swim. It takes no energy at all.
+};
+export const beside = {
+  // Everything else keeps away while the turtle is this near its side, and for this long after it lets go.
+  quiet:30, after:8,
+  seen:22, // The words come when the turtle is this near it.
+  hears:42, // The rushing water can be heard from here.
+  look:.25, // How often it's looked for from far off,
+  far:75 // and how near counts as near enough to have fish and turtles in it.
+};
+export const riders = {
+  turtles:3, few:2, shoals:3, fish:5, // How many there are, and how many turtles for a slower phone.
+  // How far ahead of a turtle that's riding too they stay. The fish go more slowly than it does, so it catches up with one shoal after another.
+  ahead:[7,12.5,19], drifts:2, slower:2.2,
+  flows:5, // How fast they go by for a turtle outside it.
+  out:[3.1,5], swims:[1.4,3.6], // How far from the middle the turtles and the fish are.
+  hidden:46, // Out of sight.
+  behind:9, // A shoal that's this far behind goes back to the front.
+  clear:2.3, // They keep this far from the player's turtle.
+  grows:1 // How long one takes to fade in or out, at the ends of the current.
+};
+export const words = {
+  seen:'A great big current!\nSwim in for a ride',
+  on:'Whoosh! Swim out\nwhenever you like',
+  read:4.5
+};
+
+export const way = new Way(river.points,undefined,river.every);
+const marks = Array.from({length:Math.ceil(river.long/8)+1},(_,i)=>{ const s = Math.min(river.long,i*8); return {s,...way.at(s)}; });
+function nearest(x,z) {
+  let best = marks[0], least = Infinity;
+  for (const m of marks) {
+    const d = Math.hypot(m.x-x,m.z-z);
+    if (d<least) [best,least] = [m,d];
+  }
+  return [best,least];
+}
+// How far a point is from the middle of it, as seen from above.
+export const toCurrent = (x,z)=>nearest(x,z)[1];
+// In front of its side and facing it, a little way along, for trying it.
+export function startBeside(far=24,along=240) {
+  const {x,z,yaw} = way.at(along), {x:fromX,z:fromZ} = way.point(along-14,-far-river.wide,0);
+  const heading = Math.atan2(x-fromX,fromZ-z);
+  return {x:fromX,z:fromZ,heading,yaw:heading,depth:5};
+}
+
+export class Current {
+  on = false; // Whether it's carrying the turtle.
+  words = '';
+  rush = 0; // How much of its speed there is, from 0 to 1.
+  much = 1; // How strongly it flows. It's faint while something else is going on, and then it doesn't take the turtle.
+  gap = Infinity; // How far the turtle is from its side. It's less than nothing inside it.
+  side = 0; // Which side of the turtle it's on, from -1 on the left to 1 on the right.
+  inside = 0; // 1 in it and 0 outside, with a moment in between.
+  lean = 0;
+  s = 0; // How far along it the nearest part is.
+  fish = [];
+  turtles = [];
+  #random; #look = 0; #age = 0; #resumed = Infinity; #left = Infinity; #push = 0; #own = 0; #spin = 0; #told = {}; #telling = 0; #saying = ''; #count = 0; #steps = 0; #shoals = [];
+
+  constructor(seed=1) {
+    this.#random = randomSource(1+Math.abs(Math.round(seed)*52361%2147483646));
+    for (let i=0; i<5; i++) this.#random();
+  }
+
+  // While this is true, nothing else starts.
+  get busy() { return this.on || this.gap<beside.quiet || this.#left<beside.after; }
+  // Whether this step takes no oxygen.
+  get spares() { return this.on && this.#steps%carrying.shares>0; }
+  get agility() { return this.on ? carrying.agile : 1; }
+  // How loud it is, from 0 to 1.
+  get near() { return this.on ? 1 : .75*this.much*smooth(beside.hears,0,this.gap)**1.6; }
+
+  // The turtle's own speed in the water, from what its energy gives it.
+  speed(normal) {
+    if (this.on) return this.#own = near(this.#own || normal,carrying.own,step,.25);
+    if (!this.#own) return normal;
+    this.#own = near(this.#own,normal,step,.15);
+    return Math.abs(this.#own-normal)<.02 ? (this.#own = 0,normal) : this.#own;
+  }
+  // The dive has just carried on after a pause, so the water builds up again.
+  again() { if (this.on) this.#resumed = 0; }
+
+  // Call it after the turtle has swum its own step. `open` is false while something else is going on. `across` and `down` are what the player
+  // is doing, and `warned` is for low oxygen. `still` is for reduced motion. `on` hears 'in' and 'out', with whether it was through the
+  // side, 'end', and 'fish' with the ones caught.
+  advance(turtle,{open=true,across=0,down=0,warned=false,still=false,few=false,hand=false,time=0},on=()=>{}) {
+    this.#steps++;
+    this.#left += step;
+    this.much = near(this.much,this.on || open ? 1 : .3,step,.8);
+    if (this.#push>0) this.#release(turtle);
+    if (!this.on && (this.#look -= step)<=0) {
+      const [mark,far] = nearest(turtle.x,turtle.z);
+      if (far>beside.far) {
+        this.#look = beside.look;
+        this.gap = far-river.wide;
+        this.side = 0;
+        if (this.turtles.length) this.fish = this.turtles = this.#shoals = [];
+      } else if (Math.abs(mark.s-this.s)>24) this.s = mark.s;
+    }
+    if (this.on || this.#look<=0) {
+      const at = way.find(turtle,this.s);
+      if (this.on) this.#carry(turtle,at,{across,down,warned,still},on);
+      else this.#beside(turtle,at,open,on);
+      this.#company(turtle,few,still);
+      this.#eat(turtle,hand,time,on);
+    }
+    this.rush = near(this.rush,this.on ? this.#flow() : 0,step,.4);
+    this.inside = near(this.inside,Number(this.on),step,.4);
+    if (!this.on) this.lean = near(this.lean,0,step,.4);
+    this.#tell(open);
+  }
+
+  // How fast the water is here, as a share of its full speed.
+  #flow() {
+    return smooth(0,carrying.start,this.#age)*between([carrying.gently,1],smooth(0,carrying.resume,this.#resumed))
+      *between([carrying.end,1],smooth(river.long,river.long-carrying.slows,this.s));
+  }
+
+  // Outside it: whether the turtle comes in through the side, or at the start.
+  #beside(turtle,at,open,on) {
+    const s = clamp(at.s,0,river.long), over = at.s-s, down = turtle.depth-level, here = way.at(s);
+    this.s = s;
+    this.gap = Math.hypot(Math.max(0,Math.hypot(at.x,down)-river.wide),over);
+    if (Math.hypot(at.x,down)<river.wide && !over) this.gap = Math.hypot(at.x,down)-river.wide;
+    const dx = here.x-turtle.x, dz = here.z-turtle.z;
+    this.side = clamp((dx*Math.cos(turtle.heading)+dz*Math.sin(turtle.heading))/8,-1,1);
+    if (!open || this.gap>-carrying.inside || this.#left<carrying.rests || s>river.long-carrying.slows) return;
+    this.on = true;
+    this.#age = this.#spin = 0;
+    this.#resumed = Infinity;
+    this.#own = turtle.speed;
+    this.#push = 0;
+    on('in',s>6);
+  }
+
+  #carry(turtle,at,{across,down,warned,still},on) {
+    const {x} = at, here = way.at(this.s), c = carrying;
+    this.#age += step;
+    this.#resumed += step;
+    const much = this.#flow(), s = at.s+c.water*much*step;
+    // It turns the turtle to face along it, and round its bends.
+    turtle.heading += turned(way.at(s).yaw-here.yaw);
+    const off = turned(turtle.heading-way.at(s).yaw), over = Math.abs(off)-c.most, most = c.turns*step;
+    turtle.heading -= clamp(over>0 ? Math.sign(off)*over : off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/c.straightens)),-most,most);
+    // It rolls the turtle round its middle.
+    const steers = Math.min(1,Math.max(Math.abs(across),Math.abs(down))), climbs = down<0 || turtle.push<0;
+    this.#spin = near(this.#spin,still || warned ? 0 : much*(1-c.steered*steers),step,c.eases);
+    const y = turtle.depth-level, out = Math.hypot(x,y), turn = Math.atan2(y,x)+this.#spin*2*Math.PI/c.rolls*step;
+    const r = still || warned ? out : out+(c.sways-out)*(1-steers)*(1-Math.exp(-step/c.settles)), dx = r*Math.cos(turn);
+    const dy = climbs ? Math.min(y,r*Math.sin(turn)) : r*Math.sin(turn);
+    this.lean = near(this.lean,c.leans*this.#spin*clamp(-dy/c.sways,-1,1),step,.5);
+    this.s = s;
+    turtle.depth = Math.max(0,level+dy);
+    const p = way.point(s,dx,0);
+    turtle.x = p.x;
+    turtle.z = p.z;
+    this.gap = Math.hypot(dx,dy)-river.wide;
+    this.side = 0;
+    if (this.gap<=0 && s<river.long) return;
+    this.on = false;
+    this.#left = 0;
+    this.#push = much;
+    on(s<river.long ? 'out' : 'end',true);
+  }
+
+  // What's left of the push just after the turtle comes out.
+  #release(turtle) {
+    const {yaw} = way.at(this.s), far = carrying.water*this.#push*Math.max(0,1-this.#left/carrying.after)**2*step;
+    turtle.x += Math.sin(yaw)*far;
+    turtle.z -= Math.cos(yaw)*far;
+    if (this.#left>=carrying.after) this.#push = 0;
+  }
+
+  // The words come once in each dive, when it's first near and when the turtle is first in it.
+  #tell(open) {
+    const now = this.on ? 'on' : open && this.gap<beside.seen ? 'seen' : '';
+    if (now && !this.#told[now]) {
+      this.#told[now] = this.#told.seen = true;
+      this.#saying = now;
+      this.#telling = words.read;
+    }
+    this.#telling = Math.max(0,this.#telling-step);
+    this.words = this.#telling && (this.#saying==='on' ? this.on : now==='seen') ? words[this.#saying] : '';
+  }
+
+  // Other turtles and little shoals of fish that ride it.
+  #company(turtle,few,still) {
+    const random = this.#random, r = riders;
+    if (!this.turtles.length) {
+      const spot = (i,many)=>clamp(this.s-r.hidden+2*r.hidden*(i+random())/many,3,river.long-3);
+      this.turtles = Array.from({length:few ? r.few : r.turtles},(_,i)=>{
+        const s = spot(i,r.turtles), p = way.point(s,0,level);
+        return {...swimming(i+1,random,p,way.at(s).yaw,3.4),s,rate:r.flows,ahead:r.ahead[i],angle:random()*6.283,out:between(r.out,random()),shown:0,start:6.283*random()};
+      });
+      for (const m of this.turtles) m.size = m.scale;
+      this.#shoals = Array.from({length:r.shoals},(_,i)=>this.#shoal(spot(i,r.shoals)));
+    }
+    const mine = this.on ? carrying.water*this.#flow()+carrying.own : 0, me = {x:0,y:turtle.depth-level};
+    if (this.on) me.x = way.find(turtle,this.s).x;
+    for (const m of [...this.turtles,...this.#shoals]) {
+      const isTurtle = !m.fish, off = m.s-this.s;
+      let rate = r.flows;
+      if (this.on) rate = isTurtle ? clamp(mine+.4*(m.ahead+r.drifts*Math.sin(m.start+.35*this.#age)-off),.45*mine,mine+4) : Math.max(2,mine-r.slower);
+      m.rate = near(m.rate,rate,step,.6);
+      m.s += m.rate*step;
+      if (!still) m.angle += 2*Math.PI/carrying.rolls*.7*step;
+      // Once it's out of sight, or has gone past, it comes back somewhere else that's out of sight.
+      const away = m.s-this.s, gone = this.on && !isTurtle ? away<-r.behind : Math.abs(away)>r.hidden+4 || m.s>river.long;
+      if (gone) m.fading = true;
+      m.shown = clamp(m.shown+(m.fading ? -1 : 1)*step/r.grows,0,1);
+      if (m.fading && !m.shown) {
+        const to = this.on ? this.s+r.hidden : this.s-r.hidden;
+        m.fading = false;
+        m.s = clamp(to,2,river.long-2);
+        if (this.on && to>river.long-20) m.fading = true;
+        else if (!isTurtle) {
+          this.#shoals[this.#shoals.indexOf(m)] = this.#shoal(m.s);
+          continue;
+        }
+      }
+      let x = m.out*Math.cos(m.angle), y = m.out*Math.sin(m.angle);
+      if (this.on && isTurtle) {
+        // It makes way for the player's turtle.
+        const close = Math.hypot(x-me.x,y-me.y), room = r.clear*smooth(4.5,2.5,Math.abs(m.s-this.s));
+        if (close<room) {
+          const way = close>.05 ? [(x-me.x)/close,(y-me.y)/close] : [1,0];
+          x = me.x+way[0]*room;
+          y = me.y+way[1]*room;
+        }
+      }
+      m.dx = near(m.dx ?? x,x,step,.25);
+      m.dy = near(m.dy ?? y,y,step,.25);
+      const p = way.point(m.s,m.dx,0), depth = Math.max(.7,level+m.dy);
+      if (isTurtle) {
+        // It's mostly the water that moves it, so its strokes are slow.
+        const {yaw} = way.at(m.s), speed = 2.6;
+        m.sink = clamp((depth-m.depth)/step,-1,1);
+        Object.assign(m,{x:p.x,z:p.z,depth,vx:Math.sin(yaw)*speed,vz:-Math.cos(yaw)*speed,scale:m.size*smooth(0,1,m.shown),roll:still ? 0 : .14*Math.sin(m.angle)});
+        stroking(m,step);
+        m.distance = Math.hypot(m.x-turtle.x,m.z-turtle.z,m.depth-turtle.depth);
+      } else {
+        Object.assign(m,{x:p.x,z:p.z,depth,yaw:way.at(m.s).yaw});
+        for (const f of m.fish) Object.assign(f,{x:p.x,z:p.z,depth});
+      }
+    }
+    this.fish = this.#shoals.flatMap(g=>g.fish);
+  }
+
+  #shoal(s) {
+    const random = this.#random, id = this.#count++, shoal = {s,rate:riders.flows,angle:random()*6.283,out:between(riders.swims,random()),shown:0,x:0,z:0,depth:level,yaw:0};
+    shoal.fish = Array.from({length:riders.fish},(_,i)=>{
+      const phase = i*1.7+id, along = (i-2)*.8, across = 1.1*Math.sin(i*2.4), up = .8*Math.cos(i*2.4);
+      return {id:'gift/current/'+id+'/'+i,phase,startled:-Infinity,x:0,z:0,depth:level,at:time=>{
+        const {x,z,depth,yaw,shown} = shoal, sin = Math.sin(yaw), cos = Math.cos(yaw), side = across+.12*Math.sin(time*1.7+phase);
+        return {x:x+sin*along+cos*side,y:-depth-up+.1*Math.sin(time*2.1+phase),z:z-cos*along+sin*side,yaw:Math.PI-yaw-.5+.12*Math.sin(time*2+phase),size:1.15*smooth(0,1,shown)};
+      }};
+    });
+    return shoal;
+  }
+
+  #eat(turtle,hand,time,on) {
+    const eaten = [];
+    for (const g of this.#shoals) for (const f of g.fish) {
+      if (g.shown<.6 || Math.abs(g.s-this.s)>5) continue;
+      const p = f.at(time);
+      if (Math.hypot(p.x-turtle.x,p.y+turtle.depth,p.z-turtle.z)<=reach+(hand ? .3 : 0)) eaten.push({f,...p});
+    }
+    if (!eaten.length) return;
+    for (const g of this.#shoals) g.fish = g.fish.filter(f=>!eaten.some(e=>e.f===f));
+    this.fish = this.#shoals.flatMap(g=>g.fish);
+    on('fish',eaten);
+  }
+}

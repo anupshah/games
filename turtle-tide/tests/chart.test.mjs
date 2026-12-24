@@ -34,7 +34,7 @@ test('every kind of place is found on long swims, and its id finds the same plac
     groups.add(id.split('/')[0]);
     assert.deepEqual([placeAt(id).x, placeAt(id).z, placeAt(id).look], [place.x, place.z, place.look], id);
   }
-  assert.deepEqual([...groups].sort(), ['bank', 'channel', 'deep', 'kelp', 'lagoon', 'shelf', 'start', 'wreck']);
+  assert.deepEqual([...groups].sort(), ['bank', 'channel', 'current', 'deep', 'kelp', 'lagoon', 'shelf', 'start', 'wreck']);
   assert.ok(chart.fresh);
 });
 
@@ -168,7 +168,7 @@ test('with nothing in the way the bubble is straight above the turtle, and it mo
 });
 
 test('every place is one that the model has a shape for', () => {
-  const shapes = new Set(['start', ...channels.map((_, k) => 'channel/'+k), ...banks.map((_, k) => 'bank/'+k), ...kinds.map(k => k.name)]), seen = new Set();
+  const shapes = new Set(['start', ...channels.map((_, k) => 'channel/'+k), ...banks.map((_, k) => 'bank/'+k), ...kinds.map(k => k.name), 'current']), seen = new Set();
   for (const id of [...plenty, 'lagoon/0/0', 'shelf/0/0', 'shelf/-1/0', 'deep/0/1']) if (placeAt(id)) {
     assert.ok(shapes.has(placeAt(id).look), id);
     seen.add(placeAt(id).look);
@@ -228,4 +228,21 @@ test('the words say how far the shallows are, which way, and how many places are
 test('trying the map has real places and starts in open water', () => {
   assert.ok(trial.every(placeAt));
   assert.ok(roomFor({x: 62, z: -520}, 14, 20));
+});
+
+test('the great current is a line along the map once it has been found, and is saved like any place', async () => {
+  const {river, startBeside, way} = await import('../current.js'), beside = startBeside(12);
+  const none = new Chart(['start']);
+  assert.deepEqual(none.view({x: 0, z: -60, heading: 0}).river, []);
+  none.look(beside);
+  assert.ok(none.found.has('current') && none.fresh);
+  let kept;
+  none.save(() => [], ids => { kept = ids; return true; });
+  const view = new Chart(kept).view({...beside, heading: 0});
+  assert.equal(view.river.length, 45);
+  assert.ok(!view.spots.some(s => s.id === 'current'));
+  // It's to scale, and goes past the turtle on the right side of it.
+  const [first, last] = [view.river[0], view.river.at(-1)], from = way.at(0), to = way.at(river.long);
+  assert.ok(Math.sign(last.x - first.x) === Math.sign(to.x - from.x));
+  assert.ok(Math.min(...view.river.map(p => Math.hypot(p.x - view.turtle.x, p.y - view.turtle.y))) < 30);
 });

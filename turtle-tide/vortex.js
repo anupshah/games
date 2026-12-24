@@ -26,26 +26,30 @@ export function vortex(scene,{ripple}) {
   geometry.setAttribute('position',position);
   geometry.setAttribute('mark',mark); // How far round, how far along and how bright.
   geometry.setIndex(faces);
-  const uniforms = {ripple,spin:{value:0},flow:{value:0}};
+  const uniforms = {ripple,spin:{value:0},flow:{value:0},outside:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec3 mark;
-      varying vec3 v;
+      varying vec3 v, at;
       varying float far;
       void main() {
         v = mark;
         vec4 p = viewMatrix*vec4(position,1.);
+        at = p.xyz;
         far = length(p.xyz);
         gl_Position = projectionMatrix*p;
       }`,
     fragmentShader:`
       uniform sampler2D ripple;
-      uniform float spin, flow;
-      varying vec3 v;
+      uniform float spin, flow, outside;
+      varying vec3 v, at;
       varying float far;
       void main() {
         float seen = v.z*smoothstep(${swirl.clear.map(n=>n.toFixed(1))},far)*smoothstep(${swirl.fades[1].toFixed(1)},${swirl.fades[0].toFixed(1)},far);
+        // From outside, its edge would be a hard line, so it fades where the water is seen side on.
+        vec3 across = cross(dFdx(at),dFdy(at));
+        seen *= mix(1.,smoothstep(.05,.6,abs(dot(across,at))/max(1e-9,length(across)*far)),outside);
         if (seen<.01) discard;
         // Along a band, only on changes. Going once round adds a whole number to turn, so there's no seam.
         float on = v.y-flow, turn = v.x+on/${swirl.pitch.toFixed(1)}-spin;
@@ -65,14 +69,14 @@ export function vortex(scene,{ripple}) {
     mesh,
     hide() { mesh.visible = false; },
     // `s` is how far along the `way` the turtle is, `long` how long that is, `radius` how wide, and `much` from 0 to 1. With reduced motion,
-    // `still`, it stays the same all round the turtle.
-    draw(way,s,{long,radius,much,time,still}) {
+    // `still`, it stays the same all round the turtle. `behind` is more for one that's seen from `outside`, which is from 0 to 1.
+    draw(way,s,{long,radius,much,time,still,behind=swirl.behind,outside=0}) {
       mesh.visible = much>.01;
       if (!mesh.visible) return;
       const wide = radius*swirl.wide;
       for (let i=0, n=0; i<=rings; i++) {
         // The rings are closer together near the turtle.
-        const t = i/rings, at = s-swirl.behind+(swirl.behind+swirl.ahead)*(.55*t+.45*t*t), {x,z,yaw} = way.at(at), c = Math.cos(yaw), d = Math.sin(yaw), middle = way.level(at);
+        const t = i/rings, at = s-behind+(behind+swirl.ahead)*(.55*t+.45*t*t), {x,z,yaw} = way.at(at), c = Math.cos(yaw), d = Math.sin(yaw), middle = way.level(at);
         const bright = much*smooth(-3,5,at)*smooth(long+4,long-10,at)*smooth(0,.08,t);
         for (let k=0; k<=sides; k++, n+=3) {
           const [a,b] = round[k], y = -middle+wide*b;
@@ -85,6 +89,7 @@ export function vortex(scene,{ripple}) {
         }
       }
       position.needsUpdate = mark.needsUpdate = true;
+      uniforms.outside.value = outside;
       uniforms.flow.value = still ? s : swirl.flows*time;
       uniforms.spin.value = still ? 0 : swirl.spins*time%1;
     }
