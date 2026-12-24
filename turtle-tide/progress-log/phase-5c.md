@@ -65,7 +65,7 @@
 
 - **Frame times at 390 x 844** - 9.3 ms with nothing, 9.8 with a net ahead, 10.2 inside a net and 9.4 with a ship. That includes waiting for the graphics chip, and the runs vary by about 1 ms. A net with its ship adds 6 draw calls, and there are none when no ship is about.
 - **Shimmer** - From 16 to 40 m, fewer than 1 pixel in 100 changed much from one frame to the next. Far off, the string fades to an even tint.
-- **Engine** - Beside the turtle it's about 8 dB above the quiet sea, and it can just be heard from 60 m. It stops for the low oxygen warning. Nobody has heard it.
+- **Engine** - Beside the turtle it's about 8 dB above the quiet sea, and it can just be heard from 60 m. It stops for the low oxygen warning. The player couldn't hear it on 24 December, so it was made louder and clearer (see the last note).
 
 **Sources** - The NOAA pages about turtle excluder devices, midwater trawls and vessel strikes, and Wikipedia's Fishing trawler, Trawling and Turtle excluder device. They're beside the words in `animal-facts.js`.
 
@@ -83,3 +83,4 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
   - Does the engine sound like a ship heard from under water? Nobody has heard it yet. If it's too loud, `rumbling` in `audio.js` sets it.
 - **On the phone, for both** - Is it smooth, and do the net's lines stay steady?
 - **A little less rare** - Due in 8 dives in 10 (`some`), up from half. In the same 100 simulated dives, one came in 18, and 9 of those had a net. The warning showed in 3.
+- **The engine couldn't be heard** (the player, 24 December) - It was nearly all low sound. Through a filter like a phone's speaker, which plays little below 450 Hz, it was about 15 dB below the music and quieter than the water. It now has a knock on each beat and churning water above that. Filtered the same way, it's at -39 dB one second in, -29 when the warning shows and about -21 beside the turtle, where the music is at -23. It never clips. Nobody has heard the new one yet.

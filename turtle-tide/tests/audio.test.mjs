@@ -399,6 +399,16 @@ test('people paddling murmur in one voice of their own, and are quiet for a warn
   assert.equal(playing(), 0);
 });
 
+test('a ship’s engine has plenty of sound that a phone’s small speaker can play', async () => {
+  const {audio, context} = await setup();
+  audio.engine(1, 0, .05);
+  const {buffer} = context.nodes.filter(n => n.source && n.connected).at(-1), samples = buffer.getChannelData(0);
+  const power = list => Math.sqrt(list.reduce((sum, v) => sum + v*v, 0) / list.length);
+  let low = 0;
+  const heard = samples.map(v => v - (low += (1 - Math.exp(-2*Math.PI*450/buffer.sampleRate)) * (v - low)));
+  assert.ok(power(heard) > .5*power(samples));
+});
+
 test('a ship’s engine is one sound that gets louder and clearer as it comes, and stops for the low oxygen warning', async () => {
   const {audio, game, context} = await setup();
   const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
