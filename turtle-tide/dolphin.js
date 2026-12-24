@@ -3,7 +3,6 @@ import { smooth } from './sand.js';
 // How a dolphin's body moves. The page draws it with `sway` on the graphics card, and
 // `bend` works out the same thing for the parts that nudge the turtle, so its tail
 // pushes where a player sees it. Change both. Distances are in metres.
-export const length = 2.5; // From its beak to the notch in its tail.
 const swing = .25; // How far the tail goes up and down from the middle.
 const from = -.25, to = 1.25; // Behind the middle, where the bend starts and where it's at its full swing.
 const lag = 1.7; // Each metre further back follows this much later, in radians.

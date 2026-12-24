@@ -173,6 +173,8 @@ let rested = false; // Whether tilting was resting after a drag when the turtle 
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
 const awake = study ? null : phone(game);
+// Before the HUD's own listener, which draws the map on this canvas.
+window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const ready = !params.has('at');
@@ -205,7 +207,6 @@ function resize() {
   renderer.setSize(innerWidth,innerHeight,false);
 }
 resize();
-window.addEventListener('resize',resize);
 
 const keys = new Set();
 function clear() {
@@ -593,7 +594,7 @@ const pressing = ()=>entering || !!air.warning || air.breathing;
 
 function enjoyRace() {
   const calm = !pressing();
-  race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !visited() && !pod.state,calm,
+  race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !visited() && !pod.state && !gazing(),calm,
     singles:shoal.nearby,animals:[...encounters.current?.members ?? [],...alongside(30),...pod.members],hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
     const number = String(Math.ceil(race.windup));
@@ -634,6 +635,8 @@ function beware() {
 const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, distantShark = ()=>breeds.includes(faraway.kind);
 // A dangerous animal never comes while the turtle is with a whale, or while there's a shark in the distance.
 const occupied = ()=>beside() || distantShark();
+// Whether a whale is looking at the turtle or waving goodbye to it.
+const gazing = ()=>faraway.members.some(m=>m.face);
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
 
 // Whether there are divers with the turtle, or on their way to meet it.
@@ -653,9 +656,9 @@ function befriend() {
 // The pod of dolphins. It waits until nothing else is about, and goes when anything that matters
 // more has started.
 function frolic() {
-  const {current:group} = encounters, looking = faraway.members.some(m=>m.face);
+  const {current:group} = encounters;
   pod.advance(swim,{quiet:!group && !race.busy && !visited() && !visit.state && !occupied() && !tip.members.length,
-    other:race.busy || visited() || looking || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level,
+    other:race.busy || visited() || gazing() || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level,
     few:economy, narrow, calm:gentle.matches},(event,m)=>{
     const side = clamp(from(swim,m).side/5,-1,1);
     fx[event==='breath' ? 'blow' : 'splash'](m,'dolphin');
@@ -667,7 +670,7 @@ function frolic() {
 function brush() {
   const {current:group} = encounters, found = [], reached = 4;
   if (group && !rules[group.kind].danger) for (const m of group.members) if (m.distance<reached) found.push(parts(group.kind,m));
-  for (const m of alongside(4)) found.push(parts('whale',m));
+  for (const m of alongside(reached)) found.push(parts('whale',m));
   for (const m of pod.members) if (m.distance<reached && m.depth>0) found.push(parts('dolphin',m));
   for (const m of tip.members) found.push(parts('reefshark',m,blacktip));
   for (const p of reefLife.people ?? []) if (Math.hypot(p.x-swim.x,p.z-swim.z)<reached) found.push(parts('person',p,person));
@@ -745,7 +748,7 @@ function wayfind() {
     chart.look(swim);
   }
   homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text
-    && !faraway.members.some(m=>m.face)); // The view swings away from where the turtle's going.
+    && !gazing()); // The view swings away from where the turtle's going.
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.

@@ -4,6 +4,7 @@ import { sway as rippling } from './dolphin.js';
 import { animals } from './encounters.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
+import { most } from './pod.js';
 import { smooth } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
 import { jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
@@ -60,7 +61,6 @@ const bared = `
 // A great white holds the front of its body stiff and swings its tail. More of a tiger shark bends.
 const stiff = gape(jaws.white)+`p.x += .40*smoothstep(.1,2.7,p.z)*sin(beat-1.*p.z) - .02*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
 const loose = gape(jaws.tiger)+`p.x += .36*smoothstep(-.3,2.9,p.z)*sin(beat-1.2*p.z) - .04*sin(beat)*(1.-smoothstep(-2.2,-.6,p.z));`;
-const most = 12; // The biggest pod of dolphins.
 const looks = {
   white:[whiteShark,skin+`
     // White below a sharp line, which wanders along the side.

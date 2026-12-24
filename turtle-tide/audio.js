@@ -276,17 +276,21 @@ export function sounds(game, theme) {
     tone(v, pitch * 2.01, pitch * 1.37, now + .18, length - .18, .009, 'sine', .8);
     wash(v, 420, 260, now, length, .035, .8, 3);
   }
+  // A voice that comes from one side, from -1 on the left to 1.
+  function beside(kind, limit, level, side) {
+    const v = voice(kind, limit), pan = context.createStereoPanner();
+    v.gain.gain.value = level;
+    v.gain.disconnect();
+    v.gain.connect(pan).connect(effects);
+    pan.pan.value = side;
+    v.nodes.push(pan);
+    return v;
+  }
   // One of the animals or a diver, on its own side and quieter further off. Nothing plays
   // during the low air warning.
   function animal(side, distance, kind = 'animal') {
     if (!playing() || game.warning) return;
-    const v = voice(kind, 2), pan = context.createStereoPanner();
-    v.gain.gain.value = clamp(1.2 - distance / 60, .45, 1);
-    v.gain.disconnect();
-    v.gain.connect(pan).connect(effects);
-    pan.pan.value = side * .7;
-    v.nodes.push(pan);
-    return v;
+    return beside(kind, 2, clamp(1.2 - distance / 60, .45, 1), side * .7);
   }
   // Two slow, low moans. The harmonics are there for phone speakers.
   function song(v) {
@@ -357,16 +361,8 @@ export function sounds(game, theme) {
     }
     return clicks[n] = buffer;
   }
-  // One of the pod, on its own side.
-  function caller(kind, limit, level, side) {
-    const v = voice(kind, limit), pan = context.createStereoPanner();
-    v.gain.gain.value = level;
-    v.gain.disconnect();
-    v.gain.connect(pan).connect(effects);
-    pan.pan.value = clamp(side + between(-.45, .45), -1, 1) * .75;
-    v.nodes.push(pan);
-    return v;
-  }
+  // One of the pod, somewhere round the side that most of it is on.
+  const caller = (kind, limit, level, side) => beside(kind, limit, level, clamp(side + between(-.45, .45), -1, 1) * .75);
   // A pod of dolphins, all talking at once. `near` runs from 0 to 1. The nearer they are, the more
   // of them there are to hear, and the faster they click. It stops for anything the player has to
   // listen for.

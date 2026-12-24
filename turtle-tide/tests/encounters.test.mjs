@@ -33,6 +33,11 @@ function staged(group) {
 }
 // The turtle against every sphere, including the path since the last step.
 function contact(kind,m,before) {
+  // Working out the spheres is slow, and none of them is anywhere near this big.
+  if (m.offsets.every(([x,y,z],i)=>{
+    const from = before?.[i];
+    return Math.hypot(x,y,z)-(from ? Math.hypot(x-from[0],y-from[1],z-from[2]) : 0)>5;
+  })) return false;
   const sizes = parts(kind,m).map(p=>p.radius);
   return m.offsets.some((now,i)=>{
     const from = before?.[i] ?? now, move = now.map((v,k)=>v-from[k]);
@@ -522,12 +527,23 @@ const plans = [{turn:0, wait:0, after:0}];
 for (const turn of [-1,1,0]) for (const wait of [.5,1,1.5]) for (const after of turn ? [turn,0] : [0]) {
   plans.push({turn,wait,after});
 }
-// Air left on surfacing, or 0 after a touch or running out.
-function climb({body,group},level,reaction,{turn,wait,after},momentum) {
+// Air left on surfacing by each of the plans, or 0 after a touch or running out.
+function climbs({body,group},level,reaction,momentum) {
   const own = {...body}, e = staged(group);
+  let i = 0;
+  // Until the player reacts, every plan is the same.
+  for (; level>0 && i*step<reaction; i++) {
+    if (tick(e,own,...momentum,true).hit) return plans.map(()=>0);
+    level -= step;
+    if (!own.depth) return plans.map(()=>Math.max(0,level));
+  }
+  return plans.map(plan=>climb(own,e.current,level,i*step-reaction,plan));
+}
+function climb(body,group,level,late,{turn,wait,after}) {
+  const own = {...body}, e = new Encounters(1);
+  e.current = group && copy(group);
   for (let i=0; level>0; i++) {
-    const time = i*step-reaction;
-    const [h,v] = time<0 ? momentum : time<wait ? [turn,0] : [after,-1];
+    const [h,v] = late+i*step<wait ? [turn,0] : [after,-1];
     if (tick(e,own,h,v,true).hit) return 0;
     level -= step;
     if (!own.depth) return Math.max(0,level);
@@ -558,7 +574,7 @@ test('there is a way up after either low air warning with animals about', t=>{
       if (!warning || !e.current) continue;
       const state = {body:{...body}, group:copy(e.current)};
       const reaction = warning===10 ? 1 : .5;
-      const left = plans.map(plan=>climb(state,level,reaction,plan,[h,v]));
+      const left = climbs(state,level,reaction,[h,v]);
       const working = left.filter(Boolean).length;
       cases[warning]++;
       if (Math.min(...state.group.members.map(m=>m.distance))<15) close[warning]++;

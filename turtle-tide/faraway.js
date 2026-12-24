@@ -2,7 +2,7 @@ import { Face } from './face.js';
 import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { between, hides, turned } from './sand.js';
-import { cameraReach, clamp, from, near as closer, roomFor, sandDepth, smooth } from './swim.js';
+import { cameraReach, clamp, from, near as closer, place, roomFor, sandDepth, smooth } from './swim.js';
 import { clearing, rate } from './whale.js';
 
 // Animals that are first seen from far off. A family of humpback whales comes out of the haze,
@@ -73,11 +73,8 @@ export class Faraway {
     this.#arrive(body,false);
     const g = this.#group;
     if (!g) return;
-    const side = -Math.sign(this.members[1].side)*2.9;
-    const sin = Math.sin(g.yaw), cos = Math.cos(g.yaw);
-    body.x = g.x-10*sin+side*cos;
-    body.z = g.z+10*cos+side*sin;
-    body.heading = body.yaw = g.yaw;
+    const {x,z} = place(g,-10,-Math.sign(this.members[1].side)*2.9);
+    Object.assign(body,{x,z,heading:g.yaw,yaw:g.yaw});
     g.shown = 1;
     for (const m of this.members) m.clear = 1;
   }

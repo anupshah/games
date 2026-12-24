@@ -2,7 +2,7 @@ import { hand } from './divers.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { between, turned } from './sand.js';
-import { clamp, deepest, from, near, roomFor, sandDepth, smooth, step } from './swim.js';
+import { clamp, deepest, from, near, place, roomFor, sandDepth, smooth, step } from './swim.js';
 
 // A meeting with two friendly divers. One holds out an open hand and keeps still, and the
 // other waves. The player chooses whether to swim up to the hand. No diver ever reaches for
@@ -63,10 +63,6 @@ const beside = 1.5;
 // button. "The hand" stays on one line on a small screen.
 export const questions = ['Humans are weird.\nWant to touch?\nSwim to the\u00a0hand!','Are these friendly humans?\nSwim to the\u00a0hand\nif you think so'];
 
-const place = ({x,z,depth,yaw},ahead,side,down=0)=>{
-  const sin = Math.sin(yaw), cos = Math.cos(yaw);
-  return {x:x+sin*ahead+cos*side,z:z-cos*ahead+sin*side,depth:depth+down};
-};
 const angle = (from,to)=>Math.atan2(to.x-from.x,from.z-to.z);
 
 // The bearing nearest to `yaw` with room to swim out of sight.
@@ -171,8 +167,8 @@ export class Meeting {
     const {across,speed} = meeting, closing = Math.max(.5,body.speed-speed*Math.cos(across));
     const time = (meeting.away-clamp(meeting.notice*body.speed,...meeting.near))/closing;
     const side = first*(meeting.aside+meeting.stops+speed*Math.sin(across)*time), yaw = heading-first*across;
-    this.people = [0,1].map(i=>({...ahead(meeting.away+i*meeting.behind,side-first*i*meeting.apart),depth:depth+i*.2,yaw,pitch:.05,roll:0,own:i,
-      speed:meeting.speed,to:{yaw,speed:meeting.speed,pitch:.05,drift:0},drift:0,look:0,wave:0,hold:0,smile:.35,hand:1,kick:1,glow:0,beat:i*2}));
+    this.people = [0,1].map(i=>({...ahead(meeting.away+i*meeting.behind,side-first*i*meeting.apart),depth:depth+i*.2,y:-depth-i*.2,yaw,pitch:.05,roll:0,own:i,
+      speed:meeting.speed,to:{yaw,speed:meeting.speed,pitch:.05,drift:0},drift:0,look:0,wave:0,hold:0,smile:.35,hand:1,kick:1,glow:0,beat:i*2,phase:i*2}));
     this.#go('coming');
     return true;
   }
@@ -210,9 +206,10 @@ export class Meeting {
     this.#go('greeting');
   }
 
+  // How far its nose is from the hand: east, up and south, and in all.
   #reach(body) {
-    const {x,z,depth} = this.hand, tip = place({...body,yaw:body.heading},nose,0);
-    return {away:Math.hypot(x-tip.x,z-tip.z,depth-body.depth), off:turned(angle(body,this.hand)-body.heading), far:Math.hypot(x-body.x,z-body.z,depth-body.depth)};
+    const {x,z,depth} = this.hand, tip = place({...body,yaw:body.heading},nose,0), lean = [x-tip.x,body.depth-depth,z-tip.z];
+    return {lean, away:Math.hypot(...lean), off:turned(angle(body,this.hand)-body.heading), far:Math.hypot(x-body.x,z-body.z,depth-body.depth)};
   }
 
   #greeting(body) {
@@ -304,9 +301,7 @@ export class Meeting {
     this.nuzzle = near(this.nuzzle,Number(touching),step,touching ? .45 : this.#urgent ? .12 : .3);
     if (this.nuzzle<.001) this.nuzzle = 0;
     if (touching) {
-      const {x,z,depth} = this.hand, tip = place({...body,yaw:body.heading},nose,0);
-      const lean = [x-tip.x,body.depth-depth,z-tip.z], long = Math.hypot(...lean), most = Math.min(1,.8/(long || 1));
-      const {off} = this.#reach(body);
+      const {lean,away,off} = this.#reach(body), most = Math.min(1,.8/(away || 1));
       this.lean = this.lean.map((n,i)=>near(n,lean[i]*most,step,.2));
       this.toward = near(this.toward,clamp(off,-.6,.6),step,.2);
     }

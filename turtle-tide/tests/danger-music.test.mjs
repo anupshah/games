@@ -307,6 +307,10 @@ test('stopping partway through a clear buzz stops it, and it doesn\'t come strai
     made.stop(now + .05);
     context.advance(.06);
     assert.equal(context.nodes.filter(n => n.source && n.connected).length, 0);
+    // A shark's music asks for this on every frame, and only the first does anything.
+    const asked = () => context.nodes.reduce((sum, n) => sum + (n.gain?.events?.length ?? 0), 0), before = asked();
+    made.stop(now + .2);
+    assert.equal(asked(), before);
     const old = new Set(context.nodes);
     while (context.currentTime < now + .25) play();
     assert.ok(!buzzes(context.nodes.filter(n => !old.has(n))).length);
