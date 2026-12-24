@@ -11,6 +11,7 @@ export const add = (dives,score)=>[...dives,score].sort((a,b)=>b-a).slice(0,kept
 export function diveLog(dives,save,latest = ()=>dives) {
   let swimming = false, saved = true;
   return {
+    get best() { return dives[0] ?? 0; },
     begin() { swimming = true; },
     // Returns the place in the top 10, or 0 if there isn't one.
     end(score) {

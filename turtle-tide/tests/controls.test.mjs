@@ -636,15 +636,14 @@ test('a page brought back by the back button uses the session as it is now', asy
   await game.begin();
   await game.tap('pause');
   // Another copy of the game has used up the time since.
-  const start = 'turtleTideSessionStart', stopped = 'turtleTideSessionPausedAt';
-  game.session.delete(stopped);
-  game.session.set(start, String(Number(game.session.get(start))-601_000));
+  const move = used => localStorage.setItem('turtleTideSession', JSON.stringify({used, at: Date.now(), running: true}));
+  move(601_000);
   game.emit('pageshow', {persisted: false});
   assert.equal(game.phase(), 'paused');
   game.emit('pageshow', {persisted: true});
   assert.equal(game.phase(), 'break');
   // And then it took its break and started again.
-  game.session.set(start, String(Date.now()-5000));
+  move(5000);
   game.emit('pageshow', {persisted: true});
   assert.equal(game.phase(), 'ready');
   await game.tap('play');

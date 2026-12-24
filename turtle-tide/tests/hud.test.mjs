@@ -123,7 +123,7 @@ test('goals and controls show whenever the player is about to swim', () => {
     game.update({phase});
     assert.ok(!get('goals').hidden && !get('controls').hidden && get('info').hidden, phase);
   }
-  for (const phase of ['over', 'finished', 'break', 'error']) {
+  for (const phase of ['over', 'finished', 'break']) {
     game.update({phase});
     assert.ok(get('goals').hidden && get('controls').hidden && !get('info').hidden, phase);
     assert.ok(get('info').textContent, phase);
@@ -169,9 +169,9 @@ test('the map fills the room it has, and is drawn again when the phone is turned
 
 test('Drag or Tilt is shown beside every button that starts a dive, and isn’t a button itself', () => {
   const {game, get} = page();
-  for (const phase of ['ready', 'paused', 'finished', 'over', 'met', 'rested', 'break', 'error']) {
+  for (const phase of ['ready', 'paused', 'finished', 'over', 'met', 'rested', 'break']) {
     game.update({phase, reason: phase === 'met' ? 'shark' : ''});
-    assert.equal(get('steering').hidden, ['break', 'error'].includes(phase), phase);
+    assert.equal(get('steering').hidden, phase === 'break', phase);
     assert.equal(get('steering').hidden, get('play').hidden, phase);
   }
   assert.ok(get('tilt').hidden);
@@ -182,6 +182,38 @@ test('Drag or Tilt is shown beside every button that starts a dive, and isn’t 
   const labels = html.match(/<p id="steering".*?<\/p>/s)[0];
   assert.doesNotMatch(labels, /<button|role=|tabindex|aria-pressed/);
   assert.equal(labels.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim(), 'Drag or Tilt');
+});
+
+test('a dive to come back to is offered in words, and ending it is asked about first', () => {
+  const {game, get} = page({best: 20}), button = () => get('play').firstChild.textContent;
+  assert.ok(get('welcome').hidden && get('finish').hidden && !get('goals').hidden && button() === 'Swim ');
+  game.update({phase: 'ready', reason: 'back', score: 12});
+  assert.equal(get('h1').textContent, 'Welcome back!');
+  assert.equal(get('welcome').textContent, 'Carry on with your dive?');
+  assert.ok(!get('welcome').hidden && get('goals').hidden && !get('finish').hidden && button() === 'Carry on ');
+  assert.equal(get('finish').textContent, 'New dive');
+  assert.match(get('result').textContent, /^12 fish\s+·\s+Best 20$/);
+  // The main button is always the one that keeps the dive, and it takes the focus.
+  document.activeElement = get('finish');
+  game.update({reason: 'sure'});
+  assert.equal(get('welcome').textContent, 'This dive with 12 fish will end.');
+  assert.ok(button() === 'Carry on ' && get('finish').textContent === 'Yes, new dive');
+  assert.equal(document.activeElement, get('play'));
+  game.update({phase: 'countdown', reason: ''});
+  game.update({phase: 'paused'});
+  assert.ok(get('finish').textContent === 'Finish' && get('welcome').hidden);
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  assert.match(html, /id="play" aria-describedby="title welcome /);
+});
+
+test('a dive that was already the best still says so at the end after coming back', () => {
+  const {game, get} = page({best: 12});
+  game.update({phase: 'ready', reason: 'back', score: 12});
+  assert.match(get('result').textContent, /Best 12/);
+  game.update({phase: 'countdown', beat: 8, reason: ''});
+  assert.equal(get('aside').dataset.again, true); // The numbers keep off the turtle, which is low in the frame.
+  game.update({phase: 'finished'});
+  assert.match(get('result').textContent, /New best!/);
 });
 
 test('the break counts down on screen', () => {

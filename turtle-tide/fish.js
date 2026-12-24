@@ -113,8 +113,9 @@ function looseTrail(n,d) {
 export const fishAround = ({x,z})=>neighbourhood(Math.round(x/sector),Math.round(z/sector));
 
 export class Shoal {
-  collected = new Set();
   nearby = [];
+  // `collected` has the ids of the fish already caught, for carrying on with a dive.
+  constructor(collected = new Set()) { this.collected = collected; }
 
   locate({x,z}) {
     const column = Math.round(x/sector), row = Math.round(z/sector);

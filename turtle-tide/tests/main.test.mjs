@@ -14,6 +14,7 @@ import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { Harmless } from '../harmless.js';
+import { parse, saving } from '../saved-dive.js';
 import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
@@ -72,7 +73,7 @@ const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless,
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
 let games = 0;
-async function load(search = '', saved = {}) {
+async function load(search = '', saved = {}, since = 0) {
   const elements = new Map(), frames = [], events = {};
   const element = () => {
     const attributes = {};
@@ -89,14 +90,14 @@ async function load(search = '', saved = {}) {
     return {getItem: k => data.get(k) ?? null, setItem: (k,v) => data.set(k,String(v)), removeItem: k => data.delete(k)};
   };
   const refuse = () => { throw Error('blocked'); }, blocked = {getItem: refuse, setItem: refuse};
-  let wall = 1_000_000, now = 0;
+  let wall = 1_000_000+since, now = 0;
   Date.now = () => wall;
   const listen = (name, run) => (events[name] ??= []).push(run);
   Object.assign(globalThis, {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener() {}, hidden: false},
     matchMedia: () => ({get matches() { return !!globalThis.reduced; }}), location: {search}, innerWidth: 390, innerHeight: 844,
-    devicePixelRatio: 1, localStorage: saved ? store(saved) : blocked, sessionStorage: store(),
+    devicePixelRatio: 1, localStorage: saved?.getItem ? saved : saved ? store(saved) : blocked, sessionStorage: store(),
     requestAnimationFrame: run => frames.push(run), addEventListener: listen
   });
   globalThis.window = globalThis;
@@ -109,6 +110,7 @@ async function load(search = '', saved = {}) {
     phase: () => get('main').dataset.phase,
     energy: () => Number(get('energy').attributes['aria-valuenow']),
     air: () => parseInt(get('air').value),
+    emit: (name, event = {}) => events[name].forEach(run => run(event)),
     turn(width, height) {
       Object.assign(globalThis, {innerWidth: width, innerHeight: height});
       events.resize.forEach(run => run());
@@ -194,7 +196,7 @@ test('running out of oxygen, not energy, ends a dive, and a replay starts afresh
   assert.ok(Math.abs(seen.energy.level-starting) < .01);
 });
 
-test('finishing, or a session break, also gives the next dive fresh energy', async t => {
+test('finishing gives the next dive fresh energy, and a session break carries on with the same energy', async t => {
   const seen = watch(t), game = await load();
   begin(game);
   game.run(6);
@@ -215,7 +217,7 @@ test('finishing, or a session break, also gives the next dive fresh energy', asy
   game.frame();
   assert.equal(game.phase(), 'rested');
   game.get('play').onclick();
-  assert.equal(game.energy(), starting*100);
+  assert.equal(game.energy(), Math.round(level*100));
   begin(game);
   assert.equal(game.phase(), 'playing');
 });
@@ -604,7 +606,7 @@ test('a first dive is gentle, and the ones after it are not', async t => {
   assert.equal(live.gentle, false);
 });
 
-test('a dive that ends with a break counts as the first one too', async t => {
+test('after a break it isn’t the player’s first dive any more', async t => {
   let live;
   const {advance} = Encounters.prototype;
   Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
@@ -681,7 +683,7 @@ test('animals wait for the countdown, a pause holds them still, and Finish still
   assert.equal(recorded(), kept);
 });
 
-test('a session break stops an animal as well, and the next dive is quiet again', async t => {
+test('a session break stops an animal as well, and the dive is quiet again afterwards', async t => {
   const seen = company(t, 'whale'), game = await load();
   begin(game);
   for (let i = 0; i < 100 && !seen.live?.current; i++) game.frame();
@@ -1194,7 +1196,7 @@ test('a breath in the middle of a race refills the air, and the race carries on'
   assert.ok(seen.body.speed > fastest);
 });
 
-test('a session break ends a race, and the next dive starts without one', async t => {
+test('a session break ends a race, and the dive carries on without one', async t => {
   const seen = treats(t), game = await load('?rainbow&seed=5');
   enjoy(game, seen);
   game.skip(600_000);
@@ -1862,4 +1864,243 @@ test('it works in the same way with reduced motion', async t => {
   seen.sting();
   game.run(.2);
   assert.equal(game.phase(), 'met');
+});
+
+// Everything about the dive, as the real game has it.
+function diving(t) {
+  const seen = {};
+  for (const [type, run] of [[Shoal, (s, [body, time]) => Object.assign(seen, {shoal: s, body, time})], [Air, a => { seen.air = a; }],
+    [Energy, e => { seen.energy = e; }], [Encounters, e => { seen.group = e; }]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { run(this, args); return advance.apply(this, args); };
+  }
+  seen.now = () => ({x: seen.body.x, z: seen.body.z, depth: seen.body.depth, heading: seen.body.heading, air: seen.air.level, energy: seen.energy.level,
+    score: seen.shoal.collected.size, lasted: seen.group.clock});
+  return seen;
+}
+const kept = () => parse(localStorage.getItem(saving.key));
+const listed = () => JSON.parse(localStorage.getItem('turtleTideDives') ?? '[]');
+const heading = game => game.get('h1').textContent;
+const day = 86_400_000;
+
+test('a dive closed on one day opens on another in the same place, with the same score, oxygen and energy', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(9);
+  game.get('pause').onclick();
+  const then = seen.now();
+  assert.ok(then.score > 2 && then.lasted > 8);
+  const again = await load('', localStorage, day);
+  assert.equal(again.phase(), 'ready');
+  assert.equal(heading(again), 'Welcome back!');
+  assert.deepEqual(listed(), [], 'it hasn’t ended, so it isn’t in the list');
+  again.run(2);
+  again.get('play').onclick();
+  const steps = [];
+  globalThis.heard = name => steps.push(name);
+  t.after(() => { delete globalThis.heard; });
+  assert.equal(again.phase(), 'countdown');
+  while (again.phase() === 'countdown') again.frame();
+  assert.ok(!steps.includes('plunge'), 'it carries on under the water');
+  again.run(.2);
+  const now = seen.now();
+  for (const name of ['score', 'energy', 'air']) assert.ok(Math.abs(now[name]-then[name]) < .2, name);
+  assert.ok(Math.hypot(now.x-then.x, now.z-then.z, now.depth-then.depth) < 1);
+  again.run(8);
+  again.get('pause').onclick();
+  again.get('finish').onclick();
+  assert.deepEqual([listed(), kept()], [[seen.shoal.collected.size], null]);
+  assert.match(again.get('result').textContent, /New best!/);
+  const after = await load('', localStorage, 2*day);
+  assert.equal(heading(after), 'Turtle Tide');
+});
+
+test('a sudden close loses a few seconds at most, and never a fish or a place on the map', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(8.3);
+  const then = seen.now();
+  assert.equal(kept().score, then.score);
+  assert.ok(then.lasted-kept().lasted <= saving.every+.1);
+  assert.ok(places().includes('start'));
+  const again = await load('', localStorage, 30_000);
+  assert.equal(heading(again), 'Welcome back!');
+  assert.deepEqual(listed(), []);
+  // The seconds away weren't spent playing.
+  begin(again);
+  assert.match(again.get('clock').textContent, /^9:5\d$/);
+});
+
+test('New dive asks first, a double tap doesn’t answer it, and the old fish still count', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(9);
+  game.get('pause').onclick();
+  const {score} = seen.now(), again = await load('', localStorage, day), button = again.get('finish');
+  button.onclick();
+  assert.equal(heading(again), 'New dive?');
+  button.onclick();
+  assert.ok(again.phase() === 'ready' && kept());
+  again.press('Escape');
+  assert.equal(heading(again), 'Welcome back!');
+  button.onclick();
+  again.run(1);
+  button.onclick();
+  assert.equal(again.phase(), 'countdown');
+  assert.deepEqual([listed(), kept()], [[score], null]);
+  // Going back from the countdown finds the plain start screen.
+  again.get('pause').onclick();
+  assert.equal(heading(again), 'Turtle Tide');
+  begin(again);
+  again.run(1);
+  assert.ok(seen.now().score < score && seen.body.z > -10);
+  assert.notEqual(kept().score, score);
+});
+
+test('a countdown that’s stopped still offers the same dive', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(7);
+  game.get('pause').onclick();
+  const then = seen.now(), again = await load('', localStorage, day);
+  again.press('ArrowUp');
+  again.run(1);
+  again.get('pause').onclick();
+  assert.equal(heading(again), 'Welcome back!');
+  begin(again);
+  again.run(.2);
+  assert.equal(seen.now().score, then.score);
+});
+
+test('after the break the same dive carries on, quietly, and it counts once when it ends', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(9);
+  const then = seen.now(), {group} = seen;
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  assert.deepEqual(listed(), []);
+  game.get('play').onclick();
+  assert.equal(game.phase(), 'break');
+  game.skip(60_000);
+  game.frame();
+  assert.equal(game.phase(), 'rested');
+  assert.equal(game.get('play').firstChild.textContent, 'Carry on ');
+  begin(game);
+  game.run(.2);
+  assert.notEqual(seen.group, group);
+  assert.equal(seen.now().score, then.score);
+  assert.ok(Math.abs(seen.body.heading-then.heading) < .01);
+  assert.ok(Math.hypot(seen.body.x-then.x, seen.body.z-then.z) < 1);
+  assert.ok(Math.abs(seen.now().lasted-then.lasted) < .3);
+  assert.match(game.get('clock').textContent, /^(10:00|9:59)$/);
+  for (let i = 0; i < 20*20 && game.phase() === 'playing'; i++) {
+    game.frame();
+    assert.equal(seen.group.current, null);
+  }
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.deepEqual(listed(), [seen.shoal.collected.size]);
+});
+
+test('closing the page doesn’t skip the break, and the dive is still there after it', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(6);
+  game.skip(600_000);
+  game.frame();
+  const {score} = seen.now(), again = await load('', localStorage, 606_000+3000+20_000);
+  assert.equal(again.phase(), 'break');
+  again.get('play').onclick();
+  assert.equal(again.phase(), 'break');
+  again.skip(60_000);
+  again.frame();
+  assert.equal(again.phase(), 'rested');
+  begin(again);
+  again.run(.2);
+  assert.equal(seen.now().score, score);
+});
+
+test('a dive that another page carries on with can’t be carried on with here, or counted twice', async t => {
+  const first = await load();
+  begin(first);
+  first.run(9);
+  first.get('pause').onclick();
+  const second = await load('', localStorage, 20_000);
+  begin(second);
+  second.run(3);
+  const theirs = kept();
+  // Both pages share this storage. The first one's buttons still work on its own page.
+  second.get('pause').onclick();
+  first.get('finish').onclick();
+  assert.equal(first.phase(), 'ready');
+  assert.deepEqual(listed(), []);
+  assert.equal(kept().id, theirs.id);
+  second.get('finish').onclick();
+  assert.equal(listed().length, 1);
+  // It has ended by now, so the first tap in the other page shows that.
+  first.get('play').onclick();
+  assert.ok(first.phase() === 'ready' && heading(first) === 'Turtle Tide');
+  first.get('play').onclick();
+  assert.equal(first.phase(), 'countdown');
+});
+
+test('links for trying something never save a dive, bring one back or end one', async t => {
+  diving(t);
+  const game = await load();
+  begin(game);
+  game.run(7);
+  game.get('pause').onclick();
+  const saved = localStorage.getItem(saving.key), session = localStorage.getItem('turtleTideSession');
+  for (const search of ['?try=reef', '?seed=5', '?tired', '?at=60', '?rainbow']) {
+    const other = await load(search, localStorage, day);
+    if (search !== '?tired' && search !== '?at=60') {
+      assert.equal(heading(other), 'Turtle Tide', search);
+      begin(other);
+      other.run(6);
+      other.get('pause').onclick();
+      other.get('finish').onclick();
+    } else other.run(3);
+    assert.equal(localStorage.getItem(saving.key), saved, search);
+    assert.equal(localStorage.getItem('turtleTideSession'), session, search);
+  }
+  assert.equal(heading(await load('', localStorage, day)), 'Welcome back!');
+});
+
+test('a damaged or old save, and blocked or full storage, all start and play normally', async t => {
+  const full = {getItem: () => null, setItem() { throw Error('full'); }, removeItem() {}};
+  for (const saved of [{[saving.key]: '{'}, {[saving.key]: '{"version":0}'}, {turtleTideSession: 'x'}, null, full]) {
+    const seen = diving(t), game = await load('', saved);
+    assert.equal(heading(game), 'Turtle Tide');
+    begin(game);
+    game.run(8);
+    game.get('pause').onclick();
+    begin(game);
+    game.run(1);
+    const {score} = seen.now();
+    game.skip(600_000);
+    game.frame();
+    assert.equal(game.phase(), 'break');
+    game.skip(60_000);
+    game.frame();
+    begin(game);
+    game.run(.2);
+    assert.equal(seen.now().score, score, 'the break keeps the dive for this visit');
+    game.get('pause').onclick();
+    game.get('finish').onclick();
+    assert.equal(game.phase(), 'finished');
+  }
+});
+
+test('oxygen that was nearly gone comes back with enough to reach the top', async t => {
+  const seen = diving(t), game = await load();
+  begin(game);
+  game.run(3);
+  game.get('pause').onclick();
+  localStorage.setItem(saving.key, JSON.stringify({...kept(), air: 4}));
+  const again = await load('', localStorage, day);
+  begin(again);
+  again.run(.2);
+  assert.ok(seen.air.level > saving.air-.4 && !seen.air.warning);
 });

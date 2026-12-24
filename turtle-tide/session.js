@@ -1,104 +1,107 @@
-const sessionKey = 'turtleTideSessionStart';
-const pausedAtKey = 'turtleTideSessionPausedAt';
-const pausedMsKey = 'turtleTideSessionPausedMs';
+// The ten minutes of play and the minute's break after them. Times are in milliseconds.
+const key = 'turtleTideSession';
 const sessionLength = 10 * 60_000;
 const breakLength = 60_000;
+export const away = 10 * 60_000; // After a rest this long, the next session starts afresh.
 
-function readTime(storage, key) {
-  const value = storage.getItem(key);
-  if (value === null) return null;
-  const time = Number(value);
-  if (!/^\d+$/.test(value) || !Number.isSafeInteger(time)) throw new Error(`Invalid ${key}`);
-  return time;
+// Kept for the whole browser, so that closing the page doesn't skip the break. The second is for when the first is full.
+const everywhere = [()=>globalThis.localStorage, ()=>globalThis.sessionStorage];
+// Links for trying things keep their own time, in their own tab.
+export const thisTab = [()=>globalThis.sessionStorage];
+
+function parse(text) {
+  try {
+    const {used,at,running} = JSON.parse(text);
+    if (Number.isSafeInteger(used) && used>=0 && Number.isSafeInteger(at) && at>=0) return {used,at,running:running===true};
+  } catch { /* It's damaged, so it doesn't count. */ }
 }
 
-export function createSession({ now = Date.now, storage } = {}) {
-  let started = null;
-  let pausedAt = null;
-  let pausedMs = 0;
-  let available = true;
-  function read() {
-    try {
-      storage = storage === undefined ? globalThis.sessionStorage : storage;
-      started = readTime(storage, sessionKey);
-      pausedAt = readTime(storage, pausedAtKey);
-      pausedMs = readTime(storage, pausedMsKey) ?? 0;
-    } catch {
-      available = false;
+// `places` are the storages to use, best first. Without any that work, the time is only kept for this visit.
+export function createSession({ now = Date.now, places = everywhere } = {}) {
+  // How much of the session had been used at a moment, and whether the clock has been running since. Once the
+  // ten minutes are used, it runs on through the break.
+  let used = 0, at = now(), running = false;
+
+  // Bring it up to date.
+  function settle() {
+    const time = now();
+    // Someone may have changed the device's clock.
+    const passed = Math.max(0,time-at);
+    if (running) used += passed;
+    else if (passed>=away) used = 0;
+    if (running || !used || time<at) at = time;
+  }
+
+  function save() {
+    const value = JSON.stringify({used,at,running});
+    let done = false;
+    for (const place of places) {
+      try {
+        if (done) place().removeItem(key);
+        else {
+          place().setItem(key,value);
+          done = true;
+        }
+      } catch {
+        // An old time left here would be read before the new one.
+        try { place().removeItem(key); } catch { /* It can't be used at all. */ }
+      }
     }
   }
+
+  // Another page may have moved it on. Never call this while the clock is running here.
+  function read() {
+    for (const place of places) {
+      let saved;
+      try { saved = parse(place().getItem(key)); } catch { /* Try the next. */ }
+      if (!saved) continue;
+      ({used,at,running} = saved);
+      // The page closed without warning, so the time since wasn't spent playing.
+      if (running && used<sessionLength) running = false;
+      break;
+    }
+    settle();
+  }
   read();
+  // The break was over before the page opened.
+  if (used>=sessionLength+breakLength) {
+    used = 0;
+    running = false;
+  }
 
-  function statusAt(time) {
-    const adjustedStart = started + pausedMs;
-    const deadline = adjustedStart + sessionLength;
-    if (available) {
-      available = Number.isSafeInteger(time) && time >= 0 &&
-        Number.isSafeInteger(deadline + breakLength) &&
-        (started !== null ? adjustedStart <= time : pausedAt === null && pausedMs === 0) &&
-        (pausedAt === null || (pausedAt >= adjustedStart && pausedAt <= time && pausedAt < deadline));
-    }
-
-    if (!available) {
-      return { remaining: 0, breakRemaining: 0, expired: false, breakComplete: false, available };
-    }
-    const timeLeft = started === null ? sessionLength : deadline - (pausedAt ?? time);
-    const expired = timeLeft <= 0;
+  function status() {
+    settle();
+    const left = sessionLength-used, expired = left<=0;
     return {
-      remaining: Math.max(0, timeLeft),
-      breakRemaining: expired ? Math.max(0, timeLeft + breakLength) : 0,
+      remaining: Math.max(0, left),
+      breakRemaining: expired ? Math.max(0, left+breakLength) : 0,
       expired,
-      breakComplete: timeLeft <= -breakLength,
-      available
+      breakComplete: left<=-breakLength
     };
   }
 
-  function save(update) {
-    try {
-      update();
-      return true;
-    } catch {
-      available = false;
-      return false;
-    }
-  }
-
   function start(afterBreak = false) {
-    const time = now();
-    const current = statusAt(time);
-    if (!current.available || (afterBreak ? !current.breakComplete : current.expired)) return false;
-    if (started === null || afterBreak) {
-      return save(() => {
-        storage.removeItem(pausedAtKey);
-        storage.setItem(pausedMsKey, '0');
-        storage.setItem(sessionKey, String(time));
-        started = time;
-        pausedAt = null;
-        pausedMs = 0;
-      });
-    }
-    if (pausedAt === null) return true;
-
-    return save(() => {
-      const nextPausedMs = pausedMs + (time - pausedAt);
-      // Clear the pause first so a partial write cannot credit the same pause twice.
-      storage.removeItem(pausedAtKey);
-      storage.setItem(pausedMsKey, String(nextPausedMs));
-      pausedAt = null;
-      pausedMs = nextPausedMs;
-    });
+    const current = status();
+    if (afterBreak ? !current.breakComplete : current.expired) return false;
+    if (afterBreak) used = 0;
+    at = now();
+    running = true;
+    save();
+    return true;
   }
 
   function pause() {
-    const time = now();
-    const current = statusAt(time);
-    if (!current.available || current.expired || started === null) return false;
-    if (pausedAt !== null) return true;
-    return save(() => {
-      storage.setItem(pausedAtKey, String(time));
-      pausedAt = time;
-    });
+    if (status().expired) return false;
+    running = false;
+    save();
+    return true;
   }
 
-  return { duration: sessionLength, status: () => statusAt(now()), start, pause, read };
+  // Note how far it has got, in case the page closes without warning.
+  function touch() {
+    settle();
+    save();
+  }
+
+  return { duration: sessionLength, status, start, pause, read, touch };
 }

@@ -43,6 +43,7 @@ h1:focus { outline: none; } /* It's only focused for screen readers. */
 }
 #goals li:first-child svg, .catch svg { fill: #ffcf35; stroke: none; }
 #goals circle, .catch circle { fill: #193d4d; }
+#welcome { margin-top: .5em; padding: 0 16px; font-size: clamp(20px, 3dvh, 28px); font-weight: 850; text-wrap: balance; }
 .start { position: absolute; bottom: var(--bottom); width: 100%; }
 p { margin: 1.15em auto 0; font-size: clamp(14px, 2dvh, 18px); font-weight: 700; }
 #controls, #info {
@@ -506,6 +507,7 @@ aside {
   font-size: min(30vw,21dvh);
   line-height: 1;
   &[data-cue='Swim!'] { top: 24%; font-size: min(21vw,19dvh); }
+  [data-again=true] & { top: 24%; }
   [data-racing]:not([data-racing='']) & {
     top: 34%;
     /* The numbers stay above the words by the turtle, which move away for "Go!". */

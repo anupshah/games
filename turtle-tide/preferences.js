@@ -14,8 +14,9 @@ function list(text) {
   try { return JSON.parse(text).filter(caught).reduce(add,[]); } catch { return []; }
 }
 
-// Storage can be blocked, so every read and write is optional.
-export function preferences(storage = () => localStorage) {
+// Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
+// hasn't ended yet, if there is one. It joins the list when it ends.
+export function preferences(storage = () => localStorage, open) {
   const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
@@ -41,11 +42,11 @@ export function preferences(storage = () => localStorage) {
     dives = latest();
     // The best is saved during a dive and the list at the end. Add a best from
     // before the list existed, or from a dive cut short by closing the tab.
-    if (best && !(dives[0]>=best)) {
+    if (best && best!==open && !(dives[0]>=best)) {
       dives = add(dives,best);
       save('turtleTideDives',JSON.stringify(dives));
     }
-    values.best = dives[0] ?? 0;
+    values.best = Math.max(dives[0] ?? 0,best);
     // Someone who caught plenty before there was a guide doesn't need one.
     values.practice = storage().getItem(keys.practice)===null && values.best>=guiding.enough ? guiding.enough
       : count('practice',guiding.enough);

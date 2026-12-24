@@ -16,6 +16,7 @@ export function bindHUD(game,study) {
   const result = element('result');
   const play = element('play');
   const finish = element('finish');
+  const welcome = element('welcome');
   const nearly = element('nearly');
   const goals = element('goals');
   const controls = element('controls');
@@ -27,7 +28,11 @@ export function bindHUD(game,study) {
   const notice = element('notice');
   // Screens without a message show the goals and controls instead.
   const screens = {
-    ready:['Turtle Tide','Swim'],
+    ready:Object.assign(['Turtle Tide','Swim'],{
+      // There's a dive to carry on with. `sure` asks again before it ends.
+      back:['Welcome back!','Carry on'],
+      sure:['New dive?','Carry on']
+    }),
     paused:['Paused','Keep swimming'],
     finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
     over:['Out of oxygen','Dive again','Good swim! When your oxygen runs low, swim up and stay for one big breath.'],
@@ -37,8 +42,7 @@ export function bindHUD(game,study) {
       wall:['Oops, a jellyfish!','Dive again','The purple ones sting, so your turtle swam off for a rest. Next time, only touch the pale ones.']
     },
     break:['Time for a break','',''],
-    rested:['Ready to swim?','Swim'],
-    error:['Clock unavailable','','Allow tab storage and reload to play.']
+    rested:Object.assign(['Ready to swim?','Swim'],{dive:['Ready to swim?','Carry on']})
   };
   // Low oxygen, by how the player is steering. Only tilting shows an arrow up. A finger
   // that goes up dives, and so does the up key.
@@ -63,11 +67,13 @@ export function bindHUD(game,study) {
     element('tilt').hidden = !on;
     element('way').textContent = on ? 'Drag up or tilt away to dive.\nDrag down or tilt towards you to rise.' : 'Drag to steer. Up dives, down rises.';
   });
-  game.watch('phase',phase=>{
-    if (phase==='countdown') target = game.best;
+  const ending = score=>'This dive'+(score ? ' with '+score+' fish' : '')+' will end.';
+  function show(phase) {
+    if (phase==='countdown') target = game.beat ?? game.best;
     menu.dataset.phase = phase;
     menu.hidden = !screens[phase];
     hud.hidden = !menu.hidden;
+    hud.dataset.again = phase==='countdown' && game.beat!==null; // The turtle is already low in the frame.
     map.replaceChildren(); // The picture takes a few megabytes.
     if (menu.hidden) return;
     cues.replaceChildren();
@@ -76,7 +82,11 @@ export function bindHUD(game,study) {
     title.textContent = heading;
     play.hidden = element('steering').hidden = !action;
     play.firstChild.textContent = action+' ';
-    finish.hidden = phase!=='paused';
+    const choice = phase==='ready' ? game.reason : '';
+    welcome.hidden = !choice;
+    welcome.textContent = {back:'Carry on with your dive?',sure:ending(game.score)}[choice] ?? '';
+    finish.hidden = phase!=='paused' && !choice;
+    finish.textContent = {back:'New dive',sure:'Yes, new dive'}[choice] ?? 'Finish';
     const {next} = game;
     nearly.hidden = phase!=='paused' || !next;
     nearly.textContent = nearly.hidden ? '' : next.more+' more fish for '+
@@ -85,20 +95,23 @@ export function bindHUD(game,study) {
     map.hidden = phase!=='paused' || !game.map;
     if (map.hidden) map.setAttribute('aria-label','');
     controls.hidden = message!==undefined;
-    goals.hidden = controls.hidden || !map.hidden;
+    goals.hidden = controls.hidden || !map.hidden || !!choice;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
-    result.textContent = phase==='error' ? '' : [
+    const open = ['ready','paused','break','rested'].includes(phase); // The dive hasn't ended.
+    result.textContent = [
       game.score && game.score+' fish',
-      !['paused','rested'].includes(phase) && game.place>1 && ordinal(game.place)+' best dive',
-      game.score>target && phase!=='paused' ? 'New best!' : game.best && 'Best '+game.best
+      !open && game.place>1 && ordinal(game.place)+' best dive',
+      game.score>target && !open ? 'New best!' : game.best && 'Best '+game.best
     ].filter(Boolean).join('   ·   ');
     result.hidden = !result.textContent;
     // Everything else on the screen is in place by now, so this is all the room there is.
     if (!map.hidden) drawMap(map,game.map);
     // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
     if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
-  });
+  }
+  game.watch('phase',show);
+  game.watch('reason',()=>{ if (game.phase==='ready') show('ready'); });
   // The phone was turned round.
   window.addEventListener('resize',()=>{ if (game.phase==='paused' && !map.hidden) drawMap(map,game.map); });
   game.watch('score',value=>{
