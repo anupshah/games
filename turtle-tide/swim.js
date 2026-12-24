@@ -17,6 +17,11 @@ export function from(body,p,heading=body.heading) {
   const dx = p.x-body.x, dz = p.z-body.z, down = p.depth-body.depth, sin = Math.sin(heading), cos = Math.cos(heading);
   return {ahead:dx*sin-dz*cos, side:dx*cos+dz*sin, down, away:Math.hypot(dx,dz,down)};
 }
+// The other way round: the point that's so far ahead of something, to its right and below it.
+export function place({x,z,depth,yaw},ahead,side,down=0) {
+  const sin = Math.sin(yaw), cos = Math.cos(yaw);
+  return {x:x+sin*ahead+cos*side,z:z-cos*ahead+sin*side,depth:depth+down};
+}
 
 // Shared with the displaced water mesh. Finer ripples only perturb its normal.
 export const waves = [[.085, .63, -.44, 1.17], [.062, -.38, -.93, -1.41], [.032, 1.39, .82, 1.8]];

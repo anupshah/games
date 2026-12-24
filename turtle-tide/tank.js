@@ -4,7 +4,7 @@ import { kinds, noise, species } from './coral-reef.js';
 import { Effort } from './effort.js';
 import { palmTree } from './palm.js';
 import { smooth } from './sand.js';
-import { declare } from './sculpt.js';
+import { declare, send } from './sculpt.js';
 
 // The map is a small model of the sea, like a fish tank seen from above and behind. Every value
 // that sets how it looks is here. It's about 20 metres wide, so that the dive's own light and
@@ -310,11 +310,7 @@ export function tank(renderer,sea,landscape,player) {
     }
     for (const mesh of coral) {
       mesh.visible = mesh.count>0;
-      for (const buffer of [mesh.instanceMatrix,mesh.instanceColor]) {
-        buffer.clearUpdateRanges();
-        buffer.addUpdateRange(0,mesh.count*buffer.itemSize);
-        buffer.needsUpdate = true;
-      }
+      send(mesh.count,mesh.instanceMatrix,mesh.instanceColor);
     }
 
     const {size:big,clear,tip} = model.turtle, under = over(turtle.x,turtle.y,clear), at = under.y>-.2 ? under : level(turtle.x,turtle.y,-.2), grown = at.far/model.away;

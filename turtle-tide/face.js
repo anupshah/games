@@ -1,6 +1,6 @@
 import { gazeAt } from './meeting.js';
 import { near, turned } from './sand.js';
-import { clamp, from, smooth, step } from './swim.js';
+import { clamp, from, place, smooth, step } from './swim.js';
 import { raised } from './whale.js';
 
 // Metres in the adult's frame, seconds on the dive clock. Start just behind
@@ -32,7 +32,7 @@ export const inviting = {
   gap:2 // The wait after they went for any other reason.
 };
 // Where a whale's eye and the corner of its mouth are.
-const faceOf = ({x,z,depth,yaw,scale})=>({x:x+2.8*scale*Math.sin(yaw),z:z-2.8*scale*Math.cos(yaw),depth:depth+.95*scale});
+const faceOf = m=>place(m,2.8*m.scale,0,.95*m.scale);
 const pulse = (t,start,peak,end)=>smooth(start,peak,t)*(1-smooth(peak,end,t));
 
 export class Face {
@@ -117,8 +117,8 @@ export class Face {
 
   #look(body,speed,family,cruise,blocked,still) {
     const distance = m=>{
-      const {ahead,side,down} = from(m,body,m.yaw);
-      return {ahead,side,away:Math.hypot(ahead-2.8*m.scale,side,down-.95*m.scale)};
+      const {ahead,side} = from(m,body,m.yaw);
+      return {ahead,side,away:from(body,faceOf(m)).away};
     };
     for (const m of this.#seen) {
       if (!family.includes(m) || distance(m).away>reset) this.#seen.delete(m);

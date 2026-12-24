@@ -175,7 +175,7 @@ export function createElectricity(context, output, room) {
   tube.gain.value = 0;
   tube.connect(place).connect(filter);
   const buffers = {}, sources = new Set(), charge = {snap: 0, arc: 0};
-  let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0, pause = first();
+  let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0, pause = first(), idle = false;
 
   // Called on every frame until they're all made. The snaps and the fizz are first, because they're heard first.
   function prepare() {
@@ -292,6 +292,7 @@ export function createElectricity(context, output, room) {
   return {
     // The electricity between two times, for a jellyfish this near.
     play(near, from, to) {
+      idle = false;
       prepare();
       filter.frequency.setTargetAtTime(between(brightness, near), context.currentTime, .1);
       // It flares up and dies down, so there are pauses even when it's very near.
@@ -315,6 +316,8 @@ export function createElectricity(context, output, room) {
       }
     },
     stop(when) {
+      if (idle) return; // The other music asks on every frame.
+      idle = true;
       for (const {gains} of Object.values(loops)) for (const gain of gains) gain.setTargetAtTime(0, context.currentTime, .012);
       tube.gain.setTargetAtTime(0, context.currentTime, .012);
       for (const source of sources) source.stop(when);

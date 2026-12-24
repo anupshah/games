@@ -90,3 +90,4 @@ Both addresses need the same Wi-Fi as the Mac, and only work while it's on.
 - A quick 3D version is better than the present map at both phone sizes, so 3D it is. `tank.js` builds and draws it, `palm.js` is the palm tree, and `map.js` only lays it out and adds the words. The old pictures are deleted.
 - The map is drawn once while the game loads, so the first pause is quick. Its picture is dropped when the player carries on, and it's drawn again if the graphics are lost while paused.
 - Played at all five sizes, timed against the old map, and tested. It's ready for the player.
+- **2026-12-24, turning the phone while paused** - The map was drawn before the game's own canvas had its new size, so it could be blurred or cut to the old one. The canvas is resized first now. A new test checks the order. Played with a pause at 390 x 844, a turn to 844 x 390 and a turn back: the map filled its frame, was as sharp as the screen allows each time, and the dive carried on.

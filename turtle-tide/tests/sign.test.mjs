@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
+import { words } from '../danger.js';
 import { parts } from '../nudge.js';
 
 // A camera 3 m behind the turtle and a little above it, and just enough of a page.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x,y,z) { return Object.assign(this,{x,y,z}); } applyMatrix4(move) { return this.set(...move(this)); } }`)}});
 const {sign} = await import('../sign.js');
+const {message} = await import('../message.js');
 const {screen} = await import('../screen.js');
 const sizes = [[390, 844], [844, 390], [1920, 1080]], wide = 56, dt = 1/60;
 const mouth = {x: 0, y: -10, z: -.9};
@@ -36,7 +38,7 @@ function page(width, height, {words = '', race, notch = 0} = {}) {
     return {x: x+wide/2, y: y+wide/2, size: Number(element.style.scale), alpha: element.style.visibility === 'hidden' ? 0 : Number(element.style.opacity),
       turn: parseFloat(pointer.style.rotate), calm: element.dataset.calm};
   };
-  return {show, project, hint};
+  return {show, project, hint, camera};
 }
 const animal = (x, z, depth = 10) => ({x, z, depth, yaw: 1.3, pitch: 0, beat: .1});
 // Where the pointer points, a sign's width away.
@@ -99,6 +101,37 @@ test('it keeps clear of the words and the race clock, and is smaller and still d
   }
   const usual = page(390, 844).show(animal(0, -15), 2), low = page(390, 844).show(animal(0, -15), 2, {urgent: true});
   assert.ok(low.size < usual.size && low.size < 1 && low.calm === true);
+});
+
+// The words as message.js shows them: by the turtle first, small and growing, then up to their usual place.
+test('it never crosses the words about the animal, and starts by the turtle whenever its way is clear', t => {
+  let started = 0, runs = 0;
+  for (const [width, height, w, h] of [[390, 844, 300, 106], [844, 390, 250, 84]]) for (const kind of ['jellyfish', 'shark']) {
+    for (const x of [-9, -3, 0, .7, 4, 30]) for (const away of [30, 20, 10]) for (const depth of [3, 6, 9, 11]) for (const speed of [0, 3.4]) {
+      const {show, project, hint, camera} = page(width, height, {words: words[kind]}), m = animal(x, -away, depth);
+      const left = width < height ? (width-w)/2 : 10, top = 62;
+      Object.assign(hint, {style: {}, offsetLeft: left, offsetTop: top, offsetWidth: w, offsetHeight: h, getBoundingClientRect() {
+        const [dx, dy, size] = hint.style.transform?.match(/-?[\d.]+/g)?.map(Number) ?? [0, 0, 1];
+        return {left: left+dx, top: top+dy, right: left+dx+w*size, bottom: top+dy+h*size, width: w*size, height: h*size};
+      }});
+      const write = message(camera, hint), body = {x: 0, z: 0, yaw: 0, depth: 10}, head = project(mouth.x, mouth.y, mouth.z);
+      for (let i = 0; i < 180; i++) {
+        m.z = Math.min(-4, -away+speed*i*dt);
+        write(words[kind], i*dt, mouth, body, parts(kind, m).map(p => ({x: p.x, y: -p.depth, z: p.z, radius: p.radius+.3})), false, dt);
+        const now = show(m, dt, {kind}), b = hint.getBoundingClientRect(), half = wide/2*now.size;
+        const over = Math.min(now.x+half-b.left, b.right-now.x+half, now.y+half-b.top, b.bottom-now.y+half);
+        const tag = `${kind} ${width} ${x} ${away} ${depth} ${speed} frame ${i}`;
+        assert.ok(over < .6, `${tag}: ${over}`);
+        if (i) continue;
+        runs++;
+        if (now.size < 1.45) continue;
+        started++;
+        assert.ok(Math.abs(now.x-head.x) < width*.35 && now.y < head.y, tag);
+      }
+    }
+  }
+  t.diagnostic(`${started} of ${runs} started by the turtle`);
+  assert.ok(started > 40 && started < runs);
 });
 
 test('it fades out when the danger has gone, and is then hidden', () => {

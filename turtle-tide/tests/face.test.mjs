@@ -205,7 +205,6 @@ function alongside(side,{scale=1,still=false,speed=5,depth=12.3,conditions=()=>(
   }
   return trial;
 }
-const flat = angle=>Math.atan2(Math.sin(angle),Math.cos(angle));
 
 test('once the mouth has closed the whale lifts the flipper on the turtle’s side, and the turtle waves back on the whale’s side and looks at it',()=>{
   for (const side of [-1,1]) for (const scale of [.93,1]) {

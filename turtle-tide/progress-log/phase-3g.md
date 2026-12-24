@@ -161,3 +161,16 @@ One frame in the first of those three races took 96 ms. It didn't happen in the 
 **For Phase 6** - The new files to cache are `danger.js`, `jellyfish.js`, `nudge.js` and `sign.js`.
 
 **Preview** - Port 64651, from `/tmp/turtle-3g-64651`, with these changes uncommitted on top of a2be177. The page and its new files load over the Wi-Fi address from the Mac, and a jellyfish dive ran in real time in a new tab on localhost.
+
+### 2026-12-24 · The sign and the words
+
+**What was wrong** - While a warning still had words, the sign crossed them on its way from the turtle to the animal, on both an upright and a sideways phone. It checked where the words were when they had just appeared, before they'd grown to their full size, and it used its own resting size and not the larger size it's drawn at as it starts.
+
+**What it does now** - It checks the rest of its way on every frame, at the size it's drawn, against the words at their full size. If any of that would cross them, it fades in at the animal, as it does with reduced motion. If the way is clear, it starts by the turtle and moves as before. If the words pass over it later as they move up, it goes straight to its place.
+
+**What a player will notice** - With words up, it fades in at the animal most of the time, because the animal is often level with the words. In 480 made-up warnings for each screen and animal, about 414 to 458 did. Once the three lessons are over there are no words, and it always starts by the turtle.
+
+**Checked**
+
+- A new test looks at every frame of the move for a jellyfish and a shark, at 390 x 844 and 844 x 390, with the real words. The old sign fails it.
+- Played in the browser: a jellyfish and a great white at both sizes. The sign never crossed the words in the 1,907 readings when both were showing. In all four it faded in at the animal.

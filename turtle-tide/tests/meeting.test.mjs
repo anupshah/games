@@ -140,6 +140,8 @@ test('they only set out when nothing else is happening, there’s plenty of oxyg
   never({quiet:false});
   never({urgent:true});
   never({air:meeting.air[0]-1});
+  // They can be drawn from the moment they set out.
+  play({steer:()=>[0,0],until:m=>m.state,each:m=>{ for (const p of m.people) assert.ok(p.y===-p.depth && Number.isFinite(p.phase)); }});
   // Something that turns up while they're on their way isn't interrupted by them.
   const {states} = play({now:m=>({...calm,quiet:m.state!=='coming'}),steer:()=>[0,0]});
   assert.equal(states,'coming leaving');

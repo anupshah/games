@@ -502,3 +502,7 @@ The measuring works in steps of .005 seconds, and the notes' own ripples move it
 **Not checked** - How it sounds. A phone. Safari and Firefox. A real dive.
 
 **Preview** - Port 65094, from `/tmp/turtle-3g1f-65094`. It's aa4260e with only these changes. The Wi-Fi address was checked with curl only.
+
+### 2026-12-24 · Stopping the electricity once
+
+While a shark's music played after a jellyfish had been near, the electricity was told to stop on every frame, and set its levels to nothing each time. It does that once now. The sound is the same, and a test checks that asking again does nothing.

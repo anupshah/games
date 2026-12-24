@@ -175,3 +175,9 @@ Built by a subagent on codex/turtle-tide after 086fa22, uncommitted. The player 
 - Drawing time at 844 x 390 beside the whales was the same before and after: a median of 5.7 to 8.4 ms before and 5.7 to 8.1 ms after.
 
 **Not checked** - A real phone, touch and tilt. The calf can swim between the camera and the mother on an upright phone when the turtle is on the calf's side. It's above the turtle and doesn't hide it, but it covers some of the mother's back.
+
+### 2026-12-24 · No rainbow fish during the look
+
+- **What was wrong** - A rainbow fish could come while the whale was looking at the turtle or waving goodbye, and the race would have ended the look.
+- **Now** - It waits until the whale has finished. A race that has already started still ends the look, as before.
+- **Checked** - A new test covers both ways round, and dolphins too. In the browser, with a rainbow fish due from the start, it came 4 seconds after the look had ended. That was at 390 x 844, and at 844 x 390 with reduced motion.

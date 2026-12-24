@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { Air, capacity } from '../air.js';
+import { sounds } from '../audio.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
 import { Danger } from '../danger.js';
@@ -21,11 +23,15 @@ import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
-// tests can move and frames they ask for.
+// tests can move and frames they ask for. The sounds and effects have only the
+// names of the real ones, so calling any other is an error. effects.js can't be loaded here.
+const soundNames = Object.keys(sounds(new GameState()));
+const effectNames = readFileSync(new URL('../effects.js', import.meta.url), 'utf8').match(/return \{([\w,]+)\};\s*\}\s*$/)[1].split(',');
+const only = (names, listener) => `Object.fromEntries(${JSON.stringify(names)}.map(name => [name, (...args) => globalThis.${listener}?.(name, ...args)]))`;
 const stubs = {
   three: `
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
-      setPixelRatio() {} setSize() {} render() {} compile() {} }
+      setPixelRatio() {} setSize(...size) { globalThis.sized?.(...size); } render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
   './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
   './reef.js': 'export const reef = () => () => {};',
@@ -33,18 +39,18 @@ const stubs = {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
-  './tank.js': 'export const tank = () => ({draw() {}, prepare() {}});',
+  './tank.js': 'export const tank = () => ({draw() { globalThis.mapped?.(); }, prepare() {}});',
   './compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
-  './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
+  './effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
-  './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});',
-  './audio.js': 'export const sounds = () => new Proxy({}, {get: (_, name) => (...args) => globalThis.heard?.(name, ...args)});'
+  './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, reset() {}, spot() {}, busy: false});',
+  './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
 registerHooks({
   resolve(name, context, next) {
@@ -94,6 +100,10 @@ async function load(search = '', saved = {}) {
     phase: () => get('main').dataset.phase,
     energy: () => Number(get('energy').attributes['aria-valuenow']),
     air: () => parseInt(get('air').value),
+    turn(width, height) {
+      Object.assign(globalThis, {innerWidth: width, innerHeight: height});
+      events.resize.forEach(run => run());
+    },
     run(seconds) { for (let i = 0; i < Math.round(seconds*20); i++) frame(); }
   };
 }
@@ -418,9 +428,11 @@ for (const kind of ['dolphin', 'whale']) {
 }
 
 test('a pod comes to play, holds everything else back, and goes at once when the air runs low', async t => {
-  const seen = company(t, 'shark'), pods = [], {advance} = Pod.prototype;
+  const seen = company(t, 'shark'), {told} = racing(t), pods = [], wakes = new Set(), {advance} = Pod.prototype;
   let live;
   seen.place = false;
+  globalThis.showed = (name, group) => { if (name === 'wake' && group?.kind === 'dolphin') wakes.add(group.members); };
+  t.after(() => { delete globalThis.showed; });
   Pod.prototype.advance = function(body, ...rest) { live = this; return advance.call(this, body, ...rest); };
   t.after(() => { Pod.prototype.advance = advance; });
   const game = await load('?try=dolphins&seed=3', {turtleTidePractice: String(guiding.enough)});
@@ -430,6 +442,8 @@ test('a pod comes to play, holds everything else back, and goes at once when the
     if (!live) continue;
     if (live.state !== pods.at(-1)) pods.push(live.state);
     if (live.busy) assert.ok(!seen.live.current);
+    // No race starts beside them, and a rainbow fish keeps clear of them.
+    if (live.state && live.age > .1) assert.ok(!told.alone && live.members.every(m => told.animals.includes(m)) && wakes.has(live.members));
   }
   assert.deepEqual(pods.filter(Boolean).slice(0, 3), ['coming', 'playing', 'leaving']);
   // Bring them back, then run out of breath in the middle of it.
@@ -440,6 +454,13 @@ test('a pod comes to play, holds everything else back, and goes at once when the
   Air.prototype.advance = function(...rest) { while (low && this.level > 9) breathe.call(this, -1); return breathe.apply(this, rest); };
   t.after(() => { Air.prototype.advance = breathe; });
   begin(again);
+  again.run(1);
+  assert.ok(!live.state && !seen.live.hold);
+  // Everything else waits once it's their turn, even before they set out.
+  Object.defineProperty(live, 'due', {configurable: true, value: true});
+  again.frame();
+  assert.ok(seen.live.hold);
+  delete live.due;
   while (live?.state !== 'playing' || live.age < 5) again.frame();
   const {members} = live, {clock} = seen.live;
   again.get('pause').onclick();
@@ -677,6 +698,18 @@ test('older study views have no animals, and the approach view never ends', asyn
   assert.ok(seen.clocks.length > 1200 && !seen.place);
   assert.equal(view.phase(), 'study');
 });
+
+// What the loop last told a race about everything else.
+function racing(t) {
+  const seen = {told: {}}, {advance} = Race.prototype;
+  Race.prototype.advance = function(body, time, options, ...rest) {
+    Object.assign(seen.told, options);
+    seen.live = this;
+    return advance.call(this, body, time, options, ...rest);
+  };
+  t.after(() => { Race.prototype.advance = advance; });
+  return seen;
+}
 
 // Follow the effort in every step, with a way to make the turtle tired at once.
 function moods(t) {
@@ -1086,7 +1119,9 @@ for (const stage of ['ready', 'race']) test(`a pause holds the ${stage === 'read
   const seen = treats(t), game = await load('?rainbow&seed=5');
   enjoy(game, seen, () => stage === 'ready' ? seen.live?.windup : seen.live?.left);
   game.run(stage === 'ready' ? 1.2 : 4);
+  assert.equal(/^Go!/.test(game.get('news').textContent), stage === 'race');
   game.get('pause').onclick();
+  assert.equal(game.get('news').textContent, '', 'it would be read out again after the pause');
   const {live} = seen, {since} = live, {x, z} = seen.body;
   game.run(30);
   assert.equal(live.since, since);
@@ -1356,6 +1391,19 @@ test('damaged, blocked or full storage still gives a map', async () => {
   }
 });
 
+test('the map is drawn again when a phone is turned round, once the canvas has its new size', async t => {
+  const game = await load('?seed=5'), order = [];
+  begin(game);
+  game.run(3);
+  globalThis.sized = (width, height) => order.push(width+','+height);
+  globalThis.mapped = () => order.push('map');
+  t.after(() => { delete globalThis.sized; delete globalThis.mapped; });
+  game.get('pause').onclick();
+  game.turn(844, 390);
+  game.turn(390, 844);
+  assert.deepEqual(order, ['map', '844,390', 'map', '390,844', 'map']);
+});
+
 test('trying the map starts far out with places found, and changes nothing that’s saved', async () => {
   const saved = {turtleTideBest: '7', turtleTideDives: '[7]', turtleTidePractice: '3', turtleTidePlaces: '["start"]', turtleTideMusic: 'true'};
   for (const which of ['map', 'places']) {
@@ -1385,8 +1433,10 @@ function friends(t) {
 test('the link for trying the divers brings a whole meeting, with its question, and nothing else comes', async t => {
   const seen = friends(t), said = new Set();
   let up = '';
+  let guests;
   globalThis.written = (...args) => { up = args[7]; };
-  t.after(() => { delete globalThis.written; });
+  globalThis.lived = (...args) => { guests = args[3].friends; };
+  t.after(() => { delete globalThis.written; delete globalThis.lived; });
   for (const seed of [3, 4, 5]) {
     const game = await load(`?try=hello&seed=${seed}`), states = [];
     begin(game);
@@ -1406,6 +1456,7 @@ test('the link for trying the divers brings a whole meeting, with its question, 
         assert.ok(live.state === 'greeting' || !/weird|friendly/.test(hint(game)) || live.age < 1.5);
       }
       game.frame();
+      if (seen.live) assert.equal(guests, seen.live.people); // So the reef's own divers and fish leave them room.
       // The question is never by the turtle, where it would hide the divers. On a phone held
       // sideways it goes on the same side as the hand.
       if (/weird|friendly/.test(hint(game))) assert.equal(up, live.side < 0 ? 'left' : 'right');
@@ -1520,4 +1571,36 @@ test('low oxygen clears the words about a whale’s face in one frame, and a loo
   again.run(1.2);
   assert.ok(!seen.live.members[0].face && seen.live.friend.wave < .01 && seen.body.speed > 3);
   assert.equal(localStorage.getItem('turtleTideFaces'), null);
+});
+
+test('no rainbow fish or dolphins come while a humpback looks at the turtle and waves goodbye, and a race ends the look', async t => {
+  const seen = whales(t), race = racing(t), {advance} = Pod.prototype;
+  let pods;
+  Pod.prototype.advance = function(body, options, ...rest) { pods = options; return advance.call(this, body, options, ...rest); };
+  t.after(() => { Pod.prototype.advance = advance; });
+  const game = await load('?rainbow&try=humpbacks&seed=1&alongside=1');
+  begin(game);
+  game.run(3);
+  assert.ok(race.told.alone && !pods.other && !race.live.busy);
+  seen.beside(1);
+  game.frame();
+  const [m] = seen.live.members;
+  let waved = 0;
+  for (let i = 0; i < 400 && m.face; i++) {
+    assert.ok(!race.told.alone && pods.other && !race.live.busy);
+    waved = Math.max(waved, m.face.wave);
+    game.frame();
+  }
+  assert.ok(waved > .9 && !m.face);
+  const again = await load('?try=humpbacks&seed=1&alongside=1');
+  begin(again);
+  again.run(3);
+  seen.beside(1);
+  again.run(3);
+  assert.ok(seen.live.members[0].face && seen.body.speed < 3);
+  const {busy} = Object.getOwnPropertyDescriptors(Race.prototype);
+  t.after(() => { Object.defineProperty(Race.prototype, 'busy', busy); });
+  Object.defineProperty(Race.prototype, 'busy', {configurable: true, get: () => true});
+  again.run(1);
+  assert.ok(!seen.live.members[0].face && seen.body.speed > 3);
 });

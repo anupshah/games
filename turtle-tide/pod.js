@@ -3,7 +3,7 @@ import { inView } from './encounters.js';
 import { gazeAt } from './meeting.js';
 import { randomSource } from './outcrops.js';
 import { between, turned } from './sand.js';
-import { bottom, clamp, from, near, rocksAround, roomFor, sandDepth, smooth, step } from './swim.js';
+import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smooth, step } from './swim.js';
 
 // A pod of dolphins that races in from one side, plays round the turtle and races off again.
 // The dolphins do all the work of staying close. Nothing here changes how the turtle swims.
@@ -49,11 +49,6 @@ const lasts = {bob:2.8, roll:1.5, cross:2.4, wave:5, gaze:3, leap:6, breathe:2.2
 // How deep a leap starts and how fast it goes. It's this far ahead, where it can be seen from below.
 // A wide screen shows less of what's above, so there it's further ahead the deeper the turtle is.
 const jump = {depth:2.3, up:5.7, along:7.2, ahead:[10.5,17], wide:3.3};
-
-const place = ({x,z,depth,yaw},ahead,side,down=0)=>{
-  const sin = Math.sin(yaw), cos = Math.cos(yaw);
-  return {x:x+sin*ahead+cos*side,z:z-cos*ahead+sin*side,depth:depth+down};
-};
 
 export class Pod {
   // '' for none about, then 'coming', 'playing' and 'leaving'.
@@ -245,9 +240,9 @@ export class Pod {
   #launch(body) { return between([clamp(jump.wide*body.depth,...jump.ahead),jump.ahead[0]],this.#narrow); }
 
   #move(m,body,on) {
-    const {state} = this, {act} = m, frame = this.#frame, before = {yaw:m.yaw,pitch:m.pitch,level:m.level};
+    const {state} = this, {act} = m, frame = this.#frame, {pitch} = m;
     if (act && (act.age += step)>lasts[act.kind]) m.act = null;
-    let vx, vz, level, top = state==='playing' ? podding.lively : podding.fast, push = 13;
+    let vx, vz, level, top = state==='playing' ? podding.lively : podding.fast;
     if (state==='leaving') {
       vx = Math.sin(m.exit)*top;
       vz = -Math.cos(m.exit)*top;
@@ -279,7 +274,7 @@ export class Pod {
     const flat = Math.hypot(vx,vz), share = Math.min(1,top/(flat || 1));
     vx = vx*share-m.vx;
     vz = vz*share-m.vz;
-    const pull = Math.hypot(vx,vz), most = Math.min(1,push*step/(pull || 1),6*step);
+    const pull = Math.hypot(vx,vz), most = Math.min(1,13*step/(pull || 1),6*step);
     if (act?.flying) {
       // Straight on, and up to speed for the leap before it leaves the water.
       const speed = Math.hypot(m.vx,m.vz) || 1, quick = act.out ? speed : near(speed,jump.along,step,.25);
@@ -294,7 +289,7 @@ export class Pod {
     const speed = Math.hypot(m.vx,m.vz);
     this.#rise(m,body,level,speed,on);
     this.#clear(m,body);
-    this.#pose(m,body,before,speed);
+    this.#pose(m,pitch,speed);
     m.distance = Math.hypot(m.x-body.x,m.z-body.z,m.depth-body.depth);
   }
 
@@ -386,7 +381,7 @@ export class Pod {
 
   // Its body follows from how it moves: it points where it's going, leans into its turns, and beats
   // its tail faster the faster it swims.
-  #pose(m,body,before,speed) {
+  #pose(m,before,speed) {
     const {act} = m, going = Math.atan2(m.vx,-m.vz), t = act?.age ?? 0, ease = (long,time=.35)=>smooth(0,time,t)*smooth(long,long-time,t);
     m.way += clamp(turned(going-m.way)/.09,-3.6,3.6)*step;
     let heave = 0, nod = 0, bank = 0, face = 0, flipper = 0;
@@ -415,7 +410,7 @@ export class Pod {
     m.pitch = near(m.pitch-(m.nod ?? 0),clamp(Math.atan2(-m.sink,Math.max(1.5,speed)),-1.1,1.1),step,act?.flying ? .05 : .12)+m.lift;
     m.nod = m.lift;
     m.depth = m.level-m.heave;
-    const turn = clamp((m.way-m.last)/step,-4,4), rise = clamp((m.pitch-m.lift-(before.pitch-(m.lifted ?? 0)))/step,-4,4);
+    const turn = clamp((m.way-m.last)/step,-4,4), rise = clamp((m.pitch-m.lift-(before-(m.lifted ?? 0)))/step,-4,4);
     m.last = m.way;
     m.lifted = m.lift;
     m.turn = near(m.turn,turn,step,.18);
