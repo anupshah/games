@@ -8,6 +8,7 @@ import { surge, surgeShader } from './surge.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
+import { paddled, waderShadow } from './water.js';
 
 function beach(scene, solid) {
   // Slide the sample window by whole grid cells, keeping every dune
@@ -29,8 +30,12 @@ function beach(scene, solid) {
     float loose = texture2D(ripple,at*vec2(.9,.37)).b*.6+texture2D(ripple,at*1.9).b*.4;
     sand *= 1.+slid.z*.1*(smoothstep(.42,.62,loose)-.45);
     colour = lit(sand)*(1.-.57*shadow);
+    // The sun is strong over the sandbanks, and would wash out the sand.
+    colour *= 1.-vec3(.27,.26,.17)*smoothstep(-4.6,-1.4,world.y);
+    if (waders>0.) colour *= waderShade(world);
   `,{},`slid = vec3(${surge.sand}*surge(position+modelMatrix[3].xyz),surgeStrength(position+modelMatrix[3].xyz));`));
   declare(bottom.material,'varying vec3 slid;','varying vec3 slid;');
+  bottom.material.fragmentShader = bottom.material.fragmentShader.replace('void main()',paddled+waderShadow+'void main()');
   bottom.renderOrder = 2;
   bottom.frustumCulled = false; // It's nearly always in view, so don't measure it each time it moves.
   scene.add(bottom);

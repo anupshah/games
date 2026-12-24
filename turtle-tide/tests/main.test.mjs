@@ -22,6 +22,7 @@ import { Litter, words as litterWords } from '../litter.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
+import { Paddlers } from '../paddlers.js';
 import { Pod } from '../pod.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
@@ -59,6 +60,7 @@ const stubs = {
   './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
+  './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
@@ -2570,4 +2572,34 @@ test('the litter link brings a cup and then a shoe, each into the way of a turtl
       assert.ok(before-game.air() >= 6, `${seed} ${kind}`);
     }
   }
+});
+
+test('the links for people bring some ahead who are heard, and in one of them somebody drops a piece with a warning', async t => {
+  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) for (const name of ['people', 'dropped']) {
+    const heard = [];
+    globalThis.heard = (...args) => heard.push(args);
+    t.after(() => { delete globalThis.heard; });
+    const {game, seen, until} = await tried(t, name, seed, {...saved});
+    const before = JSON.stringify(Object.keys(saved).map(key => localStorage.getItem(key)));
+    until(7, () => heard.some(([what, near]) => what === 'paddlers' && near > .1));
+    until(9, () => heard.some(([what, event]) => what === 'wade' && event === (name === 'people' ? 'pick' : 'drop')));
+    if (name === 'dropped') until(3, () => seen.litter.words === litterWords.warning);
+    game.run(6);
+    assert.equal(game.phase(), 'playing');
+    assert.equal(JSON.stringify(Object.keys(saved).map(key => localStorage.getItem(key))), before);
+  }
+});
+
+test('a player’s first dive has no people, even by the sandbank', async t => {
+  const {advance} = Paddlers.prototype;
+  let there;
+  Paddlers.prototype.advance = function(turtle, ...rest) {
+    there = this;
+    return advance.call(this, {...turtle, x: -47, z: -6}, ...rest);
+  };
+  t.after(() => { Paddlers.prototype.advance = advance; });
+  const game = await load('', {});
+  begin(game);
+  game.run(30);
+  assert.equal(there.people.length, 0);
 });

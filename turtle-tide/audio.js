@@ -16,6 +16,9 @@ const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
 const mouthfuls = .42; // How loud one mouthful of a ball of fish is, next to one fish.
 const clicking = .75, whistling = .17; // How loud a dolphin's clicks and whistles are beside the turtle.
+const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, and the murmur of them talking, are beside the turtle. With 0 there's no murmur.
+// Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
+const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
 
@@ -39,7 +42,7 @@ const whistles = [
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let clicksIn = 0, whistleIn = .6;
+  let clicksIn = 0, whistleIn = .6, chat, talk;
   const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
@@ -120,6 +123,7 @@ export function sounds(game, theme) {
             samples[i] = raw[samples.length + i] * (1 - mix) + raw[i] * mix;
           }
         }
+        chat = talking();
       }
       names.forEach(load);
       effects.gain.cancelScheduledValues(context.currentTime);
@@ -222,6 +226,55 @@ export function sounds(game, theme) {
     v.gain.gain.setTargetAtTime(0, now, .1);
     for (const source of v.sources) source.stop(now + .6);
   }
+  // Nine seconds of people talking a little way off, made once and played round and round. Each talks for a second or so and then
+  // stops. Every part of a word has a loudness and a pitch, and nothing that would make it a word.
+  function talking() {
+    const rate = 8000, long = 9, buffer = context.createBuffer(1, rate * long, rate), samples = buffer.getChannelData(0);
+    for (const [pitch, loud] of talkers) {
+      let phase = 0;
+      for (let at = between(.1, 1.6); at < long - 1.9; at += between(.7, 2.2)) {
+        const parts = 3 + Math.floor(Math.random() * 5), tune = between(.94, 1.1);
+        for (let k = 0; k < parts; k++) {
+          const lasts = between(.12, .24), from = pitch * tune * (1.1 - .2 * k / parts) * between(.95, 1.06), n = Math.floor(lasts * rate), strong = loud * between(.5, 1), dark = between(.35, .8);
+          for (let i = 0, start = Math.floor(at * rate); i < n; i++) {
+            const t = i / n;
+            phase += 2 * Math.PI * from * (1 + .06 * Math.sin(Math.PI * t)) / rate;
+            samples[start + i] += .22 * strong * Math.sin(Math.PI * t) ** 1.2 * (Math.sin(phase) + dark * Math.sin(2 * phase) + .5 * dark * Math.sin(3 * phase));
+          }
+          at += lasts * between(.85, 1.15);
+        }
+      }
+    }
+    return buffer;
+  }
+  function endTalk() {
+    if (!talk) return;
+    const {v} = talk, now = context.currentTime;
+    talk = undefined;
+    v.gain.gain.setTargetAtTime(0, now, .12);
+    for (const source of v.sources) source.stop(now + .7);
+  }
+  // People paddling, talking above the water. `near` runs from 0 to 1. Like the pod, they're quiet while there's anything to listen for.
+  function paddlers(near, side, dt, danger) {
+    if (!murmuring || near < .02 || !playing() || game.warning || danger) return endTalk();
+    if (!talk) {
+      const v = voice('people'), source = context.createBufferSource(), pan = context.createStereoPanner(), low = context.createBiquadFilter(), lower = context.createBiquadFilter();
+      for (const f of [low, lower]) {
+        f.type = 'lowpass';
+        f.Q.value = .5;
+        f.frequency.setValueAtTime(muffled, context.currentTime);
+      }
+      source.buffer = chat;
+      source.loop = true;
+      v.gain.gain.value = 0;
+      source.connect(low).connect(lower).connect(pan).connect(v.gain);
+      v.nodes.push(low, lower, pan);
+      startSource(v, source, context.currentTime, Infinity, Math.random() * 6);
+      talk = {v, pan};
+    }
+    talk.v.gain.gain.setTargetAtTime(murmuring * near * (game.breathing ? 1.3 : 1), context.currentTime, .25);
+    talk.pan.pan.setTargetAtTime(side * .7, context.currentTime, .25);
+  }
   function endBreath() {
     for (const v of live('breath')) v.stop();
   }
@@ -241,7 +294,7 @@ export function sounds(game, theme) {
       layer.lfo.stop(now + .035);
     }
     ocean = [];
-    previousStroke = stream = undefined;
+    previousStroke = stream = talk = undefined;
     underneath = false;
   }
   function layer(frequency, q, rate, offset) {
@@ -452,7 +505,7 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, wake, endBreath, update, chorus, pod,
+    unlock, mute, wake, endBreath, update, chorus, pod, paddlers,
     restartMusic() { music?.restart(); },
     // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {
@@ -550,7 +603,8 @@ export function sounds(game, theme) {
     urgent(left) {
       if (!playing() || live('urgent').length) return;
       // The ocean sinks slowly at first, as the heartbeat grows.
-      for (const kind of ['animal', 'diver', 'clicks', 'whistle']) for (const v of live(kind)) v.stop();
+      endTalk();
+      for (const kind of ['animal', 'diver', 'clicks', 'whistle', 'wade']) for (const v of live(kind)) v.stop();
       if (play('urgent', 'urgent', 1, lowAir - left)) hush(.3, clamp((left - 4) / 3, .07, 2));
     },
     calm() {
@@ -623,6 +677,20 @@ export function sounds(game, theme) {
       wash(v, 1900, 2300, now, long, .16, .01, 1.1);
       for (let at = 0; at < long; at += between(.02, .07)) wash(v, between(1500, 3000), 1800, now + at, .018, between(.2, .6), .002, 2);
       tone(v, 1250, 900, now + long, .035, .03, 'triangle', .003);
+    },
+    // Somebody paddling: a soft swirl as a foot comes down, and a small plop when a hand goes into the water.
+    wade(event, side = 0, distance = 10) {
+      const near = clamp(1.1 - distance / 26, 0, 1) ** 1.5;
+      if (event === 'lift' || near < .05 || !playing() || game.warning) return;
+      const v = beside('wade', 3, wading * near * (game.breathing ? .5 : 1), side * .7), now = context.currentTime;
+      if (event === 'step') {
+        wash(v, between(520, 640), between(200, 260), now, between(.32, .46), .55, .07, .8);
+        if (Math.random() < .4) tone(v, between(210, 260), between(330, 420), now + between(.12, .22), .09, .05, 'sine', .012);
+      } else {
+        wash(v, 900, 320, now, .4, .7, .012, .7);
+        tone(v, 230, 470, now + .06, .15, .16, 'sine', .015);
+        tone(v, 320, 610, now + .2, .1, .08, 'sine', .012);
+      }
     },
     breath() { if (playing()) play('breath', 'breath', 1); }
   };

@@ -15,12 +15,14 @@ import { declare, pool } from './sculpt.js';
 import { submarineBody } from './submarine-body.js';
 import { flapping, speckled, stingray } from './wildlife.js';
 import { pictured, wrecks } from './wrecks.js';
+import { paddlerBodies } from './paddler-bodies.js';
+import { posing } from './paddlers.js';
 import { shipBody, shipPaint } from './wreck-bodies.js';
 
 // How each animal stands for its picture in "What is this?": how much of the sea across it takes, in metres, which way
 // it's turned and how far the camera is above it, in degrees, and how far up the middle of it is.
 const poses = {
-  turtle:{wide:2.2, turn:-52, above:24}, diver:{wide:3.1, turn:-62, above:6}, humpback:{wide:17, turn:-66, above:10}, dolphin:{wide:3.4, turn:-68, above:8},
+  turtle:{wide:2.2, turn:-52, above:24}, diver:{wide:3.1, turn:-62, above:6}, paddler:{wide:2.9, turn:-60, above:-2, up:.02}, humpback:{wide:17, turn:-66, above:10}, dolphin:{wide:3.4, turn:-68, above:8},
   whaleshark:{wide:11.5, turn:-58, above:14}, sunfish:{wide:4.6, turn:-80, above:4}, blacktip:{wide:2.6, turn:-64, above:12}, nurse:{wide:4.2, turn:-62, above:8},
   white:{wide:6, turn:-62, above:6}, tiger:{wide:6.6, turn:-66, above:8}, octopus:{wide:3.2, turn:-20, above:20, up:.35}, stingray:{wide:3.2, turn:-40, above:38},
   moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:6.4, turn:0, above:4, up:-.9}, flyingfish:{wide:1.8, turn:-50, above:30}, gold:{wide:.95, turn:-74, above:6},
@@ -100,6 +102,11 @@ export function portraits(renderer,sea,landscape,player) {
         bodies.add({...m,smile:1,look:1,wave:1,hold:0,hand:1,kick:.6},eyeAt(),time);
         bodies.done();
       };
+    }),
+    // Only up to the waist, which is what a turtle sees.
+    paddler:()=>stage('paddler',scene=>{
+      const bodies = paddlerBodies(scene,solid,1);
+      return m=>bodies.draw([posing('dad',m.yaw,-deep-.95)],time,()=>0,true);
     }),
     submarine:()=>stage('submarine',scene=>{
       const draw = submarineBody(scene,solid);

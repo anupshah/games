@@ -33,6 +33,7 @@ export function animalsNear(sea,life,swim,time,only) {
   all('moonjelly',wall.tasty.filter(m=>!m.eaten));
   all('flyingfish',flyers.members,true);
   for (const p of sea.litter?.pieces ?? []) if (!p.spent) add(p.kind,p,p.at);
+  for (const p of sea.paddlers?.people ?? []) add('paddler',p,{x:p.x,z:p.z,depth:.6*p.deep});
   if (!only || only==='gold') for (const f of shoal.nearby) {
     const {x,y,z} = position(f,time);
     add('gold',f,{x,depth:-y,z});

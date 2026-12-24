@@ -99,6 +99,13 @@ export class Litter {
     return piece;
   }
 
+  // Somebody picks a piece up. It can't be touched any more, and stays where its `at` is put until it has `gone` for good.
+  take(piece) {
+    piece.spent = piece.held = true;
+    piece.falls = undefined;
+  }
+  gone(piece) { this.pieces = this.pieces.filter(p=>p!==piece); }
+
   #add(kind,x,z,depth) {
     const random = this.#random, angle = random()*2*Math.PI;
     const piece = {kind,x,z,depth,at:{x,z,depth},phase:random()*6.28,east:littering.drift*Math.sin(angle),south:littering.drift*Math.cos(angle),
@@ -150,6 +157,7 @@ export class Litter {
 
   #move(turtle,time) {
     for (const p of this.pieces) {
+      if (p.held) continue;
       p.age += step;
       p.turned += p.spin*step;
       p.x += p.east*step;
@@ -173,7 +181,7 @@ export class Litter {
       Object.assign(p.at,{x,z,depth:p.depth});
     }
     this.pieces = this.pieces.filter(p=>{
-      if (p===this.snag?.piece) return true;
+      if (p===this.snag?.piece || p.held) return true;
       if (p.spent) return p.size>0;
       const {ahead,away} = from(turtle,p.at);
       return away<littering.far && ahead>-littering.past;
