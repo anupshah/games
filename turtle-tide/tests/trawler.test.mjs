@@ -356,3 +356,59 @@ test('energy goes down a little when caught, and never below resting', () => {
   energy.tire(1);
   assert.equal(energy.level,.2);
 });
+
+test('a turtle whose player keeps holding dive still slips out in time, at any speed and with any oxygen', () => {
+  for (const air of [capacity,40,31,27,20]) for (const level of [.1,starting,1]) for (const early of [true,false]) {
+    const {d,c} = facingNet({air,level}), what = `${air} s, energy ${level}, ${early ? 'from before' : 'once caught'}`;
+    let since = null, out = null;
+    // Inside it from the start, or not until the bars.
+    d.steer = ()=>[0,Number(inNet(c,d.body).back>(early ? 2 : net.hold-.3))];
+    d.run(40,()=>{
+      if (since===null && c.spent) since = d.time;
+      if (since!==null && !d.ships.snag && d.body.depth<=net.roof-.4) out = d.time;
+      return out!==null;
+    });
+    assert.ok(since!==null,`${what}: never in it`);
+    assert.ok(out!==null && out-since<trawling.longest+1.5 && d.air.level>0,`${what}: out after ${out-since} s with ${d.air.level} s left`);
+  }
+});
+
+test('climbing out of a net is no slower while it lets the turtle go by itself', () => {
+  const time = way=>{
+    const {d} = facingNet({air:27});
+    let from = null;
+    d.steer = ()=>[0,from===null ? 0 : way];
+    d.run(40,()=>{
+      if (from===null && d.ships.crafts[0].spent) from = d.time;
+      return from!==null && d.body.depth<=net.roof-.4;
+    });
+    return d.time-from;
+  };
+  assert.ok(time(-1)<time(0),`${time(-1)} and ${time(0)}`);
+});
+
+test('a net that comes slowly is warned about too, before it’s near', () => {
+  const {d} = facingNet({},{ahead:1.2,speed:.3});
+  d.ships.advance(Object.assign(d.body,{speed:.1}),{quiet:true,air:d.air});
+  assert.equal(d.ships.target?.kind,'net');
+  assert.equal(d.ships.words,words.net);
+  // One that isn't getting any nearer isn't.
+  const away = facingNet({body:{heading:facing,yaw:facing}},{ahead:3,speed:.3}).d;
+  away.ships.advance(away.body,{quiet:true,air:away.air});
+  assert.equal(away.ships.target,null);
+});
+
+test('after the hatch, its ship is warned about only when the turtle swims at it', () => {
+  const {d,c} = facingNet();
+  assert.ok(d.run(20,()=>d.ships.snag));
+  d.steer = ()=>[0,-1];
+  assert.ok(d.run(3,()=>!d.ships.snag));
+  d.steer = ()=>[0,Number(d.body.depth<1.4)];
+  d.run(6,()=>{ assert.equal(d.ships.target,null); return false; });
+  // Now it's put in front of the bow, going towards it.
+  Object.assign(d.body,place({...c,depth:1.5},hull.half+12,0),{heading:c.yaw+Math.PI,yaw:c.yaw+Math.PI});
+  d.steer = ()=>[0,0];
+  d.run(.5);
+  assert.equal(d.ships.target?.kind,'ship');
+  assert.equal(d.ships.words,words.ship);
+});

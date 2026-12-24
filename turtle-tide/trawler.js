@@ -313,9 +313,10 @@ export class Trawler {
     if (Math.abs(aside)>.45) turtle.heading -= Math.sign(aside)*(Math.abs(aside)-.45)*(1-Math.exp(-6*step));
     if (this.snag && !air.breathing) air.drain();
     const slips = !this.snag || held.age>trawling.longest || air.level<trawling.short;
-    if (slips) turtle.depth = Math.max(0,turtle.depth-trawling.lifts*step);
+    // From where it was after the last step, or a player who holds dive would keep it there.
+    if (slips) turtle.depth = Math.max(0,Math.min(turtle.depth,held.depth ?? turtle.depth)-trawling.lifts*step);
     else if (!up) turtle.depth = near(turtle.depth,net.depth,step,.35);
-    turtle.depth = Math.min(turtle.depth,floorAt(net.hold)-shell-.1);
+    held.depth = turtle.depth = Math.min(turtle.depth,floorAt(net.hold)-shell-.1);
     c.flap = near(c.flap ?? 0,up || slips ? 1 : 0,step,.12);
     if (turtle.depth>net.roof-shell-.05 && !air.breathing) return;
     if (this.snag) this.#free(on);
@@ -346,7 +347,7 @@ export class Trawler {
     let best = null, soonest = trawling.warns;
     if (!this.snag && !this.#slips) for (const c of this.crafts) {
       if (c.shown<.3) continue;
-      for (const kind of c.net ? c.spent ? [] : ['net','ship'] : ['ship']) {
+      for (const kind of c.net && !c.spent ? ['net','ship'] : ['ship']) {
         const time = kind==='net' ? meetsNet(c,turtle) : meetsHull(c,turtle);
         if (time<soonest) [best,soonest] = [{kind,craft:c,at:kind==='net' ? netPlace(c,.5,0,2.4) : place({...c,depth:1},hull.half-2,0)},time];
       }
@@ -374,7 +375,7 @@ function sails(craft,kind,reef) {
 // How soon the turtle would swim into the front of a net or into a hull, going straight on. It's Infinity if it would miss.
 function meetsNet(c,turtle) {
   const {back,side} = inNet(c,turtle), turn = turtle.heading-c.yaw, closing = -Math.cos(turn)*turtle.speed+c.speed;
-  if (back>0 || closing<.5 || turtle.depth>net.floor[0][1]+.6) return Infinity;
+  if (back>0 || closing<=0 || turtle.depth>net.floor[0][1]+.6) return Infinity;
   const time = -back/closing;
   return Math.abs(side+Math.sin(turn)*turtle.speed*time)<net.half[0][1]+.8 ? time : Infinity;
 }

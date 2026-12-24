@@ -181,9 +181,10 @@ export class Litter {
       Object.assign(p.at,{x,z,depth:p.depth});
     }
     this.pieces = this.pieces.filter(p=>{
-      if (p===this.snag?.piece || p.held) return true;
-      if (p.spent) return p.size>0;
+      if (p===this.snag?.piece) return true;
       const {ahead,away} = from(turtle,p.at);
+      if (p.held) return away<littering.far; // Whoever has it may be gone too, and then nobody would take it away.
+      if (p.spent) return p.size>0;
       return away<littering.far && ahead>-littering.past;
     });
   }

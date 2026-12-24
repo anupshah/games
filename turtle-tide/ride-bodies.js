@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { hulk, net, rides as plans, riding, sheets, stream } from './rides.js';
-import { between, smooth } from './sand.js';
+import { smooth } from './sand.js';
 import { declare, pool, sculpt, surface } from './sculpt.js';
 import { cell, strung } from './trawler-bodies.js';
 import { haze } from './water.js';

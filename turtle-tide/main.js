@@ -441,6 +441,8 @@ function enterPlay(values) {
   saveIn = saving.every;
 }
 
+// Whatever was still on the screen when a dive starts afresh.
+const cleared = {race:0,racing:'',riding:'',breathing:false,warning:'',hint:'',hinting:'',asking:false};
 let answering = false; // An iPhone is asking the player about tilting.
 function start() {
   if (study) {
@@ -482,7 +484,7 @@ function start() {
     game.update({score:0,air:capacity,energy:begins});
   }
   log.begin();
-  transition('countdown',{place:0,beat:kept && log.best,race:0,racing:'',riding:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
+  transition('countdown',{...cleared,place:0,beat:kept && log.best,reason:'',
     seconds:afterBreak ? session.duration/1000 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -523,6 +525,7 @@ function relearn() {
   replaying = true;
   bringBack(snapshot());
   replaying = false;
+  game.update(cleared);
   carryOn();
 }
 // Count down again, then go on with the same dive.
