@@ -102,20 +102,21 @@ button {
   font-weight: 750;
   line-height: 1.35;
   text-wrap: balance;
-  /* One sentence at a time, for as long as it takes to read at three words a second. */
+  /* Two sentences at a time, for as long as it takes to read at three words a second. */
   & p {
     grid-area: 1 / 1;
+    display: grid;
+    gap: .5em;
+    align-content: center;
     margin: 0;
     font: inherit;
     opacity: 0;
-    animation: tell 17s calc(3.4s * var(--turn, 0)) infinite;
+    animation: tell 17.4s calc(5.8s * var(--turn, 0)) infinite;
     &:nth-child(2) { --turn: 1; }
     &:nth-child(3) { --turn: 2; }
-    &:nth-child(4) { --turn: 3; }
-    &:nth-child(5) { --turn: 4; }
   }
 }
-@keyframes tell { 0%, 20%, 100% { opacity: 0; } 2%, 18.5% { opacity: 1; } }
+@keyframes tell { 0%, 33.3%, 100% { opacity: 0; } 2%, 31.5% { opacity: 1; } }
 #loading {
   gap: 8px;
   justify-items: center;
