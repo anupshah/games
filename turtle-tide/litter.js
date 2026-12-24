@@ -32,7 +32,7 @@ export const littering = {
   side:1.2, level:.7, // and this far to a side and above or below, at most.
   drift:.14, // How fast it drifts.
   far:48, past:10, // It has gone once it's this far away, or this far behind.
-  radius:{cup:.3, shoe:.36, bag:.55},
+  radius:{cup:.2, shoe:.24, bag:.6},
   sinks:.7, settles:[3,6], // A piece that's dropped falls this fast, to this depth.
   // The warning.
   sight:12, path:1.8, // One this near and this close to the way ahead is warned about,

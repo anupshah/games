@@ -39,7 +39,7 @@
 - [x] Look at how a few well-known games for children teach moving up and down, and write a short list of what works, with sources.
 - [x] Decide what to do about an arrow that points up while the key for it is down.
 - [x] Make two or three versions that the player can try from links, on a phone and a keyboard.
-- [ ] **Stop here and ask the player which one they like.**
+- [x] **Stop here and ask the player which one they like.** They chose the picture, and said it may vanish too soon.
 - [ ] Build it, with keys, dragging and tilting each using their own words.
 - [ ] Add a way to skip it, and to see it again later.
 - [ ] Check it with a screen reader's text, reduced motion, and at 320 x 568.

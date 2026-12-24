@@ -978,7 +978,7 @@ function trash() {
 function paddle() {
   const free = nobody(paddlers,litter) && !race.busy && !race.floating && !visited() && !visit.state && !pod.due && !faraway.kind && !menaced() && !lesson?.on;
   paddlers.advance(swim,{welcome:paddlers.trying || free && !pressing() && game.practice>=guiding.enough,
-    calm:paddlers.trying ? !pressing() && !litter.snag : unbothered() && !challenge.now && !hints.text && air.level>=littering.air,litter},(event,p,at)=>{
+    calm:paddlers.trying ? !pressing() && !litter.snag : unbothered() && !challenge.now && (!hints.text || hints.text===litter.words) && air.level>=littering.air,litter},(event,p,at)=>{
     const far = Math.hypot(at.x-swim.x,at.z-swim.z), side = clamp(from(swim,{...at,depth:swim.depth}).side/4,-1,1), soft = gentle.matches ? .5 : 1;
     if (far<24 && (event==='step' || event==='lift')) fx.sand(at.x,-at.depth,at.z,soft*(event==='step' ? 1 : .6)*(1-far/48));
     if (event==='step' && far<20 && Math.random()<soft) fx.dip(p.x,p.z,.25*soft);

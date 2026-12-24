@@ -1,7 +1,9 @@
 import * as THREE from 'three';
 
 // The cup, the shoe and the plastic bag. Each is turned to show its side to the camera, so that its shape is clear
-// however it tumbles. Sizes are in metres, a good deal bigger than life so they read on a phone.
+// however it tumbles. Sizes are in metres, about two or three times
+// bigger than life so they read on a phone, as the turtle is nearly twice as big as a real one.
+const sizes = {cup:.5, shoe:.55, bag:.9};
 
 export function litterBodies(scene,solid) {
   // Dull colours, shaded by the same light as everything else in the sea.
@@ -79,18 +81,18 @@ export function litterBodies(scene,solid) {
     return g;
   }
 
-  // A carrier bag: a creased pouch with two loop handles.
+  // A carrier bag: a creased pouch. Its sides run up into two flat straps, each folded over at the top from the front to the back.
   function bag() {
-    const g = new THREE.Group(), skin = film('#dfe6df',.46), strap = film('#eef2ea',.8);
+    const g = new THREE.Group(), skin = film('#dfe6df',.46), strap = film('#e6ece6',.62);
     // The same creases every time.
     const crease = (i,j)=>Math.sin(i*12.9898+j*78.233)*43758.5453%1;
-    const across = 8, up = 9;
+    const across = 8, up = 10;
     for (const face of [1,-1]) {
       const at = (i,j)=>{
         const u = i/across*2-1, v = j/up, rim = i===0 || i===across || j===0;
-        const x = u*(.36+.07*Math.sin(v*3.4+.4)-.04*v)+.04*crease(i,j);
-        const y = -.42+.66*v+.045*crease(j,i)+(j===0 ? .07*Math.abs(Math.sin(i*2.1)) : 0)-(j===up ? .12*(1-u*u) : 0);
-        const z = rim ? 0 : face*(.13*(1-u*u)*Math.sin(Math.PI*(.12+.8*v))+.055*crease(i+j,i*3+face));
+        const x = u*(.36+.07*Math.sin(v*3.4+.4)-.04*v)+.028*crease(i,j);
+        const y = -.56+.8*v+.045*crease(j,i)+(j===0 ? .07*Math.abs(Math.sin(i*2.1)) : 0)-(j===up ? .15*(1-u**4) : 0);
+        const z = rim ? 0 : face*(.13*(1-u*u)*Math.sin(Math.PI*(.12+.8*v))+.04*crease(i+j,i*3+face));
         return [x,y,z];
       };
       const points = [];
@@ -103,10 +105,26 @@ export function litterBodies(scene,solid) {
       geometry.computeVertexNormals();
       mesh(g,geometry,skin);
     }
-    for (const side of [-1,1]) mesh(g,tube([[.36*side,.2,0],[.34*side,.42,.02],[.27*side,.58,0],[.16*side,.55,-.02],[.14*side,.36,0],[.17*side,.18,0]],.033),strap);
-    // Its open mouth and its folded bottom, which catch the light.
-    mesh(g,tube([[-.34,.23,0],[-.17,.15,.07],[0,.11,.05],[.18,.16,.08],[.34,.23,0]],.015),strap);
-    mesh(g,tube([[-.37,-.38,0],[-.2,-.33,.09],[.05,-.37,.11],[.22,-.32,.09],[.38,-.39,0]],.01),strap);
+    for (const side of [-1,1]) {
+      // From the middle of the strap in front, over the top and down behind. Both are as wide as the corner of the bag at
+      // the bottom, and gathered at the top. They spread apart, so that the loop shows.
+      const line = new THREE.CatmullRomCurve3([[.19,.1,.045],[.235,.28,.07],[.27,.45,.08],[.225,.57,.02],[.15,.49,-.06],[.14,.3,-.07],[.18,.1,-.045]].map(([x,y,z])=>new THREE.Vector3(x*side,y,z)));
+      const long = 18, points = [], at = (i,edge)=>{
+        const t = i/long, way = line.getTangent(t), wide = .042+.034*Math.abs(2*t-1)**1.5;
+        // Straight across the strap, as near level as it can be.
+        const across = new THREE.Vector3(1,0,0).addScaledVector(way,-way.x).normalize();
+        const {x,y,z} = line.getPoint(t).addScaledVector(across,edge*wide);
+        return [x+.012*crease(i,edge+2),y,z+.02*crease(i,edge*3+7)];
+      };
+      for (let i=0; i<long; i++) for (const e of [-1,0]) {
+        const [a,b,c,d] = [at(i,e),at(i,e+1),at(i+1,e+1),at(i+1,e)];
+        points.push(...a,...b,...c,...a,...c,...d);
+      }
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+      geometry.computeVertexNormals();
+      mesh(g,geometry,strap);
+    }
     for (const m of g.children) {
       m.renderOrder = 2;
       m.position.multiplyScalar(1.2);
@@ -116,6 +134,7 @@ export function litterBodies(scene,solid) {
   }
 
   const makers = {cup,shoe,bag}, spare = {cup:[],shoe:[],bag:[]}, shown = new Map();
+  const caught = .62; // How big the bag is on a flipper, so that it doesn't hide the turtle.
   const hook = new THREE.Vector3(), held = new THREE.Vector3();
   function take(kind) {
     const group = spare[kind].pop() ?? makers[kind]();
@@ -142,12 +161,12 @@ export function litterBodies(scene,solid) {
           group.userData.kind = p.kind;
         }
         // A bag that has slipped off stays the size it was on the flipper.
-        group.scale.setScalar(p.slipped ? p.size*.62 : p.size);
+        group.scale.setScalar(p.slipped ? p.size*caught/sizes.bag : p.size);
         if (p===snag?.piece) {
           // Caught: a handle is over the flipper's tip, and the bag hangs outward and behind, so the flipper shows.
-          const at = tip(snag.side), grow = .62, flap = still ? 0 : .08*Math.sin(time*2.1);
+          const at = tip(snag.side), grow = caught, flap = still ? 0 : .08*Math.sin(time*2.1);
           group.rotation.set(-.75,-swim.yaw-.35*snag.side+flap,.3*snag.side);
-          hook.set(-.3*snag.side,.45,0).multiplyScalar(grow).applyEuler(group.rotation);
+          hook.set(-.24*snag.side,.58,0).multiplyScalar(grow).applyEuler(group.rotation);
           held.set(at.x,at.y,at.z).sub(hook);
           // It slides there from where it was touched.
           if (group.userData.snag!==snag) {
@@ -155,10 +174,11 @@ export function litterBodies(scene,solid) {
             group.userData.from = group.position.clone().sub(held);
           }
           const left = Math.max(0,1-snag.age/.35)**2;
-          group.scale.setScalar(grow+(p.size-grow)*left);
+          group.scale.setScalar(grow+(p.size*sizes.bag-grow)*left);
           group.position.copy(held).addScaledVector(group.userData.from,left);
           continue;
         }
+        group.scale.multiplyScalar(sizes[p.kind]);
         const {x,depth,z} = p.at, turned = p.turned*(still ? .25 : 1);
         group.position.set(x,-depth,z);
         // A cup turns right over. A shoe and a bag only rock, so they stay the way up that they're known by.
@@ -170,7 +190,8 @@ export function litterBodies(scene,solid) {
     portrait(kind,y) {
       const group = shown.get(kind) ?? take(kind);
       shown.set(kind,group);
-      group.position.set(0,y,0);
+      group.position.set(0,kind==='bag' ? y+.1 : y,0);
+      group.scale.setScalar(kind==='bag' ? .9 : 1);
       group.rotation.set(.1,0,kind==='bag' ? .08 : .2);
     }
   };

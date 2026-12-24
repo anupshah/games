@@ -573,3 +573,9 @@ These are about the white coral, and are done with the player's own words, in [P
 > Some animals like flying fish went past quickly but no box. A lingering What was that could help
 
 These two are part of [Phase 3l](phase-3l.md).
+
+## Litter and learning to play (2026-12-24)
+
+> Picture for learning. It may vanish too soon though, currently. Litter should be more frequent when amongst the paddlers. The cup looked very big. The handles of the carrier bags didn't look right but not sure how
+
+The litter is done, in [Phase 5](phase-5.md) and [Phase 5a](phase-5a.md). The picture is the way chosen for [Phase 3n](phase-3n.md), where it still has to stay for longer.

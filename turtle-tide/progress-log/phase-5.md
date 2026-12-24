@@ -138,3 +138,9 @@ Add these to the end of the game's address. They save nothing.
 - `?try=litter` brings a cup, then a shoe. Can you tell each is rubbish before you reach it? Is 6 seconds enough to make you steer round it?
 - `?try=bag` brings a bag, straight at you. Hold to swim up once it catches you. Does it look enough like a jellyfish to make the mistake fair, and different enough to learn? When caught, is it clear what to do, and does the flipper look right as it comes free?
 - An ordinary dive, after the first: is there too much litter, or too little? A bag turns up in only about 1 short dive in 10. Should it be more often?
+
+### 2026-12-24 - after the player tried it
+
+- **Sizes** - A cup with its straw was 1 m tall, nearly as long as the turtle. It's now half that, and the shoe is 0.55 of what it was. They're still two or three times life size, so that they can be seen on a phone. `sizes` in `litter-bodies.js` has them.
+- **The bag** - Its handles were round loops, like wire. They're now flat straps that run up from the sides of the bag and fold over, and the bag is taller.
+- **Checked** - Up close, then at 390 x 844 from the links: far, near, and the bag on a flipper.

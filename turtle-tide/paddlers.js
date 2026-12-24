@@ -30,11 +30,14 @@ export const paddling = {
 };
 // Dropping litter and picking it up.
 export const dropping = {
-  some:.35, // The chance that somebody on a bank drops something in one visit,
-  tidies:.35, // and the chance that somebody picks up a piece that was already there. There's never more than one piece.
-  starts:30, sees:20, // That one is put there while the turtle is this far away, and picked up once it's this near, where it can see.
+  some:.9, // The chance that anybody on a bank drops something in one visit.
+  most:3, // There are never more pieces than this in the water at once,
+  room:3, // and they're this far apart, so there's a way between them.
+  lies:.75, // The chance that a piece or two were there already. Somebody picks the first one up.
+  starts:30, sees:20, // Those are put there while the turtle is this far away, and the first is picked up once it's this near, where it can see.
   bag:.25, // The chance that it's a bag.
-  wait:[5,14], soon:1.2, // How long the turtle has been about before they do, and the same when trying it.
+  wait:[1.5,5], soon:1.2, // How long the turtle has been about before the first one, and the same when trying it.
+  again:[2.5,5], // How long after one the next comes.
   from:[8,17], // How far away the turtle has to be, so there's time to see it and steer round it,
   ahead:.8, // and this much of the way to it has to be straight ahead.
   arm:.62, // How far from the person it goes in.
@@ -281,7 +284,7 @@ export class Paddlers {
   near = 0; // How near the closest one is, from 0 when they can't be heard to 1 beside the turtle,
   side = 0; // and which side they're on, from -1 on the left to 1.
   closest = Infinity;
-  #seed; #soon; #left = []; #bank = null; #clock = 0; #drop = Infinity; #piece = null; #pick = Infinity; #again = 0; #lies = false; #picker = null;
+  #seed; #soon; #left = []; #bank = null; #clock = 0; #drop = Infinity; #pieces = []; #again = 0; #lies = 0; #picker = null;
 
   // `soon` is 'people' or 'dropped' to try them.
   constructor(seed=1,soon) {
@@ -342,7 +345,7 @@ export class Paddlers {
       this.people = [];
       this.closest = Infinity;
       this.near = 0;
-      this.#piece = null;
+      this.#pieces = [];
       return;
     }
     if (!now && (this.#again -= step)>0) return;
@@ -382,11 +385,11 @@ export class Paddlers {
     this.people = found;
     this.#bank = bank;
     this.#clock = 0;
-    this.#piece = null;
-    this.#pick = Infinity;
+    this.#pieces = [];
+    this.#picker = null;
     const chance = random(), at = between(dropping.wait,random());
-    this.#drop = this.#soon ? this.#soon==='dropped' ? dropping.soon : Infinity : chance<dropping.some ? at : Infinity;
-    this.#lies = this.#soon ? this.#soon==='people' : chance>1-dropping.tidies;
+    this.#drop = this.#soon ? this.#soon==='dropped' ? dropping.soon : dropping.again[0] : chance<dropping.some ? at : Infinity;
+    this.#lies = this.#soon ? Number(this.#soon==='people') : random()<dropping.lies ? 1+Math.floor(2*random()) : 0;
     this.random = random;
   }
 
@@ -420,10 +423,10 @@ export class Paddlers {
       job.arm = smooth(0,.35,t)*smooth(1,.62,t);
       if (!job.done && t>=.5) {
         job.done = true;
-        this.#piece = litter.drop(job.kind,{x:job.at[0],z:job.at[2]}) ?? litter.drop('cup',{x:job.at[0],z:job.at[2]});
-        if (this.#piece) {
-          on('drop',now,{x:job.at[0],z:job.at[2],depth:0});
-          this.#pick = this.#soon || this.random()<dropping.picks ? this.#clock+between(dropping.after,this.random()) : Infinity;
+        const at = {x:job.at[0],z:job.at[2]}, piece = litter.drop(job.kind,at) ?? litter.drop('cup',at);
+        if (piece) {
+          on('drop',now,{...at,depth:0});
+          this.#mine(piece,this.#later());
         }
       }
       if (t>=1) {
@@ -432,20 +435,28 @@ export class Paddlers {
       }
       return;
     }
-    if (!calm || this.#clock<this.#drop || litter.busy || this.closest>dropping.from[1]) return;
+    if (!calm || this.#clock<this.#drop || litter.snag || this.#full(litter) || this.closest>dropping.from[1]) return;
     const [least,most] = dropping.from, found = this.people.filter(p=>{
       const [x,,z] = this.#hand(p), {ahead,away:far} = from({...turtle,depth:0},{x,z,depth:0});
-      return !p.floats && !p.holds && !p.job && far>least && far<most && ahead>dropping.ahead*far;
+      return !p.floats && !p.holds && !p.job && far>least && far<most && ahead>dropping.ahead*far && this.#apart(litter,{x,z});
     });
     if (!found.length) return;
     // Whoever is most nearly straight ahead, so that it's in view on a tall screen too.
     const aside = p=>Math.abs(turned(angle(turtle,p)-turtle.heading)), [p] = found.sort((a,b)=>aside(a)-aside(b));
-    this.#drop = Infinity;
+    this.#drop = this.#clock+between(dropping.again,this.random());
     p.goal = null;
     p.busy = true;
     p.hand = 1;
     p.job = {does:'drop',t:0,arm:0,at:this.#hand(p),kind:this.random()<dropping.bag ? 'bag' : 'cup'};
   }
+
+  #mine(piece,pick) {
+    piece.pick = pick; // When somebody goes to pick it up.
+    this.#pieces.push(piece);
+  }
+  #later() { return this.#soon || this.random()<dropping.picks ? this.#clock+between(dropping.after,this.random()) : Infinity; }
+  #full(litter) { return litter.pieces.filter(p=>!p.spent).length>=dropping.most; }
+  #apart(litter,at) { return litter.pieces.every(p=>p.spent || away(p,at)>dropping.room); }
 
   // Where a hand is when it's held out over the water.
   #hand(p) {
@@ -458,26 +469,23 @@ export class Paddlers {
     const near = this.people.filter(p=>!p.floats && !p.holds && !p.job).sort(()=>this.random()-.5);
     for (const p of near) for (let i=0; i<8; i++) {
       const a = p.yaw+(i%2 ? -1 : 1)*.5*i, far = .72*p.size+.5, x = p.x+far*Math.sin(a), z = p.z-far*Math.cos(a);
-      if (!p.fits(x,z) || this.people.some(o=>away(o,{x,z})<1)) continue;
-      const piece = litter.drop('cup',{x,z});
+      if (!p.fits(x,z) || this.people.some(o=>away(o,{x,z})<1) || !this.#apart(litter,{x,z})) continue;
+      const piece = litter.drop(this.random()<.7 ? 'cup' : 'shoe',{x,z});
       if (!piece) return;
       Object.assign(piece,{depth:piece.falls,falls:undefined,east:0,south:0});
-      this.#piece = piece;
-      this.#picker = p;
-      this.#pick = 0;
+      this.#mine(piece,this.#pieces.length ? this.#later() : 0);
+      this.#picker ??= p;
       return;
     }
   }
 
   // Somebody goes and picks it up.
   #tidy(turtle,litter,on) {
-    const piece = this.#piece, now = this.people.find(p=>p.job?.does==='pick');
+    this.#pieces = this.#pieces.filter(p=>!p.spent && litter.pieces.includes(p));
+    const now = this.people.find(p=>p.job?.does==='pick');
     if (now) {
-      const {job} = now;
-      if (!job.held && (piece?.spent || !litter.pieces.includes(piece))) {
-        this.#piece = null;
-        return this.#free(now);
-      }
+      const {job} = now, {piece} = job;
+      if (!job.held && !this.#pieces.includes(piece)) return this.#free(now);
       if (job.held) {
         // Up out of the water with it.
         job.t += step;
@@ -487,7 +495,6 @@ export class Paddlers {
         Object.assign(piece.at,{x:job.at[0],z:job.at[2],depth:-job.at[1]});
         if (t===1) {
           litter.gone(piece);
-          this.#piece = null;
           this.#free(now);
         }
         return;
@@ -515,23 +522,19 @@ export class Paddlers {
       }
       return;
     }
-    if (this.#lies && !piece && !litter.busy && this.closest<dropping.starts) {
-      this.#lies = false;
-      this.#lie(litter);
-    }
-    if (!piece || this.#clock<this.#pick) return;
-    if (piece.spent || !litter.pieces.includes(piece)) return void (this.#piece = null);
-    if (this.#picker && this.closest>dropping.sees) return;
+    if (this.#lies && this.closest<dropping.starts) for (; this.#lies; this.#lies--) this.#lie(litter);
     // Not while the turtle is right beside it.
-    if (away(piece.at,turtle)<3 || piece.falls!==undefined) return;
-    this.#pick = this.#clock+1;
-    const reach = p=>{ const way = angle(piece.at,p); return {x:piece.at.x+Math.sin(way)*.72*p.size,z:piece.at.z-Math.cos(way)*.72*p.size}; };
-    const deep = p=>{ const to = reach(p); return waterAt(to.x,to.z)<.8*p.high; };
-    const others = this.#picker ? [this.#picker] : this.people.filter(p=>!p.job && !p.floats && !p.holds && away(p,piece.at)<dropping.far && deep(p)
-      && this.people.every(o=>o===p || gap(p,reach(p),o,o)>1.7)).sort((a,b)=>away(a,piece.at)-away(b,piece.at));
-    const [p] = others;
-    this.#picker = null;
-    if (p) p.job = {does:'pick',t:0,arm:0,at:[piece.at.x,-piece.at.depth,piece.at.z],wait:14};
+    for (const piece of this.#pieces) if (this.#clock>=piece.pick && away(piece.at,turtle)>=3 && piece.falls===undefined) {
+      if (this.#picker && this.closest>dropping.sees) return;
+      piece.pick = this.#clock+1;
+      const reach = p=>{ const way = angle(piece.at,p); return {x:piece.at.x+Math.sin(way)*.72*p.size,z:piece.at.z-Math.cos(way)*.72*p.size}; };
+      const deep = p=>{ const to = reach(p); return waterAt(to.x,to.z)<.8*p.high; };
+      const [p] = this.#picker ? [this.#picker] : this.people.filter(p=>!p.job && !p.floats && !p.holds && away(p,piece.at)<dropping.far && deep(p)
+        && this.people.every(o=>o===p || gap(p,reach(p),o,o)>1.7)).sort((a,b)=>away(a,piece.at)-away(b,piece.at));
+      this.#picker = null;
+      if (!p || p.job) continue;
+      return void (p.job = {does:'pick',piece,t:0,arm:0,at:[piece.at.x,-piece.at.depth,piece.at.z],wait:14});
+    }
   }
   #free(p) {
     Object.assign(p,{job:null,busy:false,reach:0,face:undefined,goal:null,rest:1});

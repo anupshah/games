@@ -115,3 +115,9 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
 - Seen in the browser at both phone sizes, at low quality, and with reduced motion. The reduced motion pictures are from before the last change to the sand puffs.
 
 **For Phase 6** - Add `turtle-tide/paddlers.js` and `turtle-tide/paddler-bodies.js` to the files to cache. Nothing that's saved has changed.
+
+### 2026-12-24 - after the player tried it
+
+- **More litter** - On nine visits in ten, somebody drops a piece within a few seconds, and there's another every 2.5 to 5 seconds. On three visits in four, a piece or two were there already. It was about one visit in three for each. One swim straight through usually meets about two pieces, and at most three.
+- **Never too much** - There are at most three pieces in the water at once, at least 3 m apart. In the tests, a turtle that steers away from what the sign points at touches less than one piece in every five visits.
+- Every value is in `dropping` in `paddlers.js`.
