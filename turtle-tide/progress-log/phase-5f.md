@@ -68,7 +68,7 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
 - It stays for 8 seconds. Enter works too, and the words say so for a screen reader.
 - The turtle gets a full breath each time, so there's always enough oxygen. With less than 85 seconds of the ten minutes left, the button doesn't come.
 - A pale veil of water hides the move for a moment.
-- A player can repeat a ride for more fish. That's a choice the player may want to change.
+- Only the best try of each ride counts in a dive, which is the player's choice. [How that works](#2026-12-24---only-the-best-try-counts) is below.
 
 **The zap** (`zap.js`, `zap-body.js`, `electricity.js`)
 
@@ -94,3 +94,22 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
 - **Tests** - The full set was run once after the last change to the code: 994 tests, none failed.
 - **For Phase 6** - `zap.js`, `zap-body.js` and `vortex.js` are new files to cache.
 - **Not checked** - A real phone, a real finger or real tilting, and how the zap sounds. The zap in an ordinary swim wasn't looked at with reduced motion.
+
+### 2026-12-24 - only the best try counts
+
+The player asked for this: "Try again: use highest score. Make that clear." It was built as the first task of [Phase 5g](phase-5g.md).
+
+- **The rule** (`rides.js`) - A dive remembers how many fish it has from each ride. The first try adds them along the way, as before. Later ones only add what's above that number, at the end. A ring that comes later for the same ride counts as another try.
+- **During a later try** - The fish at the top stay as they are, and the ride's panel shows this try with "Best 84" beside it.
+- **The words**
+  - On the button: "Try again", and under it "Your best try counts". A screen reader says the same.
+  - After a better try: the stars, then "96 fish! New best!" and "12 more fish". It says "Even better!" in place of "New best!" when another dive had a higher score.
+  - After one that wasn't better: the stars, "40 fish" and "Your best is still 84 fish". When another dive had a higher score, it's "Your best this dive".
+- **Leaving early** - The gold fish count, and the rings don't, as before. So another try that's left early only adds something when it caught more fish than the best try was worth.
+- **Energy** - Fish still give it in every try, and so do the ones at the end.
+- **A dive that's carried on later** keeps the numbers. A dive saved before this has none, so one more try of each ride counts in full. If a dive is closed during a later try, that try isn't counted.
+- **The best scores between dives** are saved as before, only at the end of a ride.
+
+**Results** - New tests in `tests/rides.test.mjs` cover a better try, a worse one, one that's left, and the fish along the way. One in `tests/main.test.mjs` covers the whole game with a dive closed and carried on. The button, the panel and the words after a try that wasn't better were looked at in the browser at 390 x 844, with no errors.
+
+**For the player** - Finish `?try=course1`, press Try again and finish it again. Is it clear that only the best one counts?

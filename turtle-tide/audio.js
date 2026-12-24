@@ -21,6 +21,7 @@ const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, 
 // Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
 const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
 const rumbling = 1, thuds = 5, swishes = 1.25, muddy = 380; // How loud a ship's engine is right beside the turtle, how many beats a second it has, how many swishes, and the highest pitch that comes through from far off.
+const rushing = {inside:.38, outside:.34, swells:.16, splash:.8}; // How loud the great current is in it and beside it, how much of that comes and goes, and how loud the splash of its side is.
 const zapped = .36; // How loud the zap from a jellyfish is.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
@@ -45,7 +46,7 @@ const whistles = [
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound, shock, shocking;
+  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound, torrent, shock, shocking;
   const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
@@ -329,6 +330,47 @@ export function sounds(game, theme) {
     motor.low.frequency.setTargetAtTime(muddy + 2100 * near, now, .25);
     motor.pan.pan.setTargetAtTime(side * .7, now, .25);
   }
+  function endTorrent() {
+    if (!torrent) return;
+    const {v} = torrent, now = context.currentTime;
+    torrent = undefined;
+    v.gain.gain.setTargetAtTime(0, now, .2);
+    for (const source of v.sources) source.stop(now + 1);
+  }
+  // The great current: water rushing past, from two bands of noise. The higher one is above 450 Hz, for a phone's small speaker, and comes
+  // through mostly from close by. `near` runs from 0 to 1, and so does `inside`. It drops back for the low oxygen warning and for a breath.
+  function rapids(near, side, inside) {
+    if (near < .01 || !playing()) return endTorrent();
+    const now = context.currentTime;
+    if (!torrent) {
+      const v = voice('torrent'), pan = context.createStereoPanner(), high = context.createGain();
+      v.gain.gain.value = 0;
+      high.gain.value = 0;
+      for (const [pitch, q, loud, offset, to] of [[300, .5, .55, .3, pan], [980, .55, 1, 1.1, high]]) {
+        const source = context.createBufferSource(), filter = context.createBiquadFilter(), level = context.createGain(), lfo = context.createOscillator(), swell = context.createGain();
+        source.buffer = noise;
+        source.loop = true;
+        filter.type = 'bandpass';
+        filter.frequency.value = pitch;
+        filter.Q.value = q;
+        level.gain.value = loud;
+        lfo.frequency.value = pitch > 500 ? .23 : .13;
+        swell.gain.value = loud * rushing.swells;
+        lfo.connect(swell).connect(level.gain);
+        source.connect(filter).connect(level).connect(to);
+        v.nodes.push(filter, level, swell);
+        startSource(v, source, now, Infinity, offset);
+        startSource(v, lfo, now, Infinity);
+      }
+      high.connect(pan).connect(v.gain);
+      v.nodes.push(high, pan);
+      torrent = {v, pan, high};
+    }
+    const loud = near * (rushing.outside + (rushing.inside - rushing.outside) * inside) * (game.warning ? .3 : game.breathing ? .5 : 1);
+    torrent.v.gain.gain.setTargetAtTime(loud, now, .2);
+    torrent.high.gain.setTargetAtTime(.25 + .75 * near, now, .2);
+    torrent.pan.pan.setTargetAtTime(side * .7, now, .2);
+  }
   function endBreath() {
     for (const v of live('breath')) v.stop();
   }
@@ -348,7 +390,7 @@ export function sounds(game, theme) {
       layer.lfo.stop(now + .035);
     }
     ocean = [];
-    previousStroke = stream = talk = motor = undefined;
+    previousStroke = stream = talk = motor = torrent = undefined;
     underneath = false;
   }
   function layer(frequency, q, rate, offset) {
@@ -572,7 +614,7 @@ export function sounds(game, theme) {
   game.watch('phase', () => { if (!audible()) mute(); });
 
   return {
-    unlock, mute, wake, endBreath, update, chorus, pod, paddlers, engine: rumble,
+    unlock, mute, wake, endBreath, update, chorus, pod, paddlers, engine: rumble, current: rapids,
     restartMusic() { music?.restart(); },
     // The "3" comes in the same tap that starts the audio, which takes a moment.
     count(remaining = 3) {
@@ -720,6 +762,14 @@ export function sounds(game, theme) {
       v.gain.gain.value = zapped / effectsLevel;
       source.connect(v.gain);
       startSource(v, source, context.currentTime, zap.lasts);
+    },
+    // The turtle goes 'in' to the great current or 'out' of it. A `strong` one is through its side: water parting, and then a few bubbles.
+    rush(way, strong) {
+      if (!playing()) return;
+      const v = voice('rush', 2), now = context.currentTime, loud = rushing.splash * (strong ? 1 : .45), into = way === 'in';
+      wash(v, into ? 1500 : 700, into ? 480 : 1700, now, .7, loud, .03, .6);
+      wash(v, 2400, 1000, now + .06, .8, .45 * loud, .08, .7);
+      for (let i = 0; i < 4; i++) tone(v, between(380, 620), between(700, 1050), now + .16 + i * between(.07, .11), .12, .13 * loud, 'sine', .012);
     },
     // The bag slips off a flipper: a soft swish that rises, and two small bubbles.
     slip() {

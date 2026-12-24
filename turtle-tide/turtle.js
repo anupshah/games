@@ -330,7 +330,7 @@ export function turtle(scene, solid) {
     phase = lastTime === undefined ? time*slow/strokeSeconds : phase+(time-lastTime)*rate;
     lastTime = time;
     const p = motion(swim,phase,greeting,time,mood,friend);
-    body.rotation.set(p.pitch,p.yaw,p.roll);
+    body.rotation.set(p.pitch,p.yaw,p.roll+(swim.lean ?? 0));
     const exhale = breath < exhaleDuration ? Math.sin(Math.PI*breath/exhaleDuration) : 0;
     const inhale = breath > exhaleDuration && breath < 1
       ? Math.sin(Math.PI*(breath-exhaleDuration)/(1-exhaleDuration)) : 0;

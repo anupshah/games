@@ -22,6 +22,7 @@ export const model = {
   ship:{long:4.1, bank:50, turn:-1.05}, // How long a wreck is there, how much of its bank of sand is as wide as a reef, and which way it's turned.
   nearer:.55, // For this share of the way, things further off are made larger to make up for it.
   turtle:{size:1.95, clear:.6, tip:.5}, // The turtle is near the top of the water, at least this far above the sand and tipped towards the camera.
+  river:{wide:1.05, over:.45, arrows:1.1}, // How wide the great current is, how far over the sand, and how far from one arrow to the next.
   palm:1.12,
   grid:[80,92] // Squares of sand across and up.
 };
@@ -114,8 +115,30 @@ export function tank(renderer,sea,landscape,player) {
         float glow = .5*smoothstep(.66,.15,r), beam = .95*smoothstep(.42,.30,a)*smoothstep(1.,.45,r)*smoothstep(.12,.4,r);
         gl_FragColor = vec4(1.,.97,.78,glow+beam*(1.-glow));
       }`}));
+  // The great current, as a ribbon of pale water over the sand, with arrows for the way it flows.
+  const bends = 45, ribbon = new THREE.BufferGeometry(), points = new Float32Array(bends*6), marks = new Float32Array(bends*4);
+  const strip = [];
+  for (let i=0; i<bends; i++) {
+    marks.set([0,-1,0,1],4*i);
+    if (i) strip.push(2*i-2,2*i,2*i-1,2*i-1,2*i,2*i+1);
+  }
+  ribbon.setAttribute('position',new THREE.BufferAttribute(points,3));
+  ribbon.setAttribute('at',new THREE.BufferAttribute(marks,2));
+  ribbon.setIndex(strip);
+  const river = new THREE.Mesh(ribbon,new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
+    vertexShader:`attribute vec2 at;
+      varying vec2 v;
+      void main() { v = at; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader:`varying vec2 v;
+      void main() {
+        float side = abs(v.y), arrow = fract(v.x+.45*side), edge = smoothstep(1.,.72,side);
+        float cover = edge*(.42+.45*smoothstep(.0,.12,arrow)*smoothstep(.55,.4,arrow));
+        gl_FragColor = vec4(mix(vec3(.45,.86,1.),vec3(.93,1.,1.),smoothstep(.45,.85,cover)),cover);
+      }`}));
+  river.frustumCulled = false;
   const stand = new THREE.Group(), places = new THREE.Group();
-  scene.add(bed,palm,places,lamp,stand);
+  scene.add(bed,palm,places,river,lamp,stand);
+  river.renderOrder = 1;
   lamp.renderOrder = 2;
 
   const inert = mesh=>{ mesh.frustumCulled = false; return mesh; };
@@ -286,7 +309,7 @@ export function tank(renderer,sea,landscape,player) {
 
   const calm = new Effort(), put = new THREE.Object3D(), viewport = new THREE.Vector4();
   // Puts everything where it goes on this map.
-  function arrange({turtle,spots,shallows,sand,size:shrunk},palmAt) {
+  function arrange({turtle,spots,river:bent,shallows,sand,size:shrunk},palmAt) {
     const beach = sand/charting.sand;
     camera.fov = 2*Math.atan(tall*model.unit/2/model.away)*180/Math.PI;
     camera.aspect = width/tall;
@@ -342,6 +365,20 @@ export function tank(renderer,sea,landscape,player) {
       send(mesh.count,mesh.instanceMatrix,mesh.instanceColor);
     }
 
+    river.visible = bent.length===bends;
+    if (river.visible) {
+      const line = bent.map(({x,y})=>over(x,y,model.river.over));
+      let far = 0;
+      for (let i=0; i<bends; i++) {
+        const p = line[i], a = line[Math.max(0,i-1)], b = line[Math.min(bends-1,i+1)], long = Math.hypot(b.x-a.x,b.z-a.z) || 1, half = model.river.wide*size(p)/2;
+        const dx = (b.z-a.z)/long*half, dz = -(b.x-a.x)/long*half;
+        if (i) far += Math.hypot(p.x-a.x,p.z-a.z);
+        points.set([p.x-dx,p.y,p.z-dz,p.x+dx,p.y,p.z+dz],6*i);
+        marks[4*i] = marks[4*i+2] = far/(model.river.arrows*shrunk);
+      }
+      ribbon.attributes.position.needsUpdate = ribbon.attributes.at.needsUpdate = true;
+    }
+
     const {size:big,clear,tip} = model.turtle, under = over(turtle.x,turtle.y,clear), at = under.y>-.2 ? under : level(turtle.x,turtle.y,-.2), grown = at.far/model.away;
     stand.position.copy(at);
     stand.rotation.x = tip;
@@ -370,7 +407,8 @@ export function tank(renderer,sea,landscape,player) {
       player.pose({...swim,x:0,z:-400,depth:8,heading:turn,yaw:turn,turn:0,pitch:0},time,0,0,calm);
       body.position.set(0,0,0);
       uniforms.tank.value = model.murk;
-      bed.visible = lamp.visible = false;
+      const flows = river.visible;
+      bed.visible = lamp.visible = river.visible = false;
       scene.overrideMaterial = black;
       renderer.setRenderTarget(cover);
       renderer.setClearColor(0xffffff);
@@ -379,6 +417,7 @@ export function tank(renderer,sea,landscape,player) {
       renderer.setClearColor(0);
       scene.overrideMaterial = null;
       bed.visible = lamp.visible = true;
+      river.visible = flows;
       renderer.setViewport(0,0,canvas.width/ratio,canvas.height/ratio);
       // The light falls on everything below the turtle, and then the turtle goes over it.
       stand.visible = false;
@@ -444,7 +483,7 @@ export function tank(renderer,sea,landscape,player) {
     beach(palm);
     const looks = ['start',...landscape.rows.slice(1).map((_,k)=>'channel/'+k),...landscape.offshore.map((_,k)=>'bank/'+k),...kinds.map(k=>k.name)];
     const {width,height} = charting, spots = looks.map((look,i)=>({look,x:40+48*(i%6),y:40+45*Math.floor(i/6)}));
-    draw(document.createElement('canvas'),{width,height,sand:charting.sand,size:1,spots,turtle:{x:width/2,y:height/2,turn:0},shallows:150},{x:60,y:height-10,size:1},1,swim,0);
+    draw(document.createElement('canvas'),{width,height,sand:charting.sand,size:1,spots,river:Array.from({length:bends},(_,i)=>({x:20+6*i,y:180-i})),turtle:{x:width/2,y:height/2,turn:0},shallows:150},{x:60,y:height-10,size:1},1,swim,0);
   }
   return {draw,prepare};
 }

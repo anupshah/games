@@ -7,6 +7,7 @@ import { order } from '../animal-facts.js';
 import { sounds } from '../audio.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
+import { carrying, Current, river, way } from '../current.js';
 import { Danger } from '../danger.js';
 import { asking, drifting, Effort } from '../effort.js';
 import { Energy, fastest, slowest, starting } from '../energy.js';
@@ -65,6 +66,7 @@ const stubs = {
   './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
+  './current-bodies.js': 'export const currentBodies = () => ({draw(...args) { globalThis.flowed?.(...args); }});',
   './turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
   './zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
@@ -89,7 +91,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Rides, Shoal, Trawler, Turtles]
+const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Rides, Shoal, Trawler, Turtles]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -3036,6 +3038,51 @@ test('Try again takes the turtle back to the same ring with a full breath, by a 
   }
 });
 
+test('another try at a ride adds only what is better than the best one, also in a dive carried on later', async t => {
+  const {game, seen, until} = await riders(t, '', {...seasoned}), score = () => Number(game.get('score').value);
+  begin(game);
+  game.run(4);
+  offer(seen);
+  until(12, () => seen.rides.on, 'not on');
+  assert.ok(game.get('top').hidden);
+  until(60, () => !seen.rides.on, 'not over');
+  game.run(1);
+  const first = seen.rides.counted[0], had = score();
+  assert.ok(first > 0 && seen.rides.offering);
+  assert.match(game.get('news').textContent, /Your best try counts/);
+  // A best of 200 can't be beaten, and one of 1 always is.
+  for (const [top, before] of [[200, had], [1, had]]) {
+    seen.rides.counted[0] = top;
+    game.get('retry').onclick();
+    until(14, () => seen.rides.on, 'not on again');
+    game.frame();
+    assert.ok(!game.get('top').hidden && game.get('top').textContent === 'Best ' + top);
+    until(60, () => { if (seen.rides.on) assert.equal(score(), before); return !seen.rides.on; }, 'not over again');
+    game.frame();
+    const added = seen.rides.counted[0] - top;
+    assert.ok(top === 200 ? added === 0 : added > 0);
+    assert.equal(score(), before + added);
+    game.run(2);
+    assert.match(game.get('hint').textContent, top === 200 ? /still 200 fish/ : new RegExp(`${added} more fish`));
+  }
+  const {counted} = seen.rides;
+  game.emit('pagehide');
+  assert.deepEqual(parse(localStorage.getItem(saving.key)).rides, counted);
+  const again = await load('', localStorage, 60_000);
+  begin(again);
+  again.run(1);
+  assert.deepEqual(seen.rides.counted, counted);
+  // One saved before this was counted.
+  again.emit('pagehide');
+  const older = JSON.parse(localStorage.getItem(saving.key));
+  delete older.rides;
+  localStorage.setItem(saving.key, JSON.stringify(older));
+  const old = await load('', localStorage, 60_000);
+  begin(old);
+  old.run(1);
+  assert.deepEqual(seen.rides.counted, [0, 0, 0]);
+});
+
 test('a jellyfish on a ride zaps the turtle and costs fish, and the ride goes on', async t => {
   const heard = [], {game, seen, until} = await riders(t, '?try=course3&seed=3', {...players[1]});
   globalThis.heard = name => heard.push(name);
@@ -3120,8 +3167,13 @@ test('in a first game the easiest ride comes soon after enough breaths, however 
     type.prototype.advance = () => 0;
     t.after(() => { type.prototype.advance = advance; });
   }
+  // Every sea is made from a random number, so these six are the same each time. All of them swim along the beach or away from it,
+  // because nobody steers here and there's no room for a ring in the shallows.
+  const {random: usual} = Math;
+  t.after(() => { Math.random = usual; });
   let came = 0;
-  for (const depth of [4, 6]) for (const heading of [0, 2, 4]) {
+  for (const [i, [depth, heading]] of [4, 6].flatMap(depth => [0, 1, 5].map(heading => [depth, heading])).entries()) {
+    Math.random = randomSource((i+1)*9973);
     const {game, seen, hold} = await riders(t, '', {turtleTideLearnt: '99'});
     begin(game);
     while (!seen.rides) game.frame();
@@ -3145,7 +3197,7 @@ test('in a first game the easiest ride comes soon after enough breaths, however 
     came++;
     assert.equal(seen.rides.ring.n, 0);
   }
-  assert.ok(came >= 4, `${came} of 6`);
+  assert.ok(came >= 5, `${came} of 6`);
   t.diagnostic(`${came} of 6`);
 });
 
@@ -3310,3 +3362,130 @@ test('nothing else comes while there is a ring or a ride', async t => {
   }
 });
 
+
+// The same for the great current.
+async function drifters(t, search, saved, realTime) {
+  const seen = {events: []}, names = {encounters: Encounters, pod: Pod, turtles: Turtles, harmless: Harmless, leap: Leap, wall: JellyWall, litter: Litter, ships: Trawler, race: Race, rides: Rides};
+  const {advance} = Current.prototype;
+  Current.prototype.advance = function(turtle, options, on) {
+    Object.assign(seen, {current: this, turtle, options});
+    return advance.call(this, turtle, options, (event, ...rest) => { seen.events.push(event); return on(event, ...rest); });
+  };
+  t.after(() => { Current.prototype.advance = advance; });
+  for (const [name, type] of Object.entries(names)) {
+    const {advance: usual} = type.prototype;
+    type.prototype.advance = function(...args) { seen[name] = this; return usual.apply(this, args); };
+    t.after(() => { type.prototype.advance = usual; });
+  }
+  const others = () => Object.keys(names).filter(name => seen[name].busy || seen[name].current || seen[name].state);
+  const game = await load(search, saved, realTime);
+  // Put the turtle in the middle of it.
+  const put = (s = 200) => { const {x, z, yaw} = way.at(s); Object.assign(seen.turtle, {x, z, heading: yaw, yaw, depth: 7, turn: 0, push: 0}); };
+  return {game, seen, others, put};
+}
+
+test('the link to the great current has its words, goes in with a splash, and nothing dangerous comes in it or where it lets go', async t => {
+  for (const seed of [2, 6]) {
+    const heard = [], drawn = [], {game, seen, others} = await drifters(t, `?try=current&seed=${seed}`, {...seasoned});
+    globalThis.heard = (...args) => heard.push(args);
+    globalThis.flowed = current => drawn.push(current);
+    t.after(() => { delete globalThis.heard; delete globalThis.flowed; });
+    begin(game);
+    game.run(2);
+    assert.match(game.get('hint').textContent, /great big current/);
+    for (let i = 0; i < 300 && !seen.current.on; i++) game.frame();
+    assert.ok(seen.current.on && drawn.at(-1) === seen.current && heard.some(([name, way_]) => name === 'rush' && way_ === 'in'));
+    const energy = game.energy(), air = game.air();
+    game.run(1);
+    assert.match(game.get('hint').textContent, /Swim out/);
+    let ran = 1;
+    while (seen.current.on && ran < 90) { game.frame(); ran += .05; assert.deepEqual(others(), []); }
+    assert.ok(seen.events.includes('end') && ran > 30, `${ran}`);
+    // Half the oxygen, and no effort.
+    assert.ok(Math.abs(air-game.air()-ran/2) < 2.5, `${air} to ${game.air()} in ${ran}`);
+    assert.ok(game.energy() >= energy-1);
+    for (let i = 0; i < 160; i++) { game.frame(); assert.deepEqual(others(), []); }
+    assert.equal(game.phase(), 'playing');
+  }
+});
+
+test('the great current waits through a pause, and climbing in it reaches the air in a low oxygen warning', async t => {
+  const {game, seen, put} = await drifters(t, '', {...seasoned});
+  begin(game);
+  game.run(3);
+  put();
+  game.run(3);
+  assert.ok(seen.current.on);
+  const {s} = seen.current, {x, z} = seen.turtle;
+  game.get('pause').onclick();
+  game.run(10);
+  assert.deepEqual([seen.current.s, seen.turtle.x, seen.turtle.z], [s, x, z]);
+  game.get('play').onclick();
+  while (game.phase() === 'countdown') game.frame();
+  const from = seen.current.s;
+  game.run(.3);
+  assert.ok((seen.current.s-from)/.3 < 8);
+  const {advance: breathe} = Air.prototype;
+  let low = true;
+  Air.prototype.advance = function(...rest) { while (low && this.level > 9) breathe.call(this, -1); return breathe.apply(this, rest); };
+  t.after(() => { Air.prototype.advance = breathe; });
+  game.run(.2);
+  assert.ok(seen.options.warned);
+  game.press('ArrowDown');
+  let ran = 0;
+  while (!game.get('main').dataset.breathing?.includes('true') && seen.turtle.depth > .02 && ran < 5) { game.frame(); ran += .05; }
+  assert.ok(ran < 3, `${ran}`);
+  low = false;
+  game.run(1.5);
+  game.emit('keyup', {key: 'ArrowDown'});
+  assert.ok(game.air() > 85 && !seen.current.on && game.phase() === 'playing');
+});
+
+test('a dive closed in the great current carries on in it, and a new dive starts without it', async t => {
+  const {game, seen, put} = await drifters(t, '', {...seasoned});
+  begin(game);
+  game.run(3);
+  put();
+  game.run(4);
+  assert.ok(seen.current.on);
+  game.emit('pagehide');
+  const again = await load('', localStorage, 60_000);
+  begin(again);
+  assert.ok(Math.hypot(seen.turtle.x-way.at(seen.current.s).x, seen.turtle.z-way.at(seen.current.s).z) < river.wide);
+  again.run(2);
+  assert.ok(seen.current.on && again.phase() === 'playing');
+  again.get('pause').onclick();
+  again.get('finish').onclick();
+  assert.equal(again.phase(), 'finished');
+  begin(again);
+  again.run(1);
+  assert.ok(!seen.current.on && !seen.current.busy && !again.get('hint').textContent);
+  again.run(carrying.after+1);
+  assert.equal(again.phase(), 'playing');
+});
+
+test('the great current never takes the turtle with a shark or a ship about, or in the lesson', async t => {
+  const {game, seen, put} = await drifters(t, '', {...seasoned});
+  begin(game);
+  game.run(3);
+  for (const [name, key] of [['ships', 'busy'], ['encounters', 'current'], ['wall', 'busy'], ['litter', 'busy']]) {
+    const own = key === 'current' ? {kind: 'shark', members: [], leaving: 0} : true;
+    Object.defineProperty(seen[name], key, {get: () => own, set() {}, configurable: true});
+    seen[name].advance = () => 0;
+    put();
+    game.run(.3);
+    assert.ok(!seen.current.on && !seen.options.open, name);
+    delete seen[name][key];
+    delete seen[name].advance;
+    if (name === 'encounters') seen[name].current = null;
+  }
+  put();
+  game.run(.3);
+  assert.ok(seen.current.on);
+  const learner = await drifters(t, '', {turtleTideLearnt: undefined});
+  begin(learner.game);
+  learner.game.run(6);
+  learner.put();
+  learner.game.run(.5);
+  assert.ok(!learner.seen.current.on);
+});

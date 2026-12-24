@@ -605,3 +605,7 @@ The engine is done, in [Phase 5c](phase-5c.md). The rest is [Phase 5e](phase-5e.
 > (On touching a jellyfish in the hard course) Only lose fish - maybe turtle can be a bit electrified - a bit of buzzing/lightening coursing around its body or something to show it is zapped (that should really happen when you touch it any time, even in normal swim)
 
 The first four and the zap are [Phase 5f](phase-5f.md). The big current is [Phase 5g](phase-5g.md), and the other turtles are [Phase 5h](phase-5h.md).
+
+> Try again: use highest score. Make that clear.
+
+Only the best try of each ride counts in a dive. It's the first task of [Phase 5g](phase-5g.md).

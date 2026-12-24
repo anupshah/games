@@ -165,9 +165,14 @@ export function bindHUD(game,study) {
   // Said once, after the stars, for players who can't see the button.
   game.watch('retry',on=>{
     element('retry').hidden = !on;
-    if (on) element('news').textContent = 'Try again? Press Enter.';
+    if (on) element('news').textContent = 'Try again? '+words.tries+'. Press Enter.';
   });
   game.watch('ride',points=>{ element('points').value = points; });
+  // Another try at the same ride has the best one to beat.
+  game.watch('top',top=>{
+    element('top').hidden = !top;
+    element('top').textContent = 'Best '+top;
+  });
   game.watch('stars',n=>{ element('stars').textContent = words.stars(n); });
   game.watch('along',share=>{ element('along').style.transform = 'scaleX('+share+')'; });
   function warnOf(value) {
