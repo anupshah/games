@@ -253,3 +253,13 @@ The player said that some children will be young teenagers and are learning abou
 - "We can get better if the sea cools. People can help by burning less coal, oil and gas." NOAA's page on [climate change and coral reefs](https://oceanservice.noaa.gov/facts/coralreef-climate.html) lists burning fossil fuels as a cause, and driving less as a way to help.
 
 In Phase 5, write about litter as its own kind of pollution, so the two aren't mixed up.
+
+### 2026-12-24 - The player's words for the white coral
+
+The player rewrote them, because the tenses were mixed:
+
+- "We're tiny animals, and we're suffering. The sea has got too warm, so we've turned white."
+- "Humans have caused global warming and climate change, mostly by burning fossil fuels."
+- "We can get better, but only if the sea cools. People can help by burning less coal, oil and gas. But please hurry."
+
+The only changes to theirs are "got" for "gotten", which is the British form, and a comma. The picture in this panel is smaller than in the others, so that nothing needs scrolling at 390 x 844, 844 x 390 or 320 x 568. At 667 x 375 it scrolls by about 10 pixels.

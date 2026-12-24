@@ -551,3 +551,25 @@ These are done, in [Phase 3i.7](phase-3i.7.md).
 > This can be further improved in future phase. Capture things like help screens, via pause and via future settings dialog (cog icon on top area while playing)
 
 This is [Phase 3o](phase-3o.md), an idea for later.
+
+## Coming back to a dive and "What is this?" (2026-12-24)
+
+> Like the fish that the turtle can eat where they get drawn in at close proximity we should do same with the edible jellyfish so it's easier to catch them
+
+This is done, in [Phase 3i.8](phase-3i.8.md).
+
+> This is ok but on the phone the text is at the top but gaze is at the bottom on the buttons. I didn't even see it and only thought to look because we are talking about it
+
+This was about "This dive with 12 fish will end." It's done, in [Phase 3j](phase-3j.md). The same goes for every later screen: a question about a button goes beside it.
+
+> Can say What's happened, in this case. Should mention globally warming and climate change also.
+
+> Kids are learning about this. Some children will be young teen-agers. Can even say humans have caused it but we are suffering. People can help line - is good but the type of pollution is important here. Burning/using less fossil fuels (we will have other pollution later like litter)
+
+These are about the white coral, and are done with the player's own words, in [Phase 3k](phase-3k.md). The player is still looking through the proposed photographs.
+
+> The answers in the pause screen are good but no-one knows they are there. Maybe opened box closed animated towards an icon on the game so people can tap on that - if empty it can explain. It could also mention gameplay in general
+
+> Some animals like flying fish went past quickly but no box. A lingering What was that could help
+
+These two are part of [Phase 3l](phase-3l.md).
