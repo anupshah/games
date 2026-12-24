@@ -23,9 +23,10 @@ export class Context {
     return Promise.resolve();
   }
   close() { return Promise.resolve(); }
-  createBuffer(channels, length) {
+  createBuffer(channels, length, sampleRate) {
     this.buffers++;
-    return {getChannelData: () => new Float32Array(length)};
+    const samples = Array.from({length: channels}, () => new Float32Array(length));
+    return {sampleRate, getChannelData: channel => samples[channel]};
   }
   decodeAudioData() {
     this.decoded = (this.decoded ?? 0) + 1;

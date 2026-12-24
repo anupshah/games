@@ -19,7 +19,7 @@ const clicking = .75, whistling = .17; // How loud a dolphin's clicks and whistl
 const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, and the murmur of them talking, are beside the turtle. With 0 there's no murmur.
 // Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
 const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
-const rumbling = .5, thuds = 5, swishes = 1.25; // How loud a ship's engine is right beside the turtle, how many beats a second it has, and how many swishes.
+const rumbling = 1, thuds = 5, swishes = 1.25, muddy = 380; // How loud a ship's engine is right beside the turtle, how many beats a second it has, how many swishes, and the highest pitch that comes through from far off.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
 
@@ -277,19 +277,22 @@ export function sounds(game, theme) {
     talk.v.gain.gain.setTargetAtTime(murmuring * near * (game.breathing ? 1.3 : 1), context.currentTime, .25);
     talk.pan.pan.setTargetAtTime(side * .7, context.currentTime, .25);
   }
-  // Four seconds of a big, slow engine and its propeller, made once and played round and round. Most of it is low, with enough above that for
-  // the small speaker in a phone. Each beat of the engine is a soft thud, and the propeller is a slow swish over it.
+  // Four seconds of a big, slow engine and its propeller, made once and played round and round. A phone's small speaker plays almost nothing
+  // below about 450 Hz, so each beat of the engine also has a knock above that, and the propeller churns the water in time with it.
   function engine() {
     const rate = 8000, long = 4, buffer = context.createBuffer(1, rate * long, rate), samples = buffer.getChannelData(0);
     const join = rate * .2, raw = new Float32Array(rate * long + join);
-    let rough = 0, dull = 0;
+    let rough = 0, dull = 0, fizz = 0;
     for (let i = 0; i < raw.length; i++) {
       const t = i / rate, beat = t * thuds % 1, thud = Math.min(1, beat * 14) * Math.exp(-4.2 * beat), swish = .5 - .5 * Math.cos(2 * Math.PI * swishes * t);
-      rough += .3 * (Math.random() * 2 - 1 - rough);
+      const spray = Math.random() * 2 - 1;
+      rough += .3 * (spray - rough);
+      fizz += .6 * (spray - fizz);
       dull += .09 * (rough - dull);
-      let hum = 0;
+      let hum = 0, knock = 0;
       for (const [pitch, loud] of [[44, .6], [88, .75], [132, .5], [176, .45], [264, .22]]) hum += loud * Math.sin(2 * Math.PI * pitch * t);
-      raw[i] = .26 * hum * (.45 + .55 * thud) + 2.1 * dull * (.35 + .4 * thud) + .42 * (rough - dull) * swish * swish;
+      for (const [pitch, loud] of [[440, 1], [572, .8], [748, .55], [968, .3]]) knock += loud * Math.sin(2 * Math.PI * pitch * t);
+      raw[i] = .26 * hum * (.45 + .55 * thud) + 2.1 * dull * (.35 + .4 * thud) + .5 * knock * thud * thud + 2.2 * (fizz - rough) * (.12 + .6 * thud + .4 * swish * swish);
     }
     // What would come next is mixed into the start, so there's no click where it goes round.
     for (let i = 0; i < rate * long; i++) samples[i] = i < join ? raw[rate * long + i] * (1 - i / join) + raw[i] * i / join : raw[i];
@@ -310,7 +313,7 @@ export function sounds(game, theme) {
       const v = voice('engine'), source = context.createBufferSource(), pan = context.createStereoPanner(), low = context.createBiquadFilter();
       low.type = 'lowpass';
       low.Q.value = .4;
-      low.frequency.setValueAtTime(260, context.currentTime);
+      low.frequency.setValueAtTime(muddy, context.currentTime);
       source.buffer = motorSound;
       source.loop = true;
       v.gain.gain.value = 0;
@@ -321,7 +324,7 @@ export function sounds(game, theme) {
     }
     const now = context.currentTime;
     motor.v.gain.gain.setTargetAtTime(rumbling * near * (game.breathing ? .5 : 1), now, .25);
-    motor.low.frequency.setTargetAtTime(260 + 1100 * near * near, now, .25);
+    motor.low.frequency.setTargetAtTime(muddy + 2100 * near, now, .25);
     motor.pan.pan.setTargetAtTime(side * .7, now, .25);
   }
   function endBreath() {
