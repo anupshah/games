@@ -43,6 +43,11 @@ export const facts = {
     ['I make clicks and listen for the echoes, to find fish.',wiki('Common_bottlenose_dolphin')],
     ['I have a whistle of my own, a bit like a name.','https://pmc.ncbi.nlm.nih.gov/articles/PMC1472465','https://utmsi.utexas.edu/science-and-the-sea/radio-program/dolphin-signatures/']
   ]},
+  ridley:{name:'Another olive ridley', called:'a turtle like you', link:'Olive_ridley_sea_turtle', says:[
+    ['I’m an olive ridley, just like you. We mostly swim alone, so it’s nice to meet you!','https://www.nwf.org/Educational-Resources/Wildlife-Guide/Reptiles/Sea-Turtles/Olive-Ridley-Sea-Turtle'],
+    ['Thousands of us can lay our eggs on one beach together. It’s called an arribada.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle',wiki('Olive_ridley_sea_turtle')],
+    ['Mothers usually go back to lay eggs near the beach where they hatched.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle']
+  ]},
   whaleshark:{name:'Whale shark', called:'a whale shark', link:'Whale_shark', says:[
     ['I’m the biggest fish in the sea. I’m a shark, not a whale.',museum('whale-shark')],
     ['I eat tiny things like plankton and fish eggs, and little fish.',museum('whale-shark')],

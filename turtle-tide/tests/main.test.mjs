@@ -30,6 +30,7 @@ import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 import { rides, Rides, riding, starsFor } from '../rides.js';
 import { Trawler } from '../trawler.js';
+import { Turtles } from '../turtles.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
 // tests can move and frames they ask for. The sounds and effects have only the
@@ -64,6 +65,7 @@ const stubs = {
   './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
+  './turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
   './zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
@@ -87,7 +89,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Rides, Shoal, Trawler]
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Rides, Shoal, Trawler, Turtles]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -3242,8 +3244,46 @@ test('the guide waits for a ring, and carries on once the turtle has swum past i
   assert.ok(spoke);
 });
 
+test('a few turtles come to swim along, nothing else comes with them, and they go at once when the air runs low', async t => {
+  const names = {encounters: Encounters, pod: Pod, harmless: Harmless, leap: Leap, wall: JellyWall, litter: Litter, ships: Trawler, race: Race, rides: Rides, turtles: Turtles}, live = {};
+  for (const [name, type] of Object.entries(names)) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { live[name] = this; return advance.apply(this, args); };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  const {advance: breathe} = Air.prototype;
+  let low = false, drawn = 0;
+  Air.prototype.advance = function(...rest) { while (low && this.level > 9) breathe.call(this, -1); return breathe.apply(this, rest); };
+  globalThis.flocked = members => { drawn = members.length; };
+  t.after(() => { Air.prototype.advance = breathe; delete globalThis.flocked; });
+  for (const seed of [3, 5]) {
+    low = false;
+    const game = await load(`?try=turtles&seed=${seed}`, {...seasoned}), states = [];
+    begin(game);
+    game.frame();
+    for (let i = 0; i < 1100 && !states.includes('leaving'); i++) {
+      game.frame();
+      const {state, members, busy} = live.turtles;
+      if (state !== states.at(-1)) states.push(state);
+      assert.equal(drawn, members.length);
+      if (!busy) continue;
+      for (const [name, other] of Object.entries(live)) if (name !== 'turtles') assert.ok(!other.busy && !other.current && !other.state, `${name} with seed ${seed}`);
+      assert.ok(live.encounters.hold);
+    }
+    assert.deepEqual(states.filter(Boolean), ['coming', 'together', 'leaving']);
+    const again = await load(`?try=turtles&seed=${seed}`, {...seasoned});
+    begin(again);
+    for (let i = 0; i < 600 && !(live.turtles.state === 'together' && live.turtles.age > 3); i++) again.frame();
+    assert.equal(live.turtles.state, 'together');
+    low = true;
+    again.frame();
+    again.frame();
+    assert.equal(live.turtles.state, 'leaving');
+  }
+});
+
 test('nothing else comes while there is a ring or a ride', async t => {
-  const names = {encounters: Encounters, pod: Pod, harmless: Harmless, leap: Leap, wall: JellyWall, litter: Litter, ships: Trawler, race: Race};
+  const names = {encounters: Encounters, pod: Pod, turtles: Turtles, harmless: Harmless, leap: Leap, wall: JellyWall, litter: Litter, ships: Trawler, race: Race};
   const live = {};
   for (const [name, type] of Object.entries(names)) {
     const {advance} = type.prototype;

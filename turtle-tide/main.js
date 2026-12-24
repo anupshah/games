@@ -60,6 +60,8 @@ import { animals as rules, breeds, display, Encounters, spheres } from './encoun
 import { frameFace, inviting } from './face.js';
 import { Faraway } from './faraway.js';
 import { Pod } from './pod.js';
+import { Turtles, gathering, body as ridley } from './turtles.js';
+import { turtleBodies } from './turtle-bodies.js';
 import { ReefShark, reefShark as blacktip } from './reef-shark.js';
 import { Harmless } from './harmless.js';
 import { crowding, JellyWall } from './jelly-wall.js';
@@ -104,6 +106,7 @@ function assume(values) {
 const begins = params.has('energy') ? clamp(Number(params.get('energy'))/100 || 0,resting,1) : starting;
 const landscape = reef(scene,sea);
 const player = turtle(scene,sea.solid);
+const drawTurtles = turtleBodies(scene,sea.solid,player);
 
 // `try` brings one kind of animal, or a diver, early in a real dive. A shark is
 // `white`, `tiger` or `shark` for both in turn, and `reefshark` is the harmless one. `whale`
@@ -120,7 +123,7 @@ const player = turtle(scene,sea.solid);
 // two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
 // `learn1` has the first dive of a new player, with the lesson in lesson.js. `learn2` and `learn3` are the same.
-// `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
+// `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, `turtles` a few other turtles, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
 // a place of their own to start from.
@@ -149,7 +152,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
 const [firstBank] = sandbanks.at, paddlersAhead = {x:firstBank.x,z:firstBank.z-27,heading:Math.PI,yaw:Math.PI};
-const starts = {course:roomy, course1:roomy, course2:roomy, course3:roomy, litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
+const starts = {course:roomy, course1:roomy, course2:roomy, course3:roomy, litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, turtles:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -191,7 +194,7 @@ let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let showLesson; // Draws the lesson, once there has been one.
 let had = 0; // How many fish there were when the lesson last looked.
 let world; // The seed for what lives around the reefs.
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, zap;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, zap;
 // Everything that starts again with each dive.
 function renew(seed) {
   air = new Air();
@@ -203,6 +206,7 @@ function renew(seed) {
   visit = new Meeting(encounters.seed,params.get('try')==='hello',game.friends);
   encounters.divers = (place,later)=>[...diversNear(place,time+later,world),...visit.later(later)];
   pod = new Pod(encounters.seed,params.get('try')==='dolphins');
+  mates = new Turtles(encounters.seed,params.get('try')==='turtles');
   flyers = new FlyingFish(encounters.seed,params.get('try')==='flyingfish');
   leap = new Leap(encounters.seed,params.get('try')==='leap');
   encounters.pod = params.get('try')!=='dolphin';
@@ -747,7 +751,7 @@ function pose() {
   const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : faraway.friend.wave ? faraway.friend : visit,ships.flipper.hold ? ships.flipper : litter.flipper);
+  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : mates.wave ? mates : faraway.friend.wave ? faraway.friend : visit,ships.flipper.hold ? ships.flipper : litter.flipper);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   // It leans in to the diver's hand, and where it swims stays the same.
   const [east,up,south] = visit.lean.map(n=>n*visit.nuzzle);
@@ -800,6 +804,7 @@ function draw(dt) {
     rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
+  drawTurtles(mates.members,time);
   animals.show('reef',tip.members,time);
   animals.show('nurse',harmless.nurse.members,time);
   animals.show('whaleshark',harmless.whale.members,time);
@@ -831,7 +836,7 @@ function draw(dt) {
 function sociable() {
   const {current:group} = encounters, risky = group && rules[group.kind].danger
     && group.members.some(m=>m.distance<joining.danger || from(swim,m).ahead>-5);
-  return game.phase==='playing' && !pressing() && !litter.snag && !ships.busy && !rides.busy && !race.on && !race.floating && !risky && !visited() && !pod.busy && !wall.busy;
+  return game.phase==='playing' && !pressing() && !litter.snag && !ships.busy && !rides.busy && !race.on && !race.floating && !risky && !visited() && !pod.busy && !mates.busy && !wall.busy;
 }
 
 // Soft light behind each group of fish in a race, and round the turtle. It drops
@@ -895,7 +900,7 @@ const snagged = ()=>!!(litter.snag || ships.snag);
 function enjoyRace() {
   const calm = !pressing() && !snagged();
   race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:nobody() && !visited() && !gazing(),calm,
-    singles:shoal.nearby,animals:[...encounters.current?.members ?? [],...alongside(30),...race.together ? [] : pod.members],hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
+    singles:shoal.nearby,animals:[...encounters.current?.members ?? [],...alongside(30),...race.together ? [] : pod.members,...mates.members],hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
     const number = String(Math.ceil(race.windup));
     if (game.cue!==number) {
@@ -918,9 +923,9 @@ function enjoyRace() {
 function scenery(climbing) {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
   if (!whales) tip.advance(swim,step,race.daring || rides.busy || !!lesson?.on || group?.kind==='shark' || !tip.shark && distantShark() || litter.busy || ships.busy);
-  if (!whales) harmless.advance(swim,{quiet:nobody(harmless) && !race.busy && !visited() && !visit.state && !pod.due && !faraway.kind,
+  if (!whales) harmless.advance(swim,{quiet:nobody(harmless) && !race.busy && !visited() && !visit.state && !expected() && !faraway.kind,
     hurry:risky || race.busy || rides.busy || visited(),urgent:pressing(),climbing,air:air.level});
-  faraway.advance(swim,step,{quiet:nobody() && !race.busy && !visit.busy && !pod.due && !pressing(),danger:risky,
+  faraway.advance(swim,step,{quiet:nobody() && !race.busy && !visit.busy && !expected() && !pressing(),danger:risky,
     sharks:!group && !tip.shark && !harmless.sharks});
 }
 
@@ -941,9 +946,11 @@ const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, di
 // A dangerous animal never comes while the turtle is with a whale, one of the harmless animals or a wall of jellyfish, or while
 // there's a shark in the distance.
 const occupied = ()=>beside() || distantShark() || harmless.busy || wall.busy || sheltered();
+// Whether the dolphins or the other turtles are about to come.
+const expected = ()=>pod.due || mates.due;
 // Whether no animal is with the turtle or about to come: neither a group, the pod, a harmless one nor a wall. Each
 // place that asks adds whatever else it waits for. `own` is the one that's asking, which doesn't wait for itself, and any other it doesn't mind.
-const nobody = (...own)=>!lesson?.on && !encounters.current && !pod.state && !leap.busy && !sheltered() && [harmless,wall,litter,paddlers,ships,rides].every(a=>own.includes(a) || !a.busy && !a.due);
+const nobody = (...own)=>!lesson?.on && !encounters.current && !pod.state && !mates.state && !leap.busy && !sheltered() && [harmless,wall,litter,paddlers,ships,rides].every(a=>own.includes(a) || !a.busy && !a.due);
 // Whether a whale is looking at the turtle or waving goodbye to it, or the view is on a whale shark's face.
 const gazing = ()=>faraway.members.some(m=>m.face) || harmless.gazing;
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
@@ -953,7 +960,7 @@ const visited = ()=>reefLife.busy || visit.busy;
 // The two friendly divers. They only come once a new player has learnt to catch fish, and
 // when nothing else is about.
 function befriend() {
-  const {state} = visit, quiet = nobody() && !race.busy && !reefLife.busy && !occupied() && !pod.due
+  const {state} = visit, quiet = nobody() && !race.busy && !reefLife.busy && !occupied() && !expected()
     && !tip.members.length && (params.get('try')==='hello' || !guide.pointing && game.practice>=guiding.enough);
   visit.advance(swim,{quiet,urgent:pressing(),air:air.level});
   if (visit.state===state) return;
@@ -966,13 +973,23 @@ function befriend() {
 // more has started.
 function frolic() {
   const {current:group} = encounters;
-  pod.advance(swim,{quiet:!lesson?.on && !group && !litter.busy && !paddlers.busy && !ships.busy && !rides.busy && !leap.busy && !race.busy && !visited() && !visit.state && !occupied() && !tip.members.length,
+  pod.advance(swim,{quiet:!lesson?.on && !group && !litter.busy && !paddlers.busy && !ships.busy && !rides.busy && !leap.busy && !race.busy && !visited() && !visit.state && !occupied() && !mates.state && !tip.members.length,
     other:race.busy || rides.busy || visited() || gazing() || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level, race:race.together,
     few:economy, narrow, calm:gentle.matches},(event,m)=>{
     const side = clamp(from(swim,m).side/5,-1,1);
     fx[event==='breath' ? 'blow' : 'splash'](m,'dolphin');
     audio[event==='breath' ? 'blow' : 'splash']('dolphin',side,m.distance);
   });
+}
+
+// The other turtles that come to swim along. They wait until nothing else is about, as the dolphins do.
+function meetUp() {
+  const {current:group} = encounters;
+  mates.advance(swim,{quiet:!lesson?.on && !group && !litter.busy && !paddlers.busy && !ships.busy && !rides.busy && !leap.busy && !race.busy && !race.floating && !snagged()
+    && !visited() && !visit.state && !occupied() && !faraway.kind && !pod.state && !pod.due && !flyers.members.length && !tip.members.length,
+    other:race.busy || rides.busy || visited() || gazing() || litter.busy || ships.busy || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level,
+    few:economy, narrow, pod},(event,m)=>fx.blow(m,'turtle'));
+  if (mates.state) pod.delay(gathering.after);
 }
 
 // The flying fish, which come in the open sea when nothing else is about.
@@ -996,8 +1013,8 @@ function astonish() {
 // when the turtle is stung.
 function crowd(climbing) {
   const stung = wall.advance(swim,{quiet:!lesson?.on && !litter.busy && !paddlers.busy && !ships.busy && !rides.busy && !sheltered() && !encounters.current && !leap.busy && !race.busy && !visited() && !visit.state && !beside() && !distantShark() && !harmless.busy
-    && !tip.members.length && !faraway.kind && !pod.state && !pod.due && !flyers.members.length && !guide.pointing,
-    hope:!litter.busy && !ships.busy && !rides.busy && !faraway.kind && !visit.state && !pod.state && !harmless.busy,first:encounters.gentle,few:economy,urgent:pressing(),climbing,air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
+    && !tip.members.length && !faraway.kind && !pod.state && !mates.state && !expected() && !flyers.members.length && !guide.pointing,
+    hope:!litter.busy && !ships.busy && !rides.busy && !faraway.kind && !visit.state && !pod.state && !mates.state && !harmless.busy,first:encounters.gentle,few:economy,urgent:pressing(),climbing,air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
     if (event==='gone') return fx.swallowed(m);
     energy.feed(snack);
     audio.slurp();
@@ -1012,7 +1029,7 @@ function crowd(climbing) {
 
 // Whether a plastic bag can come, or catch the turtle: only when nothing else at all is going on, and well away from
 // the kelp.
-const unbothered = (...own)=>nobody(...own) && !race.busy && !race.floating && !visited() && !visit.state && !occupied() && !pod.due
+const unbothered = (...own)=>nobody(...own) && !race.busy && !race.floating && !visited() && !visit.state && !occupied() && !expected()
   && !faraway.kind && !flyers.members.length && !pressing() && game.practice>=guiding.enough;
 // Litter. A cup or a shoe takes some oxygen, and a bag catches a flipper until the turtle breathes.
 function trash() {
@@ -1055,7 +1072,7 @@ function haul(up) {
 function ride(across) {
   // It doesn't wait for anything that's only due, because that would wait for the ring too. In such a busy sea, one would hardly ever come.
   // It doesn't wait for the guide either, which points the way for most of a beginner's dive. The guide stops while there's a ring.
-  const alone = !encounters.current && !pod.state && !leap.busy && ![harmless,wall,litter,paddlers,ships].some(a=>a.busy) && !race.busy && !race.floating && !visited() && !visit.state
+  const alone = !encounters.current && !pod.state && !mates.state && !leap.busy && ![harmless,wall,litter,paddlers,ships].some(a=>a.busy) && !race.busy && !race.floating && !visited() && !visit.state
     && !occupied() && !faraway.kind && !flyers.members.length && !tip.members.length && !challenge.now && !gazing() && (!hints.text || hints.from==='guide') && !wonder.subject;
   const quiet = !pressing() && (rides.trying || alone);
   rides.advance(swim,{quiet,calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',bests,time},(event,what,row)=>{
@@ -1101,7 +1118,7 @@ function arrived({n,score,bonus,stars}) {
 
 // The people paddling near the beach. They only come when nothing else is going on, and not while a new player is learning.
 function paddle() {
-  const free = nobody(paddlers,litter) && !race.busy && !race.floating && !visited() && !visit.state && !pod.due && !faraway.kind && !menaced() && !lesson?.on;
+  const free = nobody(paddlers,litter) && !race.busy && !race.floating && !visited() && !visit.state && !expected() && !faraway.kind && !menaced() && !lesson?.on;
   paddlers.advance(swim,{welcome:paddlers.trying || free && !pressing() && game.practice>=guiding.enough,
     calm:paddlers.trying ? !pressing() && !snagged() : unbothered(litter,paddlers) && !challenge.now && (!hints.text || hints.text===litter.words) && air.level>=littering.air,litter},(event,p,at)=>{
     const far = Math.hypot(at.x-swim.x,at.z-swim.z), side = clamp(from(swim,{...at,depth:swim.depth}).side/4,-1,1), soft = gentle.matches ? .5 : 1;
@@ -1118,6 +1135,7 @@ function brush(climbing) {
   if (group && !rules[group.kind].danger) for (const m of group.members) if (m.distance<reached) found.push(parts(group.kind,m));
   for (const m of alongside(reached)) found.push(parts('whale',m));
   if (!race.together) for (const m of pod.members) if (m.distance<reached && m.depth>0) found.push(parts('dolphin',m));
+  for (const m of mates.members) if (m.distance<reached) found.push(parts('turtle',m,{body:ridley}));
   for (const m of tip.members) found.push(parts('reefshark',m,blacktip));
   const hulls = ships.crafts.filter(c=>c.hull);
   for (const c of hulls) found.push(hullParts(c,hull.room));
@@ -1143,6 +1161,7 @@ function inTheWay() {
   for (const m of group?.members ?? []) add(group.kind,m);
   for (const m of alongside(30)) add('whale',m);
   for (const m of pod.members) if (m.distance<30) add('dolphin',m);
+  for (const m of mates.members) if (m.distance<30) found.push({x:m.x,y:-m.depth,z:m.z,radius:.9*m.scale+.3});
   for (const m of wall.stinging) if (m.distance<9) add('jellyfish',m);
   for (const {x,z,depth,radius} of harmless.touching(30).flat()) found.push({x,y:-depth,z,radius:radius+.3});
   for (const p of litter.pieces) if (!p.spent) found.push({x:p.at.x,y:-p.at.depth,z:p.at.z,radius:littering.radius[p.kind]+.3});
@@ -1207,7 +1226,7 @@ function instruct(across,down) {
 }
 
 function teach() {
-  const met = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal) || alongside(guiding.animal).length || pod.members.some(m=>m.distance<guiding.animal)
+  const met = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal) || alongside(guiding.animal).length || [...pod.members,...mates.members].some(m=>m.distance<guiding.animal)
     || harmless.whale.members.some(m=>m.distance<guiding.animal) || wall.busy || ships.busy || rides.busy;
   const clear = !pressing() && !met && !visit.busy && !snagged();
   if (praise && clear && !race.on && !race.words && cheer<=0) {
@@ -1258,7 +1277,7 @@ const calm = ()=>!pressing() && !snagged() && air.level>offering.air && swim.dep
   && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !risky({encounters,wall},swim);
 let filed = 0, pages = 0; // How much the book had in it when it was last looked at.
 function curious(dt) {
-  const sea = {encounters,faraway,pod,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
+  const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
   const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),reef:()=>reefHere(swim)});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
@@ -1386,10 +1405,11 @@ function simulate(horizontal,vertical) {
   befriend();
   paddle();
   frolic();
+  meetUp();
   glide();
   astonish();
   fx.wake({kind:'dolphin',members:pod.members});
-  encounters.hold = visited() || race.busy || occupied() || !!pod.state || pod.due || leap.busy || harmless.due || wall.due || litter.busy || litter.due || paddlers.busy || ships.busy || ships.due || rides.busy || rides.due || !!lesson?.on;
+  encounters.hold = visited() || race.busy || occupied() || !!pod.state || !!mates.state || expected() || leap.busy || harmless.due || wall.due || litter.busy || litter.due || paddlers.busy || ships.busy || ships.due || rides.busy || rides.due || !!lesson?.on;
   encounters.whales = whaling();
   encounters.friend = !!tip.shark || harmless.sharks;
   encounters.tilt = tilt;

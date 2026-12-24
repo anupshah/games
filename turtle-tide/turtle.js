@@ -75,6 +75,14 @@ function carapace() {
   return map;
 }
 
+// Every smooth shape here is a sphere, bent by `shape`. `light` makes the same one with fewer corners, for the other turtles.
+function rounded(across, down, shape) {
+  const make = (w,h) => shape ? deform(new THREE.SphereGeometry(1,w,h),shape) : new THREE.SphereGeometry(1,w,h);
+  const geometry = make(across,down);
+  geometry.userData.light = (w,h) => make(w,h);
+  return geometry;
+}
+
 function deform(geometry, shape) {
   const p = geometry.attributes.position;
   for (let i=0; i<p.count; i++) p.setXYZ(i,...shape(p.getX(i),p.getY(i),p.getZ(i)));
@@ -84,17 +92,28 @@ function deform(geometry, shape) {
 
 // A sheet bent into the shape that `shape(a,v)` describes. `under` is for one
 // that's seen from below.
-function sheet(shape, [[x,y,z],[w,h,l]], under = false, across = 56, along = 24) {
+function sheet(shape, [[x,y,z],[wide,high,long]], under = false, across = 56, along = 24) {
   const points = [], index = [];
   for (let i=0; i<=along; i++) for (let j=0; j<=across; j++) {
     const p = shape((j/across-.5)*3.5,i/along);
-    points.push((p[0]-x)/w,(p[1]-y)/h,(p[2]-z)/l);
+    points.push((p[0]-x)/wide,(p[1]-y)/high,(p[2]-z)/long);
     if (i<along && j<across) {
       const n = i*(across+1)+j, m = n+across+1;
       index.push(...under ? [n,n+1,m,n+1,m+1,m] : [n,m,n+1,n+1,m,m+1]);
     }
   }
-  return surface(points,index);
+  const geometry = surface(points,index);
+  geometry.userData.light = (w,h) => sheet(shape,[[x,y,z],[wide,high,long]],under,w,h);
+  return geometry;
+}
+
+// How a back flipper and a front one are turned at one moment of `motion`. `up` is how far the front one is lifted to wave,
+// and `hold` is how much something on it slows it. Both are from 0 to 1.
+export const trail = (rotation,p,side) => rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
+export function row(rotation,p,side,up = 0,hold = 0) {
+  const keep = 1-up, {twist,sweep,elevation} = hold ? held(p,hold) : p;
+  return rotation.set(twist*keep-.35*up, side*(sweep*keep+.28*up) - .12*p.steer,
+    side*(elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
 }
 
 const gasping = 6.2; // How fast its mouth opens and closes, in radians a second: about a breath a second.
@@ -103,7 +122,7 @@ export function turtle(scene, solid) {
   const body = new THREE.Group();
   body.rotation.order = 'YXZ';
   scene.add(body);
-  const sphere = new THREE.SphereGeometry(1,40,28);
+  const sphere = rounded(40,28);
   function ellipsoid(parent, material, x,y,z, w,h,l, geometry = sphere) {
     const mesh = new THREE.Mesh(geometry, material);
     mesh.position.set(x,y,z);
@@ -111,19 +130,22 @@ export function turtle(scene, solid) {
     parent.add(mesh);
     return mesh;
   }
+  // Each material keeps its own paint, so turtle-bodies.js can put them all in one.
+  const cover = (shader, extra, moves) => Object.assign(solid(shader,extra,moves),{userData:{shader}});
+  const wearing = (name, material) => { material.userData.wears = name; return material; }; // Which of another turtle's own colours it takes.
   const paint = (hex, shader = 'colour = lit(pigment);', extra = {}) =>
-    solid(shader, { ...extra, pigment: { value: new THREE.Color(hex).convertLinearToSRGB() } });
-  const skin = (detail = '', extra) => paint('#78af78', `
+    cover(shader, { ...extra, pigment: { value: new THREE.Color(hex).convertLinearToSRGB() } });
+  const skin = (detail = '', extra) => wearing('skin',paint('#78af78', `
     vec2 uv = local.xz + vec2(.21,.76)*local.y;
     float freckle = texture2D(ripple,uv*.48).b;
     float spots = smoothstep(.48,.56,freckle)*smoothstep(-.46,.09,local.y);
     vec3 tone = mix(vec3(1.,.92,.64),pigment,smoothstep(-.35,-.18,local.y+.06*freckle));
     ${detail}
     colour = lit(mix(tone,vec3(.205,.42,.28),spots*.77));
-  `, extra);
+  `, extra));
   const cream = paint('#ffeda9');
   const dark = paint('#263c32');
-  const shell = solid(`
+  const shell = cover(`
     vec2 uv = vec2(local.x/(1.-.23*local.z),local.z)*.495+.5;
     vec3 plate = texture2D(pattern,uv).rgb;
     float mottle = texture2D(ripple,uv*.91).b;
@@ -137,7 +159,8 @@ export function turtle(scene, solid) {
     plate += .09*satin*exp(min(0.,world.y)*.11);
     colour = lit(mix(vec3(.97,.88,.58),plate,smoothstep(.03,.22,local.y)));
   `, { pattern: { value: carapace() } });
-  const dome = deform(new THREE.SphereGeometry(1,80,48), (x,y,z) =>
+  wearing('shell',shell);
+  const dome = rounded(80,48, (x,y,z) =>
     [x*(1-.23*z), y < 0 ? y*.48 : y*(1-.16*z), z]);
   const coat = [{mesh:ellipsoid(body, shell,0,0,0,.394,.239,.55,dome),part:'body'}]; // The parts that zap-body.js covers.
   const belly = paint('#ffeda9', `
@@ -169,7 +192,7 @@ export function turtle(scene, solid) {
     ${cheeks(...brain)}
   `, { flush });
   // Leave room for the mouth under the front of the head, inside the beak.
-  const skull = deform(new THREE.SphereGeometry(1,96,64), (x,y,z) => {
+  const skull = rounded(96,64, (x,y,z) => {
     const front = smooth(-.04,-.3,z), low = front*smooth(0,-.35,y);
     return [x*(1-.2*low),y+(Math.max(y,-.25)-y)*front,z*(1-.2*low)];
   });
@@ -192,7 +215,7 @@ export function turtle(scene, solid) {
   `);
   const flat = [[0,0,0],[1,1,1]];
   const roof = lining(upper,hinge.z);
-  ellipsoid(head,roof,0,0,0,1,1,1,sheet(palate,flat,true));
+  const top = ellipsoid(head,roof,0,0,0,1,1,1,sheet(palate,flat,true));
   const throat = ellipsoid(head,paint('#3a1019','colour = pigment;'),0,-.078,hinge.z-.028,.129,.062,.03);
   // The lower jaw turns at the corners of the mouth.
   const jaw = new THREE.Group();
@@ -228,6 +251,7 @@ export function turtle(scene, solid) {
     float arch = smoothstep(.16,.76,local.y);
     colour = lit(mix(pigment*.68,vec3(.67,.77,.47),arch));
   `);
+  wearing('skin',brow);
   const ridge = paint('#4d7d4d');
   const iris = paint('#e8ab50');
   const sparkle = paint('#fffef2','colour = pigment;');
@@ -265,11 +289,11 @@ export function turtle(scene, solid) {
       const fin = new THREE.Group();
       body.add(fin);
       fin.position.set(side*(rear ? .17 : .25),-.049,rear ? .30 : -.29);
-      const geometry = deform(new THREE.SphereGeometry(1,48,32), (x,y,z) => {
+      const geometry = rounded(48,32, (x,y,z) => {
         const t = (x+1)*.5;
         return [t, y*(1-.61*t), z*(1-.65*t) + (rear ? 1.15*t*t : 2.32*t*t-.58*t)];
       });
-      const material = solid(`
+      const material = cover(`
         float t = local.x;
         float edge = (local.z - (${rear ? '1.15*t*t' : '2.32*t*t-.58*t'}))/(1.-.65*t);
         vec2 uv = vec2(t,edge*.27);
@@ -282,6 +306,7 @@ export function turtle(scene, solid) {
         top = mix(top,vec3(.88,.84,.5),smoothstep(.28,.82,edge));
         colour = lit(mix(vec3(.92,.85,.53),top,smoothstep(-.32,-.12,local.y)));
       `, { flex }, rear ? '' : 'p.y += p.x*p.x*flex;');
+      wearing('skin',material);
       if (!rear) material.vertexShader = 'uniform float flex;\n' + material.vertexShader;
       const mesh = ellipsoid(fin,material,0,0,0,side*(rear ? .23 : .59),rear ? .043 : .065,rear ? .154 : .186,geometry);
       coat.push({mesh,part:rear ? 'back' : 'front'});
@@ -289,6 +314,8 @@ export function turtle(scene, solid) {
     }
   }
 
+  // For turtle-bodies.js: the groups that move, and what never shows while the mouth is shut and the eyes are open.
+  const joints = {head,fins}, hidden = [top,throat,...jaw.children.slice(1),...brows.flatMap(({lid,frown}) => [...lid.children,frown])];
   const nose = new THREE.Vector3(), lips = new THREE.Vector3(), end = new THREE.Vector3();
   let phase, lastTime;
   // `mood` is the turtle's effort, and `friend` is the meeting with the divers.
@@ -328,18 +355,12 @@ export function turtle(scene, solid) {
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {
-      if (rear) {
-        fin.rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
-      } else {
-        const up = side===friend?.flipper ? p.wave : 0, keep = 1-up;
-        const {twist,sweep,elevation} = side===caught?.side ? held(p,caught.hold) : p;
-        fin.rotation.set(twist*keep-.35*up, side*(sweep*keep+.28*up) - .12*p.steer,
-          side*(elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
-      }
+      if (rear) trail(fin.rotation,p,side);
+      else row(fin.rotation,p,side,side===friend?.flipper ? p.wave : 0,side===caught?.side ? caught.hold : 0);
     }
     return p.bob;
   }
-  return { body, coat, flex, pose, nose, get stroke() { return phase; },
+  return { body, coat, flex, joints, hidden, pattern: shell.uniforms.pattern, pose, nose, get stroke() { return phase; },
     // A point near the end of a front flipper, for what gets caught on it.
     tip: side => fins.find(f=>!f.rear && f.side===side).fin.localToWorld(end.set(.43*side,0,.13)),
     // A little to one side, so bubbles don't cover its face when it looks back.
