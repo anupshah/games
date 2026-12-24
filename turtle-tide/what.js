@@ -51,6 +51,7 @@ export const subjects = {
   octopus:{first:3, size:.5, near:15, reef:true},
   flyingfish:{first:3, size:.25, near:10},
   diver:{first:4, size:.6, near:14},
+  paddler:{first:3, size:.75, near:24},
   stingray:{first:4, size:.7, near:12},
   puffer:{first:5, size:.3, near:14, reef:true},
   lionfish:{first:5, size:.3, near:14, reef:true},

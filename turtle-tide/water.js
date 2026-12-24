@@ -106,6 +106,36 @@ function lightField(uniforms) {
   };
 }
 
+// The people paddling, for the parts of the sea that they change: rings round their legs at the top of the water, a wobbling shape
+// of whoever stands above it, and their shadows on the sand. There are none anywhere else, so it costs nothing there.
+const most = 6;
+export const paddled = `
+  uniform float waders;
+  uniform vec4 wader[${most}]; // Where each is, how far they come up out of the water, and how big they are.
+  uniform vec3 waderSkin[${most}], waderTop[${most}];
+`;
+export function ashore(uniforms,people,level) {
+  uniforms.waders.value = Math.min(most,people.length);
+  people.slice(0,most).forEach((p,i)=>{
+    uniforms.wader.value[i].set(p.x,p.z,Math.max(.25,p.floats ? .62*p.size : p.high-p.deep-level(p.x,p.z)),p.size);
+    uniforms.waderSkin.value[i].fromArray(p.skin);
+    uniforms.waderTop.value[i].fromArray(p.top ? p.cloth : p.skin);
+  });
+}
+export const waderShadow = `
+  float waderShade(vec3 at) {
+    float shade = 1.;
+    for (int i=0; i<${most}; i++) {
+      if (float(i)>=waders) break;
+      // It falls away from the feet, on the side away from the sun.
+      vec2 d = at.xz-wader[i].xy, way = vec2(.32,.46)*max(.4,-at.y);
+      float t = clamp(dot(d,way)/dot(way,way),0.,1.), far = length(d-t*way);
+      shade *= 1.-mix(.5,.3,t)*exp(-far*far/(mix(.05,.13,t)*wader[i].w));
+    }
+    return shade;
+  }
+`;
+
 const ocean = common + `
   uniform sampler2D lightMap;
   uniform vec3 turtle;
@@ -227,7 +257,7 @@ function surface(uniforms) {
         ${broad}
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
-    fragmentShader: ocean + `
+    fragmentShader: ocean + paddled + `
       uniform sampler2D mirror;
       uniform mat4 mirrorView;
       uniform float mirrorStrength;
@@ -259,6 +289,12 @@ function surface(uniforms) {
           * smoothstep(0.,.24,wake.y);
         vec2 wakeSlope = across*sign(wake.x) + .35*travel;
         normal += (delta/max(radius,.01)*ring + wakeSlope*trail)*contact.z;
+        for (int i=0; i<${most}; i++) {
+          if (float(i)>=waders) break;
+          vec2 d = p-wader[i].xy;
+          float r = length(d);
+          if (r<4.) normal += d/max(r,.05)*sin(17.*r-time*6.-float(i)*2.)*.13*exp(-1.1*r);
+        }
         return normal;
       }
 
@@ -278,6 +314,36 @@ function surface(uniforms) {
         return sky + vec3(1.,.86,.61)*(.32*pow(glare,13.)+.32*pow(glare,110.)+2.5*sparkle);
       }
 
+      // Whoever is above the water, where the way out through it from at goes past them: a head, and a body under it.
+      vec3 standing(vec3 sky, vec3 at, vec3 view, float blur) {
+        for (int i=0; i<${most}; i++) {
+          if (float(i)>=waders) break;
+          vec2 d = wader[i].xy-at.xz;
+          float flat2 = max(.0004,dot(view.xz,view.xz)), t = dot(d,view.xz)/flat2, size = wader[i].w, top = wader[i].z;
+          if (t<=0.) continue;
+          float high = view.y*t, off = length(d-view.xz*t), soft = .05*size+blur*(.6+.25*t);
+          float head = smoothstep(top-.30*size,top-.24*size,high), wide = size*mix(.21,.105,head);
+          float cover = (1.-smoothstep(wide-soft,wide+soft,off))*(1.-smoothstep(top-soft,top+soft,high));
+          vec3 c = mix(waderTop[i],waderSkin[i],head);
+          sky = mix(sky,c*vec3(.72,.80,.84)+vec3(.02,.06,.08),.92*cover);
+        }
+        return sky;
+      }
+
+      // A slower phone has no real reflection, so whoever stands there gets a plain one. Without it their bodies would end at a sharp line.
+      vec3 mirrored(vec3 under, vec3 at, vec3 down) {
+        for (int i=0; i<${most}; i++) {
+          if (float(i)>=waders) break;
+          vec2 d = wader[i].xy-at.xz;
+          float t = dot(d,down.xz)/max(.0004,dot(down.xz,down.xz)), size = wader[i].w, hips = 1.75*size-wader[i].z-.86*size;
+          if (t<=0. || t>20.) continue;
+          float deep = -down.y*t, off = length(d-down.xz*t), low = smoothstep(hips-.05,hips+.05,deep), wide = size*mix(.19,.13,low);
+          float cover = (1.-smoothstep(.6*wide,1.25*wide,off))*(1.-smoothstep(hips+.6*size,hips+.86*size,deep));
+          under = mix(under,mix(waderTop[i],waderSkin[i],low)*vec3(.42,.72,.86),.6*cover*exp(-.05*t));
+        }
+        return under;
+      }
+
       vec3 reflected(vec3 ray, vec3 n) {
         vec3 bounce = reflect(ray,n);
         float lit = smoothstep(-.64,.12,bounce.y);
@@ -294,7 +360,7 @@ function surface(uniforms) {
           vec4 sampleColour = textureLod(mirror,uv,1.5);
           float weight = mirrorStrength*(1.-smoothstep(.42,.50,edge));
           under = under*(1.-weight*sampleColour.a) + weight*sampleColour.rgb*vec3(.56,.87,1.);
-        }
+        } else if (waders>0.) under = mirrored(under,world,normalize(mix(ray*vec3(1.,-1.,1.),bounce,.39)));
         return under;
       }
 
@@ -311,6 +377,7 @@ function surface(uniforms) {
         vec3 air = normalize(1.333*(ray-n*cosine) + n*sqrt(max(k,.0001)));
         float fresnel = .02+.98*pow(1.-sqrt(max(k,.015)),5.);
         vec3 sky = daylight(air,blur);
+        if (waders>0.) sky = standing(sky,world,air,blur);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
         gl_FragColor = vec4(immerse(colour),1.);
       }`
@@ -368,6 +435,8 @@ export function water(scene) {
     forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 } };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
+  Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector4()) },
+    waderSkin: { value: Array.from({length:most},()=>new THREE.Vector3()) }, waderTop: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
   const illuminate = lightField(uniforms);
   const {prepare,reflect} = reflections(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };

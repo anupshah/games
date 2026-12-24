@@ -27,6 +27,12 @@ export const facts = {
     ['The fins on my feet help me swim.',wiki('Scuba_diving')],
     ['I look at the animals, but I don’t touch.','https://www.fisheries.noaa.gov/topic/marine-life-viewing-guidelines']
   ]},
+  // The people paddling near the beach. Olive ridleys lay their eggs on beaches that people use too.
+  paddler:{name:'Person paddling', called:'a person paddling', link:'Beach', says:[
+    ['I’m playing in the shallow water. I won’t chase you or touch you.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/species/olive-ridley-turtle'],
+    ['Turtles like you lay eggs on some beaches. We keep those dark at night.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles'],
+    ['I take my rubbish home, and fill in any holes I dig in the sand.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
   humpback:{name:'Humpback whale', called:'a humpback whale', link:'Humpback_whale', says:[
     ['I’m not a fish. I swim up to breathe air, just like you.','https://www.fisheries.noaa.gov/species/humpback-whale'],
     ['The males sing long songs.','https://sanctuaries.noaa.gov/news/sep22/mysteries-of-humpback-whale-song.html'],

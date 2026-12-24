@@ -3,6 +3,7 @@ import { banks } from './banks.js';
 import { kinds, reefShape, skirt } from './coral-reef.js';
 import { forest, inKelp } from './kelp.js';
 import { center, chance } from './outcrops.js';
+import { rise, sandDepth } from './sand.js';
 import { sites, through, trail } from './wrecks.js';
 
 // Where the wide reefs are. Each depends only on its own place on the chart, so
@@ -135,10 +136,13 @@ function lowest(x,z,what) {
   }
   return least;
 }
-// How deep the turtle can go because of a reef, or Infinity away from them all.
-export const reefLimit = (x,z)=>lowest(x,z,'limit');
-// The depth of the highest coral or rock of a reef there.
-export const reefTop = (x,z)=>lowest(x,z,'top');
+// A sandbank lifts the turtle too, and the slope can be higher under its trailing flippers.
+const clear = .76, trailing = .8;
+const over = (x,z)=>rise(x,z) && Math.max(...[[0,0],[trailing,0],[-trailing,0],[0,trailing],[0,-trailing]].map(([a,b])=>rise(x+a,z+b)));
+// How deep the turtle can go because of a reef or a sandbank, or Infinity away from them all.
+export const reefLimit = (x,z)=>Math.min(lowest(x,z,'limit'),over(x,z) ? sandDepth(-z)-over(x,z)-clear : Infinity);
+// The depth of the highest coral, rock or sandbank there.
+export const reefTop = (x,z)=>Math.min(lowest(x,z,'top'),rise(x,z) ? sandDepth(-z)-rise(x,z) : Infinity);
 
 // Random numbers that belong to one reef. Each use has its own seed.
 export const chanceOn = ({id},seed)=>chance(seed,...[...id].map(c=>c.charCodeAt(0)));

@@ -46,6 +46,7 @@ export const homes = {
 export const clues = {
   turtle:['reef','Look in the middle of your screen!'],
   diver:['reef','They blow bubbles near the reef, and they like to wave.'],
+  paddler:['sand','They splash about near the beach, behind where you start. Look for legs!'],
   humpback:['open','Listen for a slow song, far from the beach. It’s very, very big.'],
   dolphin:['open','They come in a big gang to leap and play with you.'],
   whaleshark:['open','It’s huge and spotty, and it swims slowly in deep water.'],

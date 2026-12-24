@@ -85,7 +85,12 @@ export function effects(scene,solid) {
       varying float alpha, star;
       void main() {
         float r = length(v);
-        if (star>1.5) {
+        if (star<-.5) {
+          // A soft, uneven cloud of sand.
+          vec2 q = v+.16*sin(v.yx*4.6+star*vec2(23.,31.));
+          float lump = .5+.5*sin(q.x*4.+star*17.)*sin(q.y*4.7-star*11.);
+          gl_FragColor = vec4(mix(vec3(.60,.58,.43),vec3(.91,.90,.76),smoothstep(-.7,.5,q.y+.5*lump)),alpha*(1.-smoothstep(.1,.86,length(q)))*(.55+.45*lump));
+        } else if (star>1.5) {
           // A pale rainbow glow, or a mote of it.
           float glow = 1.-smoothstep(0.,1.,r);
           vec3 tint = .84+.16*cos(6.283*(star+.34*v.x+.22*v.y+vec3(0.,.35,.67)));
@@ -107,11 +112,28 @@ export function effects(scene,solid) {
   let next = 0, trail = 0, breath = 0;
   function emit(x,y,z,vx,vy,vz,star) {
     const life = star ? .5 : 1.6+Math.random();
-    return Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,
+    return Object.assign(pool[next++%pool.length],{x,y,z,vx,vy,vz,star,life,ring:null,grows:0,dim:1,
       follow:0,size:star ? .16+Math.random()*.11 : .018+Math.random()*.027});
   }
   function bubble(x,y,z,large=1.5) {
     emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false).size *= large;
+  }
+  // A foot stirs up a little sand, which spreads out low down and settles. `strong` is from 0 to 1.
+  function sand(x,y,z,strong=1) {
+    for (let i=0; i<5; i++) {
+      const a = Math.random()*6.283, out = .3+.6*Math.random();
+      const p = emit(x+.13*Math.cos(a),y+.07,z+.13*Math.sin(a),Math.cos(a)*out,.2+.4*Math.random(),Math.sin(a)*out,false);
+      Object.assign(p,{star:-1-Math.random(),life:1.5+.7*Math.random(),size:.17+.1*Math.random(),grows:.16+.12*Math.random(),dim:.6*strong});
+    }
+  }
+  // Somebody's leg pushing through the top of the water, or a hand going in: a small ring, and air pulled down.
+  function dip(x,z,strong=1) {
+    for (let i=0; i<5; i++) {
+      const p = emit(x,0,z,0,0,0,false);
+      Object.assign(p,{ring:{x,z,a:i*1.26+x,r:.16,out:.5,spin:.5},life:.9});
+      p.size *= 1.6;
+    }
+    for (let i=0; i<2+5*strong; i++) emit(x+(Math.random()-.5)*.3,-.1-.35*strong*Math.random(),z+(Math.random()-.5)*.3,(Math.random()-.5)*.5,-.5*strong,(Math.random()-.5)*.5,false).size *= 1.1+.8*Math.random();
   }
   // A puff from the top of the head, then a ring that spreads out and turns
   // on the waterline.
@@ -263,6 +285,7 @@ export function effects(scene,solid) {
         p.y = swell(p.x,p.z,time)-.03;
         continue;
       }
+      p.size += p.grows*step;
       const drift = p.star ? 0 : .17;
       const along = p.follow*swim.speed;
       p.x += (p.vx+water.vx+drift*Math.sin(p.life*9)+along*Math.sin(swim.heading))*step;
@@ -302,7 +325,7 @@ export function effects(scene,solid) {
     send(school.count,school.instanceMatrix);
     sparks.count = 0;
     for (const p of pool) {
-      if (p.life>0) disc(p.x,p.y,p.z,p.size,smooth(0,.32,p.life),Number(p.star));
+      if (p.life>0) disc(p.x,p.y,p.z,p.size,p.star<0 ? p.dim*smooth(0,1.3,p.life) : smooth(0,.32,p.life),Number(p.star));
     }
     for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) disc(x,y,z,size,alpha,2);
     if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
@@ -315,5 +338,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,blow,splash,flick,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,sand,dip,blow,splash,flick,wake,reset};
 }

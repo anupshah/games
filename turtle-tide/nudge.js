@@ -9,6 +9,7 @@ export const nudging = {
   most:14, // Nothing is ever pushed faster than this, which is faster than a race.
   aside:.45, // At least this share of a push goes sideways, so the turtle always slides off.
   turn:1.5, // It turns the turtle away this many times faster than the player can turn it back.
+  slim:.7, // The same for somebody's legs, which are quick to get past.
   room:1.15, // It never pushes the turtle closer than this to a reef.
   again:1.2 // It has to be clear for this long before the next sound.
 };
@@ -37,7 +38,7 @@ export function parts(kind,m,like) {
 function along(body,p,q) {
   const way = [q.x-p.x,q.depth-p.depth,q.z-p.z], length = way[0]**2+way[1]**2+way[2]**2 || 1;
   const t = clamp(((body.x-p.x)*way[0]+(body.depth-p.depth)*way[1]+(body.z-p.z)*way[2])/length,0,1);
-  return {x:p.x+t*way[0],depth:p.depth+t*way[1],z:p.z+t*way[2],radius:p.radius+t*(q.radius-p.radius),yaw:p.yaw};
+  return {x:p.x+t*way[0],depth:p.depth+t*way[1],z:p.z+t*way[2],radius:p.radius+t*(q.radius-p.radius),yaw:p.yaw,slim:p.slim};
 }
 
 // How far behind the turtle the camera can be without going into a big animal: up to `trail`
@@ -102,7 +103,7 @@ export function nudge(body,found,climbing,dt) {
   if (into>0) {
     const across = ahead[0]*z-ahead[1]*x, tail = ahead[0]*cos+ahead[1]*sin;
     const way = Math.abs(across)>.2 ? Math.sign(across) : tail<0 ? -1 : 1;
-    body.heading += way*Math.min(1,2*into)*press*nudging.turn*turnRate*body.agile*dt;
+    body.heading += way*Math.min(1,2*into)*press*(p.slim ? nudging.slim : nudging.turn)*turnRate*body.agile*dt;
   }
   return {press,x:body.x-x*shell,y:y*-shell-body.depth,z:body.z-z*shell};
 }

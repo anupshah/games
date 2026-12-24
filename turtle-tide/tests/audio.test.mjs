@@ -27,7 +27,7 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.ok(targets.some(e => Math.abs(e[1] - .3285) < 1e-9));
   assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
   audio.unlock();
-  assert.equal(context.buffers, 1);
+  assert.equal(context.buffers, 2); // The water, and the people talking.
   assert.equal(context.decoded, 21);
   assert.equal(Context.instances.length, contexts);
   audio.mute();
@@ -356,6 +356,44 @@ test('a pod clicks and whistles more as it comes near, and is quiet for a warnin
   }
   audio.splash('dolphin', 1, 8);
   assert.ok(playing());
+  audio.mute();
+  context.advance(.1);
+  assert.equal(playing(), 0);
+});
+
+test('people paddling murmur in one voice of their own, and are quiet for a warning, a danger and a pause', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const listen = (near, danger) => {
+    for (let t = 0; t < 2; t += .05) {
+      audio.paddlers(near, .5, .05, danger);
+      audio.wade('step', .5, near ? 4 : 40);
+      context.advance(.05);
+    }
+  };
+  const {buffers} = context;
+  audio.paddlers(0, 0, .05);
+  assert.equal(playing(), 0);
+  listen(1);
+  assert.ok(playing() >= 1 && playing() <= 1 + 3 * 2, `${playing()}`);
+  assert.equal(context.buffers, buffers); // Nothing is made while playing.
+  audio.wade('drop', 0, 9);
+  game.warning = 'up';
+  audio.urgent(7);
+  context.advance(1);
+  for (let t = 0; t < 3; t += .05) {
+    audio.paddlers(1, 0, .05);
+    audio.wade('step', 0, 3);
+  }
+  assert.equal(context.nodes.filter(n => n.source && !n.ended && n.connected && n.started >= context.currentTime).length, 0);
+  game.warning = '';
+  audio.calm();
+  audio.paddlers(1, 0, .05);
+  audio.paddlers(1, 0, .05, true);
+  context.advance(1);
+  assert.equal(playing(), 0);
+  audio.paddlers(1, 0, .05);
+  assert.equal(playing(), 1);
   audio.mute();
   context.advance(.1);
   assert.equal(playing(), 0);
