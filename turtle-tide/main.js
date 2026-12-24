@@ -1377,7 +1377,7 @@ function simulate(horizontal,vertical) {
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,rides.on || current.on ? energy.speed : energy.advance(step,race.on)));
     const {friend} = faraway, {looks} = friend;
-    swim.speed = faraway.pace(swim,swim.speed,{vertical,air:air.level,urgent:pressing(),race:race.busy,
+    swim.speed = faraway.pace(swim,swim.speed,{vertical,air:air.level,urgent:pressing(),race:race.busy || current.on,
       divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger,still:gentle.matches});
     swim.speed = harmless.pace(swim,swim.speed,vertical<0 || air.level<20 || pressing() || race.busy || visited());
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});

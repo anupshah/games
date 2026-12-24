@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ease } from '../catching.js';
+import { spheres } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
 import { randomSource } from '../outcrops.js';
 import { lasts, pace as racing } from '../race.js';
@@ -344,6 +345,19 @@ test('a jellyfish on the third ride is a knock and never the end, and there is r
   // Each is well inside the stream, and never so wide that there's no way past.
   for (const j of jellies) assert.ok(Math.abs(j.x) + j.sways < stream.wide && j.sways <= 2);
   assert.ok(played(3, 'good', true).every(r => !r.hits.some(h => h.startsWith('jelly'))));
+});
+
+test('each jellyfish on a ride has all that a message needs to keep off it', () => {
+  let seen = 0;
+  go(3, 2, 'good', {watch: ({body, rides: r}) => {
+    for (const m of r.jellies) {
+      assert.ok(Math.abs(m.distance - Math.hypot(m.x - body.x, m.z - body.z, m.depth - body.depth)) < 1e-9);
+      if (m.distance > 9) continue;
+      seen++;
+      spheres('jellyfish', m, (...place) => assert.ok(place.every(Number.isFinite)));
+    }
+  }});
+  assert.ok(seen > 0);
 });
 
 test('a link to a ride has a ring that nobody can swim over, and an ordinary one stays a choice', () => {
