@@ -4,7 +4,7 @@ import { clamp, smooth } from './swim.js';
 
 const margin = 10; // Pixels to leave clear on every side, like the bars.
 const gap = 12; // Pixels from the edge of the animal to the sign, for its pointer.
-const taller = {shark:.95, jellyfish:.2}; // Metres from the parts that sting or bite up to the top of the fin or the bell, which it leaves clear.
+const taller = {shark:.95, jellyfish:.2, litter:.1}; // Metres from the parts that sting or bite up to the top of the fin or the bell, which it leaves clear.
 const start = {size:1.5, wait:.3, move:.4}; // It appears this much bigger by the turtle, waits, then moves to the animal.
 const near = 1.3; // How big it gets as the danger comes close.
 const calm = .85; // How big it is during the low oxygen warning, which matters more.
@@ -31,7 +31,7 @@ export function sign(camera) {
       return;
     }
     const half = (element.clientWidth || 52)/2, head = project(mouth.x,mouth.y,mouth.z);
-    const words = text.dataset.from==='danger' && text.textContent;
+    const words = ['danger','litter'].includes(text.dataset.from) && text.textContent;
     if (target) {
       if (!last) age = 0;
       // The bars already keep clear of a notch at either side.

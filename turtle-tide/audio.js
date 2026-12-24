@@ -575,6 +575,21 @@ export function sounds(game, theme) {
       tone(v, 352, 210, now, .26, .06, 'sine', .035);
       wash(v, 520, 230, now, .6, .5, .07, .8);
     },
+    // The turtle knocks into litter: a short, hollow knock and a crackle of thin plastic.
+    bump() {
+      if (!playing()) return;
+      const v = voice('bump', 2), now = context.currentTime;
+      tone(v, 300, 150, now, .16, .2, 'triangle', .008);
+      wash(v, 1900, 1100, now + .02, .14, .5, .01, 1.6);
+    },
+    // The bag slips off a flipper: a soft swish that rises, and two small bubbles.
+    slip() {
+      if (!playing()) return;
+      const v = voice('slip'), now = context.currentTime;
+      wash(v, 500, 1900, now, .5, .5, .12, .9);
+      tone(v, 420, 700, now + .2, .14, .14, 'sine', .015);
+      tone(v, 560, 940, now + .34, .14, .11, 'sine', .015);
+    },
     blow(kind, side = 0, distance = 30) {
       const v = animal(side, distance);
       if (!v) return;

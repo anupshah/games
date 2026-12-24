@@ -96,6 +96,11 @@
       <div class="gauge"><div id="drain"></div></div>
     </div>
     <div id="notice" class="pill" role="status"></div>
+    <div id="snag" class="pill" role="status" hidden>
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path class="handle" d="M8 13V7q0-3 3.5-3T15 7v6m2 0V7q0-3 3.5-3T24 7v6"/><path d="M6 13h20l-1.5 15-4-1.5-3.5 2-4-2-5.500 1.500z"/><path class="creases" d="m10 18 4 4-2 4m10-9-3 6"/></svg>
+      <span>Swim up to get free!<small id="snag-move"></small></span>
+    </div>
+    <div id="snagged" aria-hidden="true"></div>
     <div id="hint" class="pill" role="status"></div>
     <div id="compass" aria-hidden="true">
       <svg viewBox="0 0 100 100"><circle class="face" cx="50" cy="50" r="36"/><path class="ahead" d="M50 50 38 19.3A33 33 0 0 1 62 19.3Z"/><g class="rim"><circle class="sea" cx="50" cy="50" r="36"/><circle class="sand" cx="50" cy="50" r="36" pathLength="360"/><circle class="marks" cx="50" cy="50" r="36" pathLength="360"/></g></svg>

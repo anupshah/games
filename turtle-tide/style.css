@@ -356,7 +356,7 @@ aside {
   white-space: pre-line;
   &:is([data-from=guide], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
-  &[data-from=danger] {
+  &:is([data-from=danger], [data-from=litter]) {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
     color: #2b1500;
@@ -369,6 +369,54 @@ aside {
   z-index: 1;
 }
 #stats { font-size: 12px; }
+/* A plastic bag has caught a flipper. The red edge and the words stay steady: nothing flashes. */
+#snagged { display: none; position: absolute; inset: 0; pointer-events: none; border: 6px solid #e8362b; box-shadow: inset 0 0 26px 6px #e8362bb3; }
+[data-snag=on] #snagged { display: block; }
+#snag {
+  display: flex;
+  align-items: center;
+  gap: .5em;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  margin: 12px auto 0;
+  padding: .45em .8em .45em .6em;
+  border: 3px solid #ffe3a3;
+  border-radius: 18px;
+  background: #a81a12;
+  font-size: clamp(19px, 2.7dvh, 25px);
+  font-weight: 900;
+  line-height: 1.15;
+  text-wrap: balance;
+  &[hidden] { display: none; }
+  & svg { flex: none; width: 1.9em; fill: #eef2ea; stroke: #eef2ea; stroke-width: 2.6; stroke-linejoin: round; }
+  & svg .handle { fill: none; }
+  & svg .creases { fill: none; stroke: #8a8f88; stroke-width: 1.6; }
+  & small { display: flex; justify-content: center; align-items: center; gap: .35em; font-size: .75em; }
+  & small:empty { display: none; }
+  & small svg { width: 1.1em; fill: none; stroke: #fff; stroke-width: 3.4; overflow: visible; }
+  & small circle { fill: #fff; }
+  & small[data-way=tilt] svg { width: 1.8em; }
+}
+/* While the oxygen warning shows, it has the words, and the bag stays as a picture. */
+[data-warning]:not([data-warning='']) #snag { margin-top: 18px; padding: .3em; & span { display: none; } }
+/* What a bump has just taken, between the oxygen that's left and the depth. */
+#reserve { position: relative; z-index: 2; }
+#reserve[data-lost]:not([data-lost=''])::after {
+  content: attr(data-lost);
+  position: absolute;
+  z-index: 2;
+  top: .3em;
+  left: 54%;
+  font-size: .85em;
+  white-space: nowrap;
+  line-height: 1.1;
+  padding: 0 .2em;
+  border: 2px solid #ffe3a3;
+  border-radius: 10px;
+  background: #a81a12;
+  color: white;
+  font-weight: 900;
+}
 [data-warning=up] #reserve { color: #ffe370; }
 [data-warning=urgent] {
   & #reserve { color: #ff956b; }
@@ -933,13 +981,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #hint:is([data-from=treat], [data-from=wall], [data-from=danger], [data-from=friend], [data-from=whale]) {
+  #race, #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=danger], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
   #race { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=wall], [data-from=danger]) { left: var(--left); max-width: 46vw; }
+  #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=danger]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {

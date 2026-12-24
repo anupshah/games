@@ -165,6 +165,18 @@ export function bindHUD(game,study) {
     notice.append(show);
   }
   game.watch('warning',warnOf);
+  // A bag on a flipper has its own words under the bars, with the same little picture of which way to drag or
+  // tilt. The red edge stays steady.
+  function snagOf() {
+    const caught = !!game.snag;
+    hud.dataset.snag = game.snag;
+    element('snag').hidden = !caught;
+    element('snag-move').innerHTML = caught && moves[game.steering] || '';
+    element('snag-move').dataset.way = game.steering;
+  }
+  game.watch('snag',snagOf);
+  game.watch('steering',()=>{ if (game.snag) snagOf(); });
+  game.watch('lost',seconds=>{ element('reserve').dataset.lost = seconds ? '−'+Math.round(seconds)+'s' : ''; });
   game.watch('steering',how=>{ hud.dataset.steering = how; });
   game.watch('steering',()=>{ if (game.warning) warnOf(game.warning); });
   game.watch('hint',text=>{ element('hint').textContent = text; });

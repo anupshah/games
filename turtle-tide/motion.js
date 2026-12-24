@@ -14,6 +14,13 @@ function elevationAt(phase) {
     + .335*smooth(.41,.70,phase);
 }
 
+// A front flipper with a bag on it sweeps a little less, by `hold` from 0 to 1. It keeps the same rhythm, so it
+// goes smoothly back to its usual sweep as `hold` goes back to 0.
+export function held({twist,sweep,elevation},hold) {
+  const less = 1-.6*hold;
+  return {twist:-.07+(twist+.07)*less, sweep:.1+(sweep-.1)*less-.12*hold, elevation:.035+(elevation-.035)*less-.05*hold};
+}
+
 export function motion({heading, turn, pitch, depth, x, z}, phase, greeting, time, {tired,perk,look,side,rush=0} = rested, friend = alone) {
   phase -= Math.floor(phase);
   // Rubbing its head on a diver's hand, slowly from side to side, and calm flippers. `friend`

@@ -8,6 +8,7 @@ import { diverBodies } from './diver-bodies.js';
 import { Effort } from './effort.js';
 import { goldBody, goldPaint } from './effects.js';
 import { kelpPicture } from './kelp-bodies.js';
+import { litterBodies } from './litter-bodies.js';
 import { fishBodies } from './fish-bodies.js';
 import { octopus, paint as disguise, sway as curl } from './octopus.js';
 import { declare, pool } from './sculpt.js';
@@ -27,6 +28,7 @@ const poses = {
   garibaldi:{wide:1.25, turn:-68, above:6}, otter:{wide:2.9, turn:-143, above:14}, urchin:{wide:.62, turn:0, above:30}, kelp:{wide:3.6, turn:0, above:0, up:-.2},
   coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
+  cup:{wide:1.75, turn:0, above:8, up:.14}, shoe:{wide:1.5, turn:0, above:6}, bag:{wide:2.15, turn:0, above:4, up:.12},
   banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
 };
 const small = {wide:1.25, turn:-74, above:4};
@@ -74,6 +76,10 @@ export function portraits(renderer,sea,landscape,player) {
     kelpPicture(kind,scene,solid,deep);
     return ()=>{};
   });
+  const litter = kind=>stage(kind,scene=>{
+    const bodies = litterBodies(scene,solid);
+    return ()=>bodies.portrait(kind,-deep);
+  });
   const makers = {
     humpback:kind=>beast(kind,({draw},m)=>draw(null,time,true,[m])),
     dolphin:kind=>beast(kind,({draw},m)=>draw(null,time,true,[],[m])),
@@ -113,6 +119,7 @@ export function portraits(renderer,sea,landscape,player) {
       };
     }),
     kelp:grows, urchin:grows,
+    cup:litter, shoe:litter, bag:litter,
     turtle:()=>stage('turtle',scene=>m=>{
       scene.add(player.body);
       player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);
