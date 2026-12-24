@@ -101,8 +101,10 @@ test('crabs stay on the sand or on a round coral, by the way out and on most ree
 test('most wide reefs have an octopus too, on top of a big coral', () => {
   const reefs = [[0, 0], [250, -30], [-250, -30], [0, 60], [-66, -450], [300, -700], [-400, -600]].flatMap(([x, z]) => reefsNear({x, z}, 150));
   const dens = reefs.map(reefDen).filter(Boolean);
+  for (const place of reefs) if (place.id.startsWith('wreck/')) assert.ok(reefDen(place), 'every wreck has one');
+  else assert.ok(!reefDen(place) || -reefDen(place).y < 9);
   assert.ok(dens.length >= reefs.length*.3, `${dens.length} of ${reefs.length}`);
-  for (const den of dens) assert.ok(-den.y > 1.2 && -den.y < 9 && Math.abs(-den.y-reefTop(den.x, den.z)) < 1.2, `${-den.y} on coral at ${reefTop(den.x, den.z)}`);
+  for (const den of dens) assert.ok(-den.y > 1.2 && -den.y < 13 && Math.abs(-den.y-reefTop(den.x, den.z)) < 1.2, `${-den.y} on coral at ${reefTop(den.x, den.z)}`);
 });
 
 test('an octopus slips down before one at another den comes up', () => {

@@ -205,9 +205,10 @@ test('the arrow stays with one fish, never flickers and never points through a r
     });
     time += shown;
   }
-  // Appearing, going, turning and lining up each count as a change.
+  // Appearing, going, turning and lining up each count as a change. Only the time with an arrow counts,
+  // or a swim past fewer fish would look steadier.
   t.diagnostic(`${changes} changes in ${starts.length*90} s, shown for ${time.toFixed(0)} s`);
-  assert.ok(changes/(starts.length*90) < .95);
+  assert.ok(changes/time < 2.4);
 });
 
 test('it points towards the fish, and shows one ahead when the turtle is lined up', () => {

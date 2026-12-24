@@ -2,6 +2,7 @@ import { channelsNear, middle, onBank, placesNear } from './areas.js';
 import { banks } from './banks.js';
 import { kinds, reefShape, skirt } from './coral-reef.js';
 import { center, chance } from './outcrops.js';
+import { sites, through, trail } from './wrecks.js';
 
 // Where the wide reefs are. Each depends only on its own place on the chart, so
 // it's always there on a return. Distances are in metres.
@@ -60,6 +61,9 @@ function deep(i,j) {
   return null;
 }
 
+// The first wreck comes straight after the other kinds, and each is only in one place.
+const wreck = i=>sites[i] ? {k:mount+1+i,...sites[i]} : null;
+
 const known = new Map();
 function remember(group,i,j,make) {
   const key = group+'/'+i+'/'+j;
@@ -72,7 +76,7 @@ function remember(group,i,j,make) {
 }
 
 // The reef with this id, or null.
-const groups = {shelf:along,lagoon,deep};
+const groups = {shelf:along,lagoon,deep,wreck};
 export const reefAt = (group,i,j)=>remember(group,i,j,groups[group]);
 
 // Every reef that's within `range` of a point, measured from its middle.
@@ -95,8 +99,10 @@ export function reefsNear({x,z},range) {
     const i = Math.round(x/siting.deep), j = Math.floor((siting.from-z)/siting.deep), most = squares(mount,70,siting.deep);
     for (let a=i-most; a<=i+most; a++) for (let b=Math.max(0,j-most); b<=j+most; b++) add(reefAt('deep',a,b));
   }
+  found.push(...wrecksNear({x,z},range));
   return found;
 }
+export const wrecksNear = ({x,z},range)=>sites.map((_,i)=>reefAt('wreck',i,0)).filter(p=>Math.hypot(p.x-x,p.z-z)<range+p.reach+skirt);
 export const reefsInSight = point=>reefsNear(point,sight).filter(place=>beside(place,point)<sight);
 
 // From the world to a reef's own axes. `onBank` goes the other way.
@@ -134,6 +140,16 @@ export function perch(place,random,suits) {
   if (!found.length) return null;
   const on = found[Math.floor(random()*found.length)], [x,z] = onBank(place,on.x,on.z);
   return {on,x,z};
+}
+
+// The gold fish that lead through the middle of a wreck, as [x, z, depth] in the world.
+export function trailOf(place) {
+  return place.trail ??= through(kinds[place.k],trail.fish).map(([u,v,t])=>{
+    const [x,z] = onBank(place,u,v), low = reefShape(place.k).limit(u,v);
+    // They come down to it from above, and lead back up towards the air.
+    const most = kinds[place.k].sand-trail.high*Math.abs(2*t-1)**2.5;
+    return [x,z,Math.min(low,most)-trail.over];
+  });
 }
 
 // Open water between a reef's ridges and beside it, in the world, for schools of

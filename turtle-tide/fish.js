@@ -2,6 +2,7 @@ import { channelsNear, onBank, placesNear, remember } from './areas.js';
 import { banks } from './banks.js';
 import { reach } from './catching.js';
 import { center, chance, randomSource } from './outcrops.js';
+import { trailOf, wrecksNear } from './reef-places.js';
 import { between } from './sand.js';
 import { openWater, smooth } from './swim.js';
 
@@ -67,6 +68,10 @@ function neighbourhood(column,row) {
   if (Math.abs(x)<110) for (const {d,n} of openStretches(-z)) {
     const {line,depth} = looseTrail(n,d);
     trail('open/'+n,loose.fish,(i,t)=>[line(i),-d-i*loose.apart,depth+.7*Math.sin(t*Math.PI)]);
+  }
+  for (const place of wrecksNear({x,z},range+30)) {
+    const points = trailOf(place);
+    trail(place.id,points.length,i=>points[i]);
   }
   banks.forEach((bank,k)=>{
     for (const place of placesNear(k,{x,z},100)) for (const side of [1,-1]) {

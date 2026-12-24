@@ -28,6 +28,20 @@ export function chance(seed, ...parts) {
   return random;
 }
 
+// A smooth random number from 0 to 1 at every point of a plane.
+export function noise(seed) {
+  const at = (i,j)=>{
+    let n = Math.imul(i^seed,374761393)+Math.imul(j,668265263);
+    n = Math.imul(n^(n>>>13),1274126177);
+    return ((n^(n>>>16))>>>0)/4294967296;
+  };
+  return (x,z)=>{
+    const i = Math.floor(x), j = Math.floor(z), u = x-i, v = z-j;
+    const s = u*u*(3-2*u), t = v*v*(3-2*v), a = at(i,j), b = at(i,j+1);
+    return a+(at(i+1,j)-a)*s+(b+(at(i+1,j+1)-b)*s-a-(at(i+1,j)-a)*s)*t;
+  };
+}
+
 export function fan(random, add, x,y,z, size, hex, yaw = 0) {
   // Separate the forks and lighten just the ends against shaded rock.
   function grow(x,y,z, angle, length, n) {

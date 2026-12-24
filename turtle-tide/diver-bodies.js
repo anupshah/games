@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { arms, lookAt } from './divers.js';
 import { declare, pool, sculpt } from './sculpt.js';
 
-// How the divers are drawn. Each part of a body that moves on its own is one pool for
+// How the divers are drawn. The pilot in submarine-body.js has the same face and hands. Each part of a body that moves on its own is one pool for
 // everybody, so a whole group takes as many draws as one diver. They wear clear masks that
 // cover the whole face, as divers with radios do, so a child can see them smile.
 const suit = [.13,.16,.23], dark = [.05,.06,.08], grey = [.30,.34,.38], silver = [.80,.85,.90];
@@ -61,7 +61,7 @@ function head() {
 }
 
 // The front of the face is a smooth shell, and everything on it is painted.
-function face() {
+export function faceShell() {
   const s = sculpt(), rows = 18, [x,y,z] = middle;
   s.tube(Array.from({length:rows+1},(_,i)=>{
     const a = Math.PI/2*i/rows, r = Math.max(.02,Math.sin(a));
@@ -70,7 +70,7 @@ function face() {
   s.ball([x,y-.006,z-.119],[.017,.021,.022],skin,10,7);
   return s.geometry();
 }
-const paintFace = `
+export const paintFace = `
   vec2 f = local.xy-vec2(0.,${(middle[1]-.004).toFixed(3)}), g = vec2(abs(f.x),f.y);
   float px = max(length(fwidth(local.xy))*.75,.0006), smiling = mood.x, blink = mood.y;
   vec3 skin = tint;
@@ -120,7 +120,7 @@ function lowerArm() {
   return s.geometry();
 }
 // An open right hand: the fingers point to -Z, the palm faces up and the thumb is on the right.
-function openHand() {
+export function openHand() {
   const s = sculpt();
   s.tube([[.02,.027,.022],[-.02,.034,.021],[-.055,.048,.019],[-.092,.046,.015],[-.1,.035,.01]].map(([z,w,h])=>[[0,0,z],[w,0,0],[0,h,0]]),12,skin);
   for (const [x,long,turn] of [[-.036,.062,-.2],[-.0125,.08,-.05],[.012,.084,.06],[.035,.074,.19]]) {
@@ -186,7 +186,7 @@ function handGlow(scene) {
 const vector = new THREE.Vector3(), basis = new THREE.Matrix4(), flip = new THREE.Matrix4().makeScale(-1,1,1);
 const [f,u,r,back] = Array.from({length:4},()=>new THREE.Vector3());
 // A joint at `p`, with -Z along `forward` and +Y as near as it can be to `up`.
-function joint(matrix,p,forward,up) {
+export function joint(matrix,p,forward,up) {
   f.fromArray(forward).normalize();
   r.crossVectors(f,vector.fromArray(up)).normalize();
   u.crossVectors(r,f);
@@ -205,7 +205,7 @@ export function diverBodies(scene,solid,size) {
     float leg = smoothstep(.18,1.4,p.z);
     p.y += .34*effort*leg*sin(beat+(p.x>0. ? 0. : 3.1416)-1.1*p.z);
   `);
-  const top = part(head(),size,plain), front = part(face(),size,paintFace,'mood = vec2(effort,beat);');
+  const top = part(head(),size,plain), front = part(faceShell(),size,paintFace,'mood = vec2(effort,beat);');
   const upper = part(upperArm(),2*size,plain), lower = part(lowerArm(),2*size,plain), palm = part(openHand(),2*size,'colour = mix(lit(tint),tint,.3);');
   const pools = [body,top,front,upper,lower,palm], light = handGlow(scene);
   // An instance's colour only goes on the parts marked as its own.

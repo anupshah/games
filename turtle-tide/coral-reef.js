@@ -1,5 +1,7 @@
 import { clamp, sandDepth, smooth } from './sand.js';
-import { randomSource } from './outcrops.js';
+import { noise, randomSource } from './outcrops.js';
+import { shipwreck, wrecks } from './wrecks.js';
+export { noise };
 
 // A wide coral reef is part of the seabed. The turtle is lifted over it as it
 // is over the sand, so nothing ever closes off the way out or the way up.
@@ -20,7 +22,7 @@ export const growth = {
 
 // The kinds of reef. A `fringe` grows out from the shelf and down the slope
 // beyond it, a `patch` is on the sand near the beach and a `mount` rises from
-// the deep. `crest` is the depth of the hard ground and `wide` its half-width,
+// the deep. A `wreck` is a bank of sand in the deep with an old ship on it, from wrecks.js. `crest` is the depth of the hard ground and `wide` its half-width,
 // each by distance from the shore for a fringe.
 export const kinds = [
   {name:'headland', form:'fringe', seed:41, box:[-37,-97,37,1], spurs:9.4, groove:2.5,
@@ -30,23 +32,11 @@ export const kinds = [
     crest:[[0,6.4],[6,4.9],[10,3.6],[27,3.2],[33,4.6],[39,9.4],[45,17],[53,29],[62,43]],
     wide:[[0,16],[8,26],[30,30],[45,27],[62,22]]},
   {name:'garden', form:'patch', seed:23, box:[-29,-29,29,29], radius:17, crest:3.3},
-  {name:'mount', form:'mount', seed:61, box:[-46,-46,46,46], radius:15, crest:5.6, spurs:7, groove:2.1}
+  {name:'mount', form:'mount', seed:61, box:[-46,-46,46,46], radius:15, crest:5.6, spurs:7, groove:2.1},
+  ...wrecks
 ];
 
 export const skirt = 9; // The turtle can start to rise this far outside a kind's box.
-
-export function noise(seed) {
-  const at = (i,j)=>{
-    let n = Math.imul(i^seed,374761393)+Math.imul(j,668265263);
-    n = Math.imul(n^(n>>>13),1274126177);
-    return ((n^(n>>>16))>>>0)/4294967296;
-  };
-  return (x,z)=>{
-    const i = Math.floor(x), j = Math.floor(z), u = x-i, v = z-j;
-    const s = u*u*(3-2*u), t = v*v*(3-2*v), a = at(i,j), b = at(i,j+1);
-    return a+(at(i+1,j)-a)*s+(b+(at(i+1,j+1)-b)*s-a-(at(i+1,j)-a)*s)*t;
-  };
-}
 
 function profile(points,x) {
   let k = 1;
@@ -61,6 +51,7 @@ const beyond = x=>x<-2 ? 0 : x>2 ? x : (x+2)**2/8;
 // Returns its depth, and how sandy it is from 0 to 1.
 export function terrain(kind) {
   const {form,seed,crest,wide,radius,spurs,groove} = kind, side = 1.2; // Metres down for each one out past the edge.
+  if (form==='wreck') return shipwreck(kind).ground;
   const broad = noise(seed), fine = noise(seed+1), path = noise(seed+2), lumps = noise(seed+3);
   return (x,z)=>{
     const rough = 1.5*(broad(x/9,z/9)-.5)+.7*(fine(x/3.1,z/3.1)-.5);
@@ -133,8 +124,8 @@ function plant(kind,ground,sand) {
     for (let i=0; i<(right-left)/every; i++) for (let j=0; j<(front-back)/every; j++) for (let again=0; again<2; again++) {
       let x = left+(i+random())*every, z = back+(j+random())*every;
       const chance = random(), pick = random(), spread = random(), hue = random(), turn = random(), lean = random();
-      const [y,sandy] = ground(x,z);
-      if (y>growth.deepest || chance<sandy*.93 || y>sand(z)-.18) continue;
+      const [y,sandy,kept] = ground(x,z);
+      if (kept || y>growth.deepest || chance<sandy*.93 || y>sand(z)-.18) continue;
       // Thinner in the deep, where there's less light.
       if (chance>1.02-.4*smooth(15,29,y)) continue;
       const dx = (ground(x+.6,z)[0]-ground(x-.6,z)[0])/1.2, dz = (ground(x,z+.6)[0]-ground(x,z-.6)[0])/1.2, steep = Math.hypot(dx,dz);
@@ -175,7 +166,7 @@ function plant(kind,ground,sand) {
 }
 
 // How deep the turtle can go at each point of a grid over a reef.
-function limits(kind,ground,sand,colonies) {
+function limits(kind,ground,sand,colonies,timbers = []) {
   const {box:[left,back,right,front]} = kind, cell = .6, pad = skirt;
   const wide = Math.ceil((right-left+2*pad)/cell)+1, long = Math.ceil((front-back+2*pad)/cell)+1;
   const x0 = left-pad, z0 = back-pad, tops = new Float32Array(wide*long).fill(99);
@@ -185,7 +176,7 @@ function limits(kind,ground,sand,colonies) {
     const y = ground(x,z)[0];
     if (y<sand(z)) tops[j*wide+i] = y;
   }
-  for (const c of colonies) {
+  for (const c of [...colonies,...timbers]) {
     const reach = c.r+cell*.7, i0 = Math.ceil((c.x-reach-x0)/cell), i1 = (c.x+reach-x0)/cell, j0 = Math.ceil((c.z-reach-z0)/cell), j1 = (c.z+reach-z0)/cell;
     const top = -c.y-c.tall;
     for (let j=Math.max(0,j0); j<=Math.min(long-1,j1); j++) for (let i=Math.max(0,i0); i<=Math.min(wide-1,i1); i++) {
@@ -255,5 +246,7 @@ const built = [];
 export function reefShape(k) {
   if (built[k]) return built[k];
   const kind = kinds[k], ground = terrain(kind), sand = seabed(kind), colonies = plant(kind,ground,sand);
-  return built[k] = {kind,ground,sand,colonies,...limits(kind,ground,sand,colonies),hollows:hollows(kind,ground,sand)};
+  const ship = kind.form==='wreck' ? shipwreck(kind) : null;
+  if (ship) colonies.push(...ship.grow(tall));
+  return built[k] = {kind,ground,sand,colonies,ship,...limits(kind,ground,sand,colonies,ship?.timbers),hollows:hollows(kind,ground,sand)};
 }

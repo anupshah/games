@@ -295,7 +295,8 @@ export class Pod {
 
   // Up and down, with its leaps and breaths.
   #rise(m,body,level,speed,on) {
-    const {act} = m, floor = Math.max(.6,bottom(m.x,m.z)-.8), roof = .5;
+    // A steep reef or the side of a wreck takes a moment to rise over, so look a little way on.
+    const {act} = m, floor = Math.max(.6,Math.min(bottom(m.x,m.z),bottom(m.x+.4*m.vx,m.z+.4*m.vz))-.8), roof = .5;
     if (act?.flying) {
       // Out of the water it falls like anything else, and the sea slows it down again.
       m.sink = m.level<0 ? m.sink+9.8*step : act.out ? near(m.sink,1.2,step,.5) : near(m.sink,-jump.up,step,.12);

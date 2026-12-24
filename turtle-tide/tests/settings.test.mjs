@@ -29,6 +29,7 @@ const stubs = {
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
+  './submarine-body.js': 'export const submarineBody = () => () => {};',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});'
 };
 // Note what the game asks of the music, and pass it on.

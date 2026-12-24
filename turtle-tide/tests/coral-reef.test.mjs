@@ -72,7 +72,8 @@ test('reefs never meet, and each mount is clear of the pillars', () => {
 
 test('the ground is covered in healthy coral of every kind and many sizes', () => {
   const kindsSeen = new Set();
-  for (const k of kinds.keys()) {
+  // The banks of sand that the wrecks are on have tests of their own.
+  for (const k of kinds.keys()) if (kinds[k].form!=='wreck') {
     const {kind,colonies,ground,sand} = reefShape(k), [left,back,right,front] = kind.box, next = random(k+1);
     colonies.forEach(c=>kindsSeen.add(c.form));
     assert.ok(colonies.length>1200);

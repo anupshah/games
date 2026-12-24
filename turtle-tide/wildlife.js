@@ -7,6 +7,7 @@ import { diverBodies } from './diver-bodies.js';
 import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
 import { hiding, Lookout, octopus, paint as disguise, sway as curl } from './octopus.js';
+import { reefShape } from './coral-reef.js';
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
 import { chanceOn, perch, reefsInSight } from './reef-places.js';
@@ -112,7 +113,13 @@ export function denOf(place) {
 // An octopus on a wide reef sits on one of its big round corals.
 export function reefDen(place) {
   if (place.den!==undefined) return place.den;
-  const random = chanceOn(place,4409), some = random()<scenery.octopus;
+  const random = chanceOn(place,4409);
+  // There's one at every wreck, on one of the round corals beside the ship.
+  if (reefShape(place.k).ship) {
+    const on = ({x,z,on})=>({x,z,y:on.y+on.tall*.86}), spots = Array.from({length:14},()=>perch(place,random,c=>c.den)).filter(Boolean).map(on);
+    return place.den = spots.length ? {...spots[0],perches:spots.slice(1),phase:random()*26,yaw:random()*6.28,scale:1.5} : null;
+  }
+  const some = random()<scenery.octopus;
   const head = some && perch(place,random,c=>c.form!=='table' && c.form!=='plate' && c.r>1 && -c.y<8);
   if (!head) return place.den = null;
   const on = ({x,z,on})=>({x,z,y:on.y+on.tall*.86}), den = {...on(head),phase:random()*26,yaw:random()*6.28,scale:1.5};
