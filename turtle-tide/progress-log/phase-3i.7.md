@@ -94,3 +94,4 @@ New files to cache in Phase 6: `curious-fish.js`, `curious-bodies.js` and `flyin
 - **Seahorse** - The player saw it once, face on, and asked for it side-on. It now keeps its side to the turtle, with its face a little towards it.
 - **Moray eel** - The player didn't see it, and said that may be fine for now.
 - **Download** - About 1.25 MB in all: 0.36 MB for the game's own code, 0.3 MB for Three.js and 0.6 MB for the sounds.
+- **Progress bar** - The player asked for a styled `<progress>` with the word Loading. It takes one step for each script that arrives, up to 97 of 100, and goes when the button turns into Swim. With reduced motion its stripes keep still. A test fails if the number of scripts no longer fits the bar.
