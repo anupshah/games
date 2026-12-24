@@ -3489,3 +3489,46 @@ test('the great current never takes the turtle with a shark or a ship about, or 
   learner.game.run(.5);
   assert.ok(!learner.seen.current.on);
 });
+
+test('dolphins and other turtles that are visiting go when the great current takes the turtle', async t => {
+  for (const [link, name, here] of [['dolphins', 'pod', 'playing'], ['turtles', 'turtles', 'together']]) for (const seed of [1, 2]) {
+    const {game, seen, put} = await drifters(t, `?try=${link}&seed=${seed}`, {...seasoned});
+    begin(game);
+    game.run(1);
+    const visit = seen[name], {turtle} = seen;
+    for (let i = 0; i < 1200 && visit.state !== here; i++) game.frame();
+    assert.equal(visit.state, here);
+    const {x, z} = turtle;
+    put(250);
+    for (const m of visit.members) Object.assign(m, {x: m.x+turtle.x-x, z: m.z+turtle.z-z, target: null});
+    game.run(.3);
+    assert.ok(seen.current.on && visit.state === 'leaving', `${link} with seed ${seed}`);
+    game.run(25);
+    assert.ok(seen.current.on && !visit.state && !visit.members.length && game.phase() === 'playing');
+  }
+});
+
+test('a whale never asks for a look at its face while the great current has the turtle', async t => {
+  const {pace} = Faraway.prototype;
+  let whales, conditions;
+  Faraway.prototype.pace = function(...args) { whales = this; conditions = args[2]; return pace.apply(this, args); };
+  t.after(() => { Faraway.prototype.pace = pace; });
+  const {game, seen, put} = await drifters(t, '?try=humpbacks&seed=3', {...seasoned});
+  begin(game);
+  for (let i = 0; i < 1200 && !whales?.members.length; i++) game.frame();
+  assert.ok(whales.members.length && !conditions.race);
+  put();
+  game.run(.3);
+  assert.ok(seen.current.on);
+  // Bring a whale to just ahead of the turtle, going the same way.
+  const {advance} = Faraway.prototype;
+  whales.advance = function(turtle, ...rest) {
+    advance.call(this, turtle, ...rest);
+    const whale = this.members.find(m => m.scale >= .9), way = turtle.heading-.5;
+    if (whale) Object.assign(whale, {yaw: turtle.heading, clear: 1, x: turtle.x+12*Math.sin(way), z: turtle.z-12*Math.cos(way), depth: turtle.depth+1});
+  };
+  for (let i = 0; i < 100; i++) {
+    game.frame();
+    assert.ok(seen.current.on && !whales.friend.words && !whales.view(seen.turtle, 0, false));
+  }
+});

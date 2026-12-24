@@ -341,7 +341,7 @@ export class Rides {
     if (this.ride) this.#carry(turtle,across,hand,time,on);
     if (this.#offer || this.#veil) this.#revisit(turtle,calm && left>=riding.spare,on);
     this.#anchor();
-    this.#float();
+    this.#float(turtle);
     const {ride,ring} = this;
     this.result = this.#over ? this.#said : '';
     this.words = ring && !ring.leaving && ring.age>.5 ? words.seen(ring.n+1,!!bests[ring.n]?.stars || ring.n>0) : this.on && ride.age<words.read ? words.on : '';
@@ -594,7 +594,7 @@ export class Rides {
   }
 
   // The jellyfish near the turtle. They come and go with the ride.
-  #float() {
+  #float(turtle) {
     const r = this.ride;
     if (!r || !r.plan.twists) {
       if (this.jellies.length) this.jellies = [];
@@ -603,7 +603,7 @@ export class Rides {
     const grown = smooth(0,1.2,r.age)*(r.over ? Math.max(0,1-r.over/stream.after) : 1);
     this.jellies = grown<.02 ? [] : r.things.filter(t=>t.kind==='jelly' && t.at>r.s-8 && t.at<r.s+80).map(t=>{
       const m = drifting(t,r.age), {x,z} = r.way.point(t.at,m.x,0);
-      return {...m,x,z,yaw:0,phase:t.at,scale:grown};
+      return {...m,x,z,yaw:0,pitch:0,phase:t.at,scale:grown,distance:from(turtle,{x,z,depth:m.depth}).away};
     });
   }
 
