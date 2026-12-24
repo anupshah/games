@@ -4,6 +4,8 @@ import { banks } from './banks.js';
 import { Companions } from './companions.js';
 import { reefShape } from './coral-reef.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
+import { curiousBodies } from './curious-bodies.js';
+import { CuriousFish } from './curious-fish.js';
 import { diverBodies } from './diver-bodies.js';
 import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
@@ -136,7 +138,7 @@ export function reefDen(place) {
 
 // `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are.
 export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
-  const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape);
+  const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape), odd = new CuriousFish(), oddities = curiousBodies(scene,solid);
   const rays = pool(scene,solid,stingray(),5,`
     float speckle = texture2D(ripple,local.xz*.5).b;
     colour = lit(tint*(.82+.36*speckle));
@@ -189,8 +191,8 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
     get busy() { return !!sighting; },
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
-    reset(seed,soon) { small.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[]}={}) {
+    reset(seed,soon) { small.reset(); odd.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[]}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
@@ -199,6 +201,10 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       small.advance(swim,time,dt,economy,fish.add);
       company.advance(swim,dt,{clear,calm,gold},fish.add);
       fish.done();
+      oddities.clear();
+      odd.advance(swim,dt,still,oddities.add);
+      for (const f of flyers) oddities.add(f,1);
+      oddities.done();
       for (const home of crabsNear(swim)) if (Math.hypot(home.x-swim.x,home.z-swim.z)<24) crabs.add(crabAt(home,time,swim));
       crabs.done();
       shade.count = 0;

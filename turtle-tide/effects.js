@@ -137,6 +137,15 @@ export function effects(scene,solid) {
       p.size *= 3.4;
     }
   }
+  // A flying fish going through the surface leaves a small ring, and a few bubbles.
+  function flick({x,z}) {
+    for (let i=0; i<5; i++) {
+      const p = emit(x,0,z,0,0,0,false);
+      Object.assign(p,{ring:{x,z,a:i*1.26,r:.08,out:.55,spin:.5},life:.9});
+      p.size *= 2;
+    }
+    for (let i=0; i<3; i++) emit(x+(Math.random()-.5)*.2,-.25-.3*Math.random(),z+(Math.random()-.5)*.2,0,.2,0,false).size *= 1.6;
+  }
   // Near the surface, where the water is full of air, animals leave a loose
   // wake. Deeper down they leave none. Dolphins only do right at the top, since a dozen of them
   // would leave rows of bubbles like strings of beads.
@@ -277,5 +286,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,splash,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,splash,flick,wake,reset};
 }
