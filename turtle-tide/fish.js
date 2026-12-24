@@ -1,11 +1,12 @@
 import { channelsNear, onBank, placesNear, remember } from './areas.js';
 import { banks } from './banks.js';
 import { reach } from './catching.js';
+import { inKelp, trail as woodland } from './kelp.js';
 import { center, chance, randomSource } from './outcrops.js';
 import { trailOf, wrecksNear } from './reef-places.js';
 import { between } from './sand.js';
 import { flow, furthest } from './surge.js';
-import { openWater, smooth } from './swim.js';
+import { clearOfRock, deepest, openWater, smooth } from './swim.js';
 
 // A trail belongs to its chart position. Only its small neighbourhood lives
 // in memory. Neither the renderer's reef origins nor elapsed time are IDs.
@@ -26,11 +27,11 @@ export const loose = {
 function neighbourhood(column,row) {
   const fish = [];
   const x = column*sector, z = row*sector;
-  function trail(id, count, locate) {
+  function trail(id, count, locate, open = openWater) {
     for (let i=0; i<count; i++) {
       const [px,pz,depth] = locate(i,i/(count-1));
       const point = {x:px,z:pz,depth};
-      if (Math.hypot(px-x,pz-z)<range && openWater(point)) {
+      if (Math.hypot(px-x,pz-z)<range && open(point)) {
         fish.push({...point,id:id+'/'+i,phase:i*2.4+px,startled:-Infinity});
       }
     }
@@ -74,6 +75,8 @@ function neighbourhood(column,row) {
     const points = trailOf(place);
     trail(place.id,points.length,i=>points[i]);
   }
+  // The only gold fish in the kelp forest, along one of its paths.
+  if (inKelp(x,z,range+20)) trail('kelp',woodland.length,i=>woodland[i],p=>p.depth<=deepest(p) && clearOfRock(p,1.8));
   banks.forEach((bank,k)=>{
     for (const place of placesNear(k,{x,z},100)) for (const side of [1,-1]) {
       trail([bank.seed,place.i,0-place.j,side].join('/'),side===1 ? 12 : 18,(i,t)=>[

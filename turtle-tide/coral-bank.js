@@ -251,6 +251,7 @@ export function coralBanks(scene,solid) {
   scene.add(...shapes.flat());
   // Built while the game loads, because it would hold up a frame later on.
   const beds = [...kinds.keys()].map(k=>{
+    if (kinds[k].form==='kelp') return []; // kelp-bodies.js draws it.
     stock(k);
     const bed = ground(k,carpet);
     return kinds[k].form==='wreck' ? [bed] : [bed,bed.clone(),bed.clone(),bed.clone()];

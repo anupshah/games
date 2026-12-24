@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { bowing, curious, CuriousFish, fanning, homesNear, kinds, peeping, puffing, spinning, startBy } from '../curious-fish.js';
-import { bottom, deepest, roomFor, sandDepth, startDepth, swimmer } from '../swim.js';
+import { bottom, clearOfRock, deepest, sandDepth, startDepth, swimmer } from '../swim.js';
 
 const views = {opening: {x: 0, z: -20}, headland: {x: 45, z: -30}, terrace: {x: -63, z: -30}, garden: {x: -34, z: 66}, trader: {x: -39, z: -177},
-  warship: {x: 52, z: -322}, jars: {x: -194, z: -106}, mount: {x: -60, z: -460}, channel: {x: 15, z: -110}, bank: {x: 84, z: -165}, far: {x: 460, z: -20}, deep: {x: 300, z: -700}};
+  warship: {x: 52, z: -322}, jars: {x: -194, z: -106}, mount: {x: -60, z: -460}, channel: {x: 15, z: -110}, bank: {x: 84, z: -165}, far: {x: 460, z: -20}, deep: {x: 300, z: -700}, forest: {x: 230, z: -108}};
 const turtle = (x, z, depth = 3, heading = 0, speed = 0) => ({x, z, depth, heading, yaw: heading, speed, turn: 0});
 const gap = (a, b) => Math.hypot(a.x-b.x, a.z-b.z, a.depth-b.depth);
 const homes = kind => [...new Set(Object.values(views).flatMap(homesNear))].filter(h => !kind || h.kind === kind);
@@ -49,7 +49,8 @@ test('every place has some, always the same ones, and different places have diff
 test('each has a home in open water, over the coral and near enough to the top to be seen', () => {
   for (const h of homes()) {
     const down = (h.rock ? sandDepth(-h.z) : bottom(h.x, h.z))-h.depth;
-    assert.ok(h.depth > 1 && h.depth < 11.5, `${h.kind} at ${h.depth}`);
+    assert.ok(h.depth > 1 && h.depth < (h.nest ? 15.5 : 11.5), // The garibaldi's rock is down on the floor of the kelp forest.
+       `${h.kind} at ${h.depth}`);
     if (!h.fixed) assert.ok(down > .5, `${h.kind} has ${down} under it`);
   }
 });
@@ -212,7 +213,7 @@ test('they move the same at 30 and 60 frames a second', () => {
 test('the link for each kind starts in open water with one just ahead', () => {
   for (const kind of Object.keys(kinds)) {
     const start = startBy(kind), body = {...swimmer(), ...start};
-    assert.ok(roomFor(start, 2) && deepest(start) > startDepth, kind);
+    assert.ok(clearOfRock(start, 2) && deepest(start) > startDepth, kind);
     const life = new CuriousFish();
     life.advance({...body, speed: 0}, 0);
     const seen = life.fish.filter(f => f.kind === kind && gap(f, body) < 15 && Math.cos(Math.atan2(f.x-body.x, body.z-f.z)-body.heading) > .9);

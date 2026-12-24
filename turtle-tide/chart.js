@@ -3,7 +3,7 @@ import { banks } from './banks.js';
 import { kinds } from './coral-reef.js';
 import { farOut, homing } from './homeward.js';
 import { center } from './outcrops.js';
-import { beside, reefAt, reefsNear } from './reef-places.js';
+import { beside, kelpNear, reefAt, reefsNear } from './reef-places.js';
 import { clamp, turned } from './sand.js';
 import { sites } from './wrecks.js';
 
@@ -12,7 +12,7 @@ import { sites } from './wrecks.js';
 export const charting = {
   close:18, // A place is found once the turtle has been this near its edge, so it has had a good look.
   every:.5, // Seconds between looking for new ones.
-  kept:300, // Only this many places are saved, besides the wrecks. The ones found longest ago go first.
+  kept:300, // Only this many places are saved, besides the wrecks and the kelp. The ones found longest ago go first.
   farthest:400, // No saved place can be more squares away than this, or finding it would take too long.
   width:320, height:236, // The smallest it is. One of these grows to fill the room there is,
   widest:460, tallest:330, // up to this.
@@ -32,10 +32,10 @@ export const charting = {
 // The places in `?try=map`, all on one way out from the shallows.
 export const trial = ['start','shelf/0/0','shelf/-1/0','channel/0','wreck/0/0','bank/7/0/0','bank/5/0/-1','bank/0/0/-2','deep/0/1'];
 // The ones in `?try=places`, as if from many dives.
-export const plenty = ['start',...sites.map((_,i)=>'wreck/'+i+'/0'),...[0,1,2,3].map(n=>'channel/'+n),...[-2,-1,0,1,2].flatMap(i=>['shelf/'+i+'/0',
+export const plenty = ['start','kelp/0/0',...sites.map((_,i)=>'wreck/'+i+'/0'),...[0,1,2,3].map(n=>'channel/'+n),...[-2,-1,0,1,2].flatMap(i=>['shelf/'+i+'/0',
   ...[0,1,2,3].flatMap(j=>['deep/'+i+'/'+j,...banks.map((_,k)=>['bank',k,i,-j].join('/'))])])];
 
-const isWreck = ({id})=>id.startsWith('wreck/');
+const isRare = ({id})=>/^(wreck|kelp)\//.test(id); // There are only a few of these.
 
 // The rows of pillars, as the length and width of a box around them.
 const rows = {start:{from:10,to:37,wide:9}, channel:{from:middle-26,to:middle+26,wide:12}};
@@ -55,7 +55,7 @@ function away(p,{x,z}) {
 export function placesBy(point) {
   const near = charting.close;
   return [opening,...channelsNear(-point.z,40+near).map(({n})=>channel(n)),
-    ...banks.flatMap((_,k)=>placesNear(k,point,near+30).map(bank)),...reefsNear(point,near).map(reef)].filter(p=>away(p,point)<near);
+    ...banks.flatMap((_,k)=>placesNear(k,point,near+30).map(bank)),...[...reefsNear(point,near),...kelpNear(point,near)].map(reef)].filter(p=>away(p,point)<near);
 }
 
 // The place with this id, or null if there isn't one. Anything could be in the storage.
@@ -70,7 +70,7 @@ export function placeAt(id) {
     const place = placeOf(...n);
     return place && bank(place);
   }
-  if (!['shelf','lagoon','deep','wreck'].includes(group) || n.length!==2 || ['shelf','wreck'].includes(group) && n[1]) return null;
+  if (!['shelf','lagoon','deep','wreck','kelp'].includes(group) || n.length!==2 || ['shelf','wreck','kelp'].includes(group) && n[1]) return null;
   const place = reefAt(group,...n);
   return place && reef(place);
 }
@@ -99,9 +99,9 @@ export class Chart {
     const mine = [...this.found.keys()];
     this.add(latest());
     const others = [...this.found.keys()].slice(mine.length);
-    // A wreck is never the one that's left out.
-    const all = [...others,...mine], old = all.length-charting.kept, kept = old>0 ? all.filter((id,i)=>i>=old || isWreck({id})) : all;
-    if (write(kept.slice(-charting.kept-sites.length))) this.fresh = false;
+    // A wreck or the kelp is never the one that's left out.
+    const all = [...others,...mine], old = all.length-charting.kept, kept = old>0 ? all.filter((id,i)=>i>=old || isRare({id})) : all;
+    if (write(kept.slice(-charting.kept-sites.length-1))) this.fresh = false;
   }
 
   // What the map shows: the turtle and the places around it, with the beach along the bottom.
@@ -118,9 +118,9 @@ export class Chart {
     const turtle = {...at({x,z}),turn:Math.round(turned(heading)*180/Math.PI)};
     const spots = [], from = p=>Math.hypot(p.x-x,p.z-z);
     // Far out they'd be on top of each other, so the one the turtle is at comes first, then the
-    // start, then the wrecks, because a child will want to go back to them, and then the nearest.
+    // start, then the wrecks and the kelp, because a child will want to go back to them, and then the nearest.
     const places = [...this.found.values()].sort((a,b)=>from(a)-from(b)), [nearest] = places;
-    places.sort((a,b)=>(b===nearest)-(a===nearest) || (b.id==='start')-(a.id==='start') || isWreck(b)-isWreck(a));
+    places.sort((a,b)=>(b===nearest)-(a===nearest) || (b.id==='start')-(a.id==='start') || isRare(b)-isRare(a));
     for (const place of places) {
       const spot = {id:place.id,look:place.look,...at(place)};
       const dx = spot.x-turtle.x, dy = spot.y-turtle.y, off = Math.hypot(dx,dy);

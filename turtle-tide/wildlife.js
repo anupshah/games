@@ -6,6 +6,7 @@ import { reefShape } from './coral-reef.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
 import { curiousBodies } from './curious-bodies.js';
 import { CuriousFish } from './curious-fish.js';
+import { Otter } from './otter.js';
 import { diverBodies } from './diver-bodies.js';
 import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
@@ -157,6 +158,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
   const buddies = diverBodies(scene,solid,diving.most+4);
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
+  let otter = new Otter(), seen = false; // Whether the turtle is near enough to the otter to see it.
   let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [], settled = [], heard;
 
   function stage(swim,random,force,close) {
@@ -201,6 +203,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (by(f)) add(h.kind,f);
       for (const f of company.group?.fish ?? []) add('silver',f,{x:f.x,depth:f.depth,z:f.z,quick:!!f.off});
       for (const f of odd.fish) if (by(f)) add(f.kind,f);
+      if (seen && by(otter)) add('otter',otter);
       if (lookout.home && lookout.out>.7) {
         const {x,y,z} = lookout.pose;
         add('octopus',lookout,{x,depth:-y-.3,z,quick:!!lookout.spot}); // It swims off when it's startled.
@@ -208,7 +211,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
       for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});
     },
-    reset(seed,soon) { small.reset(); odd.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
+    reset(seed,soon) { small.reset(); odd.reset(); otter = new Otter(); seen = false; company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
     draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[]}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
@@ -221,6 +224,15 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       oddities.clear();
       odd.advance(swim,dt,still,oddities.add,time);
       for (const f of flyers) oddities.add(f,1);
+      seen = otter.advance(swim,dt,time,still);
+      if (seen) {
+        oddities.add(otter,1);
+        // Air comes out of its thick fur as it dives.
+        if (dt && otter.state!=='feed' && otter.swims && Math.random()<dt*9) {
+          const t = Math.random()-.5;
+          bubble(otter.x+t*Math.sin(otter.yaw),-otter.depth+.1,otter.z-t*Math.cos(otter.yaw),.8);
+        }
+      }
       oddities.done();
       for (const home of crabsNear(swim)) if (Math.hypot(home.x-swim.x,home.z-swim.z)<24) crabs.add(crabAt(home,time,swim));
       crabs.done();

@@ -186,6 +186,24 @@ export const facts = {
     ['This was a wooden ship that sank long ago.',wiki('Shipwreck')],
     ['Now sea animals live on it.','https://oceanexplorer.noaa.gov/wp-content/uploads/2024/08/maritime-heritage-ecology-fact-sheet.pdf',wiki('Shipwreck')]
   ]},
+  kelp:{name:'Giant kelp', called:'a giant kelp', link:'Macrocystis_pyrifera', says:[
+    ['I look like a tree, but I’m a giant seaweed. Little floats hold me up.','https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html',wiki('Macrocystis_pyrifera')],
+    ['I like cooler water than coral does, so we don’t usually live side by side.','https://oceanservice.noaa.gov/facts/kelp.html','https://oceanservice.noaa.gov/facts/coralwaters.html'],
+    ['Olive ridley turtles like you usually stay in warmer water. You’re a rare visitor!','https://www.fisheries.noaa.gov/species/olive-ridley-turtle','https://sanctuaries.noaa.gov/news/feb20/olive-ridley-turtle-channel-islands-national-marine-sanctuary.html']
+  ]},
+  garibaldi:{name:'Garibaldi', called:'a garibaldi', link:'Garibaldi_(fish)', says:[
+    ['I’m a bright orange fish, and I live among the kelp.','https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html',wiki('Garibaldi_(fish)')],
+    ['I guard my own home. Dads clear a nest there and look after the eggs.',wiki('Garibaldi_(fish)')]
+  ]},
+  otter:{name:'Sea otter', called:'a sea otter', link:'Sea_otter', says:[
+    ['My fur is the thickest of any animal’s. It keeps me warm.','https://www.montereybayaquarium.org/animals/animals-a-to-z/sea-otter',wiki('Sea_otter')],
+    ['I eat sea urchins. That helps the kelp, because urchins eat kelp.','https://www.montereybayaquarium.org/animals/animals-a-to-z/sea-otter','https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html'],
+    ['I wrap myself in kelp when I rest, so that I don’t drift away.','https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html',wiki('Sea_otter')]
+  ]},
+  urchin:{name:'Purple sea urchin', called:'a purple sea urchin', link:'Strongylocentrotus_purpuratus', says:[
+    ['I’m an animal, even though I look like a ball of spikes.',wiki('Strongylocentrotus_purpuratus')],
+    ['I eat kelp, and sea otters eat me!',wiki('Strongylocentrotus_purpuratus'),'https://sanctuaries.noaa.gov/visit/ecosystems/kelpdesc.html']
+  ]},
   submarine:{name:'Research submarine', called:'a little submarine', link:'Submersible', says:[
     ['Scientists ride inside this little submarine to explore the sea.','https://www.geomar.de/en/st/jago/overview'],
     ['It has a big, strong window, and robot arms to pick things up.','https://www.geomar.de/en/st/jago/specifications-logistics',wiki('Submersible')]

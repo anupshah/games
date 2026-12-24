@@ -1,6 +1,7 @@
 import { channelsNear, middle, onBank, placesNear } from './areas.js';
 import { banks } from './banks.js';
 import { kinds, reefShape, skirt } from './coral-reef.js';
+import { forest, inKelp } from './kelp.js';
 import { center, chance } from './outcrops.js';
 import { sites, through, trail } from './wrecks.js';
 
@@ -64,6 +65,10 @@ function deep(i,j) {
 // The first wreck comes straight after the other kinds, and each is only in one place.
 const wreck = i=>sites[i] ? {k:mount+1+i,...sites[i]} : null;
 
+// The kelp forest is only in one place too. It isn't coral, so `reefsNear` leaves it out, and with it everything that
+// lives on a reef.
+const kelp = i=>i ? null : {k:mount+1+sites.length,...forest.at};
+
 const known = new Map();
 function remember(group,i,j,make) {
   const key = group+'/'+i+'/'+j;
@@ -76,7 +81,7 @@ function remember(group,i,j,make) {
 }
 
 // The reef with this id, or null.
-const groups = {shelf:along,lagoon,deep,wreck};
+const groups = {shelf:along,lagoon,deep,wreck,kelp};
 export const reefAt = (group,i,j)=>remember(group,i,j,groups[group]);
 
 // Every reef that's within `range` of a point, measured from its middle.
@@ -118,9 +123,13 @@ export function beside(place,{x,z}) {
   return Math.hypot(Math.max(0,left-u,u-right),Math.max(0,back-v,v-front));
 }
 
+let woods;
+export const kelpNear = ({x,z},range)=>inKelp(x,z,range+reach[mount+1+sites.length]+skirt-forest.wide) ? [woods ??= reefAt('kelp',0,0)] : [];
+export const kelpInSight = point=>kelpNear(point,sight).filter(place=>beside(place,point)<sight);
+
 function lowest(x,z,what) {
   let least = Infinity;
-  for (const place of reefsNear({x,z},0)) {
+  for (const place of [...reefsNear({x,z},0),...kelpNear({x,z},0)]) {
     if (beside(place,{x,z})>skirt) continue;
     least = Math.min(least,reefShape(place.k)[what](...onReef(place,x,z)));
   }

@@ -1,12 +1,13 @@
 import { pillarsNear } from './reef-fish.js';
 import { onBank } from './areas.js';
 import { homesNear } from './curious-fish.js';
+import { at as woods, inKelp, kelpBed, urchins } from './kelp.js';
 import { reefsInSight, reefTop, wrecksNear } from './reef-places.js';
 import { patchNear } from './bleaching.js';
 import { cruising } from './reef-shark.js';
 import { offering } from './what.js';
 import { position } from './fish.js';
-import { sandDepth } from './swim.js';
+import { from, sandDepth } from './swim.js';
 
 const heads = {humpback:4.6, whaleshark:3.4}; // How far each one's head is from its middle.
 // Everything about that a "What is this?" box could be about, as {kind, m, x, depth, z}. The kinds are the names in
@@ -36,11 +37,26 @@ export function animalsNear(sea,life,swim,time,only) {
     add('gold',f,{x,depth:-y,z});
   }
   for (const place of only && only!=='wreck' ? [] : wrecksNear(swim,20)) for (const p of timbers(place)) add('wreck',p);
+  if (inKelp(swim.x,swim.z,24)) {
+    if (!only || only==='kelp') for (const p of stands(swim,only)) add('kelp',p);
+    if (!only || only==='urchin') for (const u of urchins) if (Math.hypot(u.x-swim.x,u.z-swim.z)<12) add('urchin',u);
+  }
   const patch = patchNear(swim);
   if (patch) for (const p of whites(patch,swim)) add('coral',p);
   life.near(swim,add,only);
   return found;
 }
+
+// Kelp near the turtle, a little above it among the blades. There are hundreds of stems, so a new box only looks at the few that are
+// ahead and just to one side, where the turtle's own shell doesn't hide them. One with a box already keeps it as the turtle turns.
+const stands = (swim,all)=>{
+  const found = [];
+  for (const p of kelpBed().plants) {
+    const x = woods.x+p.x, z = woods.z+p.z, {ahead,side,away} = from(swim,{x,z,depth:swim.depth}), aside = Math.abs(side)/Math.max(1,ahead);
+    if (away<18 && (all || ahead>5 && aside>.1 && aside<.45)) found.push({x,z,depth:Math.min(p.depth-2.5,Math.max(1.2,swim.depth-1.2)),off:Math.abs(away-9)});
+  }
+  return found.sort((a,b)=>a.off-b.off).slice(0,all ? undefined : 4);
+};
 
 // The parts of a wreck's sides that still stand up from the sand. Its middle is open, so there's nothing there to point at.
 function timbers(place) {

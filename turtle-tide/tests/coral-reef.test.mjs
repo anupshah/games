@@ -21,9 +21,9 @@ function random(seed) {
   for (let i=0; i<5; i++) next();
   return next;
 }
-// One of each kind, and a few of the others.
+// One of each kind, and a few of the others. The rocks under the kelp have no coral, and tests of their own.
 const around = reefsNear({x:0,z:-300},420);
-const first = kinds.map((_,k)=>around.find(place=>place.k===k));
+const first = [...kinds.keys()].filter(k=>kinds[k].form!=='kelp').map(k=>around.find(place=>place.k===k));
 const some = [...new Set([...first,...around.slice(0,10)])];
 const onIt = (place,next)=>{
   const [left,back,right,front] = kinds[place.k].box, room = Math.min(right-left,front-back)/2, a = 6.28*next(), r = room*Math.sqrt(next());
@@ -73,7 +73,7 @@ test('reefs never meet, and each mount is clear of the pillars', () => {
 test('the ground is covered in healthy coral of every kind and many sizes', () => {
   const kindsSeen = new Set();
   // The banks of sand that the wrecks are on have tests of their own.
-  for (const k of kinds.keys()) if (kinds[k].form!=='wreck') {
+  for (const k of kinds.keys()) if (!['wreck','kelp'].includes(kinds[k].form)) {
     const {kind,colonies,ground,sand} = reefShape(k), [left,back,right,front] = kind.box, next = random(k+1);
     colonies.forEach(c=>kindsSeen.add(c.form));
     assert.ok(colonies.length>1200);

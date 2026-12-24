@@ -50,6 +50,8 @@ import { FlyingFish } from './flying-fish.js';
 import { Leap } from './leap.js';
 import { creatures } from './creatures.js';
 import { startBy } from './curious-fish.js';
+import { at as grove, inKelp, startBefore, start as woods, urchins } from './kelp.js';
+import { living } from './otter.js';
 import { wildlife } from './wildlife.js';
 import { diversNear } from './divers.js';
 import { Meeting } from './meeting.js';
@@ -98,7 +100,8 @@ const player = turtle(scene,sea.solid);
 // `puffer` starts near one of the fish in curious-fish.js, and so does the name of any other kind there.
 // `flyingfish` brings a shoal of those.
 // `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wall` brings a crowd of jellyfish. `wreck`
-// starts in front of the nearest sunken ship. `hello` brings the
+// starts in front of the nearest sunken ship, and `kelp` at the edge of the kelp forest. `garibaldi`,
+// `otter` and `urchin` start inside it. `hello` brings the
 // two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
 // `learn1`, `learn2` and `learn3` are three ways to teach a new player, in lesson.js.
@@ -130,7 +133,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, learn1:{}, learn2:{}, learn3:{}, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, learn1:{}, learn2:{}, learn3:{}, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -216,7 +219,7 @@ if (values) {
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
   if (params.has('guide')) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
-  if (['challenge','flyingfish','leap'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
+  if (['challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
@@ -854,14 +857,16 @@ function beware() {
   if (game[kind]<warning.lessons) game.update({[kind]:game[kind]+1});
 }
 
+// In the kelp nothing dangerous could be seen coming, and a race or a visit would have no room, so none of them starts there.
+const sheltered = ()=>inKelp(swim.x,swim.z,6);
 // The family of whales. No dangerous animal comes while the turtle is with them.
 const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, distantShark = ()=>breeds.includes(faraway.kind);
 // A dangerous animal never comes while the turtle is with a whale, one of the harmless animals or a wall of jellyfish, or while
 // there's a shark in the distance.
-const occupied = ()=>beside() || distantShark() || harmless.busy || wall.busy;
+const occupied = ()=>beside() || distantShark() || harmless.busy || wall.busy || sheltered();
 // Whether no animal is with the turtle or about to come: neither a group, the pod, a harmless one nor a wall. Each
 // place that asks adds whatever else it waits for. `own` is the one that's asking, which doesn't wait for itself.
-const nobody = own=>!encounters.current && !pod.state && !leap.busy && [harmless,wall].every(a=>a===own || !a.busy && !a.due);
+const nobody = own=>!encounters.current && !pod.state && !leap.busy && !sheltered() && [harmless,wall].every(a=>a===own || !a.busy && !a.due);
 // Whether a whale is looking at the turtle or waving goodbye to it, or the view is on a whale shark's face.
 const gazing = ()=>faraway.members.some(m=>m.face) || harmless.gazing;
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
@@ -913,7 +918,7 @@ function astonish() {
 // waits for the wall. A pale one is food, but it isn't a fish, so it doesn't count towards the score or the lesson. Returns true
 // when the turtle is stung.
 function crowd() {
-  const stung = wall.advance(swim,{quiet:!encounters.current && !leap.busy && !race.busy && !visited() && !visit.state && !beside() && !distantShark() && !harmless.busy
+  const stung = wall.advance(swim,{quiet:!sheltered() && !encounters.current && !leap.busy && !race.busy && !visited() && !visit.state && !beside() && !distantShark() && !harmless.busy
     && !tip.members.length && !faraway.kind && !pod.state && !pod.due && !flyers.members.length && !guide.pointing,
     hope:!faraway.kind && !visit.state && !pod.state && !harmless.busy,first:encounters.gentle,few:economy,urgent:pressing(),air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
     if (event==='gone') return fx.swallowed(m);

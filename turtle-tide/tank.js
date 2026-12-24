@@ -4,6 +4,7 @@ import { kinds, noise, species } from './coral-reef.js';
 import { Effort } from './effort.js';
 import { palmTree } from './palm.js';
 import { smooth } from './sand.js';
+import { smallForest } from './kelp-bodies.js';
 import { declare, send } from './sculpt.js';
 import { shipBody } from './wreck-bodies.js';
 import { pictured } from './wrecks.js';
@@ -182,6 +183,12 @@ export function tank(renderer,sea,landscape,player) {
   // The ground of each kind of wide reef, more roughly than in the dive, and its largest corals.
   const most = 24;
   const lands = kinds.map(({box:[left,back,right,front],form},k)=>{
+    if (form==='kelp') {
+      const {geometry,material} = landscape.kelp.bed, ground = inert(new THREE.InstancedMesh(geometry,material,1)), ship = inert(new THREE.InstancedMesh(smallForest(),leaf,1));
+      for (const mesh of [ground,ship]) mesh.setColorAt(0,new THREE.Color(1.7,1.5,1.3));
+      places.add(ground,ship);
+      return {ground,ship,larger:1,plants:[],turn:0,scale:model.place/62,x:0,z:0,sunk:17,sand:17};
+    }
     const ground = inert(reefs.rough(k,1.7,most)), all = [], plants = [];
     for (const {matrices,tints,forms,sizes,radii} of reefs.stock(k)) for (let i=0; i<matrices.length; i++) {
       if (!sizes[i]) all.push({kind:forms[i],matrix:matrices[i],r:radii[i],tint:[...tints.subarray(3*i,3*i+3)],grown:few.reef.grown});

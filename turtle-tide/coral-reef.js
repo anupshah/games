@@ -1,5 +1,6 @@
 import { clamp, sandDepth, smooth } from './sand.js';
 import { noise, randomSource } from './outcrops.js';
+import { kelpBed, kelpGround, kelpKind } from './kelp.js';
 import { shipwreck, wrecks } from './wrecks.js';
 export { noise };
 
@@ -33,7 +34,8 @@ export const kinds = [
     wide:[[0,16],[8,26],[30,30],[45,27],[62,22]]},
   {name:'garden', form:'patch', seed:23, box:[-29,-29,29,29], radius:17, crest:3.3},
   {name:'mount', form:'mount', seed:61, box:[-46,-46,46,46], radius:15, crest:5.6, spurs:7, groove:2.1},
-  ...wrecks
+  ...wrecks,
+  kelpKind // The rocky bank that the kelp forest grows on, from kelp.js.
 ];
 
 export const skirt = 9; // The turtle can start to rise this far outside a kind's box.
@@ -52,6 +54,7 @@ const beyond = x=>x<-2 ? 0 : x>2 ? x : (x+2)**2/8;
 export function terrain(kind) {
   const {form,seed,crest,wide,radius,spurs,groove} = kind, side = 1.2; // Metres down for each one out past the edge.
   if (form==='wreck') return shipwreck(kind).ground;
+  if (form==='kelp') return kelpGround();
   const broad = noise(seed), fine = noise(seed+1), path = noise(seed+2), lumps = noise(seed+3);
   return (x,z)=>{
     const rough = 1.5*(broad(x/9,z/9)-.5)+.7*(fine(x/3.1,z/3.1)-.5);
@@ -245,8 +248,9 @@ function hollows(kind,ground,sand) {
 const built = [];
 export function reefShape(k) {
   if (built[k]) return built[k];
-  const kind = kinds[k], ground = terrain(kind), sand = seabed(kind), colonies = plant(kind,ground,sand);
+  const kind = kinds[k], ground = terrain(kind), sand = seabed(kind), kelp = kind.form==='kelp';
+  const colonies = kelp ? [] : plant(kind,ground,sand);
   const ship = kind.form==='wreck' ? shipwreck(kind) : null;
   if (ship) colonies.push(...ship.grow(tall));
-  return built[k] = {kind,ground,sand,colonies,ship,...limits(kind,ground,sand,colonies,ship?.timbers),hollows:hollows(kind,ground,sand)};
+  return built[k] = {kind,ground,sand,colonies,ship,...limits(kind,ground,sand,colonies,kelp ? kelpBed().rocks : ship?.timbers),hollows:hollows(kind,ground,sand)};
 }

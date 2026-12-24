@@ -1,5 +1,6 @@
 import { channels, channelsNear, nearestChannel, nearestPlace, onBank } from './areas.js';
 import { banks, buildBank } from './banks.js';
+import { forest, inKelp } from './kelp.js';
 import { center, heading, outcrops } from './outcrops.js';
 import { reefLimit, reefTop } from './reef-places.js';
 import { clamp, near, sandDepth, sandHeight, smooth } from './sand.js';
@@ -331,8 +332,12 @@ export function clearLine(a, b) {
   });
 }
 // Whether there are no rocks this close. With a depth, there's no wide reef that
-// comes up that far either.
+// comes up that far either. Every animal, race and diver asks here for open water, so none of them comes into the kelp,
+// where its leaves could hide a danger.
 export function roomFor(point, room, depth) {
+  return !inKelp(point.x,point.z,room+forest.keep) && clearOfRock(point,room,depth);
+}
+export function clearOfRock(point, room, depth) {
   if (worldRocks(point,room).length) return false;
   if (depth===undefined) return true;
   for (let i=0; i<8; i++) {
