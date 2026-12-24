@@ -7,6 +7,9 @@ import { bleaching, patchNear, patchOn } from '../bleaching.js';
 import { homesNear, kinds as curious } from '../curious-fish.js';
 import { animalsNear, inSight, reefHere, risky } from '../nearby.js';
 import { preferences } from '../preferences.js';
+import { FlyingFish } from '../flying-fish.js';
+import { Leap } from '../leap.js';
+import { Pod } from '../pod.js';
 import { fishes } from '../reef-fish.js';
 import { reefAt, reefTop } from '../reef-places.js';
 import { advance, cameraReach, cameraRise, smooth, step, swimmer } from '../swim.js';
@@ -296,6 +299,64 @@ test('in an ordinary dive, the white coral has its box even after other boxes at
   const away = Object.assign(swimmer(), {x, z: z-12, depth: 1.6, heading: 0, yaw: 0});
   assert.notEqual(past(away, new What({}, true), 3, screens[0])[0][0], 'coral');
   assert.notEqual(past(Object.assign(swimmer(), bleaching.start), new What({coral: offering.times}, true), 3, screens[0])[0][0], 'coral');
+});
+
+// Swims straight on as an animal goes past in its own way, and looks at it through the real view.
+function goBy(sea, animal, start, screen, {seconds = 16, known = {}, quiet = () => true, before = () => {}} = {}) {
+  const narrow = smooth(1.08, .43, screen[0]/screen[1]), body = Object.assign(swimmer(), {depth: 1.65, speed: 4}, start), sees = viewOf(body, ...screen), what = new What(known), log = [];
+  let was = null;
+  for (let i = 0; i < seconds*60; i++) {
+    for (let k = 0; k < 2; k++) {
+      advance(body, 0, 0, step);
+      before(i/60);
+      animal.advance(body, {quiet: true, air: 80, narrow});
+    }
+    what.advance(body, 1/60, {find: only => animalsNear({...empty(), ...sea}, {near() {}}, body, 0, only), easy: sees, quiet: quiet(i/60), reef: () => null});
+    if (what.subject !== was) what.subject ? log.push({kind: what.subject.kind, gone: what.subject.gone, from: i/60}) : log.at(-1).to = i/60;
+    was = what.subject;
+  }
+  return log;
+}
+const openSea = {x: -40, z: -290, heading: 0, yaw: 0}, deepSea = {x: -220, z: -580, heading: 2, yaw: 2};
+
+test('flying fish have a box although they go past in a few seconds, near the start of a dive too', () => {
+  for (const screen of screens) for (let seed = 1; seed <= 8; seed++) {
+    const flyers = new FlyingFish(seed, true), [box, ...more] = goBy({flyers}, flyers, openSea, screen, {seconds: 18});
+    assert.equal(box?.kind, 'flyingfish', `${screen} ${seed}`);
+    assert.ok(box.gone && box.from < 9, `${screen} ${seed}: ${box.from}`); // It says "What was that?" at once.
+    assert.ok(Math.abs(box.to-box.from-offering.quick) < .1);
+    assert.equal(more.length, 0); // Once in a dive.
+  }
+});
+
+test('a whale that has leapt has one as soon as it is over, and dolphins as they leave', () => {
+  for (const screen of screens.slice(0, 2)) for (const seed of [1, 2, 3]) {
+    const leap = new Leap(seed, true), [whale] = goBy({leap}, leap, deepSea, screen, {quiet: () => !leap.busy, seconds: 20});
+    assert.equal(whale?.kind, 'humpback');
+    const pod = new Pod(seed, true), known = {dolphin: 0};
+    let left = null;
+    // They turn for home while a race or a warning has the screen, which ends a second later.
+    const [dolphin] = goBy({pod}, {advance(body, now) { pod.advance(body, {...now, other: left !== null}); }}, openSea, screen,
+      {known, seconds: 30, before: t => { if (t > 14) left ??= t; }, quiet: t => t > 15});
+    assert.equal(dolphin?.kind, 'dolphin', `${screen} ${seed}`);
+    assert.ok(dolphin.gone);
+  }
+});
+
+test('a box for a quick animal follows the same rules as the others', () => {
+  const fast = [{...at('flyingfish'), quick: true}], flash = t => t > 8 && t < 8.6 ? fast : [];
+  // Nothing while something matters more, and it's forgotten if that goes on for too long.
+  assert.deepEqual(run(new What(), 20, flash, {quiet: t => t < 5 || t > 9.5}).kinds, ['flyingfish']);
+  assert.deepEqual(run(new What(), 20, flash, {quiet: t => t < 5 || t > 14}).kinds, []);
+  // It goes at once when danger comes, and a glimpse on the edge of the screen isn't enough.
+  const what = new What(), {log} = run(what, 20, flash, {quiet: t => t < 10});
+  assert.equal(log.length, 2);
+  assert.ok(log[1][1] < 10.1);
+  assert.deepEqual(run(new What(), 20, t => t > 8 && t < 8.1 ? fast : []).kinds, []);
+  // Never two together, or one straight after another.
+  const both = t => [...t > 10 && t < 19 ? fast : [], at('nurse')], times = run(new What(), 40, both).log;
+  assert.deepEqual(times.map(([kind]) => kind), ['nurse', null]);
+  assert.deepEqual(run(new What({flyingfish: offering.times}), 20, flash).kinds, []);
 });
 
 test('the page has everything that the box, the panel and the list use', () => {

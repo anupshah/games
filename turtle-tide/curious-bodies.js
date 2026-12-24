@@ -298,6 +298,14 @@ function growing(from,to) {
 }
 const marks = 'attribute vec2 marks, aim;\nvarying vec2 part;\n';
 
+// Draws whatever is above the surface at the same place in the picture, but as if it were on the near side. What's further off
+// stays a little behind, or the far side of a big animal would show through the near one.
+export const leapt = `
+  if (world.y>-.3 && cameraPosition.y<-.35) {
+    vec3 near = mix(cameraPosition,world,(-.32-cameraPosition.y)/(world.y-cameraPosition.y)*(.97+.03*min(1.,distance(world,cameraPosition)/80.)));
+    vec4 there = projectionMatrix*viewMatrix*vec4(near,1.);
+    gl_Position.z = there.z/there.w*gl_Position.w;
+  }`;
 const looks = {
   puffer:{
     make:()=>growing(puffer(false),puffer(true)),
@@ -451,11 +459,8 @@ const looks = {
       if (world.y>-.3 && cameraPosition.y<-.35) {
         float over = smoothstep(0.,.25,world.y);
         world += over*vec3(.022*sin(time*5.+world.z*7.),.030*sin(time*6.+world.x*6.),0.);
-        vec3 near = mix(cameraPosition,world,(-.32-cameraPosition.y)/(world.y-cameraPosition.y));
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
-        vec4 there = projectionMatrix*viewMatrix*vec4(near,1.);
-        gl_Position.z = there.z/there.w*gl_Position.w;
-      }`,
+      }`+leapt,
     paint:`
       vec3 skin = tint;
       if (part.x<.25) skin += .25*smoothstep(.12,.0,abs(part.y-.1));

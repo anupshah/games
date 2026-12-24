@@ -197,11 +197,11 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
     near(swim,add,only) {
       const by = ({x,z})=>Math.abs(x-swim.x)<14 && Math.abs(z-swim.z)<14;
       for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (by(f)) add(h.kind,f);
-      for (const f of company.group?.fish ?? []) add('silver',f);
+      for (const f of company.group?.fish ?? []) add('silver',f,{x:f.x,depth:f.depth,z:f.z,quick:!!f.off});
       for (const f of odd.fish) if (by(f)) add(f.kind,f);
       if (lookout.home && lookout.out>.7) {
         const {x,y,z} = lookout.pose;
-        add('octopus',lookout,{x,depth:-y-.3,z});
+        add('octopus',lookout,{x,depth:-y-.3,z,quick:!!lookout.spot}); // It swims off when it's startled.
       }
       for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
       for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});

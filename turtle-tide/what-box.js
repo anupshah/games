@@ -16,7 +16,7 @@ const rows = 5; // How many places there are down each side.
 export function whatBox(camera,open) {
   const element = document.getElementById('what'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
   const label = button.querySelector('span'), said = document.getElementById('spotted'), bars = document.querySelector('.instruments');
-  const others = ['notice','hint','race','compass','stats'].map(id=>document.getElementById(id)), project = screen(camera);
+  const others = ['notice','hint','race','compass','stats','book'].map(id=>document.getElementById(id)), project = screen(camera);
   let kind = '', alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0}, measured = -Infinity, bottom = 0;
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
@@ -87,10 +87,10 @@ export function whatBox(camera,open) {
         kind = subject.kind;
         label.textContent = still ? full : here;
         button.setAttribute('aria-label',full);
-        said.textContent = 'You can see '+called+'. Press Enter to find out about it.';
+        said.textContent = (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
         spot = at = box = null;
         look = 0;
-        aim = 1;
+        aim = Number(!subject.quick);
       }
       const {gone} = subject, t = shape(body);
       if (gone && !still) label.textContent = past;

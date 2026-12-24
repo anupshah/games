@@ -15,7 +15,7 @@
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
-      <button id="met" class="pill" aria-haspopup="dialog">Animals</button>
+      <button id="met" class="pill" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg> Ocean book</button>
       <button id="music" class="pill" aria-pressed="true">Music on</button>
       <button id="sound" class="pill" aria-pressed="true">Sound on</button>
     </div>
@@ -37,7 +37,7 @@
       <p id="nearly" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="117" value="0"></progress></label>
+        <label id="loading">Loading <progress max="123" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -74,6 +74,7 @@
       <button id="pause" class="pill" aria-label="Pause" title="Pause (Esc)">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>
       </button>
+      <button id="book" class="pill" aria-label="Ocean book" title="Ocean book" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg></button>
       <button id="look" class="pill" aria-label="Look up" aria-pressed="false" title="Look up (U)" hidden>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 18q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/></svg>
       </button>
@@ -83,6 +84,13 @@
       <button id="ask"><b aria-hidden="true">?</b><span>What is this?</span><kbd aria-hidden="true">Enter</kbd></button>
     </div>
     <div id="spotted" role="status"></div>
+    <div id="challenge" aria-hidden="true" hidden>
+      <figure><canvas width="180" height="120"></canvas><svg class="floor" viewBox="0 0 60 40"><path class="sea" d="M0 0h60v40H0z"/><path class="ground" d="M0 31q15-6 30 0t30 0v9H0z"/><path class="down" d="M30 5v18m-8-8 8 8 8-8"/></svg><svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="m6.5 12.5 4 4 7.5-8.5"/></svg></figure>
+      <span></span>
+      <svg class="way" viewBox="0 0 24 24"><path d="M12 3 20 20l-8-4-8 4z"/></svg>
+      <b></b>
+    </div>
+    <div id="wanted" role="status"></div>
     <div id="race" class="pill" hidden>
       <div class="reading"><strong>Race</strong> <output id="left" aria-label="Seconds left" aria-live="off"></output></div>
       <div class="gauge"><div id="drain"></div></div>
@@ -94,6 +102,7 @@
       <canvas class="turtle" width="240" height="240"></canvas>
       <canvas class="beach" width="240" height="215"></canvas>
     </div>
+    <div id="flight" aria-hidden="true" hidden><canvas width="240" height="160"></canvas></div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>
@@ -104,14 +113,19 @@
     <figure><canvas width="720" height="480" role="img"></canvas><img alt="" hidden><figcaption hidden></figcaption></figure>
     <div class="words">
       <h2 id="name"></h2>
+      <p class="where" hidden></p>
       <div id="says" class="says"></div>
       <p class="more"><a target="_blank" rel="noopener" aria-describedby="opens"></a> <small id="opens"></small></p>
       <button class="go"></button>
     </div>
   </dialog>
   <dialog id="animals" aria-labelledby="found">
-    <header><h2 id="found">Animals you’ve met</h2><p></p></header>
-    <ul></ul>
+    <header><h2 id="found">Ocean book</h2><p></p></header>
+    <div class="pages">
+      <p class="intro"></p>
+      <details><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> How to play</summary><ul class="rules"></ul></details>
+      <div class="found"></div>
+    </div>
     <button class="go">Back</button>
   </dialog>
   <script type="module">

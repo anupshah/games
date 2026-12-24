@@ -3,6 +3,7 @@ import { bottlenose } from './bottlenose.js';
 import { sway as rippling } from './dolphin.js';
 import { animals } from './encounters.js';
 import { dotting, mottled, rowing, spotted, sunfish, swinging, trevally, whaleShark } from './gentle-bodies.js';
+import { leapt } from './curious-bodies.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
 import { gulp, most as crowded } from './jelly-wall.js';
@@ -161,6 +162,9 @@ const looks = {
       hide = mix(hide,mix(lining,gum,smoothstep(.84,1.,inside.y)),inside.x);
     }
     colour = lit(hide);
+    // Wet skin in the sun, for one that leaps.
+    colour = mix(colour,hide*1.5+.05,.45*smoothstep(-.1,.4,world.y));
+    if (reflecting && world.y>.05) discard;
   `,`
     shown = effort;
     around = marks.x;
@@ -261,6 +265,9 @@ export function creatures(scene,solid) {
         // Light a lifted flipper from the way it's turned.
         material.vertexShader = material.vertexShader.replace('normal/vec3(','facing/vec3(');
         const parts = 'varying float shown, own, around, side_of; varying vec2 inside;';
+        // The surface is drawn as a solid mirror. One that leaps shows through it, as the flying fish do.
+        const last = 'gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);';
+        material.vertexShader = material.vertexShader.replace(last,last+leapt);
         declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
@@ -360,7 +367,7 @@ export function creatures(scene,solid) {
           uniforms.face.value = [turn*amount,blink*amount,gape*amount];
           uniforms.flip.value = [wave,wag];
         }
-        found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,phase:m.beat,effort:m.clear,scale:m.scale});
+        found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat,effort:m.clear,scale:m.scale});
       }
       found.done();
     }

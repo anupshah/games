@@ -23,7 +23,8 @@ const poses = {
   white:{wide:6, turn:-62, above:6}, tiger:{wide:6.6, turn:-66, above:8}, octopus:{wide:3.2, turn:-20, above:20, up:.35}, stingray:{wide:3.2, turn:-40, above:38},
   moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:6.4, turn:0, above:4, up:-.9}, flyingfish:{wide:1.8, turn:-50, above:30}, gold:{wide:.95, turn:-74, above:6},
   puffer:{wide:1.7, turn:-60, above:8}, lionfish:{wide:1.8, turn:-65, above:10}, boxfish:{wide:1.35, turn:-55, above:12}, seahorse:{wide:2.1, turn:-70, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
-  coral:{wide:4.4, turn:0, above:24, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
+  coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
+  trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
 };
 const small = {wide:1.25, turn:-74, above:4};
@@ -110,31 +111,36 @@ export function portraits(renderer,sea,landscape,player) {
       player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);
       player.body.position.set(0,-deep,0);
     }),
-    wreck:()=>stage('wreck',scene=>{
-      const ship = new THREE.InstancedMesh(shipBody(pictured(wrecks[1])),shipPaint(solid),1);
+    wreck:ship, trader:ship, galleon:ship, jars:ship,
+    coral:()=>stage('coral',scene=>corals(scene)), hill:()=>stage('hill',scene=>corals(scene,true))
+  };
+  function ship(kind) {
+    const one = wrecks.find(w=>w.name===kind) ?? wrecks[1];
+    // The trader's simpler ship for the map is in one piece, and the book says that it broke in two.
+    return stage('ship/'+one.name,scene=>{
+      const ship = new THREE.InstancedMesh(shipBody(kind==='trader' ? one : pictured(one)),shipPaint(solid),1);
       ship.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,-deep,0));
       ship.setColorAt(0,new THREE.Color(2.4,1.9,1.4));
       ship.frustumCulled = false;
       scene.add(ship);
       return m=>{ ship.rotation.y = -m.yaw; };
-    }),
-    coral:()=>stage('coral',corals)
-  };
-  // A few pieces of white coral, from the same shapes as the reefs.
-  function corals(scene) {
+    });
+  }
+  // A few pieces of coral from the same shapes as the reefs, white unless it's `bright`.
+  function corals(scene,bright) {
     const {shapes} = landscape.wide, place = new THREE.Object3D();
     const sand = new THREE.InstancedMesh(new THREE.SphereGeometry(1,40,12).scale(2.3,.3,1.6),solid('colour = lit(vec3(.80,.72,.55));'),1);
     sand.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,-deep-.55,0));
     sand.setColorAt(0,new THREE.Color(1,1,1));
     sand.frustumCulled = false;
     scene.add(sand);
-    for (const [form,x,z,size,colour] of [['antler',-.75,.45,.8,0xffffff],['brain',.8,.25,.72,0xffffff],['table',0,-.65,1.1,0xffffff],['finger',1.5,-.35,.62,0xffffff],['head',-1.4,-.2,.7,0xffffff],['plate',.05,.95,.42,0xffffff]]) {
+    for (const [form,x,z,size,colour] of [['antler',-.75,.45,.8,0xff8a5c],['brain',.8,.25,.72,0x7fe0a0],['table',0,-.65,1.1,0xb58cff],['finger',1.5,-.35,.62,0xff6f9f],['head',-1.4,-.2,.7,0xffd070],['plate',.05,.95,.42,0x6fd6e8]]) {
       const [{geometry,material}] = shapes[species.indexOf(form)], own = geometry.clone(), mesh = new THREE.InstancedMesh(own,material,1);
       place.position.set(x,-deep-.4,z);
       place.scale.setScalar(size);
       place.updateMatrix();
       mesh.setMatrixAt(0,place.matrix);
-      mesh.setColorAt(0,new THREE.Color(colour));
+      mesh.setColorAt(0,new THREE.Color(bright ? colour : 0xffffff));
       mesh.frustumCulled = false;
       scene.add(mesh);
     }

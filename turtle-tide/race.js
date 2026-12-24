@@ -1,6 +1,7 @@
 import { reach } from './catching.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
+import { guideBy, narrowing, routeFor } from './routes.js';
 import { between, turned } from './sand.js';
 import { clamp, clearLine, deepest, from, near, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
@@ -175,18 +176,22 @@ export class Race {
   left = 0; // Seconds of the race left.
   shoals = []; // Groups and balls of fish.
   caught = 0; // Fish caught in this race.
+  route = null; // Where this one goes, from routes.js, or null for the open sea.
   way = 0; // The bearing of the furthest group ahead, which is where the turtle is likely to go.
   #random; #clock = 0; #next; #few; #trial; #count = 0; #check = 0; #alone = 0; #after = 0;
   #hand = false; #narrow = 0;
-  #ball = 0; #danger = false; #meet = null; #facing = 0; #over = 0; #last = null;
+  #vary; #ways; #ball = 0; #danger = false; #meet = null; #facing = 0; #over = 0; #last = null;
 
   // `trial` brings a rainbow fish early, for trying it. If it's the kind of
-  // animal that comes in races, every race has one.
-  constructor(seed=1,trial) {
+  // animal that comes in races, every race has one. `vary` lets them go to other places, and naming one of those starts a race
+  // there by itself.
+  constructor(seed=1,trial,vary=false) {
+    this.#vary = vary;
+    this.#ways = randomSource(1+Math.abs(Math.round(seed)*48271%2147483646));
     this.#random = randomSource(1+Math.abs(Math.round(seed)*69621%2147483646));
     for (let i=0; i<5; i++) this.#random();
     this.#trial = trial;
-    this.#next = trial!==undefined ? 5 : between(coming.first,this.#random());
+    this.#next = typeof vary==='string' ? .8 : trial!==undefined ? 5 : between(coming.first,this.#random());
     this.#few = trial!==undefined ? 0 : coming.fish;
   }
 
@@ -194,6 +199,8 @@ export class Race {
   get on() { return this.windup>0 || this.left>0; }
   // Seconds since it was caught, for the music, or -1.
   get since() { return this.windup ? windup-this.windup : this.left ? windup+lasts-this.left : -1; }
+  // Whether dolphins race with the turtle.
+  get together() { return this.on && this.route?.kind==='dolphins'; }
   // While this is true no new animal should start, unless the race asks for one.
   get busy() { return !!this.floating || this.on || this.shoals.length>0 || this.#after>0; }
   // How much of the extra speed there is, from 0 to 1.
@@ -255,6 +262,10 @@ export class Race {
     if (this.floating) this.#float(body,air,time,on);
     else if (!this.busy && calm && this.#alone>=coming.apart && air>=coming.air
       && score>=this.#few && this.#clock>=this.#next) this.#offer(body,singles);
+    if (typeof this.#vary==='string' && !this.on && calm && this.#clock>=this.#next && air>=coming.air) {
+      this.floating = null;
+      this.#catch(body,air,{x:body.x+4*Math.sin(body.heading),z:body.z-4*Math.cos(body.heading),depth:body.depth,yaw:body.heading},on);
+    }
     if (this.windup) {
       this.windup = this.windup-step<1e-9 ? 0 : this.windup-step;
       if (!this.windup) {
@@ -314,17 +325,23 @@ export class Race {
     // One that's leaving can be too late for a whole race before the warning.
     if (away<=coming.reach && air>=coming.low-1) {
       this.floating = null;
-      this.windup = windup;
-      this.caught = this.#check = this.#over = 0;
-      this.#danger = this.#random()<danger.chance || this.#trial===danger.kind;
-      this.leader = {turn:0,away:Math.max(1.2,ahead),high:body.depth-p.depth,x:p.x,z:p.z,depth:p.depth,yaw:p.yaw,age:0,leaving:0};
-      on('found',p);
+      this.#catch(body,air,p,on);
     } else if (p.leaving || p.age>coming.stays || ahead<-coming.behind || air<coming.low) {
       p.leaving += step;
       if (p.leaving<coming.leaving) return;
       this.floating = null;
       this.#rest(coming.missed);
     }
+  }
+
+  #catch(body,air,p,on) {
+    this.windup = windup;
+    this.caught = this.#check = this.#over = 0;
+    this.#danger = this.#random()<danger.chance || this.#trial===danger.kind;
+    this.route = this.#vary ? routeFor(body,air,this.#ways,typeof this.#vary==='string' ? this.#vary : undefined) : null;
+    if (this.route) this.#danger = false; // One thing at a time.
+    this.leader = {turn:0,away:Math.max(1.2,from(body,p).ahead),high:body.depth-p.depth,x:p.x,z:p.z,depth:p.depth,yaw:p.yaw,age:0,leaving:0};
+    on('found',p);
   }
 
   // Keep it on screen in front of the turtle, whichever way the turtle turns.
@@ -365,7 +382,7 @@ export class Race {
 
   // Bring a ball of fish to swim through, unless it would hide an animal.
   #gather(body,animals) {
-    if (animals.some(m=>from(body,m).ahead>-3) || this.shoals.some(s=>s.ball && !s.leaving && !s.lost)) return;
+    if (narrowing(this.route) || animals.some(m=>from(body,m).ahead>-3) || this.shoals.some(s=>s.ball && !s.leaving && !s.lost)) return;
     // After the first ball, an animal goes next if there's one to come.
     if (this.#danger && this.left<lasts-2 && this.left>danger.between[0]) return;
     const random = this.#random;
@@ -410,13 +427,16 @@ export class Race {
     const to = crossing.length && this.#meet ? turned(bearing(start,this.#meet)-start.heading)
       : due ? this.#open(start) : 0;
     const limit = (usual,least)=>usual+(least-usual)*this.#narrow;
-    const most = due || crossing.length ? danger.wide : limit(groups.wide,easier.wide);
-    const towards = Math.abs(to)>Math.PI/2 && crossing.length ? 0 : clamp(to,-angle(groups.wide),angle(groups.wide));
+    const guide = this.route && guideBy(this.route,body,start,1-(time-from(body,start).away/pace.speed)/lasts,this.#narrow);
+    if (guide?.stop) return void this.shoals.push(school('shoal/'+this.#count++,this.#pick(),guide.stop,random));
+    const most = due || crossing.length || guide ? danger.wide : limit(groups.wide,easier.wide);
+    const towards = guide ? clamp(guide.turn,-angle(groups.wide),angle(groups.wide)) : Math.abs(to)>Math.PI/2 && crossing.length ? 0 : clamp(to,-angle(groups.wide),angle(groups.wide));
     for (let i=0; i<18; i++) {
       // Look wider and nearer if there are reefs in the way.
       const wide = angle(most)*(1+i/14), closer = 1-.3*i/18;
       const p = this.#point(start,start.heading+towards+wide*(2*random()-1),closer*between(last ? groups.gap : groups.first,random()),
         limit(groups.high,easier.high),groups.depth);
+      if (guide) p.depth = clamp(guide.depth,groups.depth[0],Math.min(groups.depth[1],deepest(p)-.6));
       if (from(body,p).away/pace.speed>time+groups.late) continue;
       if (!roomFor(p,groups.room,p.depth) || !clearLine(start,p) || i<12 && crowded(p,singles,groups.single)) continue;
       if (crossing.some(m=>crosses(m,p)) || this.shoals.some(s=>s.ball && Math.hypot(s.x-p.x,s.z-p.z)<ball.radius+3)) continue;
