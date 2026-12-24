@@ -25,6 +25,7 @@ function pipe(s,points,r,colour,sides=6) {
 }
 const box = (s,[x,y,z],[w,h,l],colour)=>s.loft([z-l,z+l].map(at=>[[x-w,y-h,at],[x+w,y-h,at],[x+w,y+h,at],[x-w,y+h,at]]),()=>colour);
 
+const tip = [7.4,9.6,-1.5]; // The end of its right arm, which holds the net's ropes.
 function ship() {
   const s = sculpt(), {screw} = hull;
   // From the bow to the stern: how wide it is at the water, how deep, how wide the deck is and how high.
@@ -45,14 +46,13 @@ function ship() {
   // A round guard goes all the way round the propeller.
   const round = Array.from({length:29},(_,i)=>i*Math.PI/14);
   s.loft(round.map(a=>[[1.12,-.36],[1.24,-.3],[1.2,.3],[1.12,.34]].map(([r,z])=>[r*Math.sin(a),-screw.depth+r*Math.cos(a),screw.back+z])),()=>dark);
-  // What's above the water only shows in its picture.
   box(s,[0,3.6,-4.6],[2.1,1.7,2.3],white);
   box(s,[0,4.35,-4.7],[2.14,.42,2.28],glass);
   box(s,[0,5.6,-4.2],[1.5,.3,1.6],white);
   pipe(s,[[0,2,-1.6],[0,10.5,-1.6]],.14,line,8);
   for (const way of [-1,1]) {
-    pipe(s,[[way*.4,2.4,-1.5],[way*7.4,9.6,-1.5]],.12,orange,8);
-    pipe(s,[[0,10.3,-1.6],[way*7.4,9.6,-1.5]],.035,dark,4);
+    pipe(s,[[way*.4,2.4,-1.5],[way*tip[0],tip[1],tip[2]]],.12,orange,8);
+    pipe(s,[[0,10.3,-1.6],[way*tip[0],tip[1],tip[2]]],.035,dark,4);
     box(s,[way*3.15,2.45,1],[.05,.35,9],white);
   }
   box(s,[0,2.5,4],[1.2,.6,1.4],lead);
@@ -209,17 +209,23 @@ export function strung(scene,solid,geometry,size,calm,sway) {
   return p;
 }
 
-export function trawlerBodies(scene,solid) {
+// `above` is for what comes up out of the water.
+export function trawlerBodies(scene,solid,above=scene) {
   const calm = {value:1};
-  function made(geometry,haziness,look='colour = lit(tint)+tint*.06;') {
-    const p = pool(scene,solid,geometry,most,look,'shown = effort;',false), {material} = p.mesh;
+  function made(geometry,haziness,look='colour = lit(tint)+tint*.06;',shown='effort',rises=true) {
+    const p = pool(rises ? above : scene,solid,geometry,most,look,`shown = ${shown};`,false), {material} = p.mesh;
+    if (rises) material.defines.RISES = 1;
     material.defines.FAINT = 1;
     material.uniforms.clearing = {value:haziness};
     declare(material,'varying float shown;','uniform float clearing;\nvarying float shown;');
     p.mesh.layers.set(1);
     return p;
   }
-  const hulls = made(ship(),clearing.ship,'colour = lit(tint)*.55+tint*.06;'), screws = made(blades(),clearing.ship), rigs = made(rig(),clearing.net,'colour = lit(tint)+tint*.22;');
+  const hulls = made(ship(),clearing.ship,'colour = raised ? sunlit(tint) : lit(tint)*.55+tint*.06;'), screws = made(blades(),clearing.ship,undefined,undefined,false);
+  // The ropes go up to the end of the ship's arm on that side, which `beat` says. With no ship, they'd end in the air, so they're left out.
+  const hauled = `raised && abs(beat)<.5 ? 0. : effort;
+    if (raised && p.y>.4) p += (p.y-.4)/2.6*vec3(beat*${(tip[0]-net.at.side).toFixed(2)},${(tip[1]-3).toFixed(2)},${(21-net.at.back+tip[2]).toFixed(2)})`;
+  const rigs = made(rig(),clearing.net,'colour = raised ? sunlit(tint) : lit(tint)+tint*.22;',hauled);
 
   const drift = 'p += knot.z*calm*vec3(.13*sin(time*1.1+p.z*.7+p.y),.10*sin(time*.9+p.x*.8+p.z*.5),0.);';
   const nets = strung(scene,solid,netting(),most,calm,drift), flaps = strung(scene,solid,flap(),most,calm,drift);
@@ -253,7 +259,7 @@ export function trawlerBodies(scene,solid) {
     if (!c.net) return;
     const at = place({...c,depth:0},-net.at.back,c.side*net.at.side), open = c.flap ?? 0;
     base.setPosition(at.x,lift,at.z);
-    rigs.add({matrix:base,effort:c.shown});
+    rigs.add({matrix:base,effort:c.shown,phase:c.hull ? c.side : 0});
     nets.add({matrix:base,effort:c.shown,colour:green});
     turn.makeRotationX(.1+(still ? 0 : .04*Math.sin(time*1.7)*(1-open))+3.02*open).setPosition(0,topAt(door.to)+.1,door.to);
     flaps.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown,colour:pale});

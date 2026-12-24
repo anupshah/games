@@ -49,16 +49,16 @@ export const dropping = {
 };
 
 // Who might be there. `tall` is in real metres. `suit` is what they wear: loose `shorts`, `tight` ones, a one-piece `swimsuit` or a
-// long `suit` to the ankles, and `top` covers the chest too. `wide` is how stout they are. No colour is a gold fish's.
+// long `suit` to the ankles, and `top` covers the chest too. `long` hair comes down to the shoulders. `wide` is how stout they are. No colour is a gold fish's.
 export const folk = [
-  {name:'dad', tall:1.8, wide:1.04, belly:.35, skin:[.46,.29,.19], suit:'shorts', cloth:[.10,.30,.62], stripe:[.92,.94,.96]},
-  {name:'mum', tall:1.66, wide:.98, hips:1, skin:[.93,.70,.56], suit:'swimsuit', top:true, cloth:[.74,.13,.20], stripe:[.74,.13,.20]},
-  {name:'girl with a ring', tall:1.2, wide:.95, child:true, floats:true, skin:[.34,.20,.13], suit:'swimsuit', top:true, cloth:[.46,.22,.62], stripe:[.93,.90,.97], holds:'ring'},
-  {name:'boy with a bucket', tall:1.22, wide:.98, child:true, skin:[.86,.62,.46], suit:'shorts', cloth:[.05,.50,.40], stripe:[.80,.95,.88], holds:'bucket'},
-  {name:'gran', tall:1.6, wide:1.1, hips:1, belly:.3, skin:[.62,.42,.29], suit:'suit', top:true, cloth:[.12,.15,.36], stripe:[.12,.15,.36]},
-  {name:'big brother', tall:1.62, wide:.9, skin:[.27,.16,.11], suit:'shorts', cloth:[.80,.30,.16], stripe:[.95,.86,.78]},
-  {name:'girl', tall:1.34, wide:.92, child:true, skin:[.78,.55,.39], suit:'tight', top:true, cloth:[.08,.42,.56], stripe:[.95,.45,.52], holds:'ball'},
-  {name:'grandad', tall:1.72, wide:1.08, belly:1, skin:[.96,.76,.65], suit:'shorts', top:true, cloth:[.22,.25,.30], stripe:[.55,.60,.64]}
+  {name:'dad', tall:1.8, wide:1.04, belly:.35, skin:[.46,.29,.19], hair:[.07,.05,.04], suit:'shorts', cloth:[.10,.30,.62], stripe:[.92,.94,.96]},
+  {name:'mum', tall:1.66, wide:.98, hips:1, skin:[.93,.70,.56], hair:[.36,.20,.10], long:true, suit:'swimsuit', top:true, cloth:[.74,.13,.20], stripe:[.74,.13,.20]},
+  {name:'girl with a ring', tall:1.2, wide:.95, child:true, floats:true, skin:[.34,.20,.13], hair:[.06,.04,.04], long:true, suit:'swimsuit', top:true, cloth:[.46,.22,.62], stripe:[.93,.90,.97], holds:'ring'},
+  {name:'boy with a bucket', tall:1.22, wide:.98, child:true, skin:[.86,.62,.46], hair:[.62,.42,.20], suit:'shorts', cloth:[.05,.50,.40], stripe:[.80,.95,.88], holds:'bucket'},
+  {name:'gran', tall:1.6, wide:1.1, hips:1, belly:.3, skin:[.62,.42,.29], hair:[.74,.74,.76], long:true, suit:'suit', top:true, cloth:[.12,.15,.36], stripe:[.12,.15,.36]},
+  {name:'big brother', tall:1.62, wide:.9, skin:[.27,.16,.11], hair:[.05,.04,.04], suit:'shorts', cloth:[.80,.30,.16], stripe:[.95,.86,.78]},
+  {name:'girl', tall:1.34, wide:.92, child:true, skin:[.78,.55,.39], hair:[.16,.09,.05], long:true, suit:'tight', top:true, cloth:[.08,.42,.56], stripe:[.95,.45,.52], holds:'ball'},
+  {name:'grandad', tall:1.72, wide:1.08, belly:1, skin:[.96,.76,.65], hair:[.86,.86,.86], suit:'shorts', top:true, cloth:[.22,.25,.30], stripe:[.55,.60,.64]}
 ];
 // A body, as shares of an adult's 1.75 metres.
 export const frame = {

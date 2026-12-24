@@ -4,6 +4,8 @@
 
 ## Plan
 
+**This phase also changes Meadow Hop.** Three.js goes in `third-party/` at the repo root, not inside `turtle-tide/`, so that both games load the same files and a player downloads them once. Read [meadow-hop/AGENTS.md](../../meadow-hop/AGENTS.md) before editing `meadow-hop.html` or anything under `meadow-hop/`.
+
 **Start after [Phase 5b](phase-5b.md)**, which sorts the JavaScript files into folders. List every file for offline use from where it is then, not from the names below.
 
 **Collaboration** — Sol can handle the launcher, README and worker asset list once runtime filenames are stable. The lead owns screenshots, visual tuning, final cache version and offline verification.
@@ -25,7 +27,13 @@ Review the 2.1 soundscape, 2.2 score, 2.3 presentation and 2.4 energy/speed with
 enabled. Balance the final mix and verify both saved audio settings offline.
 Polish the game, check accessibility and performance, and integrate the launcher,
 gallery, README and offline cache. Include motion.js, outcrops.js, banks.js and
-electricity.js in the runtime asset list. Document turning and release. Compare long
+electricity.js in the runtime asset list. Serve Three.js from this site instead of the CDN:
+download three.module.min.js and three.core.min.js from
+https://cdn.jsdelivr.net/npm/three@0.180.0/build/ and the LICENSE file from
+https://cdn.jsdelivr.net/npm/three@0.180.0/ into third-party/three-0.180.0/ at the repo
+root, so that both games share one download. This changes Meadow Hop too, so read
+meadow-hop/AGENTS.md first. Point both games' import maps and worker.js at them. The whole game must work offline, with sound, including for
+someone who only ever opened turtle-tide.html. Document turning and release. Compare long
 swims away from the opening and return visits against the Phase 1 visual and
 frame-time baseline.
 
@@ -34,7 +42,7 @@ to one GPT-6.2 Sol child agent. Keep screenshots, visual tuning, the single cach
 version change and offline verification with the lead.
 
 Run Turtle Tide and Meadow Hop regression suites. Test fresh installs and upgrades at
-both the root and /games/, including blocked-CDN recovery. Follow the plan's
+both the root and /games/, with the CDN blocked. Follow the plan's
 main-plus-one cache rule and record the main revision used. Leave final rebase and
 release verification for the separate merge step.
 
@@ -55,8 +63,10 @@ for a separate request.
 ## Phase 6 tasks
 
 - [ ] Tune pace, presentation and the final balance of ocean, music, pickups and hazard warnings after playtesting. Check all four audio settings offline. Check focus, accessible labels, reduced motion, muted play, safe areas, rotation, storage failures and repeated runs for leaks.
-- [ ] Add the launcher card, gallery screenshot and README including controls, Three.js pin and offline behaviour. Register the entry and every runtime module in `worker.js`. Include `turtle-tide/electricity.js`, the jellyfish's sound, and `turtle-tide/tank.js` and `turtle-tide/palm.js`, which draw the map. The map has no picture files. Reuse both pinned CDN entries. Bump `CACHE_NAME` once per deployment changing cached files.
-- [ ] Verify at both the site root and `/games/`. Install from the launcher on a fresh origin and open the game offline for the first time. Test a cache upgrade with the CDN blocked, confirm other games still work, then restore the CDN and check that one controlled online load restores offline play.
+- [ ] Add the launcher card, gallery screenshot and README including controls, Three.js pin and offline behaviour. Register the entry and every runtime module in `worker.js`. Include `turtle-tide/electricity.js`, the jellyfish's sound, and `turtle-tide/tank.js` and `turtle-tide/palm.js`, which draw the map. The map has no picture files. Bump `CACHE_NAME` once per deployment changing cached files.
+- [ ] Serve Three.js 0.180.0 from `third-party/three-0.180.0/` at the repo root, shared by both games, with its licence, without npm or a build step. Use the minified `three.module.min.js` and `three.core.min.js`. Change the import maps in `turtle-tide.html` and `meadow-hop.html`, list both files with the other assets in `worker.js` and remove the worker's CDN code. Run the Meadow Hop tests and check it still plays.
+- [ ] Make the whole game work offline, with sound. Cache everything it loads in `worker.js`: the page, `style.css` and `lesson.css`, every script it imports, the recordings in `sounds/` and Three.js. The `listening/` and theme preview pages aren't part of the game. Register the service worker from `turtle-tide.html` as `meadow-hop.html` does, so that someone who opens the game directly gets offline play without visiting the launcher.
+- [ ] Verify at both the site root and `/games/`. Install from the launcher on a fresh origin and open the game offline for the first time. Test a cache upgrade from the CDN version with the CDN blocked, then confirm that Meadow Hop and the other games still work offline.
 
 **Pass when** tests and browser checks pass, the launcher works offline and the final water still meets the performance and visibility goals. Record any remaining issues before release.
 
@@ -64,4 +74,4 @@ for a separate request.
 
 Later dated entries supersede earlier status. Keep the current tasks above and the overview checklist up to date.
 
-No progress recorded yet.
+**2026-12-24** - Added serving Three.js from this site, at the player's suggestion. The CDN has been fairly reliable. The reasons to move are that the worker can currently finish installing without Three.js, there is one less server to depend on, and players' browsers stop contacting jsdelivr. The trade-off is that GitHub Pages caches for 10 minutes with gzip, where jsdelivr caches for a year with Brotli, so players will probably download it again after a release. Nothing is downloaded or changed yet.
