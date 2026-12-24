@@ -505,18 +505,18 @@ export function sounds(game, theme) {
       }
     }
   }
-  function score(depth, effort, race, drift, danger) {
+  function score(depth, effort, race, drift, danger, ride) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && audible()) {
       const volume = game.warning ? .5 : game.breathing ? .6 : 1, hush = !!game.warning;
       if (game.phase !== 'playing') music.play(volume, hush, 0, effort);
       // Oxygen and a breath come first.
-      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger);
+      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger, ride);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger) {
-    score(depth, effort, race, drift, danger);
+  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0) {
+    score(depth, effort, race, drift, danger, ride);
     if (!enabled()) return;
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
@@ -612,6 +612,14 @@ export function sounds(game, theme) {
         tone(v, pitch, pitch, when, 1.1, .11, 'sine', .008);
         tone(v, pitch * 2, pitch * 2, when, .5, .025, 'sine', .008);
       });
+    },
+    // A bell for each ring of a fast ride. It climbs with each one in a `row`, and starts low again after a miss. The notes fit every chord.
+    ring(row = 1) {
+      if (!playing()) return;
+      const v = voice('ring', 3), now = context.currentTime, pitch = hz([72, 74, 77, 79, 81, 84, 86, 89, 91, 93, 96][Math.min(row, 11) - 1]);
+      tone(v, pitch, pitch, now, .9, .15, 'sine', .004);
+      tone(v, pitch * 2, pitch * 2, now, .5, .06, 'sine', .004);
+      tone(v, pitch * 2.76, pitch * 2.76, now, .2, .03, 'sine', .003);
     },
     // Tiny bells for the fish that brings a tired turtle's music back in tune, just
     // after its usual chime. They fit every chord too. Without music there's no

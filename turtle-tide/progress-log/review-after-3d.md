@@ -578,4 +578,12 @@ These two are part of [Phase 3l](phase-3l.md).
 
 > Picture for learning. It may vanish too soon though, currently. Litter should be more frequent when amongst the paddlers. The cup looked very big. The handles of the carrier bags didn't look right but not sure how
 
-The litter is done, in [Phase 5](phase-5.md) and [Phase 5a](phase-5a.md). The picture is the way chosen for [Phase 3n](phase-3n.md), where it still has to stay for longer.
+The litter is done, in [Phase 5](phase-5.md) and [Phase 5a](phase-5a.md). The picture is now in a new player's first dive, and stays for longer, in [Phase 3n](phase-3n.md).
+
+## Ships and people above the water (2026-12-24)
+
+> (About the ship's engine) I couldn't hear it at all, if it was there
+
+> Can hear it now. One thing, the part of the ship above the surface, there's not hint of it. I would imagine you see a view of it, somewhat distorted, but clearly make out rest of the ship. Can't see (similar may apply to people on the beach)
+
+The engine is done, in [Phase 5c](phase-5c.md). The rest is [Phase 5e](phase-5e.md).

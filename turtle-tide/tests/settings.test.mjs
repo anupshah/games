@@ -33,6 +33,7 @@ const stubs = {
   './submarine-body.js': 'export const submarineBody = () => () => {};',
   './litter-bodies.js': 'export const litterBodies = () => ({draw() {}});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw() {}});',
+  './ride-bodies.js': 'export const rideBodies = () => ({draw() {}});',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',

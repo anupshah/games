@@ -12,7 +12,8 @@ const dark = [.10,.11,.13], bronze = [.72,.52,.24], rope = [.97,.90,.62], orange
 const clearing = {ship:.2, net:.16}; // How much of the usual haze there is in front of each, so they're seen in good time.
 // The turtle is nearly twice life size. So are the floats, weights, ropes and bars, and the space between the bars. The ship is life size, like
 // a boat half as long beside a real turtle. The holes in the net are a few times too big, so they can be seen on a phone.
-const cell = .36, cord = .03; // How big the holes are, and how thick the string is.
+export const cell = .36;
+const cord = .03; // How big the holes are, and how thick the string is.
 
 // A round tube along some points.
 function pipe(s,points,r,colour,sides=6) {
@@ -179,6 +180,35 @@ function rig() {
   return s.geometry();
 }
 
+// A pool of netting. `geometry` has a `knot` for each point: its place in the pattern of holes, and how freely it moves. `sway` is GLSL that
+// moves point `p` and can change `knots`.
+// The string is as wide as it is near by, and never thinner than a pixel. Where it would be, it gets fainter instead, so it doesn't
+// shimmer, and from far off it's an even veil.
+export function strung(scene,solid,geometry,size,calm,sway) {
+  const look = `
+    if (reflecting) discard;
+    float cover = 1.-(1.-stringy(knots.x+knots.y))*(1.-stringy(knots.x-knots.y));
+    float far = distance(world,cameraPosition);
+    cover = (cover*.94+.05)*shown*exp(-clearing*(${haze('far')}))*smoothstep(.25,.9,far);
+    if (cover<.012) discard;
+    colour = lit(tint)*.75+tint*.32;`;
+  const p = pool(scene,solid,geometry,size,look,`
+    shown = effort; knots = knot.xy;
+    ${sway}`,false), {material} = p.mesh;
+  Object.assign(material.uniforms,{clearing:{value:clearing.net},calm});
+  declare(material,'attribute vec3 knot; uniform float calm; varying float shown; varying vec2 knots;',`uniform float clearing; varying float shown; varying vec2 knots;
+    float stringy(float k) {
+      float wide = fwidth(k), off = abs(fract(k-.5)-.5), half_ = ${(cord/cell/1.4).toFixed(4)}, drawn = max(half_,.6*wide);
+      float on = (1.-smoothstep(drawn-.5*wide,drawn+.5*wide,off))*half_/drawn;
+      return mix(on,2.*half_,smoothstep(.35,.8,wide));
+    }`);
+  material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,cover)');
+  Object.assign(material,{transparent:true,depthWrite:false});
+  p.mesh.renderOrder = 1;
+  p.mesh.layers.set(1);
+  return p;
+}
+
 export function trawlerBodies(scene,solid) {
   const calm = {value:1};
   function made(geometry,haziness,look='colour = lit(tint)+tint*.06;') {
@@ -191,33 +221,8 @@ export function trawlerBodies(scene,solid) {
   }
   const hulls = made(ship(),clearing.ship,'colour = lit(tint)*.55+tint*.06;'), screws = made(blades(),clearing.ship), rigs = made(rig(),clearing.net,'colour = lit(tint)+tint*.22;');
 
-  // The string is as wide as it is near by, and never thinner than a pixel. Where it would be, it gets fainter instead, so it doesn't
-  // shimmer, and from far off it's an even veil.
-  function string(geometry) {
-    const look = `
-      if (reflecting) discard;
-      float cover = 1.-(1.-stringy(knots.x+knots.y))*(1.-stringy(knots.x-knots.y));
-      float far = distance(world,cameraPosition);
-      cover = (cover*.94+.05)*shown*exp(-clearing*(${haze('far')}))*smoothstep(.25,.9,far);
-      if (cover<.012) discard;
-      colour = lit(tint)*.75+tint*.32;`;
-    const p = pool(scene,solid,geometry,most,look,`
-      shown = effort; knots = knot.xy;
-      p += knot.z*calm*vec3(.13*sin(time*1.1+p.z*.7+p.y),.10*sin(time*.9+p.x*.8+p.z*.5),0.);`,false), {material} = p.mesh;
-    Object.assign(material.uniforms,{clearing:{value:clearing.net},calm});
-    declare(material,'attribute vec3 knot; uniform float calm; varying float shown; varying vec2 knots;',`uniform float clearing; varying float shown; varying vec2 knots;
-      float stringy(float k) {
-        float wide = fwidth(k), off = abs(fract(k-.5)-.5), half_ = ${(cord/cell/1.4).toFixed(4)}, drawn = max(half_,.6*wide);
-        float on = (1.-smoothstep(drawn-.5*wide,drawn+.5*wide,off))*half_/drawn;
-        return mix(on,2.*half_,smoothstep(.35,.8,wide));
-      }`);
-    material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,cover)');
-    Object.assign(material,{transparent:true,depthWrite:false});
-    p.mesh.renderOrder = 1;
-    p.mesh.layers.set(1);
-    return p;
-  }
-  const nets = string(netting()), flaps = string(flap());
+  const drift = 'p += knot.z*calm*vec3(.13*sin(time*1.1+p.z*.7+p.y),.10*sin(time*.9+p.x*.8+p.z*.5),0.);';
+  const nets = strung(scene,solid,netting(),most,calm,drift), flaps = strung(scene,solid,flap(),most,calm,drift);
 
   const foam = pool(scene,solid,trail(),most,`
     if (reflecting) discard;

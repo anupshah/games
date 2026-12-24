@@ -324,6 +324,16 @@ aside {
 }
 #notice, #stats, #hint { width: fit-content; padding: .4em 1em; margin: 8px auto; }
 #notice:empty, #stats:empty, #hint:empty { display: none; }
+/* A fast ride has an edge like its rings. The bar shows how far along it the turtle is. */
+#ride, #hint:is([data-from=ride], [data-from=stars]) {
+  border: 3px solid #fff3b0;
+  background: linear-gradient(#0a5a80, #063a5c);
+}
+#hint[data-from=stars] {
+  max-width: 13em; /* Browsers measure every line at the size of the first one. */
+  text-align: center;
+  &::first-line { font-size: 1.7em; line-height: 1.1; color: #ffe04f; }
+}
 /* Everything about a race has a rainbow edge. */
 #race, #hint[data-from=treat] {
   border: 3px solid transparent;
@@ -332,15 +342,17 @@ aside {
 }
 /* How long a race lasts. The number beats for the last five
    seconds. */
-#race {
+#race, #ride {
   width: min(210px, 50vw);
   margin: 8px auto 0;
   padding: .1em .9em .55em;
   font-size: clamp(19px, 2.8dvh, 25px);
   font-weight: 850;
   & .gauge { height: 8px; }
-  & #left { display: inline-block; font-size: 1.7em; line-height: 1.12; font-weight: 1000; color: #ffe77a; }
+  & :is(#left, #points) { display: inline-block; font-size: 1.7em; line-height: 1.12; font-weight: 1000; color: #ffe77a; }
   & #drain { background: linear-gradient(90deg, #ff8fb1, #ffd45e, #8dff9a, #6fe3ff); }
+  & #along { height: 100%; border-radius: inherit; transform-origin: left; background: #ffe77a; }
+  & #stars { color: #ffe04f; letter-spacing: .04em; }
   &[data-last]:not([data-last='']) #left {
     color: #ff9d7a;
     @media (prefers-reduced-motion: no-preference) { animation: beat 1s ease-out infinite; }
@@ -697,7 +709,7 @@ aside {
   line-height: 1;
   &[data-cue='Swim!'] { top: 24%; font-size: min(21vw,19dvh); }
   [data-again=true] & { top: 24%; }
-  [data-racing]:not([data-racing='']) & {
+  :is([data-racing]:not([data-racing='']), [data-riding=on]) & {
     top: 34%;
     /* The numbers stay above the words by the turtle, which move away for "Go!". */
     &:is([data-cue='3'], [data-cue='2'], [data-cue='1']) {
@@ -983,13 +995,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=friend], [data-from=whale]) {
+  #race, #ride, #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
-  #race { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger]) { left: var(--left); max-width: 46vw; }
+  #race, #ride { right: var(--right); width: min(200px, 26vw); }
+  #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {

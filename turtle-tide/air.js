@@ -41,7 +41,8 @@ export class Air {
     if (!this.breathing && this.#remaining>0) this.#remaining--;
   }
 
-  advance(clearance) {
+  // `held` is for a fast ride, which takes no oxygen.
+  advance(clearance,held=false) {
     if (this.#remaining === 0) return;
 
     // Enter on actual surface contact. A small tolerance on exit lets a
@@ -57,7 +58,7 @@ export class Air {
       }
     } else {
       this.#age = 0;
-      this.#remaining = Math.max(0, this.#remaining - 1);
+      if (!held) this.#remaining = Math.max(0, this.#remaining - 1);
     }
   }
 }

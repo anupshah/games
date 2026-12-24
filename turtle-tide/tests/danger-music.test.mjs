@@ -459,6 +459,6 @@ test('a slow frame never piles up missed notes, and few enough play at once for 
 
 test('the game passes on what its warnings say, and never loads the listening page', () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
-  assert.match(read('main.js'), /audio\.update\([^;]*,\s*threat\)/);
+  assert.match(read('main.js'), /audio\.update\([^;]*,\s*threat,[^;]*\)/);
   for (const file of ['danger-music.js', 'electricity.js', 'race-music.js', 'music.js']) assert.doesNotMatch(read(file), /themes\//);
 });

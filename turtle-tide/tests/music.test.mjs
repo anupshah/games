@@ -6,6 +6,7 @@ import { blend, createMusic } from '../music.js';
 import { preferences } from '../preferences.js';
 import { lasts, windup } from '../race.js';
 import { bar as second, chords, metre as beats, score } from '../race-music.js';
+import { piece } from '../ride-music.js';
 import * as current from '../tune.js';
 import * as firstVersion from '../themes/golden-trail-first.js';
 import * as littleFins from '../themes/little-fins.js';
@@ -323,6 +324,51 @@ test('the tune makes way for a race within half a second, and starts a new secti
   assert.ok(tuneOut.every(([, , when]) => when === undefined || !(when > caught + .05 && when < over - .05)));
   const open = tuneOut.at(-1), begins = Math.min(...rest.filter(n => n.started > over + .5).map(n => n.started));
   assert.ok(open[1] > 0 && open[2] <= begins && begins - over > .5 && begins - over < 1.2, `${begins - over}`);
+});
+
+test('the music of the fast rides is in key, clear of the fish, and goes round until the ride ends', () => {
+  const scale = [2, 4, 5, 7, 9, 10, 0];
+  const rows = piece(1).score;
+  assert.notDeepEqual(rows, score);
+  assert.ok(piece(1).bar > piece(2).bar && piece(2).bar > piece(3).bar && piece(1).bar < second);
+  for (const [chord, line, full] of rows) {
+    const steps = line.split(' ');
+    assert.ok(chords[chord] && steps.length === beats && [0, 1, 2, 3].includes(full), line);
+    steps.forEach((step, k) => {
+      assert.match(step, /^(\d+|-|\.)$/);
+      if (step === '-') assert.notEqual(steps[k - 1] ?? '.', '.');
+      if (Number(step)) assert.ok(scale.includes(step % 12) && step >= 57 && step <= 81, line);
+    });
+    if (Number(steps[0])) assert.ok(chords[chord].some(note => (note - steps[0]) % 12 === 0), `${chord} ${line}`);
+  }
+  for (const n of [1, 2, 3]) {
+    const p = player(), {bar} = piece(n);
+    p.run(5, 1, false, 5, .5);
+    const from = p.context.currentTime, before = p.started().length;
+    // Longer than any ride, and longer than the piece.
+    while (p.context.currentTime < from + 60) {
+      p.music.play(1, false, 5, 1, p.context.currentTime - from, 0, undefined, n);
+      p.context.advance(.02);
+    }
+    const over = p.context.currentTime, ride = p.started().slice(before);
+    for (let i = 0; (i + 1) * bar < 60; i++) assert.ok(ride.some(note => Math.abs(note.started - from - .02 - i * bar) < 1e-6), `ride ${n}: nothing at bar ${i}`);
+    assert.ok(Math.max(...ride.map(note => note.started)) <= over + .27);
+    const rest = p.run(6, 1, false, 5, 1);
+    assert.ok(rest.length);
+    p.music.stop?.();
+  }
+});
+
+test('a pause clears a ride’s music, and it comes back in', () => {
+  const p = player();
+  p.run(5, 1, false, 5, .5);
+  const from = p.context.currentTime;
+  for (let i = 0; i < 400; i++) { p.music.play(1, false, 5, 1, p.context.currentTime - from, 0, undefined, 2); p.context.advance(.02); }
+  p.run(2, 1, true, 0, 1);
+  assert.ok(p.context.active <= p.idle + 30);
+  const before = p.started().length;
+  for (let i = 0; i < 100; i++) { p.music.play(1, false, 5, 1, 8 + i * .02, 0, undefined, 2); p.context.advance(.02); }
+  assert.ok(p.started().length > before + 20);
 });
 
 test('a slow frame never piles up missed notes, and the music finds its place again', () => {
