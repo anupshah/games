@@ -101,3 +101,17 @@ All 862 tests pass. The opening, `?try=waves` and `?try=kelp` opened with no pag
 - **Fixed: the turtle could sink into a reef while it waited.** The water still moves it on the start screen and in the countdown after the ocean book, but nothing lifted it over the coral or the sand. Beside a steep reef near the beach it could sink up to 0.8 m in three seconds, then jump up as the dive went on. `hover` in `swim.js` now lifts it as it waits.
 - **Fixed: the view could jump by up to about 25 cm** when reduced motion was turned on in the middle of a dive. The camera now settles over a second or so, along with the waves. The most it could jump was worked out from the values, and not seen on a screen.
 - Both have a test in `tests/surge.test.mjs`.
+
+### 2026-12-24 - twice as strong
+
+The player swam round for a few minutes and saw nothing different, then asked to try it twice as strong. The new values are in `surge.js`:
+
+- **The water** moves up to 80 cm each way for the main wave and 20 cm for the small one, at up to about 1 metre a second. The surface goes up and down by up to 26 cm.
+- **The camera** follows 22% of the turtle's sway in place of 45%, so its own movement is about the same as before and the turtle's is easier to see.
+- **Sea fans** bend more, at .9. Soft corals bend twice as far, because the water does.
+- **With reduced motion** it's as gentle as before.
+- **The kelp forest** moves as it did, because its own share is halved.
+
+All 1031 tests pass. In `tests/surge.test.mjs`, the limits on how far and how fast the water goes are higher to match. The checks that it never pushes the turtle at a rock, holds it or slows a climb for air are unchanged.
+
+It was looked at for a few seconds at 390 x 844, where the turtle can be seen swinging from side to side. Whether it's comfortable is for the player to say.

@@ -8,17 +8,17 @@ export const surge = {
   // machine. `way` is where each goes, east and south. `far` is how far the water moves each way from its middle, `long`
   // is from one crest to the next, `every` is how often one comes, and `high` is how far it lifts the surface.
   waves:[
-    {way:[.34,.94], far:.40, long:48, every:7, high:.11},
-    {way:[-.5,.87], far:.10, long:31, every:4.9, high:.035}
+    {way:[.34,.94], far:.80, long:48, every:7, high:.2},
+    {way:[-.5,.87], far:.20, long:31, every:4.9, high:.06}
   ],
   out:[24,56], // It fades away between these distances from the beach. Dangerous animals come no nearer than 52,
   deep:[4,16], // and between these depths.
   much:1, // How much of it there is now, from 0 to 1.
-  calm:.25, // The same with reduced motion.
-  camera:.45, // How much of the turtle's sway the camera follows. It has none with reduced motion.
+  calm:.125, // The same with reduced motion.
+  camera:.22, // How much of the turtle's sway the camera follows. More of it hides the sway, and is harder on the stomach. It has none with reduced motion.
   // How much of it each of these follows. Fish that hide or feed keep close to their coral.
   follows:{cloud:1, school:1, chase:.8, stay:.6, graze:.35, dart:.35, ray:.5},
-  gives:{soft:1.2, fan:.7, seahorse:.6}, // How far each plant or soft coral bends.
+  gives:{soft:1.2, fan:.9, seahorse:.6}, // How far each plant or soft coral bends.
   sand:.85 // How far the loose sand slides, as a share of how far the water moves.
 };
 export const furthest = surge.waves.reduce((sum,{far})=>sum+far,0);

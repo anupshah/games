@@ -609,3 +609,17 @@ The first four and the zap are [Phase 5f](phase-5f.md). The big current is [Phas
 > Try again: use highest score. Make that clear.
 
 Only the best try of each ride counts in a dive. It's the first task of [Phase 5g](phase-5g.md).
+
+## The waves can't be seen (2026-12-24)
+
+About `?try=waves` from [Phase 4a](phase-4a.md): "I didn't see anything different and swam around for quite a few minutes".
+
+The waves were running at full strength there, with no errors, in a check on the computer. They move the water about 40 cm each way every 7 seconds, at about 0.2 m a second, and the turtle swims at 3.4 or more, so its own movement hides them.
+
+They were asked about making the waves twice as strong: "Yes, let's try twice as strong". That's done, and its details are in Phase 4a.
+
+## The great current should be a roller coaster (2026-12-24)
+
+> It's too relaxed. It should be like a roller coaster. Maybe the same day pace and music like chasing the rainbow fish. I said that going in and out of the current should be like a splash through it. The current itself doesn't move or swirl. It looked static
+
+The results go in [Phase 5g](phase-5g.md). The water turned once in 29 seconds, and not at all with reduced motion.
