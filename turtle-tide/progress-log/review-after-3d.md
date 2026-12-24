@@ -531,3 +531,23 @@ This is [Phase 3n](phase-3n.md).
 > Approaching humpback, have text to say go close to see what happens, to guide user there. Before swimming away whale and turtle should wave goodbye to each other
 
 This is a second part of [Phase 3i.6](phase-3i.6.md#second-part-words-and-a-wave).
+
+## The loading screen, help and settings (2026-12-24)
+
+> When game is loading background is white for a long time. [...] Maybe prioritise rendering the blue sea so it's not white for long time?
+>
+> Seahorse I saw once. Maybe render it sideways [...]
+>
+> Didn't see Moray eel. Maybe that's fine for now (phone only)
+
+> Loading phrase could have styled progress bar with it (animating, ideally using that progress bar element in html5)
+
+> Side note, loading button: not really a button to be clicked... Screen might be opportunity to explain game in few words also
+
+> On sharks and jellyfish, yes maybe if it fits into challenges bit with race to also watch out for danger (maybe not explain all as we will add more things later like boat propeller, litter etc)
+
+These are done, in [Phase 3i.7](phase-3i.7.md).
+
+> This can be further improved in future phase. Capture things like help screens, via pause and via future settings dialog (cog icon on top area while playing)
+
+This is [Phase 3o](phase-3o.md), an idea for later.
