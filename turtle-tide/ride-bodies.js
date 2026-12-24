@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { hulk, net, rides as plans, riding, sheets, stream } from './rides.js';
 import { smooth } from './sand.js';
 import { declare, pool, sculpt, surface } from './sculpt.js';
-import { cell, strung } from './trawler-bodies.js';
+import { cell, strung, twisted } from './trawler-bodies.js';
+import { vortex } from './vortex.js';
 import { haze } from './water.js';
 import { shipBody, shipPaint } from './wreck-bodies.js';
 
@@ -13,7 +14,6 @@ const appears = 1.2; // How long the things in a ride take to show, once it begi
 const clearing = {ring:.10, rope:.14, rock:.22}; // How much of the usual haze there is in front of each, so they're seen in good time.
 const orange = [1.05,.42,.06], cream = [1.05,1.02,.88], yellow = [1.10,.86,.10], rope = [.80,.76,.58], green = [.60,.92,.62], stone = [.50,.56,.60];
 const gold = [1.25,1.05,.42], dim = [.80,.84,.72], white = [1.35,1.32,1.10];
-const wisp = {many:84, long:13, wide:.75, over:84, flow:1.6}; // The faint lines of moving water. `flow` is how fast they go, in metres a second.
 
 // The old wreck is the middle of a ship like the ones in wrecks.js, without its ends. Its back is 10.88 m behind its middle.
 const old = {name:'hulk', form:'wreck', seed:99, sand:hulk.floor, bank:[13,21], box:[-20,-25,20,25],
@@ -37,7 +37,7 @@ function pillar() {
 }
 // A flat piece of net, 1 by 1. It bellies out most in the middle.
 function sheet() {
-  const points = [], knots = [], faces = [], n = 8;
+  const points = [], knots = [], faces = [], n = 12;
   for (let i=0; i<=n; i++) for (let k=0; k<=n; k++) {
     points.push(k/n,i/n,0);
     knots.push(0,0,Math.min(1,5*Math.min(k,n-k,i,n-i)/n));
@@ -62,7 +62,7 @@ export function rideBodies(scene,solid,uniforms) {
   ball.ball([0,0,0],[1,1,1],[1,1,1],10,8);
   for (const g of [cord,hoop]) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));
   const hoops = made(hoop,26,clearing.ring,'colour = tint*(.86+.14*normalize(norm).y);');
-  const floats = made(ball.geometry(),240,clearing.rope,'colour = lit(tint)+tint*.35;'), ropes = made(cord,60,clearing.rope,'colour = lit(tint)*.8+tint*.42;');
+  const floats = made(ball.geometry(),240,clearing.rope,'colour = lit(tint)+tint*.35;'), ropes = made(cord,110,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
   const rocks = made(pillar(),8,clearing.rock,`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b, layers = texture2D(ripple,world.zy*vec2(.2,.57)+world.x*.16).b;
     float crust = smoothstep(.50,.66,texture2D(ripple,vec2(world.x+world.z,world.y)*.31).b);
@@ -71,7 +71,8 @@ export function rideBodies(scene,solid,uniforms) {
     colour = lit(skin)*(.72+.4*smoothstep(-.3,.8,normalize(norm).y))+skin*.14;`);
   const sheetsOf = strung(scene,solid,sheet(),16,calm,`
     knots = vec2(p.x*length(instanceMatrix[0].xyz),p.y*length(instanceMatrix[1].xyz))/${cell.toFixed(2)};
-    p.z += knot.z*calm*.28*sin(time*.9+p.x*5.+p.y*4.+beat);`);
+    // A slow wave goes through it, and dies away at its edges, which are where the turtle meets them.
+    p.z += knot.z*calm*(.25*sin(time*1.2-p.x*7.-p.y*3.+beat)+.08*sin(time*.8+p.y*9.+beat));`);
 
   const wreck = new THREE.Mesh(shipBody(old),shipPaint(solid));
   wreck.layers.set(1);
@@ -112,37 +113,7 @@ export function rideBodies(scene,solid,uniforms) {
   lights.layers.set(1);
   scene.add(lights);
 
-  // Faint lines along the edge of the stream show where it is and which way it goes.
-  const wisps = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1,1,6),new THREE.ShaderMaterial({
-    uniforms:{ripple:uniforms.ripple}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    vertexShader:`
-      attribute vec2 look;
-      varying vec2 v, kind;
-      varying float far;
-      void main() {
-        v = position.xy*2.;
-        kind = look;
-        vec4 p = viewMatrix*instanceMatrix*vec4(position,1.);
-        far = length(p.xyz);
-        gl_Position = projectionMatrix*p;
-      }`,
-    fragmentShader:`
-      uniform sampler2D ripple;
-      varying vec2 v, kind;
-      varying float far;
-      void main() {
-        float line = texture2D(ripple,vec2(v.x*.16+kind.y,v.y*.07+kind.y*3.)).b;
-        float cover = smoothstep(.44,.70,line)*(1.-v.x*v.x)*(1.-v.y*v.y);
-        cover *= .55*kind.x*exp(-.35*(${haze('far')}))*smoothstep(1.5,5.,far);
-        if (cover<.01) discard;
-        gl_FragColor = vec4(.78,.97,1.,cover);
-      }`
-  }),wisp.many);
-  const drift = new THREE.InstancedBufferAttribute(new Float32Array(wisp.many*2),2);
-  wisps.geometry.setAttribute('look',drift);
-  Object.assign(wisps,{frustumCulled:false,visible:false,renderOrder:2});
-  wisps.layers.set(1);
-  scene.add(wisps);
+  const swirling = vortex(scene,uniforms); // Round the whole stream.
 
   const pools = [hoops,floats,ropes,rocks,sheetsOf], matrix = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
   const world = (way,s,side,depth)=>{ const p = way.point(s,side,0); return new THREE.Vector3(p.x,-depth,p.z); };
@@ -170,7 +141,7 @@ export function rideBodies(scene,solid,uniforms) {
       add(wreck,at+hulk.long/2,new THREE.Matrix4().makeRotationY(-yaw).setPosition(p));
       // The rock that it rests on.
       add(rocks,at+hulk.long/2,new THREE.Matrix4().makeRotationY(1).scale(new THREE.Vector3(hulk.rock.r,.8,hulk.rock.r)).setPosition(rock),stone);
-    } else for (const {flat,a,b} of kind==='ship' ? [] : sheets(thing)) {
+    } else for (const {flat,a,b} of ['ship','jelly'].includes(kind) ? [] : sheets(thing)) {
       const [p,q,r,s] = flat ? [world(way,a[0],a[1],net.low),world(way,b[0],b[1],net.low),world(way,a[0],a[1],.05),world(way,b[0],b[1],.05)]
         : [world(way,a[0],-net.wide,a[1]),world(way,a[0],net.wide,a[1]),world(way,b[0],-net.wide,b[1]),world(way,b[0],net.wide,b[1])];
       // From p to q is across it, and from p to r is up it.
@@ -178,6 +149,12 @@ export function rideBodies(scene,solid,uniforms) {
       y.subVectors(r,p);
       z.crossVectors(x,y).normalize();
       add(sheetsOf,at-2,new THREE.Matrix4().makeBasis(x,y,z).setPosition(p),green);
+      // Loose ends of string hang from its outer ropes, never beside the gap.
+      const [top,low] = flat ? [r,s] : kind==='above' ? [p,q] : [p,r];
+      for (let i=0; i<4; i++) {
+        const from = top.clone().lerp(low,.12+.2*i), long = .35+.3*(i*.618%1);
+        for (const way of [-1,1]) add(ropes,at-3,rod(from,new THREE.Vector3(from.x+.14*way,from.y-long*(way>0 ? 1 : .75),from.z+.1*way),.013),rope);
+      }
       if (flat) {
         line(at,q,s,true);
         line(at-4,r,s);
@@ -228,28 +205,9 @@ export function rideBodies(scene,solid,uniforms) {
       floats.add({matrix:matrix.makeScale(r,r,r).setPosition(ring.x+side*c,-ring.depth+out*Math.cos(a),ring.z+side*s),effort:alpha,colour:gold});
     }
   }
-  function flow(way,s,long,much,time,still) {
-    wisps.count = 0;
-    // With reduced motion they stay beside the turtle, and hardly move.
-    const moved = still ? .97*s+.15*time : wisp.flow*time;
-    for (let i=0; i<wisp.many; i++) {
-      const on = (((i*.618034%1)*wisp.over+moved-s)%wisp.over+wisp.over)%wisp.over-sight.behind, at = s+on;
-      const alpha = much*smooth(-sight.behind,-4,on)*smooth(wisp.over-sight.behind,45,on)*smooth(-2,4,at)*smooth(long+4,long-8,at);
-      if (alpha<.02) continue;
-      const a = i*2.39996, out = .82+.24*(i*.7548777%1), {yaw} = way.at(at), p = world(way,at,stream.wide*out*Math.cos(a),Math.max(.6,7.6+7*out*Math.sin(a)));
-      const c = Math.cos(yaw), d = Math.sin(yaw), u = -Math.sin(a), v = -Math.cos(a);
-      x.set(u*c,v,u*d).multiplyScalar(wisp.wide);
-      y.set(d*wisp.long,0,-c*wisp.long);
-      wisps.setMatrixAt(wisps.count,matrix.makeBasis(x,y,z.crossVectors(x,y).normalize()).setPosition(p));
-      drift.setXY(wisps.count++,alpha,i*.37%1);
-    }
-    wisps.visible = wisps.count>0;
-    if (wisps.visible) wisps.instanceMatrix.needsUpdate = drift.needsUpdate = true;
-  }
-
   return {
     draw({ring,ride},swim,time,still) {
-      if (!ring && !ride && !hoops.mesh.visible && !wisps.visible) return;
+      if (!ring && !ride && !hoops.mesh.visible && !swirling.mesh.visible) return;
       for (const p of pools) p.clear();
       lights.count = 0;
       wreck.visible = false;
@@ -258,7 +216,7 @@ export function rideBodies(scene,solid,uniforms) {
       if (ring) {
         const alpha = smooth(0,riding.fades,ring.age)*smooth(riding.fades,0,ring.leaving), beat = still ? 0 : .025*Math.sin(time*2.2);
         door(ring,alpha,1+beat);
-        flow(ring.way,0,1e3,.8*alpha,time,still);
+        swirling.draw(ring.way,0,{long:1e3,radius:stream.wide,much:.8*alpha,time,still});
         lay(ring.way,plans[ring.n].things);
         draft();
       } else if (ride) {
@@ -281,11 +239,11 @@ export function rideBodies(scene,solid,uniforms) {
           const size = g.r*(1+(g.passed && !still ? .9*g.passed : next && !still ? .02*Math.sin(time*5) : 0));
           hoopAt(g,size,g.missed ? dim : next ? white : gold,coming*gone*(next || g.passed ? 1 : .8)*smooth(sight.ahead,sight.ahead-14,on),i===last ? 1 : 0);
         });
-        flow(ride.way,ride.s,ride.plan.long,fading,time,still);
+        swirling.draw(ride.way,ride.s,{long:ride.plan.long,radius:stream.wide,much:fading,time,still});
       } else {
         laid = null;
         parts = [];
-        wisps.visible = false;
+        swirling.hide();
       }
       for (const p of pools) p.done();
       lights.visible = lights.count>0;

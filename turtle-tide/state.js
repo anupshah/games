@@ -3,7 +3,7 @@ import { starting } from './energy.js';
 
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, beat:null, air:capacity, energy:starting, race:0, racing:'', riding:'', ride:0, along:0, stars:0, warning:'', breathing:false,
+    phase:'ready', score:0, best:0, beat:null, air:capacity, energy:starting, race:0, racing:'', riding:'', ride:0, along:0, stars:0, retry:false, warning:'', breathing:false,
     seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
     tilt:false, steering:'keys'
   };

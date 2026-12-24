@@ -104,8 +104,8 @@ const makes = {
     return track.map(value => value / level);
   },
   // An arc that strikes again at every peak, over a hum with rough edges.
-  * buzz() {
-    const seconds = 6.1, length = Math.round(seconds * rate), bright = new Float32Array(length), body = new Float32Array(length);
+  * buzz(seconds = 6.1) {
+    const length = Math.round(seconds * rate), bright = new Float32Array(length), body = new Float32Array(length);
     const sway = flicker(seconds);
     for (let peak = 0; peak < seconds * mains; peak++) {
       if (peak % 16 === 0) yield;
@@ -133,8 +133,8 @@ const makes = {
     return bright.map((value, i) => 2 * Math.tanh((.73 * value / crisp + .68 * body[i] / full) / 2));
   },
   // The same shape at every peak, so its overtones are clear and stronger than its noise.
-  * neon() {
-    const seconds = 5, cycle = rate * 2 / mains, shape = new Float32Array(cycle);
+  * neon(seconds = 5) {
+    const cycle = rate * 2 / mains, shape = new Float32Array(cycle);
     // It's weak below about 300 Hz, which a phone can't play, and fades above about 2000, so it doesn't pierce.
     // The odd ones come from every second peak being weaker.
     for (let n = 1; n * mains / 2 < 5000; n++) {
@@ -154,6 +154,34 @@ const makes = {
     return track.map((value, i) => value / full + .2 * hiss[i] / rough);
   }
 };
+
+// The zap when a jellyfish touches the turtle: a snap, then the clear buzz with a few arcs jumping over it, which dies away. It's made from
+// the same pieces, a little at a time like them, and it's an effect, so it's heard with the music off too.
+export const zap = {lasts: .95, arcs: [[0, .16], [.21, .13], [.38, .2], [.64, .12]], neon: .42, buzz: .5, snap: .8, peak: .8, rate};
+export function* zapping() {
+  const length = Math.round(zap.lasts * rate), track = new Float32Array(length), at = seconds => Math.round(seconds * rate);
+  const neon = yield* makes.neon(1), buzz = yield* makes.buzz(1), snaps = yield* makes.snaps();
+  yield;
+  for (let i = 0; i < length; i++) {
+    const t = i / rate, dying = 1 - smooth(.55, zap.lasts, t);
+    let arc = 0;
+    for (const [from, long] of zap.arcs) arc = Math.max(arc, smooth(from - .004, from, t) * (1 - smooth(from + long - .008, from + long, t)));
+    track[i] = dying * smooth(0, .003, t) * (zap.neon * neon[i % neon.length] * (.55 + .45 * arc) + zap.buzz * arc * buzz[i % buzz.length]);
+  }
+  yield;
+  // A big snap at the start, and a small one as each arc breaks off.
+  const crack = (when, rank, level) => {
+    const from = Math.floor(rank * kinds) * at(slot), start = at(when);
+    for (let i = 0; i < at(slot) && start + i < length; i++) track[start + i] += level * snaps[from + i];
+  };
+  crack(0, .97, zap.snap);
+  for (const [from, long] of zap.arcs.slice(1)) crack(from + long, .6, zap.snap * .5);
+  let most = 0;
+  for (let i = 0; i < length; i++) most = Math.max(most, Math.abs(track[i] = Math.tanh(track[i] * .9)));
+  // The last few samples go to nothing, so it never ends in a click.
+  for (let i = 0; i < length; i++) track[i] *= zap.peak / most * Math.min(1, (length - 1 - i) / 200);
+  return track;
+}
 
 export function createElectricity(context, output, room) {
   const filter = context.createBiquadFilter(), send = context.createGain();

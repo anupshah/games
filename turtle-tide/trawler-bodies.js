@@ -13,7 +13,10 @@ const clearing = {ship:.2, net:.16}; // How much of the usual haze there is in f
 // The turtle is nearly twice life size. So are the floats, weights, ropes and bars, and the space between the bars. The ship is life size, like
 // a boat half as long beside a real turtle. The holes in the net are a few times too big, so they can be seen on a phone.
 export const cell = .36;
-const cord = .03; // How big the holes are, and how thick the string is.
+const cord = .034; // How big the holes are, and how thick the string is.
+const worn = {uneven:.34, broken:.035, twists:3.5}; // How far the holes are out of shape, in holes, how many of the strings have snapped, and the turns in each.
+// Bands that lean across a rope whichever way it goes, so it looks twisted. `at` is in metres.
+export const twisted = at=>`(.80+.26*sin((${at}.x+${at}.y+${at}.z)*46.))`;
 
 // A round tube along some points.
 function pipe(s,points,r,colour,sides=6) {
@@ -161,6 +164,11 @@ function rig() {
     pipe(s,[[board[0]-way*.5,-2.5,-4.1],edge[way<0 ? 6 : 18]],.035,rope,5);
     pipe(s,[board,[way*3,.4,-14],[0,3,-21]],.045,rope,5);
   }
+  // Loose ends of string hang from the ropes round the front, clear of the way out.
+  for (const [i,long,lean] of [[2,.5,.1],[5,.34,-.12],[8,.42,.06],[13,.3,.1],[17,.45,-.08],[21,.38,.12]]) {
+    const [x,y,z] = edge[i];
+    for (const way of [-1,1]) pipe(s,[[x,y,z],[x+lean*.4,y-long*.5,z+.05*way],[x+lean+.05*way,y-long*(way>0 ? 1 : .8),z+.12*way]],.012,rope,4);
+  }
   // The weights along the bottom.
   for (let i=5; i<=19; i++) s.ball(edge[i],[.13,.13,.13],lead,7,5);
   // The bars lean back at the top, towards the hatch.
@@ -182,25 +190,39 @@ function rig() {
 
 // A pool of netting. `geometry` has a `knot` for each point: its place in the pattern of holes, and how freely it moves. `sway` is GLSL that
 // moves point `p` and can change `knots`.
+// The string is twisted, thicker at its knots and here and there worn thin, and the holes aren't quite even. A few strings have snapped, and
+// their loose ends curl into the hole. Only one ever goes in the same place, so no hole looks big enough to swim through.
 // The string is as wide as it is near by, and never thinner than a pixel. Where it would be, it gets fainter instead, so it doesn't
 // shimmer, and from far off it's an even veil.
 export function strung(scene,solid,geometry,size,calm,sway) {
   const look = `
     if (reflecting) discard;
-    float cover = 1.-(1.-stringy(knots.x+knots.y))*(1.-stringy(knots.x-knots.y));
+    vec2 at = knots+${worn.uneven.toFixed(2)}*2.*(texture2D(ripple,knots*.012+.31,3.).rg-.5);
+    vec2 a = stringy(at.x+at.y,at.x-at.y,3.), b = stringy(at.x-at.y,at.x+at.y,7.);
+    float cover = 1.-(1.-a.x)*(1.-b.x), light = mix(b.y,a.y,step(b.x,a.x));
     float far = distance(world,cameraPosition);
     cover = (cover*.94+.05)*shown*exp(-clearing*(${haze('far')}))*smoothstep(.25,.9,far);
     if (cover<.012) discard;
-    colour = lit(tint)*.75+tint*.32;`;
+    colour = (lit(tint)*.75+tint*.32)*light;`;
   const p = pool(scene,solid,geometry,size,look,`
     shown = effort; knots = knot.xy;
     ${sway}`,false), {material} = p.mesh;
   Object.assign(material.uniforms,{clearing:{value:clearing.net},calm});
   declare(material,'attribute vec3 knot; uniform float calm; varying float shown; varying vec2 knots;',`uniform float clearing; varying float shown; varying vec2 knots;
-    float stringy(float k) {
-      float wide = fwidth(k), off = abs(fract(k-.5)-.5), half_ = ${(cord/cell/1.4).toFixed(4)}, drawn = max(half_,.6*wide);
-      float on = (1.-smoothstep(drawn-.5*wide,drawn+.5*wide,off))*half_/drawn;
-      return mix(on,2.*half_,smoothstep(.35,.8,wide));
+    float chance(vec2 n) { return fract(sin(dot(n,vec2(127.1,311.7)))*43758.5); }
+    // How much of one of the two ways the string goes there is here, and how light it is. The strings are where k is whole, and knots where along is.
+    vec2 stringy(float k,float along,float own) {
+      const float usual = ${(cord/cell/1.4).toFixed(4)};
+      float wide = fwidth(k), veil = smoothstep(.35,.8,wide);
+      if (veil>.99) return vec2(2.*usual,1.);
+      float id = floor(k+.5), part = floor(along), t = fract(along), near = min(t,1.-t), off = k-id;
+      float luck = chance(vec2(id+own,part)), snapped = step(${(1-worn.broken).toFixed(3)},luck);
+      off += snapped*(chance(vec2(part,id-own))-.5)*5.*near*near;
+      float half_ = usual*(.72+.5*chance(vec2(id,part+own))*sin(t*3.14)+.75*smoothstep(.17,.05,near))*(1.-.65*snapped*smoothstep(.08,.32,near));
+      float drawn = max(half_,.6*wide);
+      float on = (1.-smoothstep(drawn-.5*wide,drawn+.5*wide,abs(off)))*half_/drawn*(1.-snapped*smoothstep(.30,.36,near));
+      float turn = along*${worn.twists.toFixed(1)}+.45*off/half_, clear = smoothstep(.5,.15,fwidth(along)*${worn.twists.toFixed(1)});
+      return vec2(mix(on,2.*usual,veil),1.+clear*.38*sin(turn*6.28));
     }`);
   material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,cover)');
   Object.assign(material,{transparent:true,depthWrite:false});
@@ -225,9 +247,14 @@ export function trawlerBodies(scene,solid,above=scene) {
   // The ropes go up to the end of the ship's arm on that side, which `beat` says. With no ship, they'd end in the air, so they're left out.
   const hauled = `raised && abs(beat)<.5 ? 0. : effort;
     if (raised && p.y>.4) p += (p.y-.4)/2.6*vec3(beat*${(tip[0]-net.at.side).toFixed(2)},${(tip[1]-3).toFixed(2)},${(21-net.at.back+tip[2]).toFixed(2)})`;
-  const rigs = made(rig(),clearing.net,'colour = raised ? sunlit(tint) : lit(tint)+tint*.22;',hauled);
+  const rigs = made(rig(),clearing.net,`
+    // Only the ropes are this yellow.
+    float ropes = step(.9,tint.r)*step(.8,tint.g)*step(.5,tint.b)*step(tint.b,.75);
+    vec3 own = tint*mix(1.,${twisted('local')},ropes);
+    colour = raised ? sunlit(own) : lit(own)+own*.22;`,hauled);
 
-  const drift = 'p += knot.z*calm*vec3(.13*sin(time*1.1+p.z*.7+p.y),.10*sin(time*.9+p.x*.8+p.z*.5),0.);';
+  // A slow wave goes along it from the front to the tail. It's never so big that the net isn't where the turtle meets it.
+  const drift = 'p += knot.z*calm*vec3(.17*sin(time*1.3-p.z*1.1+p.y*.6),.13*sin(time*1.1-p.z*.9+p.x*.7),0.);';
   const nets = strung(scene,solid,netting(),most,calm,drift), flaps = strung(scene,solid,flap(),most,calm,drift);
 
   const foam = pool(scene,solid,trail(),most,`

@@ -139,7 +139,7 @@ export function turtle(scene, solid) {
   `, { pattern: { value: carapace() } });
   const dome = deform(new THREE.SphereGeometry(1,80,48), (x,y,z) =>
     [x*(1-.23*z), y < 0 ? y*.48 : y*(1-.16*z), z]);
-  ellipsoid(body, shell,0,0,0,.394,.239,.55,dome);
+  const coat = [{mesh:ellipsoid(body, shell,0,0,0,.394,.239,.55,dome),part:'body'}]; // The parts that zap-body.js covers.
   const belly = paint('#ffeda9', `
     float seam = min(abs(local.x),abs(fract(local.z*2.4+.25*abs(local.x))-.5));
     colour = lit(pigment*(.88+.12*smoothstep(.01,.06,seam)));
@@ -173,7 +173,7 @@ export function turtle(scene, solid) {
     const front = smooth(-.04,-.3,z), low = front*smooth(0,-.35,y);
     return [x*(1-.2*low),y+(Math.max(y,-.25)-y)*front,z*(1-.2*low)];
   });
-  ellipsoid(head,crown,...brain[0],...brain[1],skull);
+  coat.push({mesh:ellipsoid(head,crown,...brain[0],...brain[1],skull),part:'body'});
   // A pale plate of horn covers the front of the snout, below the nostrils.
   const snout = [[0,-.015,-.19],[.139,.084,.139]];
   const muzzle = skin(`
@@ -283,7 +283,8 @@ export function turtle(scene, solid) {
         colour = lit(mix(vec3(.92,.85,.53),top,smoothstep(-.32,-.12,local.y)));
       `, { flex }, rear ? '' : 'p.y += p.x*p.x*flex;');
       if (!rear) material.vertexShader = 'uniform float flex;\n' + material.vertexShader;
-      ellipsoid(fin,material,0,0,0,side*(rear ? .23 : .59),rear ? .043 : .065,rear ? .154 : .186,geometry);
+      const mesh = ellipsoid(fin,material,0,0,0,side*(rear ? .23 : .59),rear ? .043 : .065,rear ? .154 : .186,geometry);
+      coat.push({mesh,part:rear ? 'back' : 'front'});
       fins.push({fin,side,rear});
     }
   }
@@ -338,7 +339,7 @@ export function turtle(scene, solid) {
     }
     return p.bob;
   }
-  return { body, pose, nose, get stroke() { return phase; },
+  return { body, coat, flex, pose, nose, get stroke() { return phase; },
     // A point near the end of a front flipper, for what gets caught on it.
     tip: side => fins.find(f=>!f.rear && f.side===side).fin.localToWorld(end.set(.43*side,0,.13)),
     // A little to one side, so bubbles don't cover its face when it looks back.

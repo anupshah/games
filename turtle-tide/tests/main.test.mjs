@@ -64,6 +64,7 @@ const stubs = {
   './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
+  './zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
@@ -407,6 +408,29 @@ test('the first dive is the same however the keys are eased', async t => {
 });
 
 const recorded = () => JSON.parse(localStorage.getItem('turtleTideDives') ?? '[]').length;
+
+test('a jellyfish zaps the turtle for a second before the end screen, and nothing else can happen meanwhile', async t => {
+  const seen = company(t, 'jellyfish'), game = await load(), heard = [], bright = [];
+  let holding = false, was;
+  globalThis.heard = name => heard.push(name);
+  globalThis.jolted = zap => { holding = zap.holding; bright.push(zap.bright); };
+  t.after(() => { delete globalThis.heard; delete globalThis.jolted; });
+  begin(game);
+  for (let i = 0; i < 900 && !holding; i++) game.frame();
+  assert.ok(holding && game.phase() === 'playing' && heard.includes('zap'));
+  was = [game.get('air').value, game.get('score').value, game.energy()];
+  let shown = 0;
+  game.press('ArrowRight');
+  while (game.phase() === 'playing' && shown < 3) { game.frame(); shown += .05; }
+  assert.equal(game.phase(), 'met');
+  assert.ok(shown > .9 && shown < 1.2, `${shown} s`);
+  assert.deepEqual([game.get('air').value, game.get('score').value, game.energy()], was);
+  // It gets brighter once and fades once, so it never flashes.
+  game.run(1);
+  const turns = bright.slice(1).map((n, i) => Math.sign(n - bright[i])).filter(Boolean).filter((n, i, all) => n !== all[i-1]);
+  assert.deepEqual(turns, [1, -1]);
+  assert.equal(heard.filter(name => name === 'zap').length, 1);
+});
 
 for (const [kind, heading] of [['jellyfish', 'Oops, a jellyfish!'], ['shark', 'Oops, a shark!']]) {
   test(`touching a ${kind} ends the dive once, with its own words, and a replay starts afresh`, async t => {
@@ -1852,7 +1876,7 @@ test('one in a wall that stings ends the dive once with its own words, and a rep
   begin(game);
   seen.find(game);
   seen.sting();
-  game.run(.2);
+  game.run(1.3);
   assert.equal(game.phase(), 'met');
   assert.equal(game.get('h1').textContent, 'Oops, a jellyfish!');
   assert.match(game.get('info').textContent, /pale/);
@@ -1953,7 +1977,7 @@ test('it works in the same way with reduced motion', async t => {
   game.run(.3);
   assert.equal(hint(game), crowdWords);
   seen.sting();
-  game.run(.2);
+  game.run(1.3);
   assert.equal(game.phase(), 'met');
 });
 
@@ -2988,6 +3012,46 @@ test('a dive closed, stopped for a break or started again in a ride goes on with
   assert.ok(!seen.rides.busy);
 });
 
+test('Try again takes the turtle back to the same ring with a full breath, by a tap or the Enter key, and without a turn', async t => {
+  for (const how of ['tap', 'key']) for (const n of [1, 3]) {
+    const {game, seen, until} = await riders(t, `?try=course${n}&seed=3`, {...players[1]});
+    begin(game);
+    until(16, () => seen.rides?.on, 'not on');
+    assert.ok(game.get('retry').hidden);
+    const {door} = seen.rides.ride;
+    until(60, () => !seen.rides.on, 'not over');
+    game.frame();
+    assert.ok(!game.get('retry').hidden);
+    const heading = seen.turtle.heading;
+    how === 'tap' ? game.get('retry').onclick() : game.press('Enter');
+    game.run(.1);
+    assert.ok(game.get('retry').hidden && Math.abs(seen.turtle.heading-heading) < .02 && game.phase() === 'playing');
+    game.run(.5);
+    assert.ok(seen.events.at(-1) === 'again' && seen.rides.ring.x === door.x && seen.options.air > 89);
+    // It swims through without any steering.
+    game.run(5);
+    assert.ok(seen.rides.on && seen.rides.ride.n === n-1 && game.phase() === 'playing');
+  }
+});
+
+test('a jellyfish on a ride zaps the turtle and costs fish, and the ride goes on', async t => {
+  const heard = [], {game, seen, until} = await riders(t, '?try=course3&seed=3', {...players[1]});
+  globalThis.heard = name => heard.push(name);
+  t.after(() => { delete globalThis.heard; });
+  begin(game);
+  until(20, () => seen.rides?.ride?.s > 120, 'not on');
+  heard.length = 0;
+  // Straight into the first one.
+  const {ride} = seen.rides, jelly = ride.things.find(thing => thing.kind === 'jelly');
+  for (let i = 0; i < 100 && !jelly.met; i++) {
+    if (ride.s > jelly.at-3) Object.assign(seen.turtle, {...ride.way.point(ride.s, jelly.x, 0), depth: jelly.y+1});
+    game.frame();
+  }
+  assert.ok(jelly.met && heard.includes('zap') && !heard.includes('bump'));
+  game.run(3);
+  assert.ok(seen.rides.on && game.phase() === 'playing');
+});
+
 test('swimming out of the side leaves a ride without a penalty', async t => {
   const {game, seen, until, hold} = await riders(t, '?try=course1&seed=3', {...players[1]});
   begin(game);
@@ -2997,15 +3061,18 @@ test('swimming out of the side leaves a ride without a penalty', async t => {
   for (let i = 0; i < 200 && seen.rides.on; i++) game.frame();
   hold('');
   assert.ok(seen.events.includes('left'));
-  game.run(3);
-  assert.ok(!seen.rides.busy && game.get('ride').hidden && !/★/.test(game.get('hint').textContent));
+  // The offer to try it again goes by itself.
+  game.run(1);
+  assert.ok(seen.rides.offering && !game.get('retry').hidden);
+  game.run(riding.offers);
+  assert.ok(!seen.rides.offering && game.get('retry').hidden && game.get('ride').hidden && !/★/.test(game.get('hint').textContent));
   assert.ok(Number(game.get('score').value) >= score);
   assert.equal(game.phase(), 'playing');
 });
 
 test('the best score and stars are saved, and the links never change them', async t => {
   const before = JSON.stringify([{best: 70, stars: 2}, {best: 5, stars: 1}, {best: 0, stars: 0}]);
-  const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideRides: before});
+  const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideFastRides: before});
   begin(game);
   game.run(4);
   assert.deepEqual(seen.options.bests, JSON.parse(before));
@@ -3013,19 +3080,19 @@ test('the best score and stars are saved, and the links never change them', asyn
   until(12, () => seen.rides.on, 'not on');
   until(60, () => !seen.rides.on, 'not over');
   game.run(1);
-  const [first, second] = JSON.parse(localStorage.getItem('turtleTideRides'));
+  const [first, second] = JSON.parse(localStorage.getItem('turtleTideFastRides'));
   assert.deepEqual(first, {best: 70, stars: 2});
   assert.ok(second.best > 5 && second.stars === 1);
   assert.match(game.get('hint').textContent, /New best!/);
-  const one = localStorage.getItem('turtleTideRides');
-  const link = await riders(t, '?try=course1&seed=3', {...seasoned, turtleTideRides: one});
-  const all = ['turtleTideRides', 'turtleTideBest', 'turtleTideDives', 'turtleTidePractice'].map(key => localStorage.getItem(key));
+  const one = localStorage.getItem('turtleTideFastRides');
+  const link = await riders(t, '?try=course1&seed=3', {...seasoned, turtleTideFastRides: one});
+  const all = ['turtleTideFastRides', 'turtleTideBest', 'turtleTideDives', 'turtleTidePractice'].map(key => localStorage.getItem(key));
   begin(link.game);
   link.until(80, () => link.seen.events.includes('end'), 'not over');
   link.game.emit('pagehide');
-  assert.deepEqual(['turtleTideRides', 'turtleTideBest', 'turtleTideDives', 'turtleTidePractice'].map(key => localStorage.getItem(key)), all);
+  assert.deepEqual(['turtleTideFastRides', 'turtleTideBest', 'turtleTideDives', 'turtleTidePractice'].map(key => localStorage.getItem(key)), all);
   for (const odd of ['{', '[1,2]', 'null', '[{"best":-4,"stars":9}]', '{"best":3}']) {
-    const odder = await riders(t, '', {...seasoned, turtleTideRides: odd});
+    const odder = await riders(t, '', {...seasoned, turtleTideFastRides: odd});
     begin(odder.game);
     odder.game.run(.2);
     assert.deepEqual(odder.seen.options.bests, [0, 1, 2].map(() => ({best: 0, stars: 0})));

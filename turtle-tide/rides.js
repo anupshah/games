@@ -1,4 +1,6 @@
 import { reach } from './catching.js';
+import { spheres } from './encounters.js';
+import { cycle, rise } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { between, near, sandDepth, smooth, turned } from './sand.js';
 import { clamp, clearLine, from, place, roomFor, step } from './swim.js';
@@ -19,6 +21,7 @@ export const riding = {
   time:110, leaves:75, // The least of the player's ten minutes for a ring to come, and to stay. No ride is cut off by the end of them.
   // Where the ring is: this far ahead and this far to one side, so it's never in the way of a turtle that swims straight on.
   ahead:36, aside:6.5, trying:26,
+  easy:3.2, // When trying one, its ring is this deep, so it reaches from the top of the water to well below a turtle that swims straight on.
   nearest:20, // It isn't put any closer than this.
   ring:3.1, depth:[5.5,11], // How big it is, and how deep.
   stays:26, // How long it waits,
@@ -29,6 +32,10 @@ export const riding = {
   apart:34, // Two parts of one stream are never nearer than this.
   bends:[0,.005,-.005,.01,-.01,.0125,-.0125], // How sharply it can bend, in radians for each metre.
   looks:6, most:900, // How many places it looks at in each step, and before it gives up.
+  // After a ride the player can try it again. The offer stays this long, and only while there's this much of the ten minutes left, which is more
+  // than the ring needs. The turtle goes back to this far in front of the ring, while the water hides the picture for a moment: how long that
+  // takes to come, to stay and to go.
+  offers:8, spare:85, before:10, veil:[.22,.1,.45],
   shows:8 // How many fish swim to the turtle at the end, at most. The rest of the bonus only counts.
 };
 export const stream = {
@@ -42,6 +49,7 @@ export const stream = {
   most:.95, // It can turn this far across the stream, in radians. That's enough to swim out of the side, and it still faces the way it's going.
   looks:.55, // The view stays with the stream for this much of a turn, so the next ring doesn't go off the side of a phone.
   start:1.3, finish:18, // How long it takes to reach full speed, and how far before the end it starts to slow down.
+  middle:7.6, // How deep the middle of it is, where it doesn't climb or dive.
   after:1.6, // How long it takes to let go of the turtle.
   resume:1.6, // After a pause it takes this long to get back to full speed,
   gently:.35 // from this share of it.
@@ -50,6 +58,7 @@ export const hits = {
   body:.8, // How near the middle of the turtle comes to something before they touch.
   slows:.62, // How much of its speed the turtle loses,
   lasts:.9, // and how long it takes to get most of it back.
+  jelly:.55, // The same for a jellyfish, which is soft.
   slide:6 // It slides round whatever it has hit this fast, whichever way the player steers.
 };
 export const prize = {
@@ -68,34 +77,27 @@ export const words = {
 
 // The three rides. `own` is how fast the turtle swims, and `water` is how fast the stream carries it on top of that. `stars` are the
 // shares of all the fish that earn two and three. In `rings`, each is how far along it is, how far to the right and how deep. In
-// `things`, a net has a gap with its middle at `x` and `gap` to each side of that, or is only there above or below `deep`.
+// `things`, a net has a gap with its middle at `x` and `gap` to each side of that, or is only there above or below `deep`. A jellyfish
+// drifts `sways` to each side of `x`.
+// The third stream twists. Each of its `twists` is how far along it is, which way the stream goes there, in radians to the right, and how deep its
+// middle is. It turns the turtle only this share of the way, `follows`, and takes longer to straighten it, so the player has to steer.
+// The view looks this far ahead along it, `sees`, and stays with it for `looks` of a turn.
 export const rides = [
-  {long:380, own:4.5, water:4, size:2.6, stars:[.4,.78],
-    rings:[[32,0,6],[66,-1.5,7],[98,1.5,8],[130,1,7.5],[162,3,7.5],[194,-2,7.5],[230,1,6.5],[262,0,8],[291,0,8],[326,0,8.5],[354,-2,7],[380,0,6]],
+  {long:440, own:5, water:5, size:2.25, stars:[.45,.78],
+    rings:[[30,3.2,7],[60,-3,7.5],[92,2.8,9.8],[122,-3.4,8.5],[150,3.4,6.5],[179,0,5.9],[212,-4,8.5],[238,2.6,9.6],[262,1.5,8.2],[291,1.5,8.2],[322,-3.6,6.5],[351,2,3.6],[382,-3.2,8.6],[410,3.6,7],[440,0,6]],
     things:[
-      {kind:'sides', at:66, x:-1.5, gap:3.5},
-      {kind:'ship', at:130},
-      {kind:'pillar', at:162, x:-1.4, r:2.1},
-      {kind:'pillar', at:194, x:2.4, r:2.1},
-      {kind:'sides', at:230, x:1, gap:3.3},
-      {kind:'wreck', at:264, x:0},
-      {kind:'above', at:326, deep:5}
-    ]},
-  {long:440, own:5, water:5, size:2.25, stars:[.5,.84],
-    rings:[[30,0,7],[60,2.5,7],[92,1,9.4],[122,-2.4,8.5],[148,1.3,8],[179,0,5.9],[212,-3,7],[238,0,9],[262,1.5,8.2],[291,1.5,8.2],[322,0,7],[351,0,3.6],[382,2.5,7.6],[410,-1.5,6.5],[440,0,6]],
-    things:[
-      {kind:'sides', at:60, x:2.5, gap:2.9},
-      {kind:'above', at:92, deep:6.6},
-      {kind:'pillar', at:122, x:1.7, r:2.2},
-      {kind:'pillar', at:148, x:-2.9, r:2.2},
+      {kind:'sides', at:60, x:-3, gap:2.9},
+      {kind:'above', at:92, deep:6.8},
+      {kind:'pillar', at:122, x:1.2, r:2.2},
+      {kind:'pillar', at:150, x:-1.2, r:2.2},
       {kind:'ship', at:179}, {kind:'below', at:179, deep:8.7},
-      {kind:'sides', at:212, x:-3, gap:2.7},
+      {kind:'sides', at:212, x:-4, gap:2.7},
       {kind:'wreck', at:264, x:1.5},
-      {kind:'pillar', at:322, x:-4.3, r:2}, {kind:'pillar', at:322, x:4.3, r:2},
-      {kind:'below', at:351, deep:6},
-      {kind:'sides', at:382, x:2.5, gap:2.6}, {kind:'above', at:382, deep:5}
+      {kind:'pillar', at:322, x:1, r:2.2},
+      {kind:'below', at:351, deep:6.2},
+      {kind:'sides', at:382, x:-3.2, gap:2.7}, {kind:'above', at:382, deep:5}
     ]},
-  {long:500, own:5.5, water:6, size:1.95, stars:[.55,.9],
+  {long:500, own:5.5, water:6, size:1.95, stars:[.48,.82],
     rings:[[30,2,6],[57,-3,7],[83,2.4,8],[107,-.6,9],[131,2.6,7],[158,1.5,5.4],[186,0,10.4],[213,3.6,8],[241,-2.5,6.6],[266,-2,8.2],[295,-2,8.2],[323,1,3.3],[351,3,8],[377,-1,7],[401,3,8.6],[430,0,5.4],[460,-3,7.9],[481,0,7],[500,0,6]],
     things:[
       {kind:'sides', at:57, x:-3, gap:2.4},
@@ -113,6 +115,25 @@ export const rides = [
       {kind:'pillar', at:401, x:-1, r:2.1},
       {kind:'ship', at:430}, {kind:'below', at:430, deep:7.9},
       {kind:'sides', at:460, x:-3, gap:2.2}, {kind:'above', at:460, deep:5.5}, {kind:'below', at:460, deep:10.3}
+    ]},
+  {long:500, own:5.5, water:6, size:2, stars:[.4,.75], follows:.4, straightens:1.3, looks:.85, sees:12,
+    twists:[[0,0,6],[24,0,6],[66,-.5,4.2],[112,.5,11],[156,-.5,4.4],[202,.55,11.2],[232,.55,11.2],[278,-.5,5],[322,.4,11],[366,-.55,11.2],[410,.5,4.4],[452,-.35,10],[484,0,6.5],[500,0,6]],
+    rings:[[26,0,6],[50,-2.6,4.8],[72,-1,4],[92,2.8,7.4],[114,1,10.8],[136,-2.8,7.8],[158,0,4.6],[180,3,7.6],[204,2,11.4],[230,-2,10.6],[256,-3,7.6],[282,0,4.8],[302,2.8,7.6],[324,0,10.8],[346,-3,11.4],[368,-1,10.8],[392,3,7],[414,0,4.4],[434,-2.6,7.4],[456,0,9.6],[480,0,6.8],[500,0,6]],
+    things:[
+      {kind:'pillar', at:72, x:4, r:2},
+      {kind:'sides', at:114, x:1, gap:2.6},
+      {kind:'jelly', at:146, x:3.6, y:6.4, sways:1.3}, {kind:'jelly', at:148, x:-6, y:5, sways:1},
+      {kind:'below', at:158, deep:7.4},
+      {kind:'pillar', at:204, x:-2.6, r:2.2},
+      {kind:'jelly', at:217, x:-4.8, y:10.4, sways:1}, {kind:'jelly', at:219, x:5.2, y:9.4, sways:1.4},
+      {kind:'sides', at:230, x:-2, gap:2.5},
+      {kind:'ship', at:282}, {kind:'below', at:282, deep:7.6},
+      {kind:'above', at:324, deep:8},
+      {kind:'jelly', at:357, x:3, y:9.6, sways:1.4}, {kind:'jelly', at:358, x:-6.6, y:10.8, sways:.8},
+      {kind:'pillar', at:368, x:3, r:2},
+      {kind:'below', at:414, deep:7.2},
+      {kind:'jelly', at:445, x:3.4, y:8, sways:1.4}, {kind:'jelly', at:446, x:-6, y:8.6, sways:1},
+      {kind:'sides', at:456, x:0, gap:2.6}
     ]}
 ];
 const shoals = [.42,.58]; // Where the gold fish are between one ring and the next, on the way from one to the other.
@@ -138,11 +159,18 @@ export function choose(bests,random) {
   return Math.max(0,chances.findIndex(c=>(t -= c)<0));
 }
 
+// Which way a twisting stream goes `s` along, next to where it would, and how deep its middle is.
+export function twist(twists,s) {
+  if (!twists) return [0,stream.middle];
+  const k = clamp(twists.findIndex(([at])=>at>s),1,twists.length-1), [a,b] = [twists[k-1],twists[k]], t = s>=b[0] ? 1 : smooth(a[0],b[0],s);
+  return [between([a[1],b[1]],t),between([a[2],b[2]],t)];
+}
+
 // Look for a way through open water, a few places at a time, so it never holds up a frame. It gives each part's middle as [x, z, heading],
 // 8 m apart, or null if there's no room.
 const every = 8, turns = 5;
 const isOpen = (x,z)=>-z>=riding.beach && sandDepth(-z)>=riding.deep+8 && roomFor({x,z},riding.room,riding.deep);
-export function *lay({x,z,heading},long,random) {
+export function *lay({x,z,heading},long,random,twists) {
   const points = [[x,z,heading]], tried = [];
   const options = bend=>riding.bends.filter(b=>Math.abs(b-bend)<.016).map(b=>[Math.abs(b-bend)*60+random(),b]).sort((a,b)=>b[0]-a[0]).map(([,b])=>b);
   let looked = 0, bend = 0;
@@ -157,14 +185,17 @@ export function *lay({x,z,heading},long,random) {
       continue;
     }
     const to = now.left.pop();
-    let [px,pz,h] = points.at(-1), clear = true;
+    let [px,pz,yaw] = points.at(-1), clear = true, off = twist(twists,(points.length-1)*every)[0], h = yaw-off;
     bend = now.bend;
     for (let i=0; i<turns && clear; i++) {
       h += every*(bend+(to-bend)*Math.min(1,(i+1)/3));
-      px += every*Math.sin(h);
-      pz -= every*Math.cos(h);
+      off = twist(twists,points.length*every)[0];
+      const middle = (yaw+h+off)/2;
+      yaw = h+off;
+      px += every*Math.sin(middle);
+      pz -= every*Math.cos(middle);
       clear = isOpen(px,pz) && points.slice(0,-6).every(([a,b])=>Math.hypot(a-px,b-pz)>riding.apart);
-      points.push([px,pz,h]);
+      points.push([px,pz,yaw]);
       if (++looked>riding.most) return null;
       if (looked%riding.looks===0) yield;
     }
@@ -173,9 +204,13 @@ export function *lay({x,z,heading},long,random) {
   return points;
 }
 
-// The middle of a stream, from points along it. `at` gives a place on it and which way it goes, and it goes straight on past both ends.
+// The middle of a stream, from points along it, and its twists. `at` gives a place on it and which way it goes, and it goes straight on past both ends.
 export class Way {
-  constructor(points) { this.points = points; }
+  constructor(points,twists) {
+    this.points = points;
+    this.twists = twists;
+  }
+  level(s) { return twist(this.twists,s)[1]; }
   at(s) {
     const {points} = this, k = clamp(Math.floor(s/every),0,points.length-2), a = points[k], b = points[k+1], t = s/every-k;
     if (t<0 || t>1) {
@@ -216,6 +251,7 @@ export function sheets({kind,at,x=0,gap,deep}) {
 // Where the turtle can't be, this far along: which way it's measured, and from where to where.
 function *blocked(thing,s,y) {
   const {kind,at,x=0} = thing, {body} = hits;
+  if (kind==='jelly') return; // It's soft, so it stops nothing.
   if (kind==='pillar' || kind==='ship') {
     // Both are round, as seen from above or from the side.
     const r = (kind==='ship' ? keel.r : thing.r)+body, half = Math.sqrt(Math.max(0,r*r-(s-at)**2));
@@ -255,6 +291,12 @@ export function touch(thing,p,was,dt) {
   return met;
 }
 
+// Where a jellyfish is, `age` seconds into a ride: how far to the right, how deep and where in its squeeze.
+export function drifting({at,x,y,sways},age) {
+  const beat = at*.37+age/cycle;
+  return {x:x+sways*Math.sin(at+age*.6),depth:y-rise(beat),beat};
+}
+
 export class Rides {
   ring = null; // The ring that starts one, while there's one to swim through: where it is and which ride it's for.
   ride = null; // The one that's on, or whose stream is still fading.
@@ -263,8 +305,9 @@ export class Rides {
   look = 0; // How far the view turns back towards the way the stream goes, in radians.
   rush = 0; // How much of a ride's speed there is, from 0 to 1.
   points = 0; // What it's worth so far, in fish.
+  jellies = []; // The jellyfish in it, as in jelly-wall.js.
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
-  #random; #clock = 0; #at; #look = 0; #since = -Infinity; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = '';
+  #random; #clock = 0; #at; #look = 0; #since = -Infinity; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0;
 
   breaths = 0; // In this game.
   #first;
@@ -284,7 +327,9 @@ export class Rides {
   // Whether the turtle is in the stream.
   get on() { return !!this.ride && !this.ride.over; }
   // While this is true, nothing else starts.
-  get busy() { return !!this.ring || !!this.ride || this.#over>0; }
+  get busy() { return !!this.ring || !!this.ride || this.#over>0 || !!this.#offer; }
+  // Whether the player can try the last ride again.
+  get offering() { return !!this.#offer && !this.#offer.taken; }
   get due() { return !this.busy && this.#ready; }
   // Seconds since it began, for the music, or -1. `number` is which one it is, from 1.
   get since() { return this.on ? this.ride.age : -1; }
@@ -316,14 +361,16 @@ export class Rides {
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score and stars of
-  // each ride. `on` hears 'start', 'ring', 'fish' with the ones caught, 'hit', and 'end' or 'left'.
+  // each ride. `on` hears 'start', 'ring', 'fish' with the ones caught, 'hit', 'end' or 'left', and 'again' once the turtle is back at the ring.
   advance(turtle,{quiet=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#over = Math.max(0,this.#over-step);
     if (ready && this.open) this.#come(turtle,quiet,air,left,bests);
     if (this.ring) this.#wait(turtle,calm && air>=riding.low && left>=riding.leaves,bests,on);
     if (this.ride) this.#carry(turtle,across,hand,time,on);
-    this.#anchor(turtle);
+    if (this.#offer || this.#veil) this.#revisit(turtle,calm && left>=riding.spare,on);
+    this.#anchor();
+    this.#float();
     const {ride,ring} = this;
     this.result = this.#over ? this.#said : '';
     this.words = ring && !ring.leaving && ring.age>.5 ? words.seen(ring.n+1,!!bests[ring.n]?.stars || ring.n>0) : this.on && ride.age<words.read ? words.on : '';
@@ -357,15 +404,15 @@ export class Rides {
       const random = this.#random, trying = this.#trying, n = trying ? trying-1 : choose(bests,random), way = random()<.5 ? -1 : 1;
       const at = place({...turtle,yaw:turtle.heading},trying ? riding.trying : riding.ahead,trying ? 0 : way*riding.aside*(1+.25*random()));
       const heading = trying ? turtle.heading : turtle.heading+.7*Math.atan2(way*riding.aside,riding.ahead);
-      const depth = trying ? riding.depth[0] : clamp(turtle.depth,...riding.depth);
-      this.#laying = {n,x:at.x,z:at.z,depth,heading,steps:lay({x:at.x,z:at.z,heading},rides[n].long,random)};
+      const depth = trying ? riding.easy : clamp(turtle.depth,...riding.depth);
+      this.#laying = {n,x:at.x,z:at.z,depth,heading,steps:lay({x:at.x,z:at.z,heading},rides[n].long,random,rides[n].twists)};
     }
     const {n,x,z,depth,heading,steps} = this.#laying, {done,value} = steps.next();
     if (!done) return true;
     this.#laying = null;
     const p = {x,z,depth};
     if (!value || from(turtle,p).ahead<riding.nearest || !clearLine(turtle,p)) return false;
-    this.ring = {n,...p,yaw:heading,age:0,leaving:0,was:null,way:new Way(value)};
+    this.ring = {n,...p,yaw:heading,age:0,leaving:0,was:null,way:new Way(value,rides[n].twists)};
     this.#ready = false;
     return false;
   }
@@ -426,28 +473,30 @@ export class Rides {
       r.much = smooth(0,stream.start,r.age)*between([stream.gently,1],smooth(0,stream.resume,r.resumed))*between([.25,1],smooth(plan.long+3,plan.long-stream.finish,r.s))*(1-hits.slows*r.drag);
     }
     this.rush = near(this.rush,r.over ? 0 : r.much,step,.25);
-    this.look = near(this.look,r.over ? 0 : -stream.looks*turned(turtle.yaw-way.at(r.s).yaw),step,.3);
+    this.look = near(this.look,r.over ? 0 : clamp(-(plan.looks ?? stream.looks)*turned(turtle.yaw-way.at(r.s+(plan.sees ?? 0)).yaw),-.95,.95),step,.3);
     const now = way.find(turtle,r.s), here = way.at(now.s), before = way.at(r.s);
     const far = plan.water*r.much*step;
     now.s += far;
     now.y = turtle.depth;
     if (!r.over) {
       // It turns with the stream. When the player isn't steering, the stream slowly straightens it.
-      turtle.heading += turned(way.at(now.s).yaw-before.yaw);
+      turtle.heading += turned(way.at(now.s).yaw-before.yaw)*(plan.follows ?? 1);
       const off = turned(turtle.heading-here.yaw), much = Math.abs(off)-stream.most;
       if (much>0) turtle.heading -= Math.sign(off)*much*(1-Math.exp(-step/.15));
-      turtle.heading -= off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/stream.straightens));
+      turtle.heading -= off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/(plan.straightens ?? stream.straightens)));
+      // The water carries it up and down too, for the share of the way that isn't its own swimming. That never slows a climb for air.
+      const falls = (way.level(now.s)-way.level(now.s-far));
+      if (falls<0 || turtle.push>=0) now.y += falls;
       const edge = smooth(.6*stream.wide,stream.wide,Math.abs(now.x));
       now.x -= Math.sign(now.x)*stream.holds*edge*step;
       now.y -= stream.lifts*smooth(...stream.low,now.y)*step;
       for (const thing of r.things) {
+        if (thing.kind==='jelly') {
+          if (!thing.met && Math.abs(thing.at-now.s)<4 && this.#stings(thing,turtle,now)) this.#knock(thing,on);
+          continue;
+        }
         if (now.s<thing.at-12 || now.s>thing.at+hulk.long+4 || Math.abs(now.x)>net.wide+1) continue;
-        if (!touch(thing,now,was,step) || thing.met) continue;
-        thing.met = true;
-        r.hits++;
-        r.row = 0;
-        r.drag = 1;
-        on('hit',thing);
+        if (touch(thing,now,was,step) && !thing.met) this.#knock(thing,on);
       }
     }
     r.s = now.s;
@@ -472,8 +521,26 @@ export class Rides {
       r.over = step;
       r.left = true;
       this.#rest(riding.again);
+      this.#suggest(r);
       on('left',r);
     }
+  }
+
+  #knock(thing,on) {
+    const r = this.ride;
+    thing.met = true;
+    r.hits++;
+    r.row = 0;
+    r.drag = 1;
+    on('hit',thing);
+  }
+  // Whether any part of a jellyfish touches the turtle.
+  #stings(thing,turtle,now) {
+    const {way,age} = this.ride, m = {...drifting(thing,age),yaw:0,pitch:0};
+    const p = way.point(thing.at,m.x,0), me = way.point(now.s,now.x,0);
+    let met = false;
+    spheres('jellyfish',{...m,x:p.x,z:p.z},(x,depth,z,radius)=>{ met ||= Math.hypot(x-me.x,depth-now.y,z-me.z)<radius+hits.jelly; });
+    return met;
   }
 
   #pass(was,now,on) {
@@ -509,8 +576,51 @@ export class Rides {
     r.over = step;
     this.#over = prize.shown;
     this.#rest(riding.again);
+    this.#suggest(r);
     const best = on('end',{n:r.n,score,bonus,stars:starsFor(r.plan,score)}) ?? score;
     this.#said = words.over({stars:starsFor(r.plan,score),score,best:Math.max(best,score),fresh:score>best});
+  }
+
+  #suggest({n,door,way}) {
+    const {x,z,depth,yaw} = door;
+    this.#offer = {n,x,z,depth,yaw,way,age:0,taken:0};
+  }
+  // The player has chosen to try it again.
+  retry() { if (this.offering) this.#offer.taken = step; }
+  // How much the water hides the picture, from 0 to 1.
+  get veil() { return this.#veil; }
+  // The offer goes by itself, or the turtle goes back while the picture is hidden. The dive goes on, so nothing else has changed.
+  #revisit(turtle,can,on) {
+    const o = this.#offer, [comes,stays,goes] = riding.veil;
+    if (!o) return void (this.#veil = Math.max(0,this.#veil-step/goes));
+    o.age += step;
+    if (!o.taken) {
+      if (!can || o.age>riding.offers) this.#offer = null;
+      return;
+    }
+    o.taken += step;
+    this.#veil = Math.min(1,o.taken/comes);
+    if (o.taken<comes+stays) return;
+    const {n,x,z,depth,yaw,way} = o;
+    Object.assign(turtle,{...place({x,z,depth,yaw},-riding.before,0),heading:yaw,yaw,turn:0,push:0,water:undefined,carried:undefined});
+    Object.assign(this,{ride:null,ring:{n,x,z,depth,yaw,way,age:0,leaving:0,was:null},rush:0,look:0});
+    this.#offer = null;
+    this.#over = 0;
+    on('again');
+  }
+
+  // The jellyfish near the turtle. They come and go with the ride.
+  #float() {
+    const r = this.ride;
+    if (!r || !r.plan.twists) {
+      if (this.jellies.length) this.jellies = [];
+      return;
+    }
+    const grown = smooth(0,1.2,r.age)*(r.over ? Math.max(0,1-r.over/stream.after) : 1);
+    this.jellies = grown<.02 ? [] : r.things.filter(t=>t.kind==='jelly' && t.at>r.s-8 && t.at<r.s+80).map(t=>{
+      const m = drifting(t,r.age), {x,z} = r.way.point(t.at,m.x,0);
+      return {...m,x,z,yaw:0,phase:t.at,scale:grown};
+    });
   }
 
   // The ships near the turtle, across the stream.

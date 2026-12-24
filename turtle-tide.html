@@ -37,7 +37,7 @@
       <p id="nearly" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="129" value="0"></progress></label>
+        <label id="loading">Loading <progress max="132" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -55,6 +55,7 @@ Push forward to dive, pull back to rise.</p>
     </div>
   </main>
   <aside hidden>
+    <div id="veil" aria-hidden="true"></div>
     <div class="instruments">
       <div class="meters">
         <div id="reserve" class="pill bar">
@@ -101,6 +102,7 @@ Push forward to dive, pull back to rise.</p>
       <div class="reading"><span id="stars" aria-hidden="true"></span> <output id="points" aria-label="Fish from this ride" aria-live="off"></output></div>
       <div class="gauge"><div id="along"></div></div>
     </div>
+    <button id="retry" class="pill" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 12a7.5 7.5 0 1 1-2.5-5.600M17.5 2v5h-5"/></svg> Try again <kbd aria-hidden="true">Enter</kbd></button>
     <div id="notice" class="pill" role="status"></div>
     <div id="snag" class="pill" role="status" hidden>
       <svg class="net" viewBox="0 0 32 32" aria-hidden="true"><path class="handle" d="M4 7q12 6 24 0M6 8q1 14 10 20Q25 22 26 8M11 10l12 10M16 10.5l8 6M7 13l12 12M21 10 9 20M16 10.5 7 17M25 13 13 25"/><path d="M2 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M13.5 9a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0M25 6a2.5 2.5 0 1 0 5 0 2.5 2.5 0 1 0-5 0"/></svg>

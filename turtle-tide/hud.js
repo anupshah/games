@@ -162,6 +162,11 @@ export function bindHUD(game,study) {
     element('ride').hidden = state!=='on';
     element('news').textContent = state==='on' ? 'Go! '+words.on : '';
   });
+  // Said once, after the stars, for players who can't see the button.
+  game.watch('retry',on=>{
+    element('retry').hidden = !on;
+    if (on) element('news').textContent = 'Try again? Press Enter.';
+  });
   game.watch('ride',points=>{ element('points').value = points; });
   game.watch('stars',n=>{ element('stars').textContent = words.stars(n); });
   game.watch('along',share=>{ element('along').style.transform = 'scaleX('+share+')'; });
