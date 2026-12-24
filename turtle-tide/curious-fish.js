@@ -251,8 +251,8 @@ const lives = {
         f.wait = again;
       }
       f.bow = Math.max(0,f.bow-dt);
-      // Round its stem, so that its long face shows from the side more than from the front.
-      const want = looks ? turned(facing(seen)-f.home.yaw)+.6*f.way : .7*Math.sin(f.age*.21);
+      // Round its stem, so that its long face shows from the side.
+      const want = looks ? turned(facing(seen)-f.home.yaw)+1.25*f.way : .7*Math.sin(f.age*.21);
       f.look += clamp(turned(want-f.look)*2,-1.3,1.3)*dt;
       f.beat += dt*2*Math.PI*(still ? .12 : .3);
       f.aim = [f.look,droop+(f.bow ? .75*Math.sin(Math.PI*bows*(1-f.bow/lasts))**2 : 0)];

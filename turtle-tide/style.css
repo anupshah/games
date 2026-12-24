@@ -1,4 +1,5 @@
 * { box-sizing: border-box; }
+html { height: 100%; } /* Everything is fixed, so without this the blue behind the loading screen has no height. */
 body {
   margin: 0;
   overflow: hidden;
