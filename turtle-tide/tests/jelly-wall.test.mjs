@@ -201,6 +201,18 @@ test('a turtle can always climb for air from the middle, without being stung', (
   }
 });
 
+test('the ones overhead move aside for a turtle that climbs with plenty of air', () => {
+  for (let seed=1; seed<=10; seed++) {
+    const {wall,body} = meeting(seed), m = wall.stinging.find(m=>m.level<8);
+    Object.assign(body,{x:m.x+.3,z:m.z,depth:m.depth+11,speed:.5,pitch:0});
+    while (body.depth>.5) {
+      body.depth -= 2.2*step;
+      for (const s of wall.stinging) s.seen = 4;
+      assert.equal(wall.advance(body),false,`seed ${seed}: stung ${body.depth.toFixed(1)} m down`);
+    }
+  }
+});
+
 test('they move out of the way smoothly, and never jump', () => {
   for (let seed=1; seed<=10; seed++) {
     let last = new Map();

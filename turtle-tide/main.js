@@ -541,7 +541,7 @@ function draw(dt) {
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',
-    quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing && !visit.state && !pod.state && !harmless.busy && !harmless.due && !wall.busy && !wall.due,
+    quiet:game.phase==='playing' && nobody() && !race.busy && !air.warning && !air.breathing && !visit.state,
     friends:visit.people, clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
@@ -613,7 +613,7 @@ const pressing = ()=>entering || !!air.warning || air.breathing;
 
 function enjoyRace() {
   const calm = !pressing();
-  race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:!encounters.current && !visited() && !pod.state && !gazing() && !harmless.busy && !harmless.due && !wall.busy && !wall.due,calm,
+  race.advance(swim,time,{air:air.level,score:shoal.collected.size,alone:nobody() && !visited() && !gazing(),calm,
     singles:shoal.nearby,animals:[...encounters.current?.members ?? [],...alongside(30),...pod.members],hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
     const number = String(Math.ceil(race.windup));
@@ -637,9 +637,9 @@ function enjoyRace() {
 function scenery(climbing) {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
   if (!whales) tip.advance(swim,step,race.daring || group?.kind==='shark' || !tip.shark && distantShark());
-  if (!whales) harmless.advance(swim,{quiet:!group && !race.busy && !visited() && !visit.state && !pod.state && !pod.due && !faraway.kind && !wall.busy && !wall.due,
+  if (!whales) harmless.advance(swim,{quiet:nobody(harmless) && !race.busy && !visited() && !visit.state && !pod.due && !faraway.kind,
     hurry:risky || race.busy || visited(),urgent:pressing(),climbing,air:air.level});
-  faraway.advance(swim,step,{quiet:!group && !race.busy && !visit.busy && !pod.state && !pod.due && !harmless.busy && !harmless.due && !wall.busy && !wall.due && !pressing(),danger:risky,
+  faraway.advance(swim,step,{quiet:nobody() && !race.busy && !visit.busy && !pod.due && !pressing(),danger:risky,
     sharks:!group && !tip.shark && !harmless.sharks});
 }
 
@@ -658,6 +658,9 @@ const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, di
 // A dangerous animal never comes while the turtle is with a whale, one of the harmless animals or a wall of jellyfish, or while
 // there's a shark in the distance.
 const occupied = ()=>beside() || distantShark() || harmless.busy || wall.busy;
+// Whether no animal is with the turtle or about to come: neither a group, the pod, a harmless one nor a wall. Each
+// place that asks adds whatever else it waits for. `own` is the one that's asking, which doesn't wait for itself.
+const nobody = own=>!encounters.current && !pod.state && [harmless,wall].every(a=>a===own || !a.busy && !a.due);
 // Whether a whale is looking at the turtle or waving goodbye to it, or the view is on a whale shark's face.
 const gazing = ()=>faraway.members.some(m=>m.face) || harmless.gazing;
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
@@ -667,7 +670,7 @@ const visited = ()=>reefLife.busy || visit.busy;
 // The two friendly divers. They only come once a new player has learnt to catch fish, and
 // when nothing else is about.
 function befriend() {
-  const {state} = visit, quiet = !encounters.current && !race.busy && !reefLife.busy && !occupied() && !pod.state && !pod.due && !harmless.due && !wall.due
+  const {state} = visit, quiet = nobody() && !race.busy && !reefLife.busy && !occupied() && !pod.due
     && !tip.members.length && (params.get('try')==='hello' || !guide.pointing && game.practice>=guiding.enough);
   visit.advance(swim,{quiet,urgent:pressing(),air:air.level});
   if (visit.state===state) return;
@@ -691,12 +694,13 @@ function frolic() {
 
 // The flying fish, which come in the open sea when nothing else is about.
 function glide() {
-  flyers.advance(swim,{quiet:!encounters.current && !race.busy && !visited() && !visit.state && !occupied() && !tip.members.length && !faraway.kind && !pod.state && !harmless.due && !wall.due
+  flyers.advance(swim,{quiet:nobody() && !race.busy && !visited() && !visit.state && !occupied() && !tip.members.length && !faraway.kind
     && !pressing() && !guide.pointing,air:air.level,few:economy,narrow},fx.flick);
 }
 
-// The wall of jellyfish, which comes when nothing else is about. A pale one is food, but it isn't a fish, so it
-// doesn't count towards the score or the lesson. Returns true when the turtle is stung.
+// The wall of jellyfish, which comes when nothing else is about. It doesn't wait for a harmless animal that's only due, because that one
+// waits for the wall. A pale one is food, but it isn't a fish, so it doesn't count towards the score or the lesson. Returns true
+// when the turtle is stung.
 function crowd() {
   const stung = wall.advance(swim,{quiet:!encounters.current && !race.busy && !visited() && !visit.state && !beside() && !distantShark() && !harmless.busy
     && !tip.members.length && !faraway.kind && !pod.state && !pod.due && !flyers.members.length && !guide.pointing,

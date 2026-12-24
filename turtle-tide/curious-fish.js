@@ -163,9 +163,10 @@ const lives = {
         f.size += f.swell*dt;
         f.off = flees[1];
       } else {
-        f.gulps = f.held = f.goal = 0;
+        f.gulps = f.held = 0;
         f.swell = near(f.swell,-1/shrinks,dt,.3);
         f.size = Math.max(0,f.size+f.swell*dt);
+        f.goal = Math.min(1,f.size); // Frightened again, it grows from here.
         if (!f.size) f.swell = 0;
         if (f.size<.55) f.off = Math.max(0,f.off-dt);
       }

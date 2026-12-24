@@ -34,8 +34,8 @@ export const crowding = {
   missing:.1, // The share of places left empty,
   few:3, // and one in every so many of the rest on a slower phone.
   // The pale ones, in the lanes.
-  tasty:{lots:3, side:1.4, ahead:3.6, depth:[4,21], size:[.85,1.15]},
-  apart:3.4, // No pale one is ever this near a stinging one.
+  tasty:{lots:3, side:1, ahead:3.6, depth:[4,21], size:[.85,1.15]},
+  apart:4.2, // No pale one starts this near a stinging one, so a turtle that turns after one has room to turn back.
   fish:3, // No stinging one is this near a golden fish.
   // It has gone once the turtle is this far away, or this far past it for `lost` seconds.
   far:62, past:26, lost:1,

@@ -60,6 +60,13 @@ test('the pufferfish puffs up every time the turtle comes close, and slowly goes
     for (let visit = 0; visit < 5; visit++) {
       body.z = home.z+20;
       let last = 0, big = 0;
+      // Frightened again while it's half shrunk, it only grows.
+      if (visit) {
+        const half = fish.size;
+        body.z = home.z+5;
+        run(life, body, .3, f => { if (f === fish) assert.ok(f.size > half-.05, `it shrank from ${half} to ${f.size}`); }, {still});
+        body.z = home.z+20;
+      }
       run(life, body, 14, () => {}, {still});
       assert.equal(fish.size, 0, `visit ${visit}`);
       assert.equal(fish.afraid, false);
