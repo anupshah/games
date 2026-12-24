@@ -223,6 +223,7 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   & #tilt svg { width: 1.6em; }
 }
 #way { white-space: pre-line; }
+#again { gap: .4em; min-height: 48px; margin-top: .6em; padding: .3em 1.1em; font-size: clamp(17px, 2.4dvh, 21px); & svg { fill: currentColor; stroke-width: 2; } }
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {

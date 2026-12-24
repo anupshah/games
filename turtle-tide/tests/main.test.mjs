@@ -52,7 +52,7 @@ const stubs = {
   './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
-  './lesson-view.js': 'export const lessonView = () => (...args) => globalThis.lessoned?.(...args);',
+  './lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {ready: true, failed: false, draw(...args) { globalThis.lessoned?.(...args); }}; };',
   './effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -88,6 +88,8 @@ const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless,
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
+// Someone who has had the first lesson. A test about a new player passes its own `turtleTideLearnt`.
+const played = {turtleTideLearnt: '4'};
 let games = 0;
 async function load(search = '', saved = {}, since = 0) {
   const elements = new Map(), frames = [], events = {};
@@ -113,7 +115,7 @@ async function load(search = '', saved = {}, since = 0) {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener() {}, hidden: false},
     matchMedia: () => ({get matches() { return !!globalThis.reduced; }}), location: {search}, innerWidth: 390, innerHeight: 844,
-    devicePixelRatio: 1, localStorage: saved?.getItem ? saved : saved ? store(saved) : blocked, sessionStorage: store(),
+    devicePixelRatio: 1, localStorage: saved?.getItem ? saved : saved ? store({...played, ...saved}) : blocked, sessionStorage: store(),
     requestAnimationFrame: run => frames.push(run), addEventListener: listen
   });
   globalThis.window = globalThis;
@@ -309,6 +311,7 @@ test('the lesson works for the visit when storage is blocked', async t => {
   game.get('cue').append = beat => seen.cues.push(beat.dataset.cue);
   for (let dive = 0; dive < 8; dive++) {
     begin(game);
+    globalThis.skipped();
     game.run(9);
     game.get('pause').onclick();
     game.get('finish').onclick();
@@ -2406,23 +2409,132 @@ test('nothing dangerous starts while a whale leaps', async t => {
   assert.equal(holds.at(-1), true);
 });
 
-test('only the links for a lesson have one, and it holds back the guide and saves nothing', async t => {
-  let lessons = [];
-  globalThis.lessoned = lesson => lessons.push(lesson);
+// Watch the lesson that the game draws. Its last frame is `now`.
+function taught(t) {
+  const seen = {now: null, steps: [], helped: 0};
+  globalThis.lessoned = lesson => {
+    seen.now = lesson;
+    if (lesson?.on && seen.steps.at(-1) !== lesson.step) seen.steps.push(lesson.step);
+    if (lesson?.help) seen.helped++;
+  };
   t.after(() => { delete globalThis.lessoned; });
-  await load();
-  assert.equal(lessons.length, 0);
-  for (const way of ['learn1','learn2','learn3']) {
-    const seen = lesson(t), saved = [], game = await load('?try='+way+'&seed=3', {getItem: () => null, setItem: (...pair) => saved.push(pair), removeItem() {}});
-    lessons = [];
+  return seen;
+}
+const nobodyYet = {turtleTideLearnt: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
+
+test('a new player gets the lesson by themselves, once, and it holds back the guide', async t => {
+  const seen = taught(t), guided = lesson(t), game = await load('', nobodyYet);
+  assert.equal(learnt(), '0');
+  begin(game);
+  game.run(8);
+  assert.ok(seen.now.on && seen.now.help && guided.ways.every(way => !way));
+  game.press('ArrowRight');
+  while (seen.now.on && game.phase() === 'playing') game.frame();
+  assert.equal(game.phase(), 'playing');
+  assert.deepEqual([learnt(), game.air() > 20], ['4', true]);
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  seen.steps.length = 0;
+  begin(game);
+  game.run(6);
+  assert.ok(!seen.now && !seen.steps.length);
+  const again = await load('', Object.fromEntries(['turtleTideLearnt', 'turtleTideDives'].map(key => [key, localStorage.getItem(key) ?? undefined])));
+  begin(again);
+  again.run(1);
+  assert.ok(!seen.now);
+});
+
+test('someone who played before there was a lesson doesn’t get one', async t => {
+  const seen = taught(t);
+  for (const saved of [{turtleTideBest: '3'}, {turtleTidePractice: '1'}, {turtleTideDives: '[2]'}, {turtleTideAnimals: '{"turtle":0,"gold":1}'}, {turtleTidePlaces: '["reef/1"]'}]) {
+    const game = await load('', {...nobodyYet, ...saved});
     begin(game);
-    game.run(20);
-    const during = seen.ways.length;
-    assert.ok(lessons.at(-1).on && lessons.at(-1).helped && seen.ways.every(way => !way));
-    // It carries on until every step has had its turn.
-    while (lessons.at(-1).on && game.phase()==='playing') game.frame();
+    game.run(5);
+    assert.ok(!seen.now && learnt() === '4', JSON.stringify(saved));
+  }
+  // Only opening the page before, or turning the music off, isn't playing.
+  const game = await load('', {...nobodyYet, turtleTideMusic: 'false'});
+  begin(game);
+  game.run(5);
+  assert.ok(seen.now.on);
+});
+
+test('someone who touches nothing gets the lesson again in their next dive', async t => {
+  const seen = taught(t), game = await load('', nobodyYet);
+  begin(game);
+  while (seen.now.on && game.phase() === 'playing') game.frame();
+  assert.equal(learnt(), '0');
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  begin(game);
+  game.run(1);
+  assert.equal(seen.now.step, 'turn');
+});
+
+test('skipping counts as done, and the ordinary dive carries on', async t => {
+  const seen = taught(t), guided = lesson(t), game = await load('', nobodyYet);
+  begin(game);
+  game.run(6);
+  assert.ok(seen.now.help);
+  globalThis.skipped();
+  assert.equal(learnt(), '4');
+  game.run(4);
+  assert.ok(!seen.now.on && !seen.now.help && game.phase() === 'playing' && guided.clear.some(Boolean));
+});
+
+test('leaving partway carries on from there another day, with full oxygen', async t => {
+  const seen = taught(t), game = await load('', nobodyYet), keep = {};
+  begin(game);
+  game.press('ArrowRight');
+  while (seen.now.step === 'turn') game.frame();
+  assert.equal(learnt(), '1');
+  game.run(4);
+  game.emit('pagehide');
+  for (const key of ['turtleTideLearnt', 'turtleTideDive']) keep[key] = localStorage.getItem(key);
+  seen.steps.length = 0;
+  const later = await load('', keep, 3_600_000);
+  assert.equal(later.phase(), 'ready');
+  assert.equal(later.air(), capacity);
+  begin(later);
+  later.run(3);
+  assert.deepEqual(seen.steps, ['dive']);
+  // A pause and the ocean book both leave it where it was.
+  later.get('pause').onclick();
+  begin(later);
+  later.run(1);
+  assert.ok(seen.now.step === 'dive' && seen.now.help);
+});
+
+test('Show me how has every picture again in the same dive, with nothing else about', async t => {
+  const seen = taught(t), near = company(t, 'shark', 30), game = await load('', {turtleTideDives: '[9]', turtleTidePractice: '20'});
+  begin(game);
+  game.run(6);
+  assert.ok(!seen.now && near.live.current);
+  const score = Number(game.get('score').value);
+  near.place = false;
+  game.get('pause').onclick();
+  assert.ok(!game.get('again').hidden);
+  game.get('again').onclick();
+  assert.equal(game.phase(), 'countdown');
+  while (game.phase() === 'countdown') game.frame();
+  game.run(2);
+  assert.ok(seen.now.help && seen.now.step === 'turn' && !near.live.current && near.live.hold);
+  assert.ok(Number(game.get('score').value) >= score && game.air() > 85);
+  while (seen.now.on && game.phase() === 'playing') game.frame();
+  assert.equal(game.phase(), 'playing');
+  assert.deepEqual([seen.steps.slice(0, 2), learnt()], [['turn', 'dive'], '4']);
+});
+
+test('the links for the lesson show it to anyone, all in the same way, and save nothing', async t => {
+  const seen = taught(t);
+  for (const way of ['learn1','learn2','learn3']) {
+    const saved = [], old = {turtleTideDives: '[30]', turtleTidePractice: '20', turtleTideLearnt: '4'};
+    const game = await load('?try='+way+'&seed=3', {getItem: key => old[key] ?? null, setItem: (...pair) => saved.push(pair), removeItem() {}});
+    begin(game);
+    game.run(8);
+    assert.ok(seen.now.on && seen.now.help && seen.now.step === 'turn', way);
+    while (seen.now.on && game.phase()==='playing') game.frame();
     assert.equal(game.phase(), 'playing');
-    assert.ok(seen.ways.length > during);
     game.get('pause').onclick();
     game.get('finish').onclick();
     assert.deepEqual(saved, [], way);

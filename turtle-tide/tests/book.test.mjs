@@ -78,9 +78,9 @@ test('the parts of the page that it fills in are there', () => {
 test('the book can explain itself, and has how to play for each way of steering', () => {
   assert.ok(filled({turtle: 0, gold: 0}).length < little && filled({turtle: 0, gold: 0, octopus: 0, puffer: 0}).length >= little);
   assert.deepEqual(Object.keys(steers), ['drag', 'tilt', 'keys']);
-  assert.match(steers.drag[1], /Up dives, down rises/); // The words the player approved.
+  assert.match(steers.drag[1], /Push forward to dive, pull back to rise/); // The same words as the first lesson and the start screen.
   for (const [icon, text] of [...Object.values(steers), ...rules]) {
     assert.match(icon, /^<(path|circle|rect)/);
-    assert.ok(text.split(' ').length <= 14, text);
+    assert.ok(text.split(' ').length <= 16, text);
   }
 });

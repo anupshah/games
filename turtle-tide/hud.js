@@ -20,6 +20,7 @@ export function bindHUD(game,study) {
   const nearly = element('nearly');
   const goals = element('goals');
   const controls = element('controls');
+  const again = element('again');
   const map = element('map');
   const info = element('info');
   const score = element('score');
@@ -65,7 +66,7 @@ export function bindHUD(game,study) {
   // The other way to steer shows only where the phone can feel it.
   game.watch('tilt',on=>{
     element('tilt').hidden = !on;
-    element('way').textContent = on ? 'Drag up or tilt away to dive.\nDrag down or tilt towards you to rise.' : 'Drag to steer. Up dives, down rises.';
+    element('way').textContent = on ? 'Push or tilt forward to dive.\nPull or tilt back to rise.' : 'Slide sideways to turn.\nPush forward to dive, pull back to rise.';
   });
   const ending = score=>'<b>New dive?</b> <span>This dive'+(score ? ' with '+score+' fish' : '')+' will end.</span>';
   function show(phase) {
@@ -100,6 +101,7 @@ export function bindHUD(game,study) {
     map.hidden = phase!=='paused' || !game.map;
     if (map.hidden) map.setAttribute('aria-label','');
     controls.hidden = message!==undefined;
+    again.hidden = phase!=='paused';
     goals.hidden = controls.hidden || !map.hidden || !!choice;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';

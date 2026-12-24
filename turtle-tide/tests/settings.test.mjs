@@ -24,7 +24,7 @@ const stubs = {
   './arrow.js': 'export const arrow = () => () => {};',
   './speech.js': 'export const speech = () => () => {};',
   './message.js': 'export const message = () => () => {};',
-  './lesson-view.js': 'export const lessonView = () => () => {};',
+  './lesson-view.js': 'export const lessonView = () => ({ready: true, draw() {}});',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -122,7 +122,7 @@ async function load({search = '', saved = {}} = {}) {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener: listen, hidden: false},
     matchMedia: () => ({matches: false}), location: {search}, innerWidth: 390, innerHeight: 844,
-    devicePixelRatio: 1, localStorage: store(saved), sessionStorage: store(), AudioContext: Browser,
+    devicePixelRatio: 1, localStorage: store({turtleTideLearnt: '4', ...saved}), sessionStorage: store(), AudioContext: Browser,
     fetch: () => Promise.resolve({ok: true, arrayBuffer: () => Promise.resolve()}),
     requestAnimationFrame: run => frames.push(run), addEventListener: listen
   });

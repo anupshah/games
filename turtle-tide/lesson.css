@@ -1,14 +1,37 @@
-/* The first lesson, for ?try=learn1, learn2 and learn3. lesson-view.js adds this file. */
+/* The picture and words of the first lesson. lesson-view.js adds this file, and moves them. */
+.said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #lesson {
   position: absolute;
   top: 0;
   left: 0;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  /* It's plain and small, because it isn't what to do next. */
+  & button {
+    gap: .3em;
+    min-width: 92px;
+    min-height: 48px;
+    border: 2px solid #dffcff;
+    background: #06455fe6;
+    font-size: 18px;
+    font-weight: 850;
+    pointer-events: auto;
+    touch-action: none;
+    &:active { translate: none; filter: brightness(1.2); }
+    &:focus-visible { outline-offset: 2px; }
+  }
+  &[data-done=true] button { visibility: hidden; }
+}
+#lesson .card {
+  position: relative;
   display: flex;
   align-items: center;
   gap: .6em;
-  width: max-content;
-  max-width: calc(100vw - 20px);
-  padding: 6px .9em 6px 6px;
+  overflow: hidden;
+  padding: 6px .9em 10px 6px;
   border: 2px solid #ffe77a;
   border-radius: 20px;
   background: #06587ae6;
@@ -20,10 +43,12 @@
   & p { margin: 0; max-width: 8.5em; font: inherit; text-wrap: balance; }
   & p b { display: block; color: #ffe77a; font-weight: 1000; }
   & p kbd { margin: 0; min-width: 1.4em; text-align: center; }
-  @media (orientation: landscape) { flex-direction: column; padding: 6px 10px 8px; & p { text-align: center; } }
+  /* It fills up while the player does it. */
+  & .bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: #8dff9a; transform-origin: 0 0; }
+  [data-done=true] & { border-color: #8dff9a; }
+  @media (orientation: landscape) { flex-direction: column; padding: 6px 10px 12px; & p { text-align: center; } }
 }
 #lesson .scene {
-  --time: 1.9s;
   position: relative;
   flex: none;
   width: 158px;
@@ -66,45 +91,61 @@
   & .top { top: 12px; right: 7px; display: none; }
   & .skin { fill: #8fd07a; stroke: #14384a; stroke-width: 2; }
   & .shell { fill: #74853b; stroke: #14384a; stroke-width: 2.5; }
-  & .fish { inset: 0; width: 76px; margin: auto; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; display: none; & circle { fill: #193d4d; stroke: none; } }
-  & .tick { inset: 0; width: 60px; margin: auto; display: none; & circle { fill: #1f9d55; stroke: white; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; } }
+  & .fish { right: 8px; top: 18px; width: 50px; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; display: none; & circle { fill: #193d4d; stroke: none; } }
+  /* A badge on the picture of what the player did. On its own it could be a button. */
+  & .tick { right: 4px; bottom: 4px; width: 34px; opacity: 0; & circle { fill: #1f9d55; stroke: white; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; } }
 }
 #lesson[data-step=turn] { & .side { display: none; } & .top { display: block; } & .path { width: 46px; height: 8px; margin: -4px -23px; } }
 #lesson[data-step=rise] .path { margin-top: 0; }
-#lesson[data-step=fish] .scene { width: 92px; & .flat, & .turtle { display: none; } & .fish { display: block; } }
+/* The turtle comes up to the air. */
+#lesson[data-step=rise] .scene { background: linear-gradient(#f3fdff 0 17px, #fff 17px 20px, #5fdbe6 20px, #0f7fae); }
 #lesson[data-how=keys] .scene {
   & .flat { left: 6px; top: 2px; width: 84px; height: 80px; border: 0; background: none; transform: perspective(170px) rotateX(40deg); }
   & .path, & .thumb { display: none; }
   & kbd { display: block; }
+  & .side, & .top { right: 5px; width: 54px; }
 }
 #lesson[data-how=tilt] .scene { & .path, & .thumb { display: none; } & .flat { top: 6px; width: 50px; height: 74px; left: 18px; background: linear-gradient(#aeeeff, #2fa9cc); } }
-#lesson[data-done=true] .scene { width: 92px; & .flat, & .turtle, & .fish { display: none; } & .tick { display: block; } }
+#lesson[data-step=fish] .scene { & .flat { display: none; } & .side { right: 86px; top: 22px; width: 62px; } & .fish { display: block; } }
+#lesson[data-done=true] .tick { opacity: 1; }
 
 /* With reduced motion, each picture holds still at the end of the movement. */
 #lesson {
-  &[data-step=dive] { --x: 0px; --y: -26px; --lean: 72deg; --roll: 0deg; --tip: 28deg; }
-  &[data-step=rise] { --x: 0px; --y: 26px; --lean: 8deg; --roll: 0deg; --tip: -28deg; }
-  &[data-step=turn] { --x: 19px; --y: 0px; --lean: 40deg; --roll: 20deg; --tip: 40deg; }
+  &[data-step=dive] { --x: 0px; --y: -26px; --lean: 72deg; --roll: 0deg; --tip: 28deg; --go: 16px; }
+  &[data-step=rise] { --x: 0px; --y: 26px; --lean: 8deg; --roll: 0deg; --tip: -28deg; --go: -20px; }
+  &[data-step=turn] { --x: 19px; --y: 0px; --lean: 40deg; --roll: 20deg; --tip: 40deg; --go: 0px; }
   & .thumb { translate: var(--x) var(--y); }
-  & .turtle { rotate: var(--tip); }
+  & .turtle { rotate: var(--tip, 0deg); translate: 0 var(--go, 0); }
   &[data-how=tilt] .flat { transform: perspective(150px) rotateX(var(--lean)) rotate(var(--roll)); }
   &[data-step=dive] .up, &[data-step=rise] .down, &[data-step=turn] :is(.left, .right) { background: #ffbd36; }
 }
-@media (prefers-reduced-motion: no-preference) {
+/* A finger that holds still needs an arrow to say which way. */
+@media (prefers-reduced-motion: reduce) {
   #lesson {
+    & .scene .thumb { translate: none; }
+    & .scene .path { z-index: 1; width: 24px; height: 34px; margin: -48px -12px; border-radius: 0; background: #c8370a; clip-path: polygon(50% 0, 100% 45%, 68% 45%, 68% 100%, 32% 100%, 32% 45%, 0 45%); }
+    &[data-step=rise] .scene .path { margin-top: 8px; rotate: 180deg; transform-origin: 50% 50%; }
+    &[data-step=turn] .scene .path { width: 54px; height: 24px; margin: -12px -27px; clip-path: polygon(0 50%, 30% 0, 30% 32%, 70% 32%, 70% 0, 100% 50%, 70% 100%, 70% 68%, 30% 68%, 30% 100%); }
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  #lesson[data-on=true] {
     & .thumb { animation: lesson-slide var(--time) ease-in-out infinite; }
     & .turtle { animation: lesson-tip var(--time) ease-in-out infinite; }
     &[data-how=tilt] .flat { animation: lesson-lean var(--time) ease-in-out infinite; }
-    &[data-step=turn] { --time: 3s; & .thumb { animation-name: lesson-sway; } & .turtle { animation-name: lesson-swing; } &[data-how=tilt] .flat { animation-name: lesson-roll; } }
+    &[data-step=turn] { & .thumb { animation-name: lesson-sway; } & .turtle { animation-name: lesson-swing; } &[data-how=tilt] .flat { animation-name: lesson-roll; } }
     &[data-step=dive] .up, &[data-step=rise] .down { animation: lesson-press var(--time) ease-in-out infinite; }
     &[data-step=turn] .right { animation: lesson-press-right var(--time) ease-in-out infinite; }
     &[data-step=turn] .left { animation: lesson-press-left var(--time) ease-in-out infinite; }
-    & .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+    &[data-step=fish] { & .side { animation-name: lesson-swim; } & .fish { animation: lesson-eaten var(--time) ease-in-out infinite; } }
+    &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
   }
 }
-@keyframes lesson-slide { 0%, 15% { translate: 0 0; } 50%, 80% { translate: var(--x) var(--y); } }
-@keyframes lesson-tip { 0%, 15% { rotate: 0deg; } 50%, 80% { rotate: var(--tip); } }
-@keyframes lesson-lean { 0%, 15% { transform: perspective(150px) rotateX(40deg); } 50%, 80% { transform: perspective(150px) rotateX(var(--lean)); } }
+@keyframes lesson-slide { 0%, 15%, 100% { translate: 0 0; } 50%, 80% { translate: var(--x) var(--y); } }
+@keyframes lesson-tip { 0%, 15%, 100% { rotate: 0deg; translate: 0 0; } 50%, 80% { rotate: var(--tip); translate: 0 var(--go); } }
+@keyframes lesson-swim { 0%, 10% { translate: 0 0; } 60%, 90% { translate: 58px 0; } 100% { translate: 58px 0; opacity: 0; } }
+@keyframes lesson-eaten { 0%, 45% { scale: 1; } 58%, 99% { scale: 0; } 100% { scale: 1; } }
+@keyframes lesson-lean { 0%, 15%, 100% { transform: perspective(150px) rotateX(40deg); } 50%, 80% { transform: perspective(150px) rotateX(var(--lean)); } }
 @keyframes lesson-sway { 0%, 50%, 100% { translate: 0 0; } 20%, 35% { translate: var(--x) 0; } 70%, 85% { translate: calc(-1*var(--x)) 0; } }
 @keyframes lesson-swing { 0%, 50%, 100% { rotate: 0deg; } 20%, 35% { rotate: var(--tip); } 70%, 85% { rotate: calc(-1*var(--tip)); } }
 @keyframes lesson-roll {
@@ -115,19 +156,7 @@
 @keyframes lesson-press { 0%, 15%, 95% { background: #fffdf0; } 40%, 80% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
 @keyframes lesson-press-right { 0%, 45%, 100% { background: #fffdf0; } 15%, 38% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
 @keyframes lesson-press-left { 0%, 55%, 95% { background: #fffdf0; } 68%, 88% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
-
-/* What the baby turtle says. */
-#follow {
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: max-content;
-  padding: .3em .8em .35em;
-  border: 3px solid #14455a;
-  border-radius: 1.2em;
-  background: #fffdf0;
-  color: #14384a;
-  font-size: clamp(19px, 2.7dvh, 25px);
-  font-weight: 900;
-  &:empty { display: none; }
+/* On a small phone held upright, smaller ones leave the turtle in view. */
+@media (max-height: 640px) and (orientation: portrait) {
+  #lesson { gap: 5px; & button { min-height: 44px; } & .scene { zoom: .8; } & .card { font-size: 18px; } }
 }

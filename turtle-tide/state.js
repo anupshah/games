@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
     tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -34,6 +34,8 @@ export class GameState {
   get walls() { return this.#values.walls; }
   // Whether the player has met a plastic bag before.
   get bags() { return this.#values.bags; }
+  // How many steps of the first lesson are done.
+  get learnt() { return this.#values.learnt; }
   // The animal in the "What is this?" panel, while a dive is paused for it.
   get learning() { return this.#values.learning; }
   get asking() { return this.#values.asking; }

@@ -191,7 +191,7 @@ test('Drag or Tilt is shown beside every button that starts a dive, and isn’t 
   assert.ok(get('tilt').hidden);
   game.update({tilt: true});
   assert.ok(!get('tilt').hidden);
-  assert.match(get('way').textContent, /tilt away to dive/);
+  assert.match(get('way').textContent, /tilt forward to dive/);
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   const labels = html.match(/<p id="steering".*?<\/p>/s)[0];
   assert.doesNotMatch(labels, /<button|role=|tabindex|aria-pressed/);
@@ -379,7 +379,7 @@ test('a hint shows its words and who they are from, apart from the warning', () 
 test('the page starts with the same words for dragging as the game uses', () => {
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   const {get} = page();
-  assert.equal(html.match(/<p id="way" class="touch">(.*?)<\/p>/)[1], get('way').textContent);
+  assert.equal(html.match(/<p id="way" class="touch">(.*?)<\/p>/s)[1], get('way').textContent);
 });
 
 test('the bars, goals and end screen all say energy and oxygen, and the warning keeps its words', () => {

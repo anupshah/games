@@ -114,8 +114,8 @@ export const sample = ['turtle','gold','chromis','clown','octopus','puffer','dol
 // "How to play" in the book, each with a picture. The first is for how this player steers.
 const pointer = '<circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/>';
 export const steers = {
-  drag:[pointer,'Drag to steer. Up dives, down rises.'],
-  tilt:['<rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(18 12 12)"/><path d="M2 7q-2 5 0 11M22 17q2-5 0-11"/>','Tilt or drag to steer. Tilt away to dive, and towards you to rise.'],
+  drag:[pointer,'Slide sideways to turn. Push forward to dive, pull back to rise.'],
+  tilt:['<rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(18 12 12)"/><path d="M2 7q-2 5 0 11M22 17q2-5 0-11"/>','Lean or slide sideways to turn. Tilt or push forward to dive, and back to rise.'],
   keys:[pointer,'Press ← and → to turn, ↑ to dive and ↓ to rise.']
 };
 export const rules = [

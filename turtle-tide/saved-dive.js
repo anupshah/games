@@ -32,9 +32,9 @@ export function parse(text) {
   } catch { return null; }
 }
 
-// What to save. A race's fish and the ones for doing a challenge aren't in the sea, so they only count towards the score.
+// What to save. A race's fish, and the ones for doing a challenge or from the first lesson, aren't in the sea, so they only count towards the score.
 export function describe({swim:{x,z,depth,heading},air,energy,collected,lasted,time,seed,met,dived}) {
-  const caught = [...collected].filter(id=>!/^(ball|shoal|gift|saved)\//.test(id)).slice(-saving.fish);
+  const caught = [...collected].filter(id=>!/^(ball|shoal|gift|lesson|saved)\//.test(id)).slice(-saving.fish);
   return {x,z,depth,heading,air:air.level,energy:energy.level,score:collected.size,caught,lasted,time,seed,met,dived};
 }
 

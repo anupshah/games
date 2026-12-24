@@ -26,7 +26,7 @@ const stubs = {
   './arrow.js': 'export const arrow = () => () => {};',
   './speech.js': 'export const speech = () => () => {};',
   './message.js': 'export const message = () => () => {};',
-  './lesson-view.js': 'export const lessonView = () => () => {};',
+  './lesson-view.js': 'export const lessonView = () => ({ready: true, draw() {}});',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -69,7 +69,7 @@ let games = 0;
 // `lock` is what happens when the page asks the screen not to turn: it's 'granted',
 // 'refused', or missing altogether. `wake` is the same for keeping the screen on.
 async function load({saved = {}, secure = true, sensor = true, answer, silent = false, coarse = true, touch = coarse, lock = 'refused', wake = 'granted'} = {}) {
-  const elements = new Map(), frames = [], events = {}, data = new Map(Object.entries(saved));
+  const elements = new Map(), frames = [], events = {}, data = new Map(Object.entries({turtleTideLearnt: '4', ...saved}));
   const phone = {hold: 50, right: 0, away: 0, screen: 0, asked: 0, locks: 0, tries: 0, fixed: '', lights: []};
   const element = () => {
     const attributes = {}, on = {};
@@ -213,7 +213,7 @@ test('dragging and tilting both work, with nothing to choose, whatever was saved
   for (const saved of [{}, {turtleTideTilt: 'true'}, {turtleTideTilt: 'false'}]) {
     const game = await load({saved});
     assert.deepEqual([game.get('steering').hidden, game.offered(), game.listening()], [false, 'Drag or Tilt', true]);
-    assert.match(game.get('way').textContent, /^Drag up or tilt away to dive/);
+    assert.match(game.get('way').textContent, /^Push or tilt forward to dive/);
     await game.begin();
     assert.ok(game.moved(1, {right: 20})[0] > .8);
     assert.ok(game.moved(1, {right: 0, away: 20})[1] > 1.5);
@@ -403,7 +403,7 @@ for (const answer of ['denied', 'throw']) {
     game.pointer('up', 1);
     still(game.moved(.5));
     await game.tap('pause');
-    assert.match(game.get('way').textContent, /^Drag to steer. Up dives, down rises.$/);
+    assert.match(game.get('way').textContent, /^Slide sideways to turn.\nPush forward to dive, pull back to rise.$/);
     await game.tap('play');
     await game.tap('pause');
     await game.tap('finish');
