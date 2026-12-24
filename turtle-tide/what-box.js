@@ -80,20 +80,20 @@ export function whatBox(camera,open) {
       return;
     }
     if (subject) {
-      const {called} = facts[subject.kind];
+      const {called,asks:[here,past,full] = ['What is this?','What was that?','What is '+called+'?']} = facts[subject.kind];
       element.hidden = false;
       const fresh = !kind;
       if (kind!==subject.kind) {
         kind = subject.kind;
-        label.textContent = still ? 'What is '+called+'?' : 'What is this?';
-        button.setAttribute('aria-label','What is '+called+'?');
+        label.textContent = still ? full : here;
+        button.setAttribute('aria-label',full);
         said.textContent = 'You can see '+called+'. Press Enter to find out about it.';
         spot = at = box = null;
         look = 0;
         aim = 1;
       }
       const {gone} = subject, t = shape(body);
-      if (gone && !still) label.textContent = 'What was that?';
+      if (gone && !still) label.textContent = past;
       const p = gone && at ? at : project(subject.x,-subject.depth,subject.z), reach = gone && at ? at.reach : round(subject.size,p.scale);
       aim = clamp(aim+(gone ? -dt : dt)/fade,0,1);
       if ((look -= dt)<=0) {
