@@ -143,7 +143,6 @@ class Paddler {
   #walk(quick,soon,turtle,on) {
     const {feet} = this, going = this.speed/quick, length = paddling.stride*this.leg*(.55+.45*Math.min(1,going)), every = length/Math.max(this.speed,.6*quick);
     this.since += step;
-    this.pace = length;
     let up = feet.find(f=>!f.down);
     if (up) {
       up.t = Math.min(1,up.t+step/up.long);
@@ -310,14 +309,13 @@ export class Paddlers {
     if (!this.people.length) return;
     this.#clock += step;
     for (const p of this.people) {
-      const {ahead,away:far} = from({...turtle,depth:0},{x:p.x,z:p.z,depth:0});
+      const far = away(p,turtle);
       const front = Math.cos(angle(p,turtle)-p.yaw), stop = far<paddling.yields[front>.2 ? 0 : 1];
       p.advance(stop,turtle,(event,who,foot)=>on(event,who,{x:foot.x,z:foot.z,depth:-sandHeight(foot.x,foot.z)}));
       if (!p.goal && !p.busy && !p.job && (p.rest -= step)<=0) {
         p.rest = .4;
         this.#roam(p,turtle);
       }
-      p.behind = ahead<-2;
     }
     if (litter) {
       this.#litter(turtle,calm,litter,on);

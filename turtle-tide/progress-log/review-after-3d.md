@@ -587,3 +587,21 @@ The litter is done, in [Phase 5](phase-5.md) and [Phase 5a](phase-5a.md). The pi
 > Can hear it now. One thing, the part of the ship above the surface, there's not hint of it. I would imagine you see a view of it, somewhat distorted, but clearly make out rest of the ship. Can't see (similar may apply to people on the beach)
 
 The engine is done, in [Phase 5c](phase-5c.md). The rest is [Phase 5e](phase-5e.md).
+
+## Fast courses, nets and new ideas (2026-12-24)
+
+> The courses - they are okay - the course 1 and 2 are a bit too simple - you basically swim straight. Course 3 is reasonable. I'd expect that to be course 1 or 2 (kids are not so young they cannot do these. But you could have course 2 as course 1, and then a new hard course that involves far more turning left/up/down and right up/down. Perhaps some dangers too
+
+> Nets look too perfect. Should look like real twisted rope, some texture. Should perhaps wave/undulate a bit in the water, also. Maybe some frayed bits here and there also.
+
+> Once completed, maybe a Want to try again? Or Tap/click to try again, or just Try again in case it was a bit tough or over too soon
+
+> There are some jet looking things to the side in the water but they don't really move or swirl. There should be some swirl maybe large vortex like around the whole thing
+
+> Other ideas: Joining more turtles in a swim, waving to each, like with dolphins before going off separate ways
+
+> Like in Finding Nemo when nemo joins that huge current that waves are in, we should have similar effects - how the current sways you round and round, you can join the current or exit. Exiting splashes out and you swim as normal. Joining either from the start, or from the side - from the side means with a splash and you are taken by those currents. This could be part of the tide phase, or its own phase, not sure
+
+> (On touching a jellyfish in the hard course) Only lose fish - maybe turtle can be a bit electrified - a bit of buzzing/lightening coursing around its body or something to show it is zapped (that should really happen when you touch it any time, even in normal swim)
+
+The first four and the zap are [Phase 5f](phase-5f.md). The big current is [Phase 5g](phase-5g.md), and the other turtles are [Phase 5h](phase-5h.md).

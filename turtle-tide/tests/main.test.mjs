@@ -2924,6 +2924,23 @@ test('a ride waits through a pause and the ocean book, and the stream builds up 
   }
 });
 
+test('Show me how in the middle of a ride leaves nothing of it on the screen', async t => {
+  const {game, seen, until} = await riders(t, '', {...seasoned});
+  begin(game);
+  game.run(4);
+  offer(seen);
+  until(12, () => seen.rides.on, 'not on');
+  game.run(3);
+  assert.ok(!game.get('ride').hidden);
+  game.get('pause').onclick();
+  game.get('again').onclick();
+  assert.equal(game.phase(), 'countdown');
+  assert.ok(game.get('ride').hidden && !game.get('hint').textContent);
+  while (game.phase() === 'countdown') game.frame();
+  game.run(1);
+  assert.ok(!seen.rides.busy && game.get('ride').hidden);
+});
+
 test('a dive closed, stopped for a break or started again in a ride goes on without it, and keeps its fish', async t => {
   const {game, seen, until} = await riders(t, '', {...seasoned});
   begin(game);

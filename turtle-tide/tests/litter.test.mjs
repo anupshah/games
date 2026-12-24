@@ -260,3 +260,15 @@ test('a bag that’s waiting for more oxygen holds nothing else back, and comes 
   d.run(littering.retry+.1);
   assert.deepEqual(d.litter.pieces.map(p=>p.kind),['bag']);
 });
+
+test('a piece that somebody has picked up goes once the turtle is far away, even if nobody takes it out of the water', () => {
+  const d = dive();
+  d.put('cup',{ahead:5});
+  const [piece] = d.litter.pieces;
+  d.litter.take(piece);
+  d.run(1);
+  assert.deepEqual(d.litter.pieces,[piece]);
+  d.body.x += littering.far+1;
+  d.run(.1);
+  assert.deepEqual(d.litter.pieces,[]);
+});

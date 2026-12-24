@@ -180,3 +180,7 @@ Read `lesson.js` and `lesson-view.js` only for whether they can affect the ordin
 **Files to cache in Phase 6** - `lesson.js`, `lesson-view.js` and `lesson.css`, as before. None were added or removed.
 
 **What's next** - The player's review.
+
+### 2026-12-24 - Review
+
+- **"Show me how" in the middle of something** - Pressing it during a fast ride left the ride's stars and bar on the screen through the countdown. The code did the same for a race, a breath and the low oxygen warning. They're all cleared at once now, in `main.js`. A test covers the ride.

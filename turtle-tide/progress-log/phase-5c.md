@@ -71,6 +71,16 @@
 
 **For Phase 5d** - `ships.put('net',{x,z,yaw},{speed,ship:false})` puts a net at a chosen place, and `'ship'` does the same for a ship. `waysPast` gives the two clear ways past a net, for the rings.
 
+### 2026-12-24 - Review
+
+Three bugs in `trawler.js`, found by another reviewer. Each was shown by a failing test first, and is fixed:
+
+- **Holding dive kept the turtle in the net** - The net lets the turtle go by lifting it at 3 m/s, but diving is at least 3.15 m/s. A player who held dive stayed there with oxygen going twice as fast. The lift now counts from where the turtle was after the last step, so it always gets out. Climbing is still faster than waiting. The tests hold dive from inside the net and from the bars, with 20 to 90 seconds of oxygen and at three speeds.
+- **No warning for a net met slowly** - One closing at less than 0.5 m/s gave none. Now only a net that isn't getting nearer is left out.
+- **No warning for the ship after its net** - Once the turtle had been in the net, its ship gave no warning either. Now only the net is left out. A turtle that has just come out of the hatch isn't warned unless it swims at the ship.
+
+A plastic bag doesn't lift the turtle, so there's nothing for dive to work against. It still only comes off at the top. In a fast ride, the stream lifts at 6 m/s and the fastest dive is 4.6, and rides take no oxygen.
+
 ## Waiting for the player
 
 Add one of these to the end of the game's address, such as `turtle-tide.html?try=net`. They save nothing. Try them on your phone if you can.

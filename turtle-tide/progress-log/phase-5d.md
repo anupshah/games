@@ -97,6 +97,11 @@ On the screen a course is called a "fast ride", because that's easier for a youn
 
 **For Phase 6** - New files to cache: `rides.js`, `ride-bodies.js` and `ride-music.js`.
 
+### 2026-12-24 - Review
+
+- No problems in the rides themselves. "Show me how" during a ride left its stars on the screen, which is fixed (see [3n](phase-3n.md)).
+- An import that `ride-bodies.js` didn't use is gone.
+
 ## Waiting for the player
 
 Add one of these to the end of the game's address, such as `turtle-tide.html?try=course1`. They save nothing. Try them on your phone if you can.

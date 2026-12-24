@@ -121,3 +121,8 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
 - **More litter** - On nine visits in ten, somebody drops a piece within a few seconds, and there's another every 2.5 to 5 seconds. On three visits in four, a piece or two were there already. It was about one visit in three for each. One swim straight through usually meets about two pieces, and at most three.
 - **Never too much** - There are at most three pieces in the water at once, at least 3 m apart. In the tests, a turtle that steers away from what the sign points at touches less than one piece in every five visits.
 - Every value is in `dropping` in `paddlers.js`.
+
+### 2026-12-24 - Review
+
+- **A piece stuck in the air** - If the turtle swam out of range while somebody was lifting a piece out of the water, the piece stayed there for the rest of the dive. It now goes once the turtle is 48 m away, like other litter. The fix is in `litter.js`, with a test.
+- Two values that nothing used are gone from `paddlers.js`.
