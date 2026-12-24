@@ -23,7 +23,7 @@ export const forest = {
   rocks:46, tufts:260, // Boulders, and small leafy seaweeds on the rock.
   // How the kelp moves. The shared wave fades out well before it gets this far out, so the forest has its own share of
   // it. That only moves what grows or floats here. The water, the turtle and every other animal stay as they were.
-  sway:2.1, // How far the top of a stem goes, as a share of how far the water moves by the beach.
+  sway:1.05, // How far the top of a stem goes, as a share of how far the water moves by the beach.
   bend:1.5, // How much more the top bends than the rest.
   late:5, // The foot of a stem follows the wave that's this far behind.
   lean:{x:0,z:0}, // How far a current pushes the tops, east and south. There's none yet.

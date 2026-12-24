@@ -194,7 +194,7 @@ const bending = `
     stem.y -= drop;
     // Loose ends trail behind the stem and flutter.
     float beat = time*1.15+dot(root.xz,vec2(1.7,2.3))+stalk.y*1.9;
-    vec2 flutter = loose*(push*.45*(.3+t)+.05*(.35+surgeNow.z)*vec2(sin(beat),cos(beat*.83)));
+    vec2 flutter = loose*(push*.225*(.3+t)+.05*(.35+surgeNow.z)*vec2(sin(beat),cos(beat*.83)));
     world += vec3(moved.x+flutter.x,loose*.035*sin(beat*1.21)-drop,moved.y+flutter.y);
     // Aside for the turtle and the camera behind it. The whole stem goes to the side it's already on, so it never jumps across.
     vec2 way = turtle.xz-cameraPosition.xz;
