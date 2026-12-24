@@ -18,6 +18,7 @@ import { Harmless } from '../harmless.js';
 import { parse, saving } from '../saved-dive.js';
 import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
 import { Leap } from '../leap.js';
+import { Litter, words as litterWords } from '../litter.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
@@ -57,6 +58,7 @@ const stubs = {
   './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
+  './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
@@ -78,7 +80,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Meeting, Pod, Race, ReefShark, Shoal]
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Shoal]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -2420,5 +2422,152 @@ test('only the links for a lesson have one, and it holds back the guide and save
     game.get('pause').onclick();
     game.get('finish').onclick();
     assert.deepEqual(saved, [], way);
+  }
+});
+
+// A game past its first dive, with a way to put a bag on the turtle's flipper.
+async function caught(t, search = '') {
+  const seen = {litter: null, air: null, wanted: false, held: [], options: null};
+  const {advance} = Litter.prototype, move = Encounters.prototype.advance;
+  Litter.prototype.advance = function(turtle, options, on) {
+    Object.assign(seen, {litter: this, air: options.air, options});
+    if (seen.wanted && !this.snag && options.open) {
+      seen.wanted = false;
+      const piece = this.drop('cup', turtle, {depth: turtle.depth});
+      Object.assign(piece, {kind: 'bag', depth: turtle.depth, falls: undefined, east: 0, south: 0});
+    }
+    return advance.call(this, turtle, options, on);
+  };
+  Encounters.prototype.advance = function(...args) {
+    seen.held.push(this.hold);
+    return move.apply(this, args);
+  };
+  const game = await load(search, {turtleTideDives: '[5]', turtleTidePractice: '99', turtleTideBags: '1'});
+  begin(game);
+  game.run(4);
+  seen.catch = () => {
+    seen.wanted = true;
+    for (let i = 0; i < 2000 && !seen.litter.snag; i++) game.frame();
+    assert.ok(seen.litter.snag, 'no bag');
+  };
+  return {game, seen};
+}
+const bagShows = game => game.get('snag').hidden === false;
+
+test('a bag shows its words, holds everything else back, waits through a pause and comes off at the surface', async t => {
+  const {game, seen} = await caught(t);
+  seen.catch();
+  game.run(.1);
+  assert.ok(bagShows(game));
+  const before = seen.air.level;
+  game.run(3);
+  assert.ok(Math.abs(before-seen.air.level-6) < .2, `${before-seen.air.level}`);
+  assert.equal(seen.held.at(-1), true);
+  assert.equal(seen.litter.drop('cup', {x: 0, z: -400}), null, 'nothing more comes');
+  game.get('pause').onclick();
+  const paused = seen.air.level;
+  game.run(5);
+  assert.equal(seen.air.level, paused);
+  game.get('play').onclick();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(.2);
+  assert.ok(seen.litter.snag && bagShows(game));
+  game.press('ArrowDown');
+  for (let i = 0; i < 200 && seen.litter.snag; i++) game.frame();
+  game.emit('keyup', {key: 'ArrowDown'});
+  assert.equal(seen.litter.snag, null);
+  game.run(1.5);
+  assert.ok(!bagShows(game));
+  assert.equal(game.air(), capacity);
+});
+
+test('a dive closed while a bag is on comes back without it, and a new dive has none', async t => {
+  const {game, seen} = await caught(t);
+  seen.catch();
+  game.run(2);
+  game.emit('pagehide');
+  const again = await load('', localStorage, 60_000);
+  again.get('play').onclick();
+  while (again.phase() === 'countdown') again.frame();
+  again.run(1);
+  assert.equal(seen.litter.snag, null);
+  assert.ok(!bagShows(again));
+  assert.ok(again.air() >= saving.air-2);
+});
+
+test('running out of oxygen with a bag on ends the dive as usual, and the next one starts clear', async t => {
+  const {game, seen} = await caught(t);
+  seen.catch();
+  game.run(50);
+  assert.equal(game.phase(), 'over');
+  game.get('play').onclick();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(1);
+  assert.equal(game.phase(), 'playing');
+  assert.equal(seen.litter.snag, null);
+  assert.ok(!bagShows(game));
+  assert.ok(game.air() > 85);
+});
+
+test('a player’s first dive has no litter', async t => {
+  let litter;
+  const {advance} = Litter.prototype;
+  Litter.prototype.advance = function(...args) { litter = this; return advance.apply(this, args); };
+  const game = await load('', {});
+  begin(game);
+  game.run(120);
+  assert.equal(litter.pieces.length, 0);
+});
+
+// The links as someone opens them on a phone: "Swim!", and nothing else.
+async function tried(t, name, seed, saved) {
+  const seen = {litter: null};
+  const {advance} = Litter.prototype;
+  Litter.prototype.advance = function(...args) { seen.litter = this; return advance.apply(this, args); };
+  t.after(() => { Litter.prototype.advance = advance; });
+  const game = await load(`?try=${name}&seed=${seed}`, saved);
+  begin(game);
+  const until = (seconds, done) => {
+    let ran = 0;
+    while (!done() && ran < seconds) { game.frame(); ran += .05; }
+    assert.ok(done(), `${name} ${seed}: not within ${seconds}s`);
+  };
+  return {game, seen, until};
+}
+const players = [{}, {turtleTideDives: '[5]', turtleTidePractice: '99', turtleTideBags: '1'}];
+
+test('the bag link brings a bag ahead that catches a turtle nobody steers, and holding up frees it', async t => {
+  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) {
+    const {game, seen, until} = await tried(t, 'bag', seed, {...saved});
+    until(6, () => seen.litter?.pieces.some(p => p.kind === 'bag'));
+    until(6, () => seen.litter.words === litterWords.warning);
+    until(8, () => seen.litter.snag);
+    game.press('ArrowDown');
+    until(10, () => !seen.litter.snag);
+    game.emit('keyup', {key: 'ArrowDown'});
+    assert.equal(game.phase(), 'playing');
+  }
+});
+
+test('a bag that’s steered past is followed by another within ten seconds', async t => {
+  const {game, seen, until} = await tried(t, 'bag', 3, {});
+  until(6, () => seen.litter?.pieces.length);
+  const first = seen.litter.pieces[0];
+  first.x += 6;
+  // About 4 seconds to reach it, and then no more than 10 for the next.
+  until(14, () => seen.litter.pieces.some(p => p !== first));
+  assert.equal(seen.litter.snag, null);
+});
+
+test('the litter link brings a cup and then a shoe, each into the way of a turtle nobody steers', async t => {
+  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) {
+    const {game, seen, until} = await tried(t, 'litter', seed, {...saved});
+    for (const kind of ['cup', 'shoe']) {
+      until(12, () => seen.litter?.pieces.some(p => p.kind === kind && !p.spent));
+      until(6, () => seen.litter.words === litterWords.warning);
+      const before = game.air();
+      until(8, () => seen.litter.pieces.some(p => p.kind === kind && p.spent));
+      assert.ok(before-game.air() >= 6, `${seed} ${kind}`);
+    }
   }
 });

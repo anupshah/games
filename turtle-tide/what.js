@@ -58,6 +58,9 @@ export const subjects = {
   seahorse:{first:5, size:.25, near:12, reef:true},
   moray:{first:5, size:.3, near:13, reef:true},
   moonjelly:{first:5, size:.4, near:11},
+  cup:{first:2, size:.35, near:20},
+  shoe:{first:2, size:.45, near:20},
+  bag:{first:1, size:.6, near:22},
   mauve:{first:6, size:.9, near:30, least:11},
   gold:{first:7, size:.3, near:8}
 };

@@ -33,6 +33,7 @@ const stubs = {
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, crowd() {}, prepare() {}});',
   './submarine-body.js': 'export const submarineBody = () => () => {};',
+  './litter-bodies.js': 'export const litterBodies = () => ({draw() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = () => ({sees: () => false, draw() {}});',

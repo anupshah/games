@@ -27,6 +27,20 @@ export class Air {
     return '';
   }
 
+  // Litter takes some, but never leaves less than `least`, and nothing in the middle of a breath. Returns how
+  // many seconds it took.
+  take(seconds,least) {
+    if (this.breathing) return 0;
+    const taken = Math.max(0,Math.min(Math.round(seconds/step),this.#remaining-Math.round(least/step)));
+    this.#remaining -= taken;
+    return taken*step;
+  }
+
+  // One step's worth more, while a bag has hold of a flipper.
+  drain() {
+    if (!this.breathing && this.#remaining>0) this.#remaining--;
+  }
+
   advance(clearance) {
     if (this.#remaining === 0) return;
 

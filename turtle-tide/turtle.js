@@ -1,7 +1,7 @@
 import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
 import { bill, chin, floor, hinge, lower, palate, smile, upper, widest } from './beak.js';
-import { gliding, motion, strokeSeconds } from './motion.js';
+import { gliding, held, motion, strokeSeconds } from './motion.js';
 import { surface } from './sculpt.js';
 import { smooth } from './swim.js';
 
@@ -288,10 +288,10 @@ export function turtle(scene, solid) {
     }
   }
 
-  const nose = new THREE.Vector3(), lips = new THREE.Vector3();
+  const nose = new THREE.Vector3(), lips = new THREE.Vector3(), end = new THREE.Vector3();
   let phase, lastTime;
   // `mood` is the turtle's effort, and `friend` is the meeting with the divers.
-  function pose(swim, time, greeting, breath = 0, mood, friend) {
+  function pose(swim, time, greeting, breath = 0, mood, friend, caught) {
     // Slow the greeting without jumping to a different stroke on Swim.
     const slow = 1-.4*greeting, {stroke,look:worn} = mood;
     // Its eyes close a little as it nuzzles, because it likes it.
@@ -331,13 +331,16 @@ export function turtle(scene, solid) {
         fin.rotation.set(p.rudder + side*.21*p.steer, -side*.46 + .29*p.steer, -.16*p.steer);
       } else {
         const up = side===friend?.flipper ? p.wave : 0, keep = 1-up;
-        fin.rotation.set(p.twist*keep-.35*up, side*(p.sweep*keep+.28*up) - .12*p.steer,
-          side*(p.elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
+        const {twist,sweep,elevation} = side===caught?.side ? held(p,caught.hold) : p;
+        fin.rotation.set(twist*keep-.35*up, side*(sweep*keep+.28*up) - .12*p.steer,
+          side*(elevation*keep+1.2*up+(up && .34*p.waved)) + .14*p.steer, 'YZX');
       }
     }
     return p.bob;
   }
   return { body, pose, nose, get stroke() { return phase; },
+    // A point near the end of a front flipper, for what gets caught on it.
+    tip: side => fins.find(f=>!f.rear && f.side===side).fin.localToWorld(end.set(.43*side,0,.13)),
     // A little to one side, so bubbles don't cover its face when it looks back.
     mouth: side => head.localToWorld(lips.set(-.15*side,-.06,-.32)) };
 }

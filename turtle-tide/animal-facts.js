@@ -207,6 +207,19 @@ export const facts = {
   submarine:{name:'Research submarine', called:'a little submarine', link:'Submersible', says:[
     ['Scientists ride inside this little submarine to explore the sea.','https://www.geomar.de/en/st/jago/overview'],
     ['It has a big, strong window, and robot arms to pick things up.','https://www.geomar.de/en/st/jago/specifications-logistics',wiki('Submersible')]
+  ]},
+  // Humans' rubbish. None of this is about the white coral, which has another cause.
+  cup:{name:'Plastic cup', called:'a plastic cup', link:'Disposable_cup', says:[
+    ['Humans’ rubbish! In the sea, plastic breaks into bits that animals eat by mistake.','https://oceanservice.noaa.gov/facts/microplastics.html','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html'],
+    ['Humans can help by using a cup again and again, and putting rubbish in a bin.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  shoe:{name:'Lost shoe', called:'a lost shoe', link:'Sneakers', says:[
+    ['Humans’ rubbish! Many shoes are plastic, which breaks into bits that animals eat.',wiki('Shoe'),'https://oceanservice.noaa.gov/facts/microplastics.html'],
+    ['Humans can help by taking their things home from the beach.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  bag:{name:'Plastic bag', called:'a plastic bag', link:'Plastic_bag', says:[
+    ['It looks like a jellyfish! Turtles eat bags by mistake, or get caught in them.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response'],
+    ['Humans can help by using a bag again and again, and not letting it blow away.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
   ]}
 };
 // The order in the ocean book, which is in book.js with the clues.
