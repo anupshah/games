@@ -46,12 +46,14 @@ export function streaks(scene) {
   mesh.frustumCulled = false;
   mesh.visible = false;
   scene.add(mesh);
-  // `rush` runs from 0 to 1.
-  return function(swim,body,rush) {
+  // `rush` runs from 0 to 1. `flows` is which way the turtle goes, when it isn't only swimming.
+  return function(swim,body,rush,flows) {
     mesh.visible = rush>.01;
     if (!mesh.visible) return;
     uniforms.turtle.value.copy(body);
-    uniforms.way.value.set(Math.sin(swim.heading)*swim.speed,-swim.push,-Math.cos(swim.heading)*swim.speed).normalize();
+    uniforms.way.value.set(Math.sin(swim.heading)*swim.speed,-swim.push,-Math.cos(swim.heading)*swim.speed);
+    if (flows) uniforms.way.value.set(...flows);
+    uniforms.way.value.normalize();
     uniforms.alpha.value = rush*view.streaks;
   };
 }

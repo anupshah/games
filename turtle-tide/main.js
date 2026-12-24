@@ -768,6 +768,7 @@ function pose() {
 
 const hatching = 25; // How long after getting out of a net the box about its hatch can still come.
 const closer = .3; // How much nearer the divers look while they're with the turtle, unless motion is reduced.
+const tipping = .2; // The most the view banks in the great current, in radians. The turtle does the rest of the rolling.
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
   // It doesn't go up and down with the broad waves, and moves less than the turtle does to and fro.
@@ -785,14 +786,15 @@ function place(dt) {
   tucked = Math.max(wanted,tucked*Math.exp(-2.5*dt));
   trail = Math.max(Math.min(trail,.9),trail-tucked);
   const cameraZ = z+Math.cos(yaw)*trail;
-  const rise = cameraRise(cameraZ,y,slope*trail,x-Math.sin(yaw)*trail);
+  const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
+  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
   // Maintain the shell's apparent size as the camera clears a ledge.
   let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race or a fast ride look faster.
-  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,.6*current.rush));
+  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush));
   if (face) zoom = frameFace(camera,face,swim,zoom,fov);
   if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
@@ -808,7 +810,7 @@ function draw(dt) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
     fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()]);
-    rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
+    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush)*(air.warning ? .4 : 1),current.on ? current.flows : undefined);
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
   drawTurtles(mates.members,time);
@@ -1122,12 +1124,12 @@ function sweep(across,down) {
       wonder.drop();
       challenge.drop();
     }
-    // The end of it lets go gently, and so does going in at the start.
-    const strong = event==='out' || event==='in' && what, {x,y,z} = player.body.position;
-    audio.rush(event,strong);
-    for (let i=0; i<(strong ? 16 : 6)*(economy ? .6 : 1); i++) {
-      const a = i*2.4, out = .5+.9*(i*.618%1), side = out*Math.cos(a), ahead = 1+1.6*(i*.382%1);
-      fx.bubble(x+side*Math.cos(swim.yaw)+ahead*Math.sin(swim.yaw),y+out*Math.sin(a),z+side*Math.sin(swim.yaw)-ahead*Math.cos(swim.yaw),1.4+1.8*(i*.27%1));
+    const {x,y,z} = player.body.position;
+    audio.rush(event,what);
+    // Bubbles ahead of the turtle, so that it bursts through them and they stream past the view.
+    for (let i=0; i<(what ? 56 : 12)*(economy ? .6 : 1); i++) {
+      const a = i*2.4, out = .5+1.9*(i*.7549%1), side = out*Math.cos(a), ahead = .4+(what ? 7 : 2)*(i*.5698%1);
+      fx.bubble(x+side*Math.cos(swim.yaw)+ahead*Math.sin(swim.yaw),y+out*Math.sin(a),z+side*Math.sin(swim.yaw)-ahead*Math.cos(swim.yaw),1.6+3.6*(i*.4302%1)**2);
     }
   });
 }
@@ -1546,8 +1548,8 @@ function frame(now) {
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : race.since,effort.drift,threat,rides.number);
-  if (!study) audio.chorus(faraway.singing.loud,faraway.singing.side,dt,race.on || rides.on,threat.near+threat.coming>0);
+  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number));
+  if (!study) audio.chorus(faraway.singing.loud,faraway.singing.side,dt,race.on || rides.on || current.on,threat.near+threat.coming>0);
   if (!study) audio.engine(ships.near,ships.side,dt);
   if (!study) audio.current(current.near,current.side,current.inside);
   if (!study) audio.paddlers(paddlers.near,paddlers.side,dt,threat.near+threat.coming>0);

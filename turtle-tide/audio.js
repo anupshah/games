@@ -21,7 +21,7 @@ const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, 
 // Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
 const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
 const rumbling = 1, thuds = 5, swishes = 1.25, muddy = 380; // How loud a ship's engine is right beside the turtle, how many beats a second it has, how many swishes, and the highest pitch that comes through from far off.
-const rushing = {inside:.38, outside:.34, swells:.16, splash:.8}; // How loud the great current is in it and beside it, how much of that comes and goes, and how loud the splash of its side is.
+const rushing = {inside:.38, outside:.34, swells:.16, splash:1.1}; // How loud the great current is in it and beside it, how much of that comes and goes, and how loud the splash of its side is.
 const zapped = .36; // How loud the zap from a jellyfish is.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
@@ -767,9 +767,12 @@ export function sounds(game, theme) {
     rush(way, strong) {
       if (!playing()) return;
       const v = voice('rush', 2), now = context.currentTime, loud = rushing.splash * (strong ? 1 : .45), into = way === 'in';
-      wash(v, into ? 1500 : 700, into ? 480 : 1700, now, .7, loud, .03, .6);
-      wash(v, 2400, 1000, now + .06, .8, .45 * loud, .08, .7);
-      for (let i = 0; i < 4; i++) tone(v, between(380, 620), between(700, 1050), now + .16 + i * between(.07, .11), .12, .13 * loud, 'sine', .012);
+      // The thump of hitting it, the wall of water, the spray that comes down after that, and then bubbles.
+      tone(v, 210, 70, now, .3, .5 * loud, 'sine', .006);
+      wash(v, into ? 1900 : 800, into ? 420 : 2100, now, 1.1, loud, .012, .5);
+      wash(v, 3200, 1100, now + .04, 1.3, .5 * loud, .05, .6);
+      for (let i = 0; i < 5; i++) wash(v, between(1800, 3400), 1200, now + .3 + i * between(.09, .15), .16, .22 * loud, .006, 1.1);
+      for (let i = 0; i < 7; i++) tone(v, between(380, 620), between(700, 1050), now + .2 + i * between(.07, .11), .12, .13 * loud, 'sine', .012);
     },
     // The bag slips off a flipper: a soft swish that rises, and two small bubbles.
     slip() {
