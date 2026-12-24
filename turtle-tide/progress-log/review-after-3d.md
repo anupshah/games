@@ -525,3 +525,9 @@ This is about the small reef fish as well as the new ones. It's in [Phase 3k](ph
 > Another idea: game onboarding - more guidance on navigation (up/down confusion - terminology can be to pull back to go up, and go forward to dive down, or something like that). The possibilities on normal game onboarding (naturally as part of the game maybe) needs exploring
 
 This is [Phase 3n](phase-3n.md).
+
+## Finding the humpback's face, and saying goodbye (2026-12-23)
+
+> Approaching humpback, have text to say go close to see what happens, to guide user there. Before swimming away whale and turtle should wave goodbye to each other
+
+This is a second part of [Phase 3i.6](phase-3i.6.md#second-part-words-and-a-wave).

@@ -7,7 +7,7 @@ import { sway } from './jellyfish.js';
 import { smooth } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
 import { jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
-import { clearing, rate, sway as fluking } from './whale.js';
+import { clearing, raise, rate, sway as fluking } from './whale.js';
 
 function jellyfish() {
   const s = sculpt(), violet = [.50,.25,.86], rim = [.94,.66,1.0], pale = [1.0,.80,.96], pink = [1.0,.50,.80];
@@ -161,9 +161,10 @@ const looks = {
     own = min(1.,marks.y);
     side_of = sign(p.x);
     inside = vec2(0.);
+    vec3 facing = normal;
     if (gl_InstanceID==noticed) {
       float part = marks.y;
-      if (part>=5.) inside = vec2(smoothstep(.02,.45,face.z),part-5.);
+      if (part==5. || part==6.) inside = vec2(smoothstep(.02,.45,face.z),part-5.);
       // Lower lip, chin, throat and everything attached to them.
       if ((part==0. && around>=0.) || part==2. || part==6.) {
         float drop = max(0.,-3.05-p.z);
@@ -184,6 +185,7 @@ const looks = {
       p.yz = cos(lift)*p.yz+sin(lift)*vec2(-p.z,p.y);
       p.xz = cos(turn)*p.xz+sin(turn)*vec2(-p.z,p.x);
       p += joint;
+      if (part==7.) {`+raise+`}
     }
   `+fluking,4,rate],
   jellyfish:[jellyfish,`
@@ -237,8 +239,11 @@ export function creatures(scene,solid) {
         material.uniforms.clearing = {value:clearing};
         material.uniforms.noticed = {value:-1};
         material.uniforms.face = {value:[0,0,0]};
+        material.uniforms.flip = {value:[0,0]};
+        // Light a lifted flipper from the way it's turned.
+        material.vertexShader = material.vertexShader.replace('normal/vec3(','facing/vec3(');
         const parts = 'varying float shown, own, around, side_of; varying vec2 inside;';
-        declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face;'+parts,parts+'uniform float clearing;');
+        declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
       if (name==='jellyfish') {
@@ -299,10 +304,11 @@ export function creatures(scene,solid) {
       const found = poolOf('whale');
       for (const m of whales) if (m.clear) {
         if (m.face) {
-          const {turn,blink,gape} = m.face, amount = still ? .45 : 1;
+          const {turn,blink,gape,wave=0,wag=0} = m.face, amount = still ? .45 : 1;
           const {uniforms} = found.mesh.material;
           uniforms.noticed.value = found.mesh.count;
           uniforms.face.value = [turn*amount,blink*amount,gape*amount];
+          uniforms.flip.value = [wave,wag];
         }
         found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,phase:m.beat,effort:m.clear,scale:m.scale});
       }

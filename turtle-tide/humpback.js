@@ -58,8 +58,8 @@ function paint([x,,z],round) {
 
 // Extra marks for the vertex shader. Keep the skin coordinate unchanged so
 // the throat grooves and scars travel with it. The recessed strip between
-// the lips becomes the inside of the mouth when the jaw drops.
-const jaw = 2, iris = 3, lid = 4, roof = 5, floor = 6;
+// the lips becomes the inside of the mouth when the jaw drops. An arm is a flipper.
+const jaw = 2, iris = 3, lid = 4, roof = 5, floor = 6, arm = 7;
 
 export function humpback() {
   const s = sculpt(), random = randomSource(71), upper = 10, lower = 14;
@@ -106,7 +106,7 @@ export function humpback() {
     }),(p,i,k)=>{
       const t = i/steps, u = Math.cos(k*2*Math.PI/round), v = Math.sin(k*2*Math.PI/round);
       const fair = Math.max(smooth(-.45,-.95,u)*smooth(.06,.3,t),smooth(.45,1,t+.12*Math.sin(p[2]*6+p[0]*4))*.8);
-      return [...(v<-.1 ? white : mix(flank,white,fair*.85)),0,1];
+      return [...(v<-.1 ? white : mix(flank,white,fair*.85)),0,arm];
     });
     s.fin(fluke(side,0),[side*2.26,.19,6.55],1.5,.16,.09,(p,v)=>[...(v*side<0 ? mix(flank,white,smooth(.5,1.1,Math.abs(p[0])+.25*Math.sin(p[2]*7))) : back),0,1],.62,12);
     // A ragged edge along the back of the tail.
@@ -158,7 +158,7 @@ export function humpback() {
   for (const side of [-1,1]) {
     for (const [i,[t,r]] of bumps.entries()) for (let k=0; k<[4,0,1,3,0,2,0,1,2,4][i]; k++) {
       const at = t+.05*(random()-.5), [x,y,z] = flipper(side,at);
-      barnacle([x+.05*(random()-.5),y+.05*(random()-.4),z+front(at)+.02],[side*.2,.5*(random()-.3),-.9],.036+.12*r);
+      barnacle([x+.05*(random()-.5),y+.05*(random()-.4),z+front(at)+.02],[side*.2,.5*(random()-.3),-.9],.036+.12*r,arm);
     }
     for (let i=0; i<7; i++) {
       const t = .90+.09*random(), [x,y,z] = fluke(side,t);

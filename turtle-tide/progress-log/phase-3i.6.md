@@ -49,6 +49,19 @@ This can be built by a different LLM while other phases are being built, in its 
 
 ## Waiting for the player
 
+### Second part: words and a wave
+
+Open the preview with `?try=humpbacks&seed=1&alongside=1`, on a phone held upright and then sideways.
+
+1. Dive to about 8 m and swim on beside the whale. Do the words "Swim up to the whale's face and see what happens!" come early enough, and are they easy to read?
+2. Keep straight until the whale's mouth has closed. The turtle draws ahead a little, then the whale lifts its long flipper and the turtle waves back. Does it look like a goodbye? Is it slow enough, or too slow?
+3. Do it again and climb in the middle of the wave. The turtle should go up at once.
+4. Try `?try=humpbacks&seed=1` and find the whale from further off. Do the words lead you to its face?
+
+The words stop after three whole looks. Add `&guide=1` to the address to bring them back.
+
+### First part
+
 [Try the close approach on Wi-Fi](http://192.168.1.36:65205/turtle-tide.html?try=humpbacks&seed=1&alongside=1) on the same network or [on the Mac](http://127.0.0.1:65205/turtle-tide.html?try=humpbacks&seed=1&alongside=1).
 
 1. Swim straight down to about 8 m as soon as the dive starts. On the keyboard hold Up. Let go at that depth and keep going straight.
@@ -116,3 +129,49 @@ Built by a different LLM on its own branch from 8d0d087, then added on top of b1
 - **One change to join them** - The round compass hides while the whale looks at the turtle, and for a second afterwards. The view swings away from the way the turtle's going, so the dial wouldn't have matched the screen. There's a test for it in `main.test.mjs`.
 - **Checked** - All 608 tests pass. Played with `?try=humpbacks&seed=1&alongside=1`: the whole look at 844 x 390, and at 390 x 844 a pause in the middle of it and a climb to the surface, which let go at once. No page errors.
 - **Not checked** - A real phone, reduced motion, and the ordinary approach without `alongside` in this joined build.
+
+## Second part: words and a wave
+
+The player asked for this on 2026-12-23, after approving the first part. **Opus 5.6 · high**, because it changes the camera, the whale and the turtle's pose.
+
+- **Words on the way in** - As the turtle nears a humpback up close, say something short such as "Swim up to its face and see what happens!". Show it early enough to steer there, and stop once the look begins or the turtle has gone past. Low oxygen, danger, a race and the divers come first. It must not cover the whale's face at either phone size.
+- **How often** - Each time until the player has had the full look a few times, then not again. Someone who hasn't found the face yet keeps getting the words.
+- **The whale waves** - At the end of the look it lifts the long flipper on the turtle's side, slowly, as something that size would. The flipper must not push the turtle or block the way up to air.
+- **The turtle waves back** - It looks at the whale and waves the flipper on the whale's side. Use `flipper` and `gaze` as the divers and dolphins do, and check the side at the moment of the wave. Both must be on the screen, so the camera returns after the wave and not during it.
+- **Leaving early** - Climbing, turning away or anything urgent still ends it at once, with no wave holding the turtle back.
+
+- [x] Add the words, and test when they come and go.
+- [x] Add both waves, and test the side with the whale on the left and on the right.
+- [x] Play it at 390 x 844 and 844 x 390 from both sides, with reduced motion, a climb and a pause in the middle of the wave.
+- [ ] Player review.
+
+### 2026-12-24 · Words and a wave
+
+Built by a subagent on codex/turtle-tide after 086fa22, uncommitted. The player hasn't seen it yet. Every value is in `waving` and `inviting` at the top of `face.js`.
+
+**The words**
+
+- They say "Swim up to the whale's face and see what happens!". "The whale's" is clearer than "its" when there are three whales about.
+- They come when a grown whale's face is within 24 m and ahead of the turtle, and the turtle is going much the same way. A turtle coming head-on doesn't get them, because the look only starts when both swim the same way.
+- They go when the look starts, once the face is behind the turtle, or after 20 s. After 20 s they wait 8 s before they come again. Low oxygen, a breath, danger, a race and the divers clear them at once, even if they haven't been up long enough to read.
+- They're in the same place as the divers' question, under the bars. On a phone held sideways that's the corner away from the whale. They stay there and never start by the turtle, so the way to the whale is clear.
+- The arrow to a fish waits while they show.
+- They stop after three whole looks, saved as `turtleTideFaces`. A look counts once the whale's flipper is down again, so one cut short doesn't.
+
+**The goodbye**
+
+- The look itself is the same, with the same order and times, up to when the mouth closes at 7.15 s. The slow swim and the view then last 5.8 s longer, so the whole thing takes about 14.75 s instead of 8.95 s.
+- From 7.15 s the turtle draws ahead, at up to 1.6 m/s more than the whale, until it's 3.5 m ahead of the whale's middle. Before that it's right above the flipper, which would have come up through it.
+- The whale lifts the flipper on the turtle's side from 8.4 to 9.8 s, moves its tip slowly up and down, and lowers it by 12.75 s. The turtle waves from 9 to 12.1 s and turns its head to the whale. Which side is worked out as the wave starts.
+- The flipper that's waving never pushes the turtle. The camera and the words still keep clear of it.
+- With reduced motion both waves are 65% of the usual size.
+
+**What was tested**
+
+- All 644 tests pass. The new ones in `face.test.mjs`, `hints.test.mjs` and `main.test.mjs` check the side of both waves with the whale on the left and the right, that both animals and the flipper are on the screen at both phone sizes, every way of leaving early, a pause in the wave, and when the words come, go and stop.
+- Played in the desktop app's browser with a script that steers. At 390 x 844 and 844 x 390 it came to the whale from both sides on the ordinary approach. It also used the `alongside` link at both sizes, and reduced motion at both sizes, one side each. No page or shader errors. The framing was adjusted once more after the runs with the whale on the left at 844 x 390 and with reduced motion at 390 x 844. Those two were only checked again in the tests. The turtle, the whale's eye and the lifted flipper stayed on the screen, and the words never covered a grown whale's face.
+- A climb in the middle of the wave gave back full speed on the first reading, and the turtle went from 7.3 m to the surface in 1.5 s.
+- 240 simulated approaches with 30 seeds and two speeds, half with reduced motion. The side was never wrong. With one seed the turtle was low and close under the flipper, and the flipper brushed through it for a moment as it came up. It doesn't push the turtle.
+- Drawing time at 844 x 390 beside the whales was the same before and after: a median of 5.7 to 8.4 ms before and 5.7 to 8.1 ms after.
+
+**Not checked** - A real phone, touch and tilt. The calf can swim between the camera and the mother on an upright phone when the turtle is on the calf's side. It's above the turtle and doesn't hide it, but it covers some of the mother's back.
