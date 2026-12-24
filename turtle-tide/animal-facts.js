@@ -178,9 +178,9 @@ export const facts = {
 
   coral:{name:'Bleached coral', called:'this white coral', link:'Coral_bleaching',
     asks:['What’s happened here?','What happened there?','What’s happened to this white coral?'], says:[
-    ['We’re lots of tiny animals. We turned white because the sea got too warm.','https://oceanservice.noaa.gov/facts/coral.html','https://oceanservice.noaa.gov/facts/coral_bleach.html'],
-    ['Global warming is making seas warmer all round the world. It’s part of climate change.','https://oceanservice.noaa.gov/facts/coralreef-climate.html','https://science.nasa.gov/climate-change/faq/whats-the-difference-between-climate-change-and-global-warming/'],
-    ['We’re still alive. If the water cools down in time, we can get better.','https://oceanservice.noaa.gov/facts/coral_bleach.html']
+    ['We’re tiny animals, and we’re suffering. The sea got too warm, so we turned white.','https://oceanservice.noaa.gov/facts/coral.html','https://oceanservice.noaa.gov/facts/coral_bleach.html'],
+    ['Humans caused global warming, mostly by burning fossil fuels. It’s part of climate change.','https://science.nasa.gov/climate-change/what-is-climate-change/','https://science.nasa.gov/climate-change/faq/whats-the-difference-between-climate-change-and-global-warming/'],
+    ['We can get better if the sea cools. People can help by burning less coal, oil and gas.','https://oceanservice.noaa.gov/facts/coral_bleach.html','https://oceanservice.noaa.gov/facts/coralreef-climate.html']
   ]},
   wreck:{name:'Shipwreck', called:'a shipwreck', link:'Shipwreck', says:[
     ['This was a wooden ship that sank long ago.',wiki('Shipwreck')],
