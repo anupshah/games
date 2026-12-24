@@ -25,7 +25,8 @@ const three = `
   export class Object3D { position = set; rotation = set; scale = set; updateMatrix() {} }`;
 registerHooks({
   resolve(name, context, next) {
-    const stub = name === 'three' ? three : name === './diver-bodies.js' ? 'export const diverBodies = () => ({clear() {}, add() {}, done() {}});' : '';
+    const bodies = {'./diver-bodies.js': 'diverBodies', './curious-bodies.js': 'curiousBodies'}[name];
+    const stub = name === 'three' ? three : bodies ? `export const ${bodies} = () => ({clear() {}, add() {}, done() {}});` : '';
     return stub ? {url: 'data:text/javascript,'+encodeURIComponent(stub), shortCircuit: true} : next(name, context);
   }
 });

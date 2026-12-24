@@ -31,7 +31,9 @@ import { danger, groups, Race, view } from './race.js';
 import { rainbowFish } from './rainbow.js';
 import { streaks } from './streaks.js';
 import { effects } from './effects.js';
+import { FlyingFish } from './flying-fish.js';
 import { creatures } from './creatures.js';
+import { startBy } from './curious-fish.js';
 import { wildlife } from './wildlife.js';
 import { diversNear } from './divers.js';
 import { Meeting } from './meeting.js';
@@ -73,6 +75,8 @@ const player = turtle(scene,sea.solid);
 // `try` brings one kind of animal, or a diver, early in a real dive. A shark is
 // `white`, `tiger` or `shark` for both in turn, and `reefshark` is the harmless one. `whale`
 // and `humpbacks` bring whales and no other big animal. `octopus` starts near one that's out. `farshark` is one that stays far off.
+// `puffer` starts near one of the fish in curious-fish.js, and so does the name of any other kind there.
+// `flyingfish` brings a shoal of those.
 // `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wreck`
 // starts in front of the nearest sunken ship. `hello` brings the
 // two friendly divers. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
@@ -102,8 +106,8 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // few places already found, and `places` starts there with many. The whales start where there's
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, hello:{x:-400,z:-350,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
-const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
+const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
@@ -126,7 +130,7 @@ const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),app
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let dived = false; // Whether the player has finished a dive before.
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers;
 // Everything that starts again with each dive.
 function renew() {
   air = new Air();
@@ -137,6 +141,7 @@ function renew() {
   visit = new Meeting(encounters.seed,params.get('try')==='hello',game.friends);
   encounters.divers = (place,later)=>[...diversNear(place,time+later,encounters.seed),...visit.later(later)];
   pod = new Pod(encounters.seed,params.get('try')==='dolphins');
+  flyers = new FlyingFish(encounters.seed,params.get('try')==='flyingfish');
   encounters.pod = params.get('try')!=='dolphin';
   encounters.gentle = !dived && !params.has('try');
   // The link for the whale brings the one that crosses first, and the other one brings the family.
@@ -534,7 +539,7 @@ function draw(dt) {
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',
     quiet:game.phase==='playing' && !encounters.current && !race.busy && !air.warning && !air.breathing && !visit.state && !pod.state && !harmless.busy && !harmless.due,
-    friends:visit.people, clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera});
+    friends:visit.people, clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
   renderer.render(scene,camera);
@@ -679,6 +684,12 @@ function frolic() {
     fx[event==='breath' ? 'blow' : 'splash'](m,'dolphin');
     audio[event==='breath' ? 'blow' : 'splash']('dolphin',side,m.distance);
   });
+}
+
+// The flying fish, which come in the open sea when nothing else is about.
+function glide() {
+  flyers.advance(swim,{quiet:!encounters.current && !race.busy && !visited() && !visit.state && !occupied() && !tip.members.length && !faraway.kind && !pod.state && !harmless.due
+    && !pressing() && !guide.pointing,air:air.level,few:economy,narrow},fx.flick);
 }
 
 // Whales, dolphins, the harmless animals and people move the turtle gently aside.
@@ -844,6 +855,7 @@ function simulate(horizontal,vertical) {
   scenery(vertical<0);
   befriend();
   frolic();
+  glide();
   fx.wake({kind:'dolphin',members:pod.members});
   encounters.hold = visited() || race.busy || occupied() || !!pod.state || pod.due || harmless.due;
   encounters.whales = whaling();

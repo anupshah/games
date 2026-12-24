@@ -62,6 +62,29 @@ The words are drafts until the player approves them.
   - "This is a little submarine. Scientists ride inside to explore the sea." ([GEOMAR](https://www.geomar.de/en/st/jago/overview))
   - "It has a big, strong window, and a robot arm to pick things up." ([GEOMAR](https://www.geomar.de/en/st/jago/specifications-logistics)). The real one has one arm and ours has two.
 
+## Facts for the fish from Phase 3i.7
+
+The words are drafts until the player approves them.
+
+- **Pufferfish** - Ours is modelled on the long-spine porcupinefish, a spiny relative of the smooth pufferfish. The box should use one name and link to the right page.
+  - "When I'm scared I gulp down water and puff up, so I'm too big and prickly to eat." ([Wikipedia](https://en.wikipedia.org/wiki/Porcupinefish))
+  - "I crunch snails, urchins and crabs with my hard beak, mostly at night." ([Wikipedia](https://en.wikipedia.org/wiki/Long-spine_porcupinefish))
+- **Lionfish**
+  - "Look, but don't touch! My spines have venom, and they hurt." ([Wikipedia](https://en.wikipedia.org/wiki/Pterois))
+  - "I spread my fins like a fan when I hunt little fish." (same page)
+- **Boxfish**
+  - "My scales are joined into a hard box. Only my fins, tail, eyes and mouth stick out." ([Wikipedia](https://en.wikipedia.org/wiki/Ostraciidae))
+  - The twirl it does for the turtle is made up, so don't state it as a fact.
+- **Seahorse**
+  - "I hold on to plants with my tail, so the sea can't carry me away." ([Wikipedia](https://en.wikipedia.org/wiki/Seahorse))
+  - "Seahorse dads carry the eggs in a pouch." (same page)
+- **Moray eel**
+  - "I'm not being fierce. I open and shut my mouth to breathe." ([Wikipedia](https://en.wikipedia.org/wiki/Moray_eel))
+  - "I live in holes in the reef. I'm a fish, but I have no scales." (same page)
+- **Flying fish**
+  - "I leap out of the sea and glide on fins like wings, to get away from hunters." ([Wikipedia](https://en.wikipedia.org/wiki/Flying_fish))
+  - "I can push on the water with my tail to glide again." (same page)
+
 ## Phase 3k tasks
 
 - [ ] Find and check facts for the blacktip reef shark and the octopus.

@@ -22,21 +22,68 @@
 
 ## Phase 3i.7 tasks
 
-- [ ] Research each one's size, shape, colours and habits, and note the sources. Compare with photographs, without saving any.
-- [ ] Build the pufferfish, and test that it puffs up and shrinks again every time.
-- [ ] Build the others, using the reef fish's drawing where it fits.
-- [ ] Look at them near and far at both phone sizes.
-- [ ] Compare frame times at a busy reef with the build before.
-- [ ] Add a `?try=` link for each kind.
-- [ ] Add their facts to the list for Phase 3k.
+- [x] Research each one's size, shape, colours and habits, and note the sources. Compare with photographs, without saving any.
+- [x] Build the pufferfish, and test that it puffs up and shrinks again every time.
+- [x] Build the others, using the reef fish's drawing where it fits.
+- [x] Look at them near and far at both phone sizes.
+- [x] Compare frame times at a busy reef with the build before.
+- [x] Add a `?try=` link for each kind.
+- [x] Add their facts to the list for Phase 3k.
 - [ ] Player review.
 
 **Pass when** a child laughs at the pufferfish, and can find a fish they haven't seen before.
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+Open the game's page on a phone with each ending below, tap Play, and swim straight ahead. Each fish is just to the right of the turtle, except the flying fish.
+
+- `?try=puffer` - Does it make a child laugh? Swim away until it has shrunk, then come back. It should puff up again.
+- `?try=lionfish` - It should turn to the turtle and spread its striped fins.
+- `?try=boxfish` - It should spin round twice as the turtle comes near.
+- `?try=seahorse` - It's below the turtle, holding on to a green plant. Can a child who looks for it find it?
+- `?try=moray` - It's below the turtle, in a rock with small corals on it. Swim down to it, and it should slip back into its hole. Is it friendly enough, or a little scary?
+- `?try=flyingfish` - Stay near the surface. A shoal should leap out and cross in front after a few seconds, from the left or the right. They're drawn as if the surface were clear, which it isn't in the rest of the game. Does that look right?
+
+Please also say whether the game still runs smoothly over a reef on the phone. Only a computer was tested.
 
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-24 - One fish at a time
+
+Uncommitted, on codex/turtle-tide after e95a708. The values, homes and habits are in `curious-fish.js`, the models in `curious-bodies.js`, and `wildlife.js` draws them.
+
+- **Pufferfish: done.** It puffs up in three gulps when the turtle is about 9 m away, turns to it with wide eyes and a round mouth, slides out of its way, and takes about 5 seconds to go back. `?try=puffer` works.
+- **Lionfish: done.** It drifts slowly with its fins half folded, then turns to the turtle and spreads them all. `?try=lionfish`.
+- **Boxfish: done.** It moves in short straight hops, and spins round twice on the spot when the turtle comes near. With reduced motion it only looks. `?try=boxfish`.
+- **Seahorse: done.** Its tail is round the stem of a plant that sways. It turns to look at the turtle and bows. `?try=seahorse`.
+- **Moray eel: done.** It looks out of a hole in a rock, opening and shutting its mouth, slips back in when the turtle is very close, and then looks out again. `?try=moray`.
+- **Flying fish: done.** Up to 16 cross in front of the turtle in the open sea. They burst out of the water, glide for about 2 seconds and dip back in, and about 6 in 10 go twice. `?try=flyingfish`.
+
+#### Where they are
+
+- Each place has the same kinds on every visit. The headland has pufferfish, seahorses and lionfish on the pillars beyond, the terrace has boxfish and moray eels, and the garden has seahorses and lionfish. The pillars at the way out have pufferfish.
+- The first wreck has moray eels and lionfish, the second lionfish and pufferfish, and the third moray eels and boxfish. Other reefs and pillars get a mix chosen from their place in the sea.
+- Seahorses and moray eels are only where the turtle always passes above them, so it can't swim through them.
+- The flying fish come 45 to 85 seconds into a dive at the earliest, only over deep water, near the surface, with at least 35 seconds of air and when nothing else is about. If something else starts, the ones still under the water stay there.
+
+#### Choices
+
+- All of them are bigger than real ones, so that a child can see them on a phone.
+- The pufferfish is modelled on the long-spine porcupinefish, because its spines make the change easier to see.
+- The boxfish's spin and the seahorse's bow are made up. With reduced motion the boxfish only turns to look.
+- The surface is drawn as a solid mirror, so a fish above it would be hidden. The flying fish are drawn over it, with a slight wobble.
+- No new sounds, warnings, score or energy.
+
+#### Sources
+
+The facts and their sources are in [Phase 3k](phase-3k.md#facts-for-the-fish-from-phase-3i7). The shapes were compared with photographs on the Wikimedia Commons pages for Diodon holocanthus, Pterois volitans, Ostracion meleagris, Hippocampus kuda, Gymnothorax favagineus and Exocoetidae. None was saved.
+
+#### Results
+
+- All 712 tests in 52 files pass. 19 of them are new, in `curious-fish.test.mjs` and `flying-fish.test.mjs`.
+- The small reef fish are in exactly the same places as before, checked at nine places, although their code was rearranged to share the pillars.
+- At the headland reef at 390 x 844 on the computer, two runs each: 13.7 and 13.1 ms a frame before, 13.0 and 14.2 ms after. Draw calls went from 78 to 81, and triangles from 1,127,000 to 1,149,000. That's within the difference between runs.
+- Each fish was seen in play at 390 x 844 and 844 x 390, with no errors. The pufferfish, boxfish and flying fish were also run with reduced motion.
+- Not checked: a real phone, and a whole dive played to its end.
+
+New files to cache in Phase 6: `curious-fish.js`, `curious-bodies.js` and `flying-fish.js`.

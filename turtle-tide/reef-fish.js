@@ -191,33 +191,43 @@ const walls = channels.map(style=>piecesOf(emit=>outcrops(false,emit,style)));
 const offshore = banks.map(bank=>piecesOf(emit=>buildBank(bank,emit)));
 
 const moved = ({rocks,ledges},move)=>[rocks,ledges].map(list=>list.map(r=>({...r,...move(r)})));
-let opening;
-const visits = new Map();
-function places(swim) {
+const opening = {key:'opening',...shelf}, visits = new Map();
+// The pillars and banks near enough to matter, as tall rocks in the world. Each keeps the same object for good.
+export function pillarsNear(swim) {
   const found = [];
-  for (const place of reefsInSight(swim)) found.push(place.haunts ??= onReef(place));
-  if (Math.abs(swim.z+23)<70 && Math.abs(swim.x)<60) {
-    found.push(opening ??= onRocks(chance(311,1),shelf.rocks,shelf.ledges,4,(x,z)=>Math.abs(x-.6)>4.2));
-  }
+  if (Math.abs(swim.z+23)<70 && Math.abs(swim.x)<60) found.push(opening);
   for (const {n,origin,kind} of channelsNear(-swim.z,70)) {
     if (Math.abs(swim.x-12)>70) continue;
-    if (!visits.has(n)) visits.set(n,onRocks(chance(733,n),...moved(walls[kind],r=>({z:r.z-origin}))));
+    if (!visits.has(n)) {
+      const [rocks,ledges] = moved(walls[kind],r=>({z:r.z-origin}));
+      visits.set(n,{key:'channel/'+n,n,rocks,ledges});
+    }
     found.push(visits.get(n));
   }
   banks.forEach((_,k)=>{
     const place = nearestPlace(k,swim);
     if (!place || Math.hypot(place.x-swim.x,place.z-swim.z)>bankRange) return;
-    if (!place.haunts) {
-      const random = chance(577,k,place.i,place.j), set = moved(offshore[k],r=>{
+    if (!place.pillars) {
+      const [rocks,ledges] = moved(offshore[k],r=>{
         const [x,z] = onBank(place,r.x,r.z);
         return {x,z,top:r.top+place.lower};
       });
-      place.haunts = [...roundBank(place,random),...onRocks(random,...set,7)];
+      place.pillars = {key:['bank',k,place.i,place.j].join('/'),place,rocks,ledges};
     }
-    found.push(place.haunts);
+    found.push(place.pillars);
   });
-  return found.flat();
+  return found;
 }
+function hauntsOf({n,place,rocks,ledges}) {
+  if (place) {
+    const random = chance(577,place.k,place.i,place.j);
+    return [...roundBank(place,random),...onRocks(random,rocks,ledges,7)];
+  }
+  if (n!==undefined) return onRocks(chance(733,n),rocks,ledges);
+  return onRocks(chance(311,1),rocks,ledges,4,(x,z)=>Math.abs(x-.6)>4.2);
+}
+const places = swim=>[...reefsInSight(swim).map(place=>place.haunts ??= onReef(place)),
+  ...pillarsNear(swim).map(pillars=>pillars.haunts ??= hauntsOf(pillars))].flat();
 
 // Fish circle around a bank at the height of its crests, and part around the
 // tallest ones. Returns [x, depth, z].
