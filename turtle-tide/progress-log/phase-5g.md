@@ -4,7 +4,7 @@
 
 ## Plan
 
-**Goal** - A huge river of fast water runs through the open sea. The turtle can join it, be swept along and swayed round and round, and leave whenever the player likes.
+**Goal** - A huge river of fast water runs through the open sea. The turtle can burst into it, ride it like a roller coaster, and leave whenever the player likes.
 
 **Opus 5.6 · high** · Work solo. It comes after Phase 5f and uses the same stream and vortex. It has no obstacles, stars or end to reach.
 
@@ -13,11 +13,11 @@
 **Choices made by the coordinator** (the player can change them)
 
 - **Its own phase** - It's a place to visit, while [Phase 4b](phase-4b.md) is about gentle currents that help or push. Look at 4b again once this is built, because less of it may be needed.
-- **Joining** - Swim in at its start, or through its side. The side has a splash of bubbles, and then the water takes the turtle.
-- **Riding** - The water carries the turtle fast and rolls it gently round the middle of the stream. Steering still works.
-- **Leaving** - Swim out through the side with another splash, and swimming is back to normal at once. Climbing for air always works.
+- **Joining** - Swim in at its start, or through its side. The turtle bursts through a wall of white water, and then the current takes it.
+- **Riding** - It's faster than a race, with drops, climbs, bends that bank and corkscrews, and the rainbow race's music. Steering still works.
+- **Leaving** - The turtle is flung out through the side with another splash, and swimming is back to normal within a second. Climbing for air always works.
 - **Company** - Fish and other turtles ride it too.
-- **Reduced motion** - The same path without the rolling.
+- **Reduced motion** - The same path with gentler dips and a smaller splash, and without the corkscrews, the banking or the wider view.
 
 ## Do this first: only the best try of a fast ride counts
 
@@ -47,10 +47,12 @@ The player decided this on 24 December: "Try again: use highest score. Make that
 
 Add this to the end of the game's address: `turtle-tide.html?try=current`. It saves nothing.
 
-- **Joining** - Press "Swim!" and swim straight on for about 7 seconds. Does it look like a river from outside, and does going in feel like a splash into fast water?
-- **The roll** - Ride for a while without steering. Does it feel good, and does it make anyone queasy? If it does, `rolls` and `sways` in `current.js` make it slower and smaller.
-- **Leaving** - Steer to one side until you're out. Then go back in, and hold up for air. Are both easy, with keys, by dragging and by tilting?
-- **The sound** - Nobody has heard the rushing water or the splashes yet. Are they right, and as loud as they should be on a phone?
+- **Joining** - Press "Swim!" and swim straight on for about 7 seconds. From outside, can you see a river tearing past? Does going in feel like bursting through it?
+- **The ride** - Ride to the end without steering, for about 45 seconds. Is it a roller coaster now? It has three drops and three corkscrews. `water` in `current.js` is the speed, `dips` the drops and `screws` the corkscrews.
+- **Feeling queasy** - Does anyone? `tipping` in `main.js` is how far the view banks, and `tips` in `current.js` is how far it looks down a drop.
+- **The music** - It's the rainbow race's. Does it start and end at the right moments?
+- **Leaving** - Steer to one side until you're flung out. Then go back in, and hold up for air. Are both easy, with keys, by dragging and by tilting, in a drop and in a corkscrew too?
+- **The splash** - Nobody has heard the new splash or the rushing water. Are they right, and as loud as they should be on a phone?
 - **Finding it** - In an ordinary dive it starts about 85 metres out from the shallows, to the right of the way out. Can a child find it, and is it clear on the map after that?
 - **On the phone** - Is it still smooth in the current?
 
@@ -109,3 +111,39 @@ Add this to the end of the game's address: `turtle-tide.html?try=current`. It sa
 
 - All the tests together: 1028 in 69 files, none failed.
 - Played with `?try=current` at 844 x 390, up to riding, with no errors. The Try again button and the wider ride panel were looked at in that size too.
+
+### 2026-12-24 - a wilder ride, after the player tried it
+
+The player found it too relaxed and the water static: "It should be like a roller coaster." Their computer doesn't ask for reduced motion, so that wasn't the reason. The earlier notes describe the first version. Where they differ, this one is right.
+
+**The water moves** (`vortex.js`, `current-bodies.js`)
+
+- The current has its own values, so the fast rides keep theirs. From outside the water goes by at 24 metres a second. It turns once in 5 to 7 seconds, against 29 before, and it has clumps of foam. 220 streaks of foam go along and round with it. The race's lines of bubbles rush past too.
+- **Measured** at 390 x 844 with the turtle held still, as the mean change of a pixel (out of 255) between pictures 0.1 seconds apart. From outside it was 12.2, against 6.7 in the first version and 5.5 with the current hidden. From inside it was 15.0 in one place and 27.7 in another, against 4.6 in the first version and 1.1 with it hidden.
+
+**The ride** (`current.js`)
+
+- **Speed** - About 17 metres a second, a little more in a drop and less in a climb. A race is 11. The whole way takes about 45 seconds.
+- **The way** is nearly the same, with three bends added. It has clear water 12 metres to each side of its middle and 30 metres down, all along.
+- **Drops** - Three, with the middle going from about 8 metres down to 17, 18 and 15.5. The bends dip as well.
+- **Corkscrews** - Three. Each swings the turtle right round the middle in about 4.5 seconds, and the turtle rolls right over with it.
+- **Bends** - The turtle swings up the outer side and banks. The view banks by at most 11 degrees.
+- **Air** - It never takes a turtle further down that's climbing or has a low oxygen warning. With the warning there are no corkscrews either. In the tests, a turtle at the lowest point got from the start of the warning to the air with more than a second to spare, even after waiting two seconds.
+- **Company** - The other turtles keep up and roll too, and the player catches up with the fish. From outside they go by at 12 metres a second.
+- **The words** stay for 3 seconds in place of 4.5.
+- **The link** starts near the beginning, so the whole ride comes after it.
+
+**The music** (`ride-music.js`) - The rainbow race's own piece, without the countdown. After its 30 seconds it goes back to the violins, until the last chord as the turtle leaves. Low oxygen, a breath, a pause and the setting work as in a race. `race-music.js` hasn't changed.
+
+**The splash** - A ring of white water spreads over the side where the turtle breaks through, with spray, and bubbles stream past. Nothing covers the whole screen or flashes. The sound has a thump, a longer wash and falling drops. The turtle is thrown out sideways and on, and swims as usual after 0.8 seconds.
+
+**Results**
+
+- **Looked at** at 390 x 844: outside, going in, the drops, the bends, the corkscrews and leaving. At 844 x 390: a drop. With reduced motion only numbers were checked: no roll, no wider view, and depths from 1.6 to 5.4 metres for 8 seconds. There were no errors.
+- **Sound levels** - Going in peaked at 0.46 and leaving at 0.52, against 0.37 before. Riding peaked at 0.36, and the music at 0.35. 58% of the effects' sound was above 450 Hz.
+- **Frame time** at 390 x 844 in high quality, as the middle value with the graphics card made to finish each frame: 14.0 ms with the current drawn and 10.2 ms without. The first version added about 1 ms, so it costs more now.
+- **Tests** - The full set ran once after the last change: 1034, and all passed. `tests/current.test.mjs` has 14, with new limits for the speed and the drops. `tests/music.test.mjs` checks the current's piece against the race's, note for note.
+- **For Phase 6** - No new files since the first version.
+- **Not checked** - A real phone, a real finger or real tilting, how any of it sounds, and how the ride feels.
+
+**Checked by the coordinator** - Played with `?try=current` at 390 x 844: from outside, bursting in and about nine seconds of riding, with no errors. The water can be seen turning and rushing past.

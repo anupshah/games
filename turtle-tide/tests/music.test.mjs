@@ -6,7 +6,7 @@ import { blend, createMusic } from '../music.js';
 import { preferences } from '../preferences.js';
 import { lasts, windup } from '../race.js';
 import { bar as second, chords, metre as beats, score } from '../race-music.js';
-import { piece } from '../ride-music.js';
+import { piece, round, swept } from '../ride-music.js';
 import * as current from '../tune.js';
 import * as firstVersion from '../themes/golden-trail-first.js';
 import * as littleFins from '../themes/little-fins.js';
@@ -357,6 +357,28 @@ test('the music of the fast rides is in key, clear of the fish, and goes round u
     assert.ok(rest.length);
     p.music.stop?.();
   }
+});
+
+test('the great current has the race’s own piece, note for note, which goes on for as long as the ride does', () => {
+  const played = (seconds, ride) => {
+    const p = player();
+    p.run(5, 1, false, 5, .5);
+    const from = p.context.currentTime, before = p.started().length;
+    // A race has its countdown first, and the current hasn't.
+    const ahead = ride ? 0 : windup;
+    while (p.context.currentTime < from + seconds + ahead) { p.music.play(1, false, 5, 1, p.context.currentTime - from, 0, undefined, ride); p.context.advance(.02); }
+    return p.started().slice(before).map(n => [Math.round((n.started - from - .02 - ahead) * 1000), n.frequency?.value]).filter(([at]) => at >= 0 && at < seconds * 1000);
+  };
+  // The last five seconds of a race also tick, so they aren't compared.
+  const race = played(24, 0), ride = played(24, swept), long = played(75, swept);
+  const tunes = notes => notes.filter(([, pitch]) => pitch > 0).map(String).sort();
+  assert.ok(ride.length > 1000);
+  assert.deepEqual(tunes(ride), tunes(race));
+  for (let bar = 0; bar < 75; bar++) assert.ok(long.some(([at]) => Math.abs(at - bar * 1000) < 2), `${bar}`);
+  // After the last row it goes back to the violins.
+  assert.equal(piece(swept).round, round);
+  const from = (at, notes) => tunes(notes.filter(([t]) => t >= at * 1000 && t < (at + 7) * 1000).map(([t, pitch]) => [t - at * 1000, pitch]));
+  assert.deepEqual(from(score.length, long), from(round, long));
 });
 
 test('a pause clears a ride’s music, and it comes back in', () => {

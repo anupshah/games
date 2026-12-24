@@ -618,8 +618,23 @@ The waves were running at full strength there, with no errors, in a check on the
 
 They were asked about making the waves twice as strong: "Yes, let's try twice as strong". That's done, and its details are in Phase 4a.
 
+After trying them: "Feels better". Keep them at this strength. They don't use reduced motion.
+
 ## The great current should be a roller coaster (2026-12-24)
 
 > It's too relaxed. It should be like a roller coaster. Maybe the same day pace and music like chasing the rainbow fish. I said that going in and out of the current should be like a splash through it. The current itself doesn't move or swirl. It looked static
 
 The results go in [Phase 5g](phase-5g.md). The water turned once in 29 seconds, and not at all with reduced motion.
+
+## Paddlers, other turtles, nets and fast ride 3 (2026-12-24)
+
+> People paddling is great
+>
+> Fast ride 3 is good but doesn't have much in way of deeper dives and sharper turns. Each ring you go through should have large sparkly sound also
+>
+> Other turtles is great
+>
+> Fishing nets are good. Should be like that in the fast rides also
+
+- **Approved, so keep them as they are:** the people paddling, the other turtles, and the fishing ship's net.
+- **To do:** the changes to the fast rides are listed in [Phase 5f](phase-5f.md#the-players-changes-to-make-next).
