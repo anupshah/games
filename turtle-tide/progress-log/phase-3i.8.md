@@ -156,3 +156,16 @@ Measured on a computer with the wall shown and hidden in turns.
 - **Moving aside** - No test noticed when the purple ones stopped moving aside for a climbing turtle. There's a test for that.
 - **Taking turns** - `main.js` checks that no other animal is about in one place, `nobody()`. When each animal comes hasn't changed. The wall, the pod and the dangerous animals keep their own lists, because each leaves something out on purpose.
 - **Tests** - All 741 pass, and the game starts and runs in a browser without errors. The new layout hasn't been looked at in play.
+
+### 2026-12-24 - Easier to eat
+
+The player asked for the pale ones to be drawn in when the turtle is close, as the gold fish are, so they're easier to catch. They already were, but only from 1.4 m, the same as a fish. It's 2.5 m now (`reach` in `jelly-wall.js`), and one takes .42 seconds to reach the mouth, slowly at first.
+
+In 240 simulated swims of each kind:
+
+| | Eaten in each wall, before | Now | Stung, before | Now |
+|---|---|---|---|---|
+| Swims straight on | 0.5 | 1.2 | 20% | 20% |
+| Chases them with a good aim | 5.0 | 6.9 | 0% | 0.8% |
+| Chases them with a poor aim | 2.6 | 6.5 | 6.7% | 5.4% |
+

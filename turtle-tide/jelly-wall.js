@@ -1,4 +1,3 @@
-import { reach } from './catching.js';
 import { inView, shell, spheres, swept } from './encounters.js';
 import { fishAround } from './fish.js';
 import { cycle, rise } from './jellyfish.js';
@@ -34,6 +33,7 @@ export const crowding = {
   missing:.1, // The share of places left empty,
   few:3, // and one in every so many of the rest on a slower phone.
   // The pale ones, in the lanes.
+  reach:2.5, // The turtle draws in a pale one this close to its middle, from further away than it does a fish.
   tasty:{lots:3, side:1, ahead:3.6, depth:[4,21], size:[.85,1.15]},
   apart:4.2, // No pale one starts this near a stinging one, so a turtle that turns after one has room to turn back.
   fish:3, // No stinging one is this near a golden fish.
@@ -55,7 +55,7 @@ export const crowding = {
 export const words = 'Eat the pale ones.\nThe purple ones sting!';
 // The pale ones are slower, and wander a little.
 export const lazy = {cycle:4.2, hop:.2, wander:.35, bob:.25};
-export const gulp = .28; // A pale one takes this long to reach the turtle's mouth.
+export const gulp = .42; // A pale one takes this long to reach the turtle's mouth.
 export const most = {stinging:crowding.columns*crowding.rows*crowding.levels.length, tasty:(crowding.columns+1)*crowding.rows*crowding.tasty.lots};
 const looks = 12; // Each one is looked for in the view once in this many steps.
 
@@ -251,7 +251,7 @@ export class JellyWall {
 
   // The turtle catches a pale one as it catches a fish. It's drawn into the turtle's mouth.
   #eat(turtle,on) {
-    const mouth = {x:turtle.x+.82*Math.sin(turtle.heading),z:turtle.z-.82*Math.cos(turtle.heading),depth:turtle.depth-.82*Math.sin(turtle.pitch)};
+    const {reach} = crowding, mouth = {x:turtle.x+.82*Math.sin(turtle.heading),z:turtle.z-.82*Math.cos(turtle.heading),depth:turtle.depth-.82*Math.sin(turtle.pitch)};
     for (const m of this.tasty) {
       const dx = m.x-turtle.x, dz = m.z-turtle.z;
       if (this.leaving && !m.eaten) {
@@ -264,11 +264,11 @@ export class JellyWall {
         on('eat',m);
       }
       m.eaten += step;
-      const t = Math.min(1,m.eaten/gulp), from = m.from;
+      const u = Math.min(1,m.eaten/gulp), t = u*u*(1.6-.6*u), from = m.from; // Slowly at first.
       m.x = turtle.x+from.x+(mouth.x-turtle.x-from.x)*t;
       m.z = turtle.z+from.z+(mouth.z-turtle.z-from.z)*t;
       m.depth = turtle.depth+from.down+(mouth.depth-turtle.depth-from.down)*t;
-      if (t===1) on('gone',m);
+      if (u===1) on('gone',m);
     }
     this.tasty = this.tasty.filter(m=>m.eaten<gulp);
   }
