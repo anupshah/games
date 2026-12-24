@@ -40,7 +40,7 @@ export const paths = [
   [[-20,1],[-18,10],[-12,17],[-3,21],[9,21],[18,15],[23,0],[19,-13],[11,-20],[2,-22]]
 ];
 // Round the bends, so that no path has a corner.
-const curved = paths.map(points=>{
+export const ways = paths.map(points=>{
   const found = [], last = points.length-1;
   for (let i=0; i<last; i++) {
     const [a,b,c,d] = [Math.max(0,i-1),i,i+1,Math.min(last,i+2)].map(n=>points[n]), steps = Math.ceil(Math.hypot(c[0]-b[0],c[1]-b[1]));
@@ -51,11 +51,10 @@ const curved = paths.map(points=>{
   }
   return [...found,points[last]];
 });
-export const ways = curved;
 // How far a point is from the middle of the nearest path, or from the glade as if its edge was one.
 export function offPath(x,z) {
   let least = Math.hypot(x,z)-forest.glade+forest.path;
-  for (const way of curved) for (const [a,b] of way) least = Math.min(least,Math.hypot(a-x,b-z));
+  for (const way of ways) for (const [a,b] of way) least = Math.min(least,Math.hypot(a-x,b-z));
   return least;
 }
 
@@ -155,7 +154,7 @@ export const larder = beside.filter(r=>Math.hypot(r.x,r.z)<17).slice(0,5).map(r=
 // Gold fish that lead along the first path, as [x, z, depth] in the world. They start near the top, where they can be
 // seen from outside, go down past the rocks, and come up again for air on the far side.
 export const trail = Array.from({length:18},(_,i)=>{
-  const t = i/17, way = curved[0], [x,z] = way[Math.round((.05+.9*t)*(way.length-1))];
+  const t = i/17, way = ways[0], [x,z] = way[Math.round((.05+.9*t)*(way.length-1))];
   return [at.x+x,at.z+z,3+8.5*Math.sin(Math.PI*clamp(t,0,1))**1.5];
 });
 

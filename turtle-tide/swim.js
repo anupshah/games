@@ -255,10 +255,16 @@ export function carry(body, time) {
   carried.z = now.z+(carried.z+z-now.z)*settling;
 }
 const settling = Math.exp(-step/2);
+// The same for a turtle that's waiting, when there's no `advance` to lift it.
+export function hover(body, time) {
+  carry(body,time);
+  body.depth = Math.min(body.depth,deepest(body));
+}
 // Where the turtle would be in still water, for judging the way to a fish by its middle.
 export const stilled = body=>body.water ? {...body,x:body.x-body.water.x,z:body.z-body.water.z} : body;
-// What the camera follows. It moves less than the turtle does, to be easy on the eyes.
-export function steadied(body, follow = surge.camera) {
+// What the camera follows. It moves less than the turtle does, to be easy on the eyes. As reduced motion is turned on, its
+// share goes down along with the waves, so the view doesn't jump.
+export function steadied(body, follow = surge.camera*smooth(surge.calm,1,surge.much)) {
   if (!body.carried) return body;
   const less = 1-follow;
   return {...body,x:body.x-less*body.carried.x,z:body.z-less*body.carried.z};

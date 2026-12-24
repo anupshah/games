@@ -105,3 +105,9 @@ Measured again in turn at 844 x 390, the opening was 11.3 to 16.3 now and 11.0 t
 - **Giant kelp** - It's a brown seaweed and not a plant. Many stems grow from one tangled grip on the rock, and each blade has one float at its base. It can grow about 60 cm in a day ([Monterey Bay Aquarium](https://www.montereybayaquarium.org/animals/animals-a-to-z/giant-kelp)).
 
 **Checked by the coordinator, 2026-12-24** - All 860 tests pass. At 390 x 844 with the same seed, the reef took 11.7 and 12.0 ms a frame with the forest and 14.3 and 13.6 ms without it, measured in turn. Both draw 79 calls and 1.16 million triangles, so the forest adds nothing where it can't be seen.
+
+### 2026-12-24 - Code review
+
+- **Fixed: the sea otter could disappear.** A turtle that kept following it as it lay at the top pushed it along, up to 58 metres from the middle of the forest. It isn't drawn past 54. It now dives once it's 12 metres from its resting place (`strays` in `otter.js`), and `tests/kelp.test.mjs` tests that.
+- **Animals that start outside and drift in** were tried one by one, with 30 swims near the forest for each. Whales, sharks, whale sharks, sunfish, submarines, divers and crossing dolphins all stayed more than 6 metres from the kelp. The pod that plays with the turtle sometimes swims through the edge of it as it leaves, about 1% of the time it's there. That does no harm, so it's as it was. Races weren't tried this way, only read.
+- **Left as it is:** the otter's middle can come within about 80 cm of the turtle's as it swims round, so a flipper may brush its fur.

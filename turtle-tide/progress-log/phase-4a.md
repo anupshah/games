@@ -93,3 +93,11 @@ These vary by about 2 ms from run to run, so there's no difference to see.
 - How far the fish move was worked out in the tests and seen in pictures, and not measured in the browser. A gold fish moves up to 50 cm each way.
 - A meeting with divers, a race and a whale weren't watched in the browser. Their tests pass, and they're mostly in water too deep for the wave.
 - `surge.js` has to be added to the files kept for playing offline, in Phase 6.
+
+### 2026-12-24 - Code review
+
+All 862 tests pass. The opening, `?try=waves` and `?try=kelp` opened with no page or shader errors, at one phone size each.
+
+- **Fixed: the turtle could sink into a reef while it waited.** The water still moves it on the start screen and in the countdown after the ocean book, but nothing lifted it over the coral or the sand. Beside a steep reef near the beach it could sink up to 0.8 m in three seconds, then jump up as the dive went on. `hover` in `swim.js` now lifts it as it waits.
+- **Fixed: the view could jump by up to about 25 cm** when reduced motion was turned on in the middle of a dive. The camera now settles over a second or so, along with the waves. The most it could jump was worked out from the values, and not seen on a screen.
+- Both have a test in `tests/surge.test.mjs`.
