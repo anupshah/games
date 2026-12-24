@@ -3,7 +3,7 @@ import test from 'node:test';
 import { Air, capacity } from '../air.js';
 import { channels, nearestChannel, onBank, placeOf } from '../areas.js';
 import { banks, buildBank } from '../banks.js';
-import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, starting } from '../energy.js';
+import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, snack, starting } from '../energy.js';
 import { Shoal } from '../fish.js';
 import { center, outcrops } from '../outcrops.js';
 import { drag } from '../steering.js';
@@ -241,4 +241,13 @@ test('the turtle and camera stay clear of every reef at both speeds and while sp
       assert.equal(body.depth, 0);
     }
   }
+});
+
+test('a pale jellyfish gives less energy than a fish, and never fills it past full', () => {
+  const energy = new Energy(), fish = new Energy();
+  energy.feed(snack);
+  fish.feed();
+  assert.ok(energy.level > starting && energy.level < fish.level);
+  for (let i = 0; i < 100; i++) energy.feed(snack);
+  assert.ok(energy.level <= 1);
 });

@@ -17,14 +17,11 @@
 **Notes from the coordinator**
 
 - **The lessons come first** - [Phase 3n](phase-3n.md) teaches the controls in the dive itself. The help screens are for looking something up later, and for seeing those lessons again, so build this after the player has chosen one.
-- **Room at the top** - An upright phone 390 wide has no space left in the top row, and the game also has to work at 320. The cog may have to go beside the pause button, or replace it and open one screen with both.
+- **Room at the top** - An upright phone 390 wide has no space left in the top row, and the game also has to work at 320. The player said on 2026-12-24 to try the cog beside the pause button on every screen first, in case it fits. If it doesn't, put it on the pause screen for small phones.
 - **The dive stops** - Opening either one pauses the dive, in the same way as the pause button.
-- **What could be in the settings** - Music, sound and tilt are already buttons in different places, and could be together here. Any others are still to be decided.
+- **What could be in the settings** - Music, sound and tilt are already buttons in different places, and could be together here. The player has no others in mind yet. Some to suggest: how strongly dragging and tilting steer, a gentler sea with fewer dangers for younger children, less movement, and seeing the lessons again.
 
-**To ask the player**
-
-- Which settings should there be, apart from music, sound and tilt?
-- Should the cog be next to the pause button, or only on the pause screen for small phones?
+**To ask the player** - Which of the suggested settings are worth having?
 
 ## Progress log
 

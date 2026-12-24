@@ -35,7 +35,7 @@
       <p id="result" class="pill" hidden></p>
       <p id="nearly" class="pill" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="100" value="0"></progress></label>
+        <label id="loading">Loading <progress max="108" value="0"></progress></label>
         <button id="play" aria-describedby="title result nearly map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -94,7 +94,7 @@
     <svg id="guide" viewBox="0 0 48 48" aria-hidden="true"><circle class="ring" cx="24" cy="24" r="22"/><circle class="face" cx="24" cy="24" r="22"/><path class="point" d="M24 12 37 32Q24 26 11 32Z"/><path class="fish" d="M15 24Q27 11 41 24Q27 37 15 24L6 32Q9 24 6 16Z"/></svg>
   </aside>
   <script type="module">
-    // One step for each script that arrives, which is a little under 100 in all. Drawing the sea comes after that.
+    // One step for each script that arrives, which is a little under the full bar. Drawing the sea comes after that.
     const bar = document.querySelector('#loading progress');
     const arrivals = new PerformanceObserver(list => { bar.value += list.getEntries().filter(({name}) => name.endsWith('.js')).length; });
     arrivals.observe({type:'resource', buffered:true});

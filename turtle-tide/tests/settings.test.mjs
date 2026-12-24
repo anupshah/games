@@ -28,7 +28,7 @@ const stubs = {
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, crowd() {}, prepare() {}});',
   './submarine-body.js': 'export const submarineBody = () => () => {};',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, reset() {}, spot() {}, busy: false});'
 };

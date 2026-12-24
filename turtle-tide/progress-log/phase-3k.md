@@ -85,6 +85,19 @@ The words are drafts until the player approves them.
   - "I leap out of the sea and glide on fins like wings, to get away from hunters." ([Wikipedia](https://en.wikipedia.org/wiki/Flying_fish))
   - "I can push on the water with my tail to glide again." (same page)
 
+## Facts for the jellyfish from Phase 3i.8
+
+The words are drafts until the player approves them.
+
+- **Moon jellyfish** - The pale one, which the turtle eats.
+  - "I'm see-through, with four rings on top." ([MarLIN](https://www.marlin.ac.uk/species/detail/2089))
+  - "I look like the moon, and my tentacles are short." ([Monterey Bay Aquarium](https://www.montereybayaquarium.org/animals/animals-a-to-z/moon-jelly))
+  - Olive ridley turtles eat jellyfish ([US Fish and Wildlife Service](https://www.fws.gov/species/olive-ridley-sea-turtle-lepidochelys-olivacea)). No source was found for them eating this kind in particular.
+- **Mauve stinger** - The purple one, alone or in a wall.
+  - "Don't touch! My sting really hurts." ([MarLIN](https://www.marlin.ac.uk/species/detail/2106))
+  - "If something bumps me at night, I glow." ([The Wildlife Trusts](https://www.wildlifetrusts.org/wildlife-explorer/marine/jellyfish/mauve-stinger))
+  - A real one is only up to 10 cm across, so the box should say that ours is drawn much bigger. Don't say that turtles never eat them, because they may.
+
 ## Phase 3k tasks
 
 - [ ] Find and check facts for the blacktip reef shark and the octopus.

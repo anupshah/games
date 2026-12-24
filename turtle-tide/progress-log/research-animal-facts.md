@@ -33,7 +33,7 @@ Researched on 2026-12-23. Nothing has been downloaded and no code has changed. T
 - **Summary** - A jellyfish is a soft, wobbly sea animal. It has no brain and no heart. Its tentacles can sting, so give it plenty of room. A moon jellyfish's sting is usually very mild for people. ([AQWA aquarium](https://www.aqwa.com.au/creature-features/aqwa-facts-moon-jellyfish/), [Natural History Museum](https://www.nhm.ac.uk/discover/what-is-a-jellyfish.html). Mild sting: [Wikipedia](https://en.wikipedia.org/wiki/Aurelia_aurita).)
 - **Surprising fact** - Jellyfish were swimming in the sea before there were any dinosaurs. ([Natural History Museum](https://www.nhm.ac.uk/discover/what-is-a-jellyfish.html))
 - **Wikipedia** - https://en.wikipedia.org/wiki/Aurelia_aurita
-- **Worth knowing** - Some turtles eat jellyfish (the museum names leatherbacks), but in the game they're a danger.
+- **Worth knowing** - Some turtles eat jellyfish (the museum names leatherbacks). In the game the moon jellyfish is the pale one that the turtle eats, and the purple one that stings is closest to a mauve stinger. [Phase 3k](phase-3k.md#facts-for-the-jellyfish-from-phase-3i8) has the facts for both.
 
 ### Great white shark
 

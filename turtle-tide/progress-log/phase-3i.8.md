@@ -24,27 +24,125 @@
 
 **To settle first**
 
+**Settled on 2026-12-24.** The sources are in [the notes below](#which-animals-they-are).
+
 - **What our turtle eats** - NOAA's pages on the green turtle and the olive ridley don't list jellyfish as food. The Natural History Museum's page says that some turtles eat them, and names the leatherback. Find a good source for the kind of turtle ours is before any words say that it eats them.
 - **Which jellyfish** - The research calls the game's stinging jellyfish a moon jellyfish, which has a mild sting. A moon jellyfish suits the tasty kind better, so the stinging one needs another name in Phase 3k.
 
 ## Phase 3i.8 tasks
 
-- [ ] Settle the two questions above, and note the sources.
-- [ ] Build the tasty jellyfish. Compare the two kinds side by side, near and far, at both phone sizes and in grey.
-- [ ] Build the wall, with gaps and a way round. Test with simulated players that there's always a safe way through and up to air.
-- [ ] Add the words, and test them with a screen reader's text and reduced motion.
-- [ ] Add eating, with its own small sound made in code.
-- [ ] Test the warning, the music and the sting among many jellyfish.
-- [ ] Compare frame times with the build before.
-- [ ] Add `?try=wall`.
+- [x] Settle the two questions above, and note the sources.
+- [x] Build the tasty jellyfish. Compare the two kinds side by side, near and far, at both phone sizes and in grey.
+- [x] Build the wall, with gaps and a way round. Test with simulated players that there's always a safe way through and up to air.
+- [x] Add the words, and test them with a screen reader's text and reduced motion.
+- [x] Add eating, with its own small sound made in code.
+- [x] Test the warning, the music and the sting among many jellyfish.
+- [x] Compare frame times with the build before.
+- [x] Add `?try=wall`.
 - [ ] Player review.
 
 **Pass when** a child can say which ones to eat after one try, and nobody feels that a sting was unfair.
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+Open the game's page with `?try=wall` at the end, tap Play and swim straight ahead. The wall comes out of the haze after about 3 seconds, and the turtle is among the jellyfish about 10 seconds later. Another wall comes a few seconds after the first has gone.
+
+- **Which ones to eat** - Ask a child which are food and which sting, after one try. Can they tell from the words, and still tell when they're in a hurry?
+- **Weaving through** - Swim through and eat some pale ones. Is it fun, and is there enough room for a thumb on a phone?
+- **Getting stung** - Touch a purple one. Does it feel fair, and is the warning early enough?
+- **Going up for air** - Swim up from the middle. The purple ones above should move aside.
+- **The sound of eating one** - Nobody has heard it yet. Is it nice, and different enough from the buzz?
+- **The words** - The plan said "The glowing ones sting!" Far off, the pale ones are the brightest thing on the screen, so a child could take those for the glowing ones. It says "The purple ones sting!" now. Is that better?
+- **The score** - Eating one gives energy only. Should it count for something else too?
+- **How it runs** - Only a computer was tested. Is it still smooth on the phone, in the middle of the wall?
+- **How often** - About 1 in 5 dives of 5 minutes has one. Is that right?
 
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-24 - Built, and ready for the player
+
+Uncommitted, on codex/turtle-tide after cc48eb3. All 740 tests pass.
+
+- `jelly-wall.js` has every value and rule: when a wall comes, how it's laid out, what stings and what can be eaten.
+- `moon-jelly.js` has the shape of the pale one, and `creatures.js` draws the crowd.
+- `tests/jelly-wall.test.mjs` has the layout and the simulated players, and `tests/main.test.mjs` has the game around it.
+
+#### Which animals they are
+
+- **The turtle is an olive ridley**, as [the plan](../PLAN.md) says. The [US Fish and Wildlife Service](https://www.fws.gov/species/olive-ridley-sea-turtle-lepidochelys-olivacea) lists jellyfish among its foods, with crabs, shrimp, rock lobsters and tunicates. [NOAA's page](https://www.fisheries.noaa.gov/species/olive-ridley-turtle) doesn't list them, so they're one food among many and not its main one.
+- **The pale one is a moon jellyfish**, Aurelia aurita. It's a clear, flat saucer with a short fringe and four rings, about 25 cm across ([MarLIN](https://www.marlin.ac.uk/species/detail/2089), [Monterey Bay Aquarium](https://www.montereybayaquarium.org/animals/animals-a-to-z/moon-jelly)).
+- **The purple one is closest to a mauve stinger**, Pelagia noctiluca. It has a purple bell, four frilled arms and long tentacles, a painful sting, and it glows at night when it's disturbed ([MarLIN](https://www.marlin.ac.uk/species/detail/2106), [The Wildlife Trusts](https://www.wildlifetrusts.org/wildlife-explorer/marine/jellyfish/mauve-stinger)). Ours is far bigger than the real one, which is up to 10 cm, and has 16 tentacles where the real one has 8.
+- **Not found** - No study of an olive ridley eating a moon jellyfish in particular. A search summary of a Shedd Aquarium page says that all sea turtles eat them, but the page itself wouldn't open. Another summary, of a Duke University page, says olive ridleys eat mauve stingers too. So a fact box shouldn't say that turtles leave the purple ones alone.
+
+#### Telling them apart
+
+- **Shape** - The purple one has a tall bell and tentacles 3 m long. The pale one is a flat saucer with a short fringe.
+- **Size** - The pale one is about half as wide, and far shorter.
+- **Movement** - The purple one pulses and hops upwards. The pale one is slower, tilts and wanders.
+- **In grey** - The purple one is darker than the water, and the pale one is lighter. Compared at 7, 15 and 30 m, at both phone sizes.
+- **Far off** - Both get lighter with distance, or the water would make them the same dark outline. Past about 40 m only the shape tells them apart.
+
+#### The wall
+
+- About 72 purple ones and 93 pale ones, in 8 columns 10 m apart with an open lane between each two. The lanes bend a little, go all the way through, and are open to the surface.
+- No purple one comes nearer to the surface than about 3.5 m, so there's clear water above. There's a way round each side.
+- No pale one starts within 3.4 m of a purple one.
+- **Going up** - The purple ones move aside for a turtle that's climbing. One that's climbing while short of oxygen can't be stung at all.
+- **On a slower phone** a third are left out, and the rest are in the same places.
+- **Leaving** - It goes once the turtle is well past it or out of sight of it. A turtle that stays for 75 seconds sees them swim off and down into the haze.
+
+#### Simulated players
+
+200 of each swam at a wall.
+
+| Player | Stung |
+| --- | --- |
+| Careful | 0% |
+| Only dives, or only climbs | 0% |
+| Wanders about | 4% |
+| Careful, chasing pale ones | 5% |
+| Needs air in the middle | 5 to 6%, all before the climb began |
+| Climbs in the middle with plenty of air | 5%, and 1 of the 200 while climbing |
+| Slow and clumsy | 17% |
+| Ignores the wall | 18% |
+| Slow and clumsy, chasing pale ones | 21% |
+
+One that swims straight into a purple one is warned at least 1.8 seconds before. One that turns quickly after a pale one can have as little as 0.3 seconds.
+
+#### The warning, words and eating
+
+- **The warning** - The triangle and music only come for a purple one within 2.6 m, or one the turtle is about to touch in the next 2.6 seconds. A careful player hears them for about a tenth of the way through, and one who chases pale ones for about a fifth.
+- **The words** - "Eat the pale ones. The purple ones sting!" They show for about 8 seconds, in the first 3 walls only. They fit at 320 x 568, 390 x 844 and 844 x 390, and never overlapped the triangle, the notice or the turtle's speech. They're in the same place as the other lessons, which a screen reader reads.
+- **Eating one** - It gives 2 energy, and a gold fish gives 5. The value is `snack` in `energy.js`. It doesn't add to the score or count towards the fish lesson. A tired turtle perks up, as it does for a fish.
+- **Its sound** - Two soft notes that rise, about 0.2 seconds in all, made in code. It peaks at 0.17, and a gold fish at 0.40. It has almost nothing above 1,200 Hz. Nobody has listened to it, only measured it.
+- **A sting** ends the dive with its own words: "The purple ones sting, so your turtle swam off for a rest. Next time, only touch the pale ones."
+
+#### How often it comes
+
+45% of dives plan one, after 50 to 150 seconds, and never a player's first. It needs deep, open water and nothing else about, so fewer happen. Other animals wait at most 7 seconds for it.
+
+In 480 pretend dives of 5 minutes, 106 had a wall. This is how many animals came in all, before and after:
+
+| | Before | After |
+| --- | --- | --- |
+| Sharks | 710 | 671 |
+| Single jellyfish | 934 | 891 |
+| Humpbacks close by | 868 | 845 |
+| Sunfish | 153 | 142 |
+| Submarines | 92 | 90 |
+
+They're 2 to 7% rarer. For the sharks and single jellyfish that's a little more than chance alone gives. In one of the 480 a grey nurse shark was within 26 m of a wall for 15 seconds.
+
+#### Speed
+
+Measured on a computer with the wall shown and hidden in turns.
+
+| | Draw calls | Triangles | Frame |
+| --- | --- | --- | --- |
+| Upright, high quality | 40 to 42 | 408k to 607k | 12.0 to 12.4 ms |
+| Sideways, high quality | 41 to 42 | 406k to 612k | 10.7 to 12.3 ms |
+| Upright, low quality | 40 to 42 | 406k to 537k | 9.0 to 9.8 ms |
+
+#### Not checked
+
+- A real phone, a real screen reader, and how anything sounds.

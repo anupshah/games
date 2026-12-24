@@ -209,3 +209,19 @@ test('the words are short, say what to do, and suit every way of steering', () =
   }
   assert.ok(Object.keys(animals).filter(kind=>animals[kind].danger).every(kind=>words[kind]));
 });
+
+test('in a wall of jellyfish it warns about one that is close, without the words for a single one', () => {
+  const body = {x:0,z:-500,depth:8,heading:0,yaw:0,speed:4}, one = distance => ({x:0,z:-500-distance,depth:8,distance,visible:true});
+  const members = [], group = {kind:'jellyfish',crowd:true,members}, threat = new Danger();
+  for (let i=0; i<steps(1); i++) threat.advance(body,group,fresh);
+  assert.ok(!threat.target && !threat.near);
+  members.push(one(warning.crowd+2));
+  threat.advance(body,group,fresh);
+  assert.ok(!threat.target);
+  members[0] = one(4);
+  for (let i=0; i<steps(1); i++) threat.advance(body,group,fresh);
+  assert.ok(threat.target === members[0] && threat.near>.3 && threat.words === '');
+  members.length = 0;
+  for (let i=0; i<steps(4); i++) threat.advance(body,group,fresh);
+  assert.ok(!threat.target && threat.near<.05);
+});

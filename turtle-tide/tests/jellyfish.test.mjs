@@ -17,7 +17,7 @@ const {creatures} = await import('../creatures.js');
 const shapes = {};
 creatures({add({geometry, material: {paint}}) {
   const name = /Dark bars/.test(paint) ? 'tiger' : /A black patch/.test(paint) ? 'white' : /strand/.test(paint) ? 'jellyfish' : '';
-  shapes[name] = geometry;
+  shapes[name] ??= geometry; // The first of each is the one that is seen up close.
 }}, (paint, extra, displacement) => ({paint, displacement, vertexShader: '', fragmentShader: '', defines: {}, uniforms: {}})).prepare();
 function corners(name) {
   const {array} = shapes[name].attributes.position;
