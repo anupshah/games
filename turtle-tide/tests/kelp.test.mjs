@@ -137,3 +137,13 @@ test('the otter rests, dives for an urchin and eats it, looks round the turtle, 
     assert.ok(nearest > 1.2, `${nearest} m away`);
   }
 });
+
+test('a turtle that keeps following the otter never pushes it out of the forest', () => {
+  const otter = new Otter(), body = turtle(at.x, at.z+20, 1);
+  for (let t = 0; t < 150; t += 1/60) {
+    const turn = Math.atan2(otter.x-body.x, body.z-otter.z)-body.heading, side = Math.atan2(Math.sin(turn), Math.cos(turn));
+    for (let i = 0; i < 2; i++) advance(body, Math.max(-1, Math.min(1, 2*side)), Math.max(-1, Math.min(1, otter.depth-body.depth)), 1/120);
+    assert.ok(otter.advance(body, 1/60, t), `it was left ${out(otter.x, otter.z)} m out`);
+    assert.ok(inKelp(otter.x, otter.z));
+  }
+});

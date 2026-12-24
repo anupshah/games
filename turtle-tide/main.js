@@ -69,7 +69,7 @@ import { sensor } from './sensor.js';
 import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
 import { raise, surge } from './surge.js';
-import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, carry, clamp, deepest, from, lens, near, plunge, sandDepth, smooth, speed, startDepth, steadied, step, stilled, swimmer, verticalRate } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, carry, clamp, deepest, from, hover, lens, near, plunge, sandDepth, smooth, speed, startDepth, steadied, step, stilled, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -691,7 +691,7 @@ const closer = .3; // How much nearer the divers look while they're with the tur
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
   // It doesn't go up and down with the broad waves, and moves less than the turtle does to and fro.
-  const eye = steadied(swim,gentle.matches ? 0 : surge.camera), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches,dt);
+  const eye = steadied(swim), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches,dt);
   const yaw = face?.yaw ?? swim.yaw;
   const y = player.body.position.y-smooth(1,0,swim.depth)*raise(player.nose.x,player.nose.z,time);
   const back = rear - greeting*(.47+.31*narrow);
@@ -986,9 +986,9 @@ function part(dt) {
 }
 
 // Let the water move the turtle, and whoever is with it in the same way.
-function float() {
+function float(move = carry) {
   const {x,z} = swim;
-  carry(swim,time);
+  move(swim,time);
   visit.drift(swim.x-x,swim.z-z);
 }
 
@@ -1193,13 +1193,13 @@ function frame(now) {
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
     if (game.phase==='ready' || held) {
       time += dt;
-      float();
+      float(hover);
     }
     if (weary && swimming()) tire(weary,true,dt);
     if (game.phase==='met') part(dt);
     else if (game.phase==='countdown') {
       time += dt;
-      float();
+      float(hover);
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
       // A dive that's carried on with waits where it is, and a new one takes its first breath.

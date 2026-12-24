@@ -7,7 +7,7 @@ import { outcrops } from '../outcrops.js';
 import { ReefFish } from '../reef-fish.js';
 import { clamp, smooth } from '../sand.js';
 import { afloat, flow, furthest, raise, numbers, strength, surge, surgeShader, liftShader } from '../surge.js';
-import { advance, ascend, bodyHeight, carry, clearance, deepest, obstacles, sandDepth, speed, steadied, step, stilled, swell, swimmer, waves } from '../swim.js';
+import { advance, ascend, bodyHeight, carry, clearance, deepest, hover, obstacles, sandDepth, speed, steadied, step, stilled, swell, swimmer, waves } from '../swim.js';
 
 const times = Array.from({length:80},(_,i)=>i*.37);
 function still(run) {
@@ -184,6 +184,23 @@ test('the breath before a dive doesn’t change', () => {
   }
 });
 
+test('a turtle that waits by a reef is lifted over the coral, and never sinks in or jumps as the dive goes on', () => {
+  let high = 0;
+  for (const [x,z] of [[50,-3],[-70,-3],[-38,45],[-26,45]]) for (const from of [0,2,4]) {
+    const body = start(x,z,30,0), first = body.depth;
+    for (let t=0; t<3; t+=1/60) {
+      const was = body.depth;
+      hover(body,from+t);
+      assert.ok(body.depth<=deepest(body) && was-body.depth<.05);
+    }
+    high = Math.max(high,first-body.depth);
+    const was = body.depth;
+    advance(body,0,0,step);
+    assert.ok(Math.abs(was-body.depth)<.05, `it jumped ${was-body.depth} m`);
+  }
+  assert.ok(high>.4);
+});
+
 test('the camera moves less than the turtle, and not at all with reduced motion', () => {
   const body = start(-70,60,2,1.4), plain = {x:body.x-body.speed*0,z:body.z};
   const range = {turtle:[],camera:[],calm:[]};
@@ -199,6 +216,17 @@ test('the camera moves less than the turtle, and not at all with reduced motion'
   assert.ok(wide(range.turtle)>.5);
   assert.ok(wide(range.camera)<.5*wide(range.turtle));
   assert.ok(wide(range.calm)<.01);
+  // It settles as the waves do, with no jump, when reduced motion is turned on in a dive.
+  let last = steadied(body).z;
+  for (let much=1; much>=surge.calm; much-=.01) {
+    surge.much = much;
+    const {z} = steadied(body);
+    assert.ok(Math.abs(z-last)<.01);
+    last = z;
+  }
+  surge.much = surge.calm;
+  assert.equal(steadied(body).z,steadied(body,0).z);
+  surge.much = 1;
 });
 
 test('a fish and the turtle beside it move together, and it’s caught where it’s drawn', () => {

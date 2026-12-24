@@ -1,4 +1,4 @@
-import { clamp, smooth } from './sand.js';
+import { smooth } from './sand.js';
 
 // The water near the beach moves back and forth in one gentle rhythm, and everything in it moves too. This is the only
 // place that works it out. Anything new that sways should ask `flow` or, in a shader, `surge`. Distances are in metres

@@ -10,6 +10,7 @@ import { bottom } from './swim.js';
 export const living = {
   long:2, // From nose to the ends of its feet, to match the turtle, which is larger than life too.
   bed:[-3.5,-1.5], // Where it rests, in the forest's own axes: in the open water in the middle, beside the way through.
+  strays:12, // It dives if the turtle has pushed it this far from there.
   rests:[13,19], eats:[12,16], // How long it lies there, with nothing and with an urchin.
   deep:.24, // How deep its middle is as it lies there.
   feeds:3.4, // How long it looks for an urchin.
@@ -24,7 +25,7 @@ const step = 1/60;
 
 export class Otter {
   state = 'rest'; // 'rest', 'eat', 'down', 'feed', 'up' or 'look'.
-  #left = 16; #wait = 11; #owed = 0; #turn = 0; #way = 1; #goal = null; #random = randomSource(907);
+  #left = 16; #wait = 11; #owed = 0; #turn = 0; #from = 0; #way = 1; #goal = null; #random = randomSource(907);
   constructor() {
     const [x,z] = living.bed;
     // `back` is 1 when it's lying on its back, and `holds` is 1 when it has an urchin.
@@ -48,6 +49,10 @@ export class Otter {
 
   #between([a,b]) { return a+(b-a)*this.#random(); }
   #go(state,left=0) { this.state = state; this.#left = left; }
+  #dive() {
+    this.#goal = larder[Math.floor(this.#random()*larder.length)];
+    this.#go('down');
+  }
 
   #move(turtle,still) {
     const dx = turtle.x-this.x, dz = turtle.z-this.z, away = Math.hypot(dx,dz,turtle.depth-this.depth), [bx,bz] = living.bed;
@@ -56,22 +61,19 @@ export class Otter {
     let goal, pace = 0;
     if (!this.swims) {
       if (!still && this.state==='rest' && away<living.comes && this.#wait<=0) this.#look(turtle);
-      else if (this.#left<=0 && this.holds) {
+      else if (Math.hypot(at.x+bx-this.x,at.z+bz-this.z)>living.strays) {
+        this.holds = 0;
+        this.#dive();
+      } else if (this.#left<=0 && this.holds) {
         this.holds = 0;
         this.#go('rest',this.#between(living.rests));
-      } else if (this.#left<=0) {
-        this.#goal = larder[Math.floor(this.#random()*larder.length)];
-        this.#go('down');
-      }
+      } else if (this.#left<=0) this.#dive();
     } else if (this.state==='look') {
       this.#turn += this.#way*living.pace.look/living.round*step;
-      const a = this.#turn, gone = Math.abs(a-this.from);
+      const a = this.#turn, gone = Math.abs(a-this.#from);
       goal = {x:turtle.x+living.round*Math.sin(a),z:turtle.z-living.round*Math.cos(a),depth:clamp(turtle.depth-.5+.7*Math.sin(gone*1.4),.7,bottom(this.x,this.z)-.9)};
       pace = turtle.speed+living.pace.look;
-      if (gone>2*Math.PI*living.loops || this.#left<0 || !inKelp(turtle.x,turtle.z,2)) {
-        this.#goal = larder[Math.floor(this.#random()*larder.length)];
-        this.#go('down');
-      }
+      if (gone>2*Math.PI*living.loops || this.#left<0 || !inKelp(turtle.x,turtle.z,2)) this.#dive();
     } else if (this.state==='down') {
       goal = this.#goal;
       pace = living.pace.down;
@@ -123,7 +125,7 @@ export class Otter {
 
   #look(turtle) {
     this.#wait = living.shy;
-    this.#turn = this.from = Math.atan2(this.x-turtle.x,turtle.z-this.z);
+    this.#turn = this.#from = Math.atan2(this.x-turtle.x,turtle.z-this.z);
     this.#way = this.#random()<.5 ? -1 : 1;
     this.holds = 0;
     this.#go('look',12);
