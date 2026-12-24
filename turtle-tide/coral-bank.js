@@ -3,6 +3,7 @@ import { send, surface } from './sculpt.js';
 import { coral } from './coral-forms.js';
 import { kinds, noise, reefShape, species } from './coral-reef.js';
 import { reefsInSight } from './reef-places.js';
+import { bleaching, patchNear } from './bleaching.js';
 import { clamp, smooth } from './sand.js';
 import { shipBody, shipPaint } from './wreck-bodies.js';
 
@@ -26,7 +27,7 @@ export const look = {
   some:.2 // This share of the coral is one of those.
 };
 // A patch of coral can turn white: its middle in the world, its radius, and how
-// white it is from 0 to 1. Nothing is bleached in this phase.
+// white it is from 0 to 1. bleaching.js says where they are.
 export const bleached = {value:new THREE.Vector4(0,0,1,0)};
 
 const cellSize = 8, room = 1500; // The most of one shape at once.
@@ -42,10 +43,11 @@ const light = `
     float bumps = smoothstep(.38,.62,texture2D(ripple,p*1.9).b*.6+texture2D(ripple,p.yx*1.1).b*.4);
     return mix(.55,bumps,smoothstep(12.,4.,distance(world,cameraPosition)));
   }
-  vec3 living(vec3 skin) {
-    float gone = pale.w*smoothstep(pale.z,pale.z*.7,distance(world.xz,pale.xy));
+  vec3 living(vec3 skin,float white) {
+    // Its edge is uneven, as if some of the coral there has lasted longer.
+    float gone = pale.w*smoothstep(pale.z,pale.z*.8,distance(world.xz,pale.xy)+1.6*(texture2D(ripple,world.xz*.11).b-.5));
     float most = max(skin.r,max(skin.g,skin.b));
-    skin = mix(skin*mix(vec3(1.),skin/max(.05,most),.42),vec3(.95,.98,.94)*most,gone);
+    skin = mix(skin*mix(vec3(1.),skin/max(.05,most),.42),vec3(1.,.99,.94)*white*(.6+.68*most),gone);
     float near = exp(min(0.,world.y)*.105), up = .25+.75*max(0.,normalize(norm).y);
     // Two nets of light slide over each other, so bright lines flash and move on.
     vec2 at = projection(world);
@@ -55,6 +57,7 @@ const light = `
     vec3 seen = lit(skin)*.72+skin*(.16+.26*up);
     return seen*(.72+.6*cloud*near)+(skin*1.45+vec3(.13,.17,.13))*dance*near*up*shimmer;
   }
+  vec3 living(vec3 skin) { return living(skin,1.); }
 `;
 // `head` comes before main() in the fragment shader.
 function material(solid,paint,sway='',head='') {
@@ -219,7 +222,9 @@ export function coralBanks(scene,solid) {
     vec3 skin = mix(other,vec3(.38,.26,.34),.55*near.w)*(.7+.5*fine);
     skin = mix(skin*near.x,mix(tint,broad.z<.5 ? tint.gbr : tint.brg,.5*broad.w)*mix(broad.x,.66,soft)*(.6+.75*smoothstep(.34,.66,grain)),plain);
     vec3 bed = vec3(.93,.84,.64)*(.62+.42*fine+.2*grain);
-    colour = living(mix(skin*(.55+.7*grain),bed,smoothstep(.3,.7,sandy+.5*(grain-.5))));
+    float sand = smoothstep(.3,.7,sandy+.5*(grain-.5));
+    // The low growths between the coral turn white too, but a little duller, so it doesn't look like snow.
+    colour = living(mix(skin*(.55+.7*grain),bed,sand),.55+.35*fine);
   `,'sandy = bare;',`
     varying float sandy;
     // How far up its dome this is, how close to its edge, and two random numbers.
@@ -261,6 +266,9 @@ export function coralBanks(scene,solid) {
 
   // Near the beach, up to four of a kind can be in sight at once. There's only one of each wreck.
   function settle(swim) {
+    const patch = patchNear(swim);
+    if (patch) bleached.value.set(patch.x,patch.z,patch.r,bleaching.white);
+    else bleached.value.w = 0;
     shown.length = 0;
     for (const m of beds.flat()) m.visible = false;
     for (const m of ships) if (m) m.visible = false;

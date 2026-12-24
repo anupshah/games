@@ -1,0 +1,192 @@
+import * as THREE from 'three';
+import { fishes } from './reef-fish.js';
+import { bleached } from './coral-bank.js';
+import { species } from './coral-reef.js';
+import { creatures } from './creatures.js';
+import { curiousBodies } from './curious-bodies.js';
+import { diverBodies } from './diver-bodies.js';
+import { Effort } from './effort.js';
+import { goldBody, goldPaint } from './effects.js';
+import { fishBodies } from './fish-bodies.js';
+import { octopus, paint as disguise, sway as curl } from './octopus.js';
+import { declare, pool } from './sculpt.js';
+import { submarineBody } from './submarine-body.js';
+import { flapping, speckled, stingray } from './wildlife.js';
+import { pictured, wrecks } from './wrecks.js';
+import { shipBody, shipPaint } from './wreck-bodies.js';
+
+// How each animal stands for its picture in "What is this?": how much of the sea across it takes, in metres, which way
+// it's turned and how far the camera is above it, in degrees, and how far up the middle of it is.
+const poses = {
+  turtle:{wide:2.2, turn:-52, above:24}, diver:{wide:3.1, turn:-62, above:6}, humpback:{wide:17, turn:-66, above:10}, dolphin:{wide:3.4, turn:-68, above:8},
+  whaleshark:{wide:11.5, turn:-58, above:14}, sunfish:{wide:4.6, turn:-80, above:4}, blacktip:{wide:2.6, turn:-64, above:12}, nurse:{wide:4.2, turn:-62, above:8},
+  white:{wide:6, turn:-62, above:6}, tiger:{wide:6.6, turn:-66, above:8}, octopus:{wide:3.2, turn:-20, above:20, up:.35}, stingray:{wide:3.2, turn:-40, above:38},
+  moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:6.4, turn:0, above:4, up:-.9}, flyingfish:{wide:1.8, turn:-50, above:30}, gold:{wide:.95, turn:-74, above:6},
+  puffer:{wide:1.7, turn:-60, above:8}, lionfish:{wide:1.8, turn:-65, above:10}, boxfish:{wide:1.35, turn:-55, above:12}, seahorse:{wide:2.1, turn:-70, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
+  coral:{wide:4.4, turn:0, above:24, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
+  banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
+};
+const small = {wide:1.25, turn:-74, above:4};
+const nearest = 3.2;
+const deep = 2.4; // They're this far down, where the light is good.
+const time = 2.3, still = 99; // The same moment for each, and further off than anything that opens its mouth for the turtle.
+
+// Draws one animal at a time, alone, on a clear background. Each needs shapes of its own, which are made when it's first drawn.
+export function portraits(renderer,sea,landscape,player) {
+  const {solid,uniforms} = sea, stages = new Map(), eye = new THREE.PerspectiveCamera(24,1.5,.1,120), calm = new Effort();
+  eye.layers.enable(1);
+  const rad = Math.PI/180;
+  // `make` gets a scene of its own, and returns what draws an animal in it.
+  function stage(name,make) {
+    if (!stages.has(name)) {
+      const scene = new THREE.Scene();
+      stages.set(name,{scene,put:make(scene)});
+    }
+    return stages.get(name);
+  }
+  const alone = {x:0,z:0,depth:deep,y:-deep,pitch:0,roll:0,scale:1,phase:.9,beat:.9,clear:1,distance:still,act:.3,effort:1,shade:1,bend:0,swing:.05,aim:[0,0],own:0,eaten:0,seen:true};
+  const beast = (kind,show)=>stage(kind,scene=>{
+    const {draw,show:one,crowd} = creatures(scene,solid);
+    return m=>show({draw,one,crowd},m);
+  });
+  const one = name=>kind=>beast(kind,({one},m)=>one(name,[m],time));
+  const group = values=>kind=>beast(kind,({draw},m)=>draw({...values,members:[m]},time,true));
+  const curious = ()=>stage('curious',scene=>{
+    const bodies = curiousBodies(scene,solid);
+    return (m,kind)=>{
+      bodies.clear();
+      bodies.add({...m,kind,effort:{puffer:.8,boxfish:0,seahorse:0}[kind] ?? 1},1);
+      bodies.done();
+    };
+  });
+  const pooled = (name,make)=>()=>stage(name,scene=>{
+    const p = make(scene);
+    return m=>{
+      p.clear();
+      p.add({...m,y:-deep});
+      p.done();
+    };
+  });
+  const makers = {
+    humpback:kind=>beast(kind,({draw},m)=>draw(null,time,true,[m])),
+    dolphin:kind=>beast(kind,({draw},m)=>draw(null,time,true,[],[m])),
+    white:group({kind:'shark',breed:'white'}), tiger:group({kind:'shark',breed:'tiger'}), mauve:group({kind:'jellyfish'}),
+    moonjelly:kind=>beast(kind,({crowd},m)=>crowd({stinging:[],tasty:[m]},eye,true)),
+    blacktip:one('reef'), nurse:one('nurse'), whaleshark:one('whaleshark'), sunfish:one('sunfish'),
+    puffer:curious, lionfish:curious, boxfish:curious, seahorse:curious, moray:curious, flyingfish:curious,
+    octopus:pooled('octopus',scene=>{
+      const den = pool(scene,solid,octopus(),1,disguise,curl);
+      declare(den.mesh.material,'varying float mood;','varying float mood;');
+      return {...den,add:m=>den.add({...m,effort:0,scale:1.5,phase:3})};
+    }),
+    stingray:pooled('stingray',scene=>pool(scene,solid,stingray(),1,speckled,flapping)),
+    diver:()=>stage('diver',scene=>{
+      const bodies = diverBodies(scene,solid,1);
+      return m=>{
+        bodies.clear();
+        bodies.add({...m,smile:1,look:1,wave:1,hold:0,hand:1,kick:.6},eyeAt(),time);
+        bodies.done();
+      };
+    }),
+    submarine:()=>stage('submarine',scene=>{
+      const draw = submarineBody(scene,solid);
+      return m=>draw([{...m,pilot:{look:1,smile:1,wave:1}}],eyeAt(),time);
+    }),
+    gold:()=>stage('gold',scene=>{
+      const mesh = new THREE.InstancedMesh(goldBody(),goldPaint(solid),1), place = new THREE.Object3D();
+      mesh.setColorAt(0,new THREE.Color(1,1,1));
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+      return m=>{
+        place.position.set(m.x,-m.depth,m.z);
+        place.rotation.y = Math.PI/2-m.yaw; // This shape faces along x.
+        place.updateMatrix();
+        mesh.setMatrixAt(0,place.matrix);
+        mesh.instanceMatrix.needsUpdate = true;
+      };
+    }),
+    turtle:()=>stage('turtle',scene=>m=>{
+      scene.add(player.body);
+      player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);
+      player.body.position.set(0,-deep,0);
+    }),
+    wreck:()=>stage('wreck',scene=>{
+      const ship = new THREE.InstancedMesh(shipBody(pictured(wrecks[1])),shipPaint(solid),1);
+      ship.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,-deep,0));
+      ship.setColorAt(0,new THREE.Color(2.4,1.9,1.4));
+      ship.frustumCulled = false;
+      scene.add(ship);
+      return m=>{ ship.rotation.y = -m.yaw; };
+    }),
+    coral:()=>stage('coral',corals)
+  };
+  // A few pieces of white coral, from the same shapes as the reefs.
+  function corals(scene) {
+    const {shapes} = landscape.wide, place = new THREE.Object3D();
+    const sand = new THREE.InstancedMesh(new THREE.SphereGeometry(1,40,12).scale(2.3,.3,1.6),solid('colour = lit(vec3(.80,.72,.55));'),1);
+    sand.setMatrixAt(0,new THREE.Matrix4().makeTranslation(0,-deep-.55,0));
+    sand.setColorAt(0,new THREE.Color(1,1,1));
+    sand.frustumCulled = false;
+    scene.add(sand);
+    for (const [form,x,z,size,colour] of [['antler',-.75,.45,.8,0xffffff],['brain',.8,.25,.72,0xffffff],['table',0,-.65,1.1,0xffffff],['finger',1.5,-.35,.62,0xffffff],['head',-1.4,-.2,.7,0xffffff],['plate',.05,.95,.42,0xffffff]]) {
+      const [{geometry,material}] = shapes[species.indexOf(form)], own = geometry.clone(), mesh = new THREE.InstancedMesh(own,material,1);
+      place.position.set(x,-deep-.4,z);
+      place.scale.setScalar(size);
+      place.updateMatrix();
+      mesh.setMatrixAt(0,place.matrix);
+      mesh.setColorAt(0,new THREE.Color(colour));
+      mesh.frustumCulled = false;
+      scene.add(mesh);
+    }
+    return ()=>{};
+  }
+  // The divers look at whoever is looking at them.
+  const eyeAt = ()=>({x:eye.position.x,z:eye.position.z,y:eye.position.y,depth:-eye.position.y});
+
+  function draw(canvas,kind) {
+    const {width,height} = canvas, {wide,turn,above,up=0} = poses[kind] ?? small, home = player.body.parent;
+    // The smallest ones shrink when a camera is close, so they're seen from further off with a longer lens.
+    const tall = wide*height/width/2, far = Math.max(nearest,tall/Math.tan(12*rad));
+    eye.fov = 2*Math.atan(tall/far)/rad;
+    eye.aspect = width/height;
+    eye.position.set(0,-deep+up+far*Math.sin(above*rad),far*Math.cos(above*rad));
+    eye.lookAt(0,-deep+up,0);
+    eye.updateProjectionMatrix();
+    eye.updateMatrixWorld();
+    const target = new THREE.WebGLRenderTarget(width,height,{samples:4}), pixels = new Uint8Array(4*width*height), image = new ImageData(width,height);
+    const was = bleached.value.toArray();
+    try {
+      const {scene,put} = kind in fishes ? stage('small',school) : makers[kind](kind);
+      put({...alone,yaw:turn*rad},kind);
+      if (kind==='coral') bleached.value.set(0,0,9,1);
+      uniforms.tank.value = .4;
+      renderer.setRenderTarget(target);
+      renderer.setClearColor(0,0);
+      renderer.render(scene,eye);
+      renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
+    } finally {
+      home.add(player.body);
+      uniforms.tank.value = 0;
+      bleached.value.fromArray(was);
+      renderer.setRenderTarget(null);
+      renderer.setClearColor(0,1);
+      target.dispose();
+    }
+    // The colour at an edge has some of the empty background in it.
+    for (let i=0; i<pixels.length; i+=4) {
+      const a = pixels[i+3];
+      if (a && a<255) for (let k=0; k<3; k++) pixels[i+k] = Math.min(255,pixels[i+k]*255/a);
+    }
+    for (let y=0; y<height; y++) image.data.set(pixels.subarray(4*width*(height-1-y),4*width*(height-y)),4*width*y);
+    canvas.getContext('2d').putImageData(image,0,0);
+  }
+  function school(scene) {
+    const bodies = fishBodies(scene,solid,fishes,1);
+    return (m,kind)=>{
+      bodies.clear(eye);
+      bodies.add({...m,kind,long:1},1);
+      bodies.done();
+    };
+  }
+  return {draw};
+}

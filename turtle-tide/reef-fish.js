@@ -1,5 +1,6 @@
 import { channels, channelsNear, nearestPlace, onBank } from './areas.js';
 import { banks, bankRange, buildBank } from './banks.js';
+import { bleaching, patchOn } from './bleaching.js';
 import { kinds, reefShape } from './coral-reef.js';
 import { chance, outcrops } from './outcrops.js';
 import { chanceOn, hollowsOf, reefsInSight } from './reef-places.js';
@@ -107,7 +108,7 @@ function onReef(place) {
     return Math.min(shape.top(u*cos-v*sin,u*sin+v*cos),sandDepth(-pz));
   };
   const world = (u,v)=>onBank(place,u,v);
-  const random = chanceOn(place,9176);
+  const random = chanceOn(place,9176), patch = patchOn(place);
   for (const {home,top:crown,all} of patchesOf(k)) {
     const deep = smooth(15,27,crown);
     if (random()<deep*.75) continue;
@@ -118,7 +119,10 @@ function onReef(place) {
       // Feeding fish face the coral, near the top of it. Hiding ones go down beside it.
       return [sx,way==='graze' ? -c.y-c.tall*.85 : -c.y-c.tall*.12,sz,a-yaw+Math.PI];
     });
-    found.push(haunt(random,kind,way,{x:px,z:pz,floor,spots,depth:Math.max(1,crown-(way==='cloud' ? .6+(crown>5 ? 1.7 : .75)*random() : .45)),wide:.9+home.r*.5}));
+    const group = haunt(random,kind,way,{x:px,z:pz,floor,spots,depth:Math.max(1,crown-(way==='cloud' ? .6+(crown>5 ? 1.7 : .75)*random() : .45)),wide:.9+home.r*.5});
+    // Not many fish stay where the coral has turned white.
+    if (patch && Math.hypot(px-patch.x,pz-patch.z)<patch.r+1 && pick(px,pz)>bleaching.fish) continue;
+    found.push(group);
   }
   // Schools go round and round over the coral, or along beside it.
   const holes = hollowsOf(place).filter(h=>h.floor<21), {box:[left,back,right,front]} = shape.kind;

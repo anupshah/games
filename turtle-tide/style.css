@@ -170,7 +170,8 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   justify-content: flex-end;
   gap: 8px;
 }
-#music, #sound {
+#met { margin-right: auto; [data-phase=break] & { display: none; } }
+#met, #music, #sound {
   min-width: 96px;
   min-height: 44px;
   padding: 0 14px;
@@ -262,7 +263,7 @@ aside {
   }
   80%, 100% { outline: 4px solid transparent; outline-offset: var(--ring); }
 }
-#news {
+#news, #spotted {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -439,6 +440,63 @@ aside {
   }
   &[data-facing=true] .ahead { opacity: .75; }
 }
+/* "What is this?" beside an animal, with a thin bright line to a ring round it. what-box.js moves them. */
+#what {
+  position: absolute;
+  inset: 0;
+  & .line, & .ring { position: absolute; top: 0; left: 0; }
+  & .line {
+    top: -1.5px;
+    width: 100px;
+    height: 3px;
+    transform-origin: 0 1.5px;
+    background: #dffcff;
+    box-shadow: 0 0 6px #00537a;
+  }
+  & .ring {
+    left: -20px;
+    top: -20px;
+    width: 40px;
+    height: 40px;
+    border: 2.5px solid #dffcff;
+    border-radius: 50%;
+    box-shadow: 0 0 5px #00537acc, inset 0 0 5px #00537acc;
+  }
+}
+#ask {
+  position: absolute;
+  top: 0;
+  left: 0;
+  gap: .5em;
+  min-height: 52px;
+  max-width: min(46vw,300px);
+  padding: .3em .95em .3em .4em;
+  border: 2px solid #dffcff;
+  border-radius: 18px;
+  background: #06587ae6;
+  box-shadow: 0 3px 10px #00274080;
+  font-size: clamp(16px, 2.3dvh, 20px);
+  font-weight: 850;
+  line-height: 1.15;
+  text-align: left;
+  pointer-events: auto;
+  & b {
+    flex: none;
+    width: 1.75em;
+    border-radius: 50%;
+    background: #ffe77a;
+    color: #124455;
+    font-size: 1.15em;
+    font-weight: 1000;
+    line-height: 1.75;
+    text-align: center;
+  }
+  & kbd { display: none; margin: 0; padding: .1em .5em; font-size: .75em; }
+  @media (width > 600px) { [data-steering=keys] & kbd { display: inline-block; } }
+  /* The places that it's put in are worked out from its edges. */
+  &:active { translate: none; filter: brightness(1.2); }
+  &:focus-visible { outline-offset: 3px; }
+}
 /* A road sign's shape, so it doesn't rely on its colour, with a pointer that goes
    round it. sign.js sets where it is and how big. */
 #danger {
@@ -610,6 +668,93 @@ main[data-phase=met] {
   @media (prefers-reduced-motion: no-preference) { animation: arrive .8s ease-out; }
 }
 @keyframes arrive { from { opacity: 0; } }
+/* The panel about one animal, and the list of the ones met. */
+dialog {
+  width: min(94vw, 460px);
+  max-width: none;
+  max-height: calc(100dvh - 20px);
+  margin: auto;
+  padding: 0;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+  border: 3px solid #dffcff;
+  border-radius: 26px;
+  background: #06455f;
+  color: inherit;
+  box-shadow: 0 10px 40px #001b2eb3;
+  &::backdrop { background: #00274099; }
+  & h2 { margin: 0; font-size: clamp(24px, 3.8dvh, 34px); font-weight: 1000; line-height: 1.1; letter-spacing: -.02em; }
+  & .go {
+    min-height: 50px;
+    padding: .4em 1.4em;
+    background: linear-gradient(#ffe77a, #ffbd36);
+    box-shadow: inset 0 3px #fff6b8, 0 4px #d17916;
+    color: #124455;
+    font-size: clamp(19px, 2.8dvh, 24px);
+    font-weight: 900;
+    &:focus-visible { outline-offset: 3px; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[open] { animation: open .32s cubic-bezier(.2,1.2,.4,1); }
+    &[open]::backdrop { animation: arrive .3s; }
+  }
+}
+@keyframes open { from { opacity: 0; translate: 0 24px; scale: .8 .5; } }
+#animal {
+  & figure { position: relative; margin: 0; background: radial-gradient(circle at 40% 0, #6fe6ee, #1a9cc4 45%, #06618f); }
+  & canvas, & img { display: block; width: 100%; aspect-ratio: 3 / 2; object-fit: cover; }
+  & figcaption { position: absolute; right: 0; bottom: 0; padding: .2em .7em; background: #002e49cc; font-size: 12px; }
+  & .words { padding: 14px 18px 20px; }
+  & .says {
+    display: grid;
+    gap: .45em;
+    margin: .5em 0 .8em;
+    & p { margin: 0; font-size: clamp(18px, 2.7dvh, 23px); font-weight: 750; line-height: 1.28; text-wrap: balance; }
+  }
+  & .more {
+    margin: 0 0 1em;
+    font-size: 17px;
+    & small { display: block; margin-top: .15em; font-size: 14px; color: #cdeef7; }
+    & a { display: inline-block; padding: .3em .2em; color: #a5fff2; text-underline-offset: .2em; &:focus-visible { outline: 3px solid white; border-radius: 8px; } }
+  }
+}
+#animals {
+  width: min(94vw, 640px);
+  overflow: hidden;
+  /* Only the list scrolls, so Back never covers an animal. */
+  &[open] { display: flex; flex-direction: column; }
+  & header { position: static; padding: 16px 18px 0; & p { margin: .2em 0 0; color: #ffe77a; font-size: 18px; } }
+  & ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; min-height: 0; margin: 0; padding: 14px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c2faff80 transparent; list-style: none; }
+  & li { display: grid; }
+  & li.left { align-content: center; min-height: 100px; padding: 8px; border: 2px dashed #c2faff80; border-radius: 16px; font-weight: 800; text-wrap: balance; }
+  & li button {
+    flex-direction: column;
+    justify-content: flex-start;
+    gap: 6px;
+    overflow: hidden;
+    padding: 0 0 8px;
+    border-radius: 16px;
+    background: #0b6f8f;
+    font-size: 15px;
+    font-weight: 800;
+    line-height: 1.15;
+    &:focus-visible { outline-offset: 1px; }
+    & canvas { width: 100%; aspect-ratio: 3 / 2; background: linear-gradient(#5fdbe6, #0f7fae); }
+    & span { padding: 0 6px; }
+  }
+  & > .go { flex: none; align-self: center; margin: 8px 0 14px; }
+}
+/* A small phone held upright. */
+@media (max-height: 640px) and (orientation: portrait) {
+  #animal {
+    & canvas, & img { aspect-ratio: 2 / 1; }
+    & .words { padding: 9px 12px 13px; }
+    & .says { gap: .3em; margin: .3em 0 .25em; & p { font-size: 17px; line-height: 1.22; } }
+    & .more { margin-bottom: .55em; & small { margin-top: 0; font-size: 13px; } }
+    & .go { min-height: 46px; }
+  }
+}
 /* Side by side, the bars leave a short screen's height for the water. */
 @media (min-width: 700px), (min-width: 540px) and (max-height: 500px) {
   .meters { flex-direction: row; gap: inherit; }
@@ -625,6 +770,18 @@ main[data-phase=met] {
 /* A phone held sideways. */
 @media (max-height: 500px) and (orientation: landscape) {
   .audio { flex-direction: column; left: auto; }
+  #met { margin: 0; }
+  /* The picture goes beside the words. */
+  #animal {
+    width: min(94vw, 760px);
+    &[open] { display: grid; grid-template-columns: 46% 1fr; }
+    & canvas, & img { height: 100%; aspect-ratio: auto; }
+    & .words { align-self: center; padding: 12px 16px 14px; }
+    & .says { margin: .35em 0 .4em; & p { font-size: 18px; } }
+    & .more { margin-bottom: .6em; font-size: 16px; }
+    & h2 { font-size: 25px; }
+    & .go { min-height: 46px; }
+  }
   #steering { flex-basis: auto; }
   main { --top: max(env(safe-area-inset-top), 3dvh); --bottom: max(env(safe-area-inset-bottom), 4dvh); }
   h1 { font-size: 13dvh; }

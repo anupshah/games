@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { registerHooks } from 'node:module';
+import test from 'node:test';
+import { facts, order, phrases } from '../animal-facts.js';
+import { bleaching, patchNear, patchOn } from '../bleaching.js';
+import { homesNear, kinds as curious } from '../curious-fish.js';
+import { animalsNear, inSight, reefHere, risky } from '../nearby.js';
+import { preferences } from '../preferences.js';
+import { fishes } from '../reef-fish.js';
+import { reefAt, reefTop } from '../reef-places.js';
+import { advance, cameraReach, cameraRise, smooth, step, swimmer } from '../swim.js';
+import { offering, subjects, What } from '../what.js';
+
+// The box only needs a point that can be moved into the camera's view.
+registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
+  export class Vector3 { set(x, y, z) { [this.x, this.y, this.z] = [x, y, z]; return this; } applyMatrix4(view) { return this.set(...view(this.x, this.y, this.z)); } }`)}});
+const {whatBox} = await import('../what-box.js');
+
+const turtle = {x: 0, z: 0, depth: 3, heading: 0, yaw: 0, speed: 0, turn: 0};
+const at = (kind, ahead = 6, m = {}) => ({kind, m, x: 0, z: -ahead, depth: 3});
+// Run it at 60 frames a second, and note when each box comes and goes.
+function run(what, seconds, animals, {quiet = () => true, easy = () => true, reef = () => null} = {}) {
+  const log = [];
+  let was = null, saves = 0;
+  for (let i = 0; i < seconds*60; i++) {
+    const time = i/60, list = () => typeof animals === 'function' ? animals(time) : animals;
+    saves += what.advance(turtle, 1/60, {find: only => list().filter(a => !only || a.kind === only), easy, quiet: quiet(time), reef: () => reef(time)});
+    if (what.subject !== was) log.push(what.subject ? [what.subject.kind, time] : [null, time]);
+    was = what.subject;
+  }
+  return {log, saves, kinds: log.filter(([kind]) => kind).map(([kind]) => kind)};
+}
+
+test('a box waits for the start of a dive, stays a while, and the next is much later', () => {
+  const what = new What(), {log} = run(what, 60, [at('octopus'), at('puffer')]);
+  assert.deepEqual(log.map(([kind]) => kind), ['octopus', null, 'puffer', null]);
+  assert.ok(log[0][1] >= offering.first && log[0][1] < offering.first+1);
+  assert.ok(Math.abs(log[1][1]-log[0][1]-offering.stays) < .1);
+  assert.ok(log[2][1]-log[1][1] >= offering.apart);
+});
+
+test('each kind has a box once in a dive and three times in all, and not again once it has been opened', () => {
+  const known = {}, what = new What(known);
+  for (let dive = 0; dive < 5; dive++) {
+    what.begin();
+    const {kinds} = run(what, 90, [at('nurse')]);
+    assert.deepEqual(kinds, dive < offering.times ? ['nurse'] : [], `dive ${dive}`);
+  }
+  assert.deepEqual(known, {nurse: offering.times});
+  const other = {}, opened = new What(other, true);
+  run(opened, 2, [at('nurse')]);
+  assert.equal(opened.open(), 'nurse');
+  assert.equal(opened.subject, null);
+  opened.begin();
+  assert.deepEqual(run(opened, 60, [at('nurse')]).kinds, []);
+  assert.deepEqual(other, {nurse: offering.times});
+});
+
+test('an animal joins the list once it has been easy to see, even with no box', () => {
+  const known = {}, what = new What(known);
+  assert.equal(run(what, .8, [at('white', 40)], {quiet: () => false}).saves, 0);
+  assert.deepEqual(known, {});
+  assert.equal(run(what, 1, [at('white', 40)], {quiet: () => false}).saves, 1);
+  assert.deepEqual(known, {white: 0});
+  run(what, 5, [at('tiger', 40)], {easy: () => false});
+  assert.deepEqual(known, {white: 0});
+});
+
+test('only two kinds of reef fish have a box at one visit, but a big animal still can', () => {
+  const small = ['puffer', 'boxfish', 'moray', 'seahorse', 'clown'], what = new What({}, true);
+  const {kinds} = run(what, 90, small.map(k => at(k)), {reef: () => 'shelf/0/0'});
+  assert.equal(kinds.length, offering.reef);
+  assert.deepEqual(run(what, 20, [at('whaleshark'), at('clown')], {reef: () => 'shelf/0/0'}).kinds, ['whaleshark']);
+  // Another reef, or the same one after a while away, is another visit.
+  assert.ok(run(what, 30, [at('clown')], {reef: () => null}).kinds.length === 1);
+});
+
+test('anything that matters more takes the box away at once, and it does not count if it was only there for a moment', () => {
+  const known = {}, what = new What(known), start = offering.first+.1;
+  const {log} = run(what, 30, [at('dolphin')], {quiet: time => time < start+.9 || time > start+2});
+  assert.equal(log[0][0], 'dolphin');
+  assert.ok(log[1][1]-log[0][1] < offering.counts);
+  assert.ok(log[2][0] === 'dolphin' && log[2][1]-log[1][1] >= offering.retry);
+  const shown = new What({});
+  run(shown, start+1, [at('dolphin')]);
+  assert.ok(shown.subject);
+  shown.drop(); // As a pause does.
+  assert.equal(shown.subject, null);
+});
+
+test('once the turtle has swum past, there are a few seconds left to ask what that was', () => {
+  const what = new What({}, true);
+  let gone = 0, about = 0;
+  for (let i = 0; i < 600; i++) {
+    const easy = i < 180;
+    what.advance(turtle, 1/60, {find: () => easy ? [at('lionfish')] : [], easy: () => easy, quiet: true});
+    if (what.subject) about++;
+    if (what.subject?.gone) gone++;
+  }
+  assert.ok(Math.abs(gone/60-offering.lingers) < .1 && about > gone);
+});
+
+test('dangerous sharks and the jellyfish that sting have a box only from far off', () => {
+  for (const [kind, near] of [['white', 20], ['tiger', 25], ['mauve', 8]]) {
+    assert.ok(subjects[kind].least > near);
+    assert.deepEqual(run(new What({}, true), 20, [at(kind, near)]).kinds, [], kind);
+    assert.deepEqual(run(new What({}, true), 4, [at(kind, subjects[kind].least+3)]).kinds, [kind]);
+  }
+  const wall = {stinging: []}, shark = away => ({encounters: {current: {kind: 'shark', breed: 'white', members: [{x: 0, z: -away, depth: 3}]}}, wall});
+  assert.ok(risky(shark(20), turtle) && !risky(shark(40), turtle));
+  assert.ok(risky({encounters: {current: null}, wall: {stinging: [{x: 0, z: -6, depth: 3}]}}, turtle));
+  assert.ok(!risky({encounters: {current: {kind: 'whale', members: [{x: 0, z: -6, depth: 3}]}}, wall}, turtle));
+});
+
+test('it stays with the same animal, and with the same diver when the list is made again', () => {
+  const what = new What({}, true), first = {}, second = {};
+  let side = 0;
+  const find = () => [{kind: 'nurse', m: second, x: 3, z: -5, depth: 3}, {kind: 'nurse', m: first, x: side, z: -11, depth: 3}];
+  for (let i = 0; i < 120; i++) what.advance(turtle, 1/60, {find, easy: () => true, quiet: true});
+  assert.equal(what.subject.m, first); // The one a little way off, which leaves time to press the box.
+  side = -2;
+  what.advance(turtle, 1/60, {find, easy: () => true, quiet: true});
+  assert.equal(what.subject.x, -2);
+  const diver = new What({}, true);
+  for (let i = 0; i < 120; i++) diver.advance(turtle, 1/60, {find: () => [{kind: 'diver', m: {}, x: i*.01, z: -8, depth: 3}, {kind: 'diver', m: {}, x: 4, z: -3, depth: 3}], easy: () => true, quiet: true});
+  assert.ok(Math.abs(diver.subject.x-1.19) < .02 && !diver.subject.gone);
+});
+
+test('everything with a box has a name, a few short sentences with their sources, and a link', () => {
+  for (const kind of [...Object.keys(subjects), ...Object.keys(fishes), ...Object.keys(curious), 'turtle']) if (kind !== 'rainbow') assert.ok(facts[kind], kind);
+  assert.deepEqual(order, Object.keys(facts));
+  for (const [kind, {name, called, says, link, photo}] of Object.entries(facts)) {
+    assert.ok(name && /^(an? |this )/.test(called), kind);
+    assert.ok(says.length >= 2 && says.length <= 3, kind);
+    for (const [text, ...sources] of says) {
+      assert.ok(text.length <= 90, `${kind}: ${text}`);
+      assert.match(text, /[.!]$/);
+      assert.doesNotMatch(text, /[–—]/);
+      assert.ok(sources.length && sources.every(s => URL.canParse(s) && s.startsWith('https://')), kind);
+    }
+    assert.match(link, /^[\w()',-]+$/);
+    assert.ok(!photo || photo.file && photo.alt && photo.credit, kind);
+  }
+  assert.equal(new Set(order.map(k => facts[k].name)).size, order.length);
+  assert.ok(phrases.offline && phrases.paused);
+});
+
+test('the words keep to what is known to be true', () => {
+  const words = kind => facts[kind].says.map(([text]) => text).join(' ');
+  assert.match(facts.turtle.name, /Olive ridley/);
+  assert.doesNotMatch(words('mauve'), /turtle/i);
+  assert.match(words('lionfish'), /don’t touch/);
+  assert.doesNotMatch(words('boxfish'), /spin|twirl/i);
+  assert.doesNotMatch(words('nurse'), /nurse shark/i);
+  assert.equal(facts.nurse.link, 'Sand_tiger_shark');
+  assert.doesNotMatch(words('sunfish'), /itch|(?<!one of )the heaviest/i);
+});
+
+test('the kinds met are kept, with any that another tab has added, and anything damaged is left out', () => {
+  const data = new Map(), storage = {getItem: k => data.get(k) ?? null, setItem: (k, v) => data.set(k, v)};
+  const {animals, keepAnimals} = preferences(() => storage);
+  assert.deepEqual(animals(), {});
+  keepAnimals({turtle: 0, octopus: 2});
+  preferences(() => storage).keepAnimals({diver: 1});
+  assert.deepEqual(animals(), {turtle: 0, diver: 1, octopus: 2});
+  for (const [saved, read] of [['nonsense', {}], ['[]', {}], ['null', {}], ['{"octopus":-1,"dragon":2,"diver":"3","moray":1}', {moray: 1}]]) {
+    data.set('turtleTideAnimals', saved);
+    assert.deepEqual(animals(), read);
+  }
+});
+
+const nothing = {current: null, members: [], busy: false};
+const empty = () => ({encounters: nothing, faraway: nothing, pod: nothing, tip: nothing, harmless: {nurse: nothing, whale: nothing, sunfish: nothing, submarine: nothing},
+  wall: {stinging: [], tasty: []}, flyers: nothing, shoal: {nearby: []}});
+const life = {near() {}};
+
+test('each animal near the turtle is found by its own name, and one that is still fading in is not', () => {
+  const m = {x: 1, z: -5, depth: 4, yaw: 0, clear: 1}, far = {x: 300, z: -700, depth: 4};
+  const names = change => animalsNear({...empty(), ...change}, life, far, 0).map(a => a.kind);
+  assert.deepEqual(names({}), []);
+  assert.deepEqual(names({encounters: {current: {kind: 'shark', breed: 'tiger', members: [m]}}}), ['tiger']);
+  assert.deepEqual(names({encounters: {current: {kind: 'jellyfish', members: [m]}}}), ['mauve']);
+  assert.deepEqual(names({faraway: {kind: 'humpbacks', members: [m]}}), ['humpback']);
+  assert.deepEqual(names({wall: {stinging: [m], tasty: [{...m, eaten: 0}, {...m, eaten: .2}]}}), ['mauve', 'moonjelly']);
+  assert.deepEqual(names({tip: {members: [{...m, clear: .3}]}}), []);
+  // The ring goes round a whale's head.
+  assert.ok(animalsNear({...empty(), faraway: {kind: 'humpbacks', members: [m]}}, life, far, 0)[0].z < m.z-3);
+});
+
+test('coral and sand get in the way of a clear view', () => {
+  const patch = patchOn(reefAt('shelf', 0, 0)), top = reefTop(patch.x, patch.z);
+  assert.ok(inSight({x: patch.x, z: patch.z+8, depth: 1.5}, {x: patch.x, z: patch.z, depth: top-.2}));
+  assert.ok(!inSight({x: patch.x, z: patch.z+8, depth: 1.5}, {x: patch.x, z: patch.z-8, depth: top+6}));
+  assert.equal(reefHere({x: 45, z: -20}), 'shelf/0/0');
+  assert.equal(reefHere({x: 0, z: -900}), null);
+});
+
+test('one patch of white coral is easy to find, and there are not many others', () => {
+  const first = patchOn(reefAt('shelf', 0, 0)), reefs = [];
+  assert.ok(Math.hypot(first.x-45, first.z) < 30 && reefTop(first.x, first.z) < 4);
+  for (let i = -5; i <= 5; i++) for (let j = 0; j < 6; j++) for (const group of ['lagoon', 'deep']) {
+    const place = reefAt(group, i, j);
+    if (place) reefs.push(place);
+  }
+  const patches = reefs.map(place => [place, patchOn(place)]).filter(([, p]) => p);
+  assert.ok(patches.length > 4 && patches.length < reefs.length*.2, `${patches.length} of ${reefs.length}`);
+  for (const [place, p] of patches) {
+    assert.ok(p.r <= bleaching.radius[1] && Math.hypot(p.x-place.x, p.z-place.z) < place.reach);
+    assert.equal(patchOn(place), p); // Always in the same place.
+  }
+  assert.equal(patchOn(reefAt('lagoon', 0, 0)), null); // The reef behind the start keeps all its colours.
+  assert.equal(patchOn(reefAt('wreck', 0, 0)), null);
+  assert.equal(patchNear({x: 45, z: -10}).id, 'shelf/0/0');
+});
+
+// The real view that the player has on a screen of this shape, with the camera as main.js places it.
+function viewOf(body, width, height) {
+  const part = () => ({addEventListener() {}, querySelector: part, getBoundingClientRect: () => ({bottom: height > width ? 100 : 54, width: 0}), style: {}});
+  globalThis.document = {getElementById: part, querySelector: part};
+  globalThis.window = {addEventListener() {}};
+  [globalThis.innerWidth, globalThis.innerHeight] = [width, height];
+  const aspect = width/height, narrow = smooth(1.08, .43, aspect), back = 2.32+(cameraReach-2.32)*narrow, trail = back*Math.cos(.41);
+  const position = {}, camera = {position, projectionMatrix: {elements: []}, matrixWorldInverse: null};
+  const box = whatBox(camera, () => {});
+  return a => {
+    const sin = Math.sin(body.yaw), cos = Math.cos(body.yaw), rise = cameraRise(body.z+cos*trail, -body.depth, Math.tan(.41)*trail);
+    Object.assign(position, {x: body.x-sin*trail, y: rise-body.depth, z: body.z+cos*trail});
+    const pitch = Math.atan2(-rise, trail)+.19+.103*narrow, zoom = Math.min(1, aspect/.46)*Math.min(1, Math.hypot(trail, rise)/back);
+    camera.projectionMatrix.elements[5] = zoom/Math.tan((59+22*narrow)*Math.PI/360);
+    camera.matrixWorldInverse = (x, y, z) => {
+      const dx = x-position.x, dy = y-position.y, dz = z-position.z, forward = dx*sin-dz*cos;
+      return [dx*cos+dz*sin, dy*Math.cos(pitch)-forward*Math.sin(pitch), -(forward*Math.cos(pitch)+dy*Math.sin(pitch))];
+    };
+    return box.sees(a, {x: body.x, y: -body.depth, z: body.z});
+  };
+}
+// Swims straight on, with every kind of reef animal close by and easy to see all the way.
+function past(body, what, seconds, screen) {
+  const sees = viewOf(body, ...screen), rivals = ['octopus', 'puffer', 'lionfish', 'boxfish', 'seahorse', 'moray', 'damsel', 'gold'].map(kind => [kind, {}]);
+  const beside = {near(swim, add) { for (const [kind, m] of rivals) add(kind, m, {x: swim.x+6*Math.sin(swim.heading), z: swim.z-6*Math.cos(swim.heading), depth: swim.depth}); }}, log = [];
+  let was = null;
+  body.speed = 3.4;
+  for (let i = 0; i < seconds/step; i++) {
+    advance(body, 0, 0, step);
+    what.advance(body, step, {find: only => animalsNear(empty(), beside, body, 0, only), easy: a => a.kind === 'coral' ? sees(a) : true, quiet: true, reef: () => reefHere(body)});
+    if (what.subject && what.subject !== was) log.push([what.subject.kind, i*step]);
+    if (!what.subject && was) log.at(-1).push(i*step);
+    was = what.subject;
+  }
+  return log;
+}
+const screens = [[390, 844], [844, 390], [320, 568], [1280, 800]];
+
+test('the link for the white coral asks about it first, on a tall screen and a wide one', () => {
+  for (const screen of screens) {
+    const [[kind, from, to]] = past(Object.assign(swimmer(), bleaching.start), new What({}, true), 12, screen);
+    assert.equal(kind, 'coral', `${screen}`);
+    assert.ok(from < 2.5 && to-from > 5, `${screen}: ${from} to ${to}`);
+  }
+});
+
+test('the ring for the white coral is on coral, with no seahorse in it', () => {
+  const patch = patchOn(reefAt('shelf', 0, 0)), homes = homesNear(patch).filter(h => h.kind === 'seahorse' && Math.hypot(h.x-patch.x, h.z-patch.z) < 6);
+  assert.ok(homes.length);
+  const body = Object.assign(swimmer(), bleaching.start), eye = {x: body.x, z: body.z+2.5}, way = p => Math.atan2(p.x-eye.x, eye.z-p.z);
+  const spots = animalsNear(empty(), {near() {}}, body, 0, 'coral');
+  assert.ok(spots.length > 1);
+  for (const p of spots) {
+    assert.ok(Math.hypot(p.x-patch.x, p.z-patch.z) < patch.r-1);
+    assert.ok(reefTop(p.x, p.z) < 6 && p.depth > reefTop(p.x, p.z), `${p.depth}`);
+    for (const h of homes) assert.ok(Math.abs(way(p)-way(h)) > subjects.coral.size/Math.hypot(p.x-eye.x, p.z-eye.z));
+  }
+  // Every other patch has somewhere for the ring too.
+  for (const i of [-4, -3, -2, -1, 1, 2, 3]) for (const j of [0, 1, 2, 3]) for (const area of ['lagoon', 'deep']) {
+    const other = reefAt(area, i, j) && patchOn(reefAt(area, i, j));
+    if (other) assert.ok(animalsNear(empty(), {near() {}}, {x: other.x, z: other.z+15, depth: 2, heading: 0}, 0, 'coral').length, other.id);
+  }
+});
+
+test('in an ordinary dive, the white coral has its box even after other boxes at the same reef', () => {
+  const {x, z} = patchOn(reefAt('shelf', 0, 0));
+  for (const screen of screens.slice(0, 2)) for (const side of [-3, 0, 3]) {
+    // Two others at this reef, and the last of them ended just before the patch came near.
+    const body = Object.assign(swimmer(), {x: x+side, z: z+48, depth: 1.6, heading: 0, yaw: 0}), what = new What();
+    const before = [['octopus', offering.first], ['puffer', offering.apart]].flatMap(([kind, wait]) => run(what, wait+offering.stays+.6, [at(kind)], {reef: () => 'shelf/0/0'}).kinds);
+    assert.deepEqual(before, ['octopus', 'puffer']);
+    assert.equal(what.subject, null);
+    const kinds = past(body, what, 18, screen).map(([kind]) => kind);
+    assert.ok(kinds.includes('coral'), `${screen} ${side}: ${kinds}`);
+  }
+  // Once it has had its box, or when the turtle swims away from it, the others have theirs.
+  const away = Object.assign(swimmer(), {x, z: z-12, depth: 1.6, heading: 0, yaw: 0});
+  assert.notEqual(past(away, new What({}, true), 3, screens[0])[0][0], 'coral');
+  assert.notEqual(past(Object.assign(swimmer(), bleaching.start), new What({coral: offering.times}, true), 3, screens[0])[0][0], 'coral');
+});
+
+test('the page has everything that the box, the panel and the list use', () => {
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8'), script = name => readFileSync(new URL('../'+name, import.meta.url), 'utf8');
+  for (const name of ['what-box.js', 'what-panel.js']) for (const [, id] of script(name).matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  assert.match(html, /<a target="_blank" rel="noopener" aria-describedby="opens">/);
+});

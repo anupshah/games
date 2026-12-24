@@ -1,0 +1,175 @@
+import { clamp, from } from './swim.js';
+
+// When a small box beside an animal asks "What is this?". Every value that sets how often one comes, and which
+// animal it's about, is here. Distances are in metres and times in seconds.
+export const offering = {
+  times:3, // Each kind has a box this many times, and once in a dive. After that it's in the list of animals met.
+  first:9, // A dive has this long without one,
+  apart:24, // and there's this long between them.
+  soon:.5, // Both of those when trying it, once "Swim!" has gone.
+  stays:10, // How long it waits to be opened.
+  counts:2, // One that goes sooner than this, because something more important started, doesn't count,
+  retry:5, // and the next can come this soon.
+  rare:6, // The white coral is easy to miss, so it can come this soon after any other.
+  reef:2, // Only this many kinds at each visit to a reef,
+  gone:20, // and it's a new visit after this long away.
+  look:.25, // How often it looks for an animal.
+  tries:4, // The most of one kind that it checks each time.
+  steady:.5, // An animal has to be easy to see for this long first,
+  lost:.6, // and the line to it goes once it hasn't been for this long.
+  lingers:3, // The box stays for this long after that, asking "What was that?", because the turtle soon swims past.
+  met:1, // An animal joins the list once it's been easy to see for this long.
+  air:32, // The least oxygen. The low oxygen warning starts below this.
+  danger:26, // No box while a shark or a jellyfish that stings is nearer than this,
+  wall:9 // or one in a wall of jellyfish is nearer than this.
+};
+// Which animals come first, how big the ring round each one is, and how near it has to be. A `reef` kind counts
+// towards the few at each visit. `least` is how near one that can hurt may be. The white coral is rare, so from `holds`
+// away, while the turtle is swimming towards it, nothing less important has a box first.
+export const subjects = {
+  humpback:{first:0, size:1.7, near:38},
+  whaleshark:{first:0, size:1.2, near:26},
+  coral:{first:1, size:1.4, near:17, holds:30},
+  submarine:{first:1, size:1.2, near:24},
+  sunfish:{first:1, size:1.1, near:22},
+  white:{first:1, size:1.1, near:60, least:30},
+  tiger:{first:1, size:1.1, near:60, least:30},
+  nurse:{first:2, size:.6, near:15},
+  blacktip:{first:2, size:.35, near:13},
+  dolphin:{first:2, size:.5, near:16},
+  wreck:{first:3, size:1.6, near:30},
+  octopus:{first:3, size:.5, near:15, reef:true},
+  flyingfish:{first:3, size:.25, near:10},
+  diver:{first:4, size:.6, near:14},
+  stingray:{first:4, size:.7, near:12},
+  puffer:{first:5, size:.3, near:14, reef:true},
+  lionfish:{first:5, size:.3, near:14, reef:true},
+  boxfish:{first:5, size:.25, near:13, reef:true},
+  seahorse:{first:5, size:.25, near:12, reef:true},
+  moray:{first:5, size:.3, near:13, reef:true},
+  moonjelly:{first:5, size:.4, near:11},
+  mauve:{first:6, size:.9, near:30, least:11},
+  gold:{first:7, size:.3, near:8}
+};
+const small = {first:8, size:.26, near:12, reef:true};
+const subjectOf = kind=>subjects[kind] ?? small;
+const towards = (turtle,a)=>{
+  const {ahead,side,away} = from(turtle,a);
+  return {far:away,ahead:ahead>Math.abs(side)};
+};
+
+// Chooses the animal to ask about, and remembers which kinds the player has met. `known` has the number of boxes that
+// each kind has had, for the kinds that have been met.
+export class What {
+  subject = null; // The animal with a box now: its `kind`, where it is, and `m`, the animal itself. It's `gone` once it's out of view.
+  age = 0; // How long its box has shown.
+  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #reef = {id:null,kinds:new Set(),away:0};
+
+  constructor(known={},soon=false) {
+    this.#known = known;
+    this.#first = soon ? offering.soon : offering.first;
+    this.#apart = soon ? offering.soon : offering.apart;
+    this.begin();
+  }
+
+  // A new dive.
+  begin() {
+    this.drop();
+    this.#wait = this.#first;
+    this.#since = 0;
+    this.#asked.clear();
+    this.#reef = {id:null,kinds:new Set(),away:0};
+  }
+
+  // `find` lists the animals about as {kind,m,x,depth,z}, `easy` says whether the player has a clear view of one, and
+  // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more. Returns whether what's known
+  // has changed, so that it can be saved.
+  advance(turtle,dt,{find,easy,quiet,reef=()=>null}) {
+    this.#wait -= dt;
+    this.#since += dt;
+    if (this.subject) return this.#follow(turtle,dt,find,easy,quiet);
+    if ((this.#look -= dt)>0) return false;
+    this.#look = offering.look;
+    this.#visit(reef(),offering.look);
+    // The best is one that's a little way off, so there's time to press the box before the turtle has gone by.
+    const early = a=>Math.abs(a.far-.8*a.near);
+    const about = find().map(a=>({...a,...subjectOf(a.kind),...towards(turtle,a)})), held = about.find(a=>a.far<a.holds && a.ahead && this.#may(a.kind));
+    const close = about.filter(a=>a.far<a.near).sort((a,b)=>a.first-b.first || this.#had(a.kind)-this.#had(b.kind) || early(a)-early(b));
+    const kinds = new Set(), found = [], tried = new Map();
+    // One of each kind is enough. Looking for a clear view takes the most time, so only try a few, and only for a kind
+    // that could have a box or join the list.
+    for (const a of close) {
+      const {kind} = a, times = tried.get(kind) ?? 0;
+      if (kinds.has(kind) || times>=offering.tries || kind in this.#known && !this.#may(kind)) continue;
+      tried.set(kind,times+1);
+      if (!easy(a)) continue;
+      kinds.add(kind);
+      found.push(a);
+    }
+    let changed = false;
+    for (const kind of [...this.#seen.keys()]) if (!kinds.has(kind)) this.#seen.delete(kind);
+    for (const {kind} of found) {
+      const time = (this.#seen.get(kind) ?? -offering.look)+offering.look;
+      this.#seen.set(kind,time);
+      if (time>=offering.met && !(kind in this.#known)) {
+        this.#known[kind] = 0;
+        changed = true;
+      }
+    }
+    if (!quiet) return changed;
+    const next = found.find(a=>this.#may(a.kind) && (this.#wait<=0 || a.holds && this.#since>=offering.rare) && !(held && a.first>held.first)
+      && a.far>=(a.least ?? 0) && (!a.reef || this.#reef.kinds.has(a.kind) || this.#reef.kinds.size<offering.reef));
+    if (!next || this.#seen.get(next.kind)<offering.steady) return changed;
+    this.subject = next;
+    this.age = this.#lost = 0;
+    return changed;
+  }
+
+  // The box has been opened, so this kind doesn't need another.
+  open() {
+    const {kind} = this.subject;
+    this.#known[kind] = offering.times;
+    this.#close(true);
+    return kind;
+  }
+
+  // The dive has stopped, so the box goes without counting.
+  drop() { if (this.subject) this.#close(false); }
+
+  // Whether this kind can still have a box in this dive.
+  #may(kind) { return this.#had(kind)<offering.times && !this.#asked.has(kind); }
+
+  #had(kind) { return this.#known[kind] ?? 0; }
+
+  #close(counts) {
+    if (counts) this.#asked.add(this.subject.kind);
+    if (counts && subjectOf(this.subject.kind).reef) this.#reef.kinds.add(this.subject.kind);
+    this.subject = null;
+    this.#since = 0;
+    this.#seen.clear();
+    this.#wait = counts ? this.#apart : Math.min(this.#apart,offering.retry);
+  }
+
+  // Keep to the same animal. The divers are made again each frame, so theirs is the nearest one to where it was.
+  #follow(turtle,dt,find,easy,quiet) {
+    const s = this.subject, same = find(s.kind).filter(a=>a.kind===s.kind), off = a=>Math.hypot(a.x-s.x,a.z-s.z,a.depth-s.depth);
+    const now = same.find(a=>a.m===s.m) ?? same.filter(a=>off(a)<1.5).sort((a,b)=>off(a)-off(b))[0];
+    if (now) Object.assign(s,now);
+    const far = from(turtle,s).away;
+    const good = now && far<s.near*1.3 && far>=(s.least ?? 0)*.9 && easy(s);
+    this.#lost = good && !s.gone ? 0 : this.#lost+dt;
+    if (this.#lost>=offering.lost) s.gone = true;
+    this.age += dt;
+    if (quiet && this.#lost<offering.lost+offering.lingers && this.age<offering.stays) return false;
+    const counts = this.age>=offering.counts;
+    if (counts) this.#known[s.kind] = clamp(this.#had(s.kind)+1,1,offering.times);
+    this.#close(counts);
+    return counts;
+  }
+
+  #visit(id,dt) {
+    const reef = this.#reef;
+    reef.away = id===reef.id ? 0 : reef.away+dt;
+    if (id && id!==reef.id && reef.away>(reef.id ? 3 : 0) || !id && reef.away>offering.gone) this.#reef = {id,kinds:new Set(),away:0};
+  }
+}

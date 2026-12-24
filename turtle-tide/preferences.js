@@ -1,4 +1,5 @@
 import { guiding } from './catching.js';
+import { order } from './animal-facts.js';
 import { add } from './dives.js';
 import { warning } from './danger.js';
 import { inviting } from './face.js';
@@ -7,7 +8,7 @@ import { crowding } from './jelly-wall.js';
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls'};
-const placesKey = 'turtleTidePlaces';
+const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
 function list(text) {
@@ -32,6 +33,14 @@ export function preferences(storage = () => localStorage, open) {
     try { return JSON.parse(storage().getItem(placesKey)).filter(id=>typeof id==='string'); } catch { return []; }
   }
   const keepPlaces = ids=>save(placesKey,JSON.stringify(ids));
+  // How many "What is this?" boxes each kind of animal has had, for the kinds that the player has met.
+  function animals() {
+    try {
+      const saved = JSON.parse(storage().getItem(animalsKey));
+      return Object.fromEntries(order.filter(kind=>Number.isSafeInteger(saved[kind]) && saved[kind]>=0).map(kind=>[kind,saved[kind]]));
+    } catch { return {}; }
+  }
+  const keepAnimals = known=>save(animalsKey,JSON.stringify({...animals(),...known}));
   // Anything that isn't a proper count is 0.
   function count(name,most) {
     const saved = Number(storage().getItem(keys[name]));
@@ -72,5 +81,5 @@ export function preferences(storage = () => localStorage, open) {
       });
     }
   }
-  return {values,dives,latest,save,remember,places,keepPlaces};
+  return {values,dives,latest,save,remember,places,keepPlaces,animals,keepAnimals};
 }

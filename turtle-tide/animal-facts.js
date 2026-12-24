@@ -1,0 +1,206 @@
+// The words for every "What is this?" box, with where each fact came from. All the words are drafts until the player
+// approves them. To change something, edit it here. Nothing else needs to change.
+//
+// Each has:
+//   name    the title of the panel
+//   called  how to say it in the middle of a sentence
+//   says    two or three short sentences, each with the pages that it was checked against
+//   link    the last part of the address of its Wikipedia page
+//   photo   optional. Without one, the panel shows a picture drawn by the game. For a real photograph, put a small copy
+//           in turtle-tide/photos and add this:
+//           photo:{file:'photos/octopus.webp', alt:'An octopus on a reef', credit:'Photo: Name, CC BY 4.0'}
+//
+// To add something new, add it here, then give subjects in what.js how near it has to be, tell nearby.js where it is,
+// and add how to draw it to portraits.js.
+const wiki = page=>'https://en.wikipedia.org/wiki/'+page;
+const museum = page=>'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/'+page+'/';
+
+export const facts = {
+  turtle:{name:'Olive ridley turtle', called:'an olive ridley turtle', link:'Olive_ridley_sea_turtle', says:[
+    ['This is you! Your shell is olive green, and shaped like a heart.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle'],
+    ['You live in the sea, but you come up to breathe air.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle'],
+    ['You eat crabs, shellfish and jellyfish.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle','https://www.fws.gov/species/olive-ridley-sea-turtle-lepidochelys-olivacea']
+  ]},
+  diver:{name:'Diver', called:'a diver', link:'Scuba_diving', says:[
+    ['The tank on my back holds air, so I can breathe down here.','https://manoa.hawaii.edu/exploringourfluidearth/physical/ocean-depths/diving-technology',wiki('Scuba_diving')],
+    ['The fins on my feet help me swim.',wiki('Scuba_diving')],
+    ['I look at the animals, but I don’t touch.','https://www.fisheries.noaa.gov/topic/marine-life-viewing-guidelines']
+  ]},
+  humpback:{name:'Humpback whale', called:'a humpback whale', link:'Humpback_whale', says:[
+    ['I’m not a fish. I swim up to breathe air, just like you.','https://www.fisheries.noaa.gov/species/humpback-whale'],
+    ['The males sing long songs.','https://sanctuaries.noaa.gov/news/sep22/mysteries-of-humpback-whale-song.html'],
+    ['No other whale has a pattern on its tail just like mine.','https://www.fisheries.noaa.gov/species/humpback-whale',wiki('Humpback_whale')]
+  ]},
+  dolphin:{name:'Bottlenose dolphin', called:'a dolphin', link:'Common_bottlenose_dolphin', says:[
+    ['I breathe through a hole on top of my head.',wiki('Common_bottlenose_dolphin')],
+    ['I make clicks and listen for the echoes, to find fish.',wiki('Common_bottlenose_dolphin')],
+    ['I have a whistle of my own, a bit like a name.','https://pmc.ncbi.nlm.nih.gov/articles/PMC1472465','https://utmsi.utexas.edu/science-and-the-sea/radio-program/dolphin-signatures/']
+  ]},
+  whaleshark:{name:'Whale shark', called:'a whale shark', link:'Whale_shark', says:[
+    ['I’m the biggest fish in the sea. I’m a shark, not a whale.',museum('whale-shark')],
+    ['I eat tiny things like plankton and fish eggs, and little fish.',museum('whale-shark')],
+    ['No other whale shark has spots just like mine.',wiki('Whale_shark')]
+  ]},
+  sunfish:{name:'Ocean sunfish', called:'an ocean sunfish', link:'Ocean_sunfish', says:[
+    ['I’m one of the heaviest bony fish in the sea, and I have hardly any tail.',wiki('Ocean_sunfish')],
+    ['I wave my top fin and my bottom fin to swim.','https://pmc.ncbi.nlm.nih.gov/articles/PMC2562982/'],
+    ['I dive deep to eat, where it’s cold. Then I come up to get warm.','https://datadryad.org/dataset/doi:10.5061/dryad.84393']
+  ]},
+  blacktip:{name:'Blacktip reef shark', called:'a blacktip reef shark', link:'Blacktip_reef_shark', says:[
+    ['I have black tips on my fins.',museum('blacktip-reef-shark')],
+    ['I live near coral reefs, and I eat small fish.',museum('blacktip-reef-shark'),wiki('Blacktip_reef_shark')],
+    ['I’m shy. I’d rather swim away from you.',wiki('Blacktip_reef_shark')]
+  ]},
+  nurse:{name:'Grey nurse shark', called:'a grey nurse shark', link:'Sand_tiger_shark', says:[
+    ['My teeth look scary, but I’m gentle if you leave me alone.',museum('sand-tiger-shark')],
+    ['I swallow air at the top of the sea, so I can float very still.',wiki('Sand_tiger_shark')],
+    ['People are working to protect me, because not many of us are left.','https://www.dpird.nsw.gov.au/fishing/threatened-species/what-current/critically-endangered-species/grey-nurse-shark']
+  ]},
+  white:{name:'Great white shark', called:'a great white shark', link:'Great_white_shark', says:[
+    ['I’m a very big fish, with rows of sharp teeth. Give me lots of room!','https://www.nhm.ac.uk/discover/great-white-shark-man-eater-or-marine-marvel.html'],
+    ['I hunt sea animals. I don’t usually hunt people.',wiki('Great_white_shark')],
+    ['There are fewer of us now, so people are trying to protect us.',wiki('Great_white_shark')]
+  ]},
+  tiger:{name:'Tiger shark', called:'a tiger shark', link:'Tiger_shark', says:[
+    ['I have stripes like a tiger. They fade as I grow up.',museum('tiger-shark')],
+    ['I eat all sorts of things, even sea turtles. So swim out of my way!',museum('tiger-shark')]
+  ]},
+  octopus:{name:'Octopus', called:'an octopus', link:'Octopus', says:[
+    ['I have eight arms, three hearts and no bones.',wiki('Octopus'),'https://www.montereybayaquarium.org/animals/animals-a-to-z/giant-pacific-octopus'],
+    ['I can change colour to hide.',wiki('Octopus'),'https://www.montereybayaquarium.org/animals/animals-a-to-z/giant-pacific-octopus'],
+    ['If something scares me, I squirt out water and shoot away.',wiki('Octopus')]
+  ]},
+  stingray:{name:'Stingray', called:'a stingray', link:'Southern_stingray', says:[
+    ['I’m flat, so I can hide under the sand.',museum('southern-stingray'),wiki('Southern_stingray')],
+    ['I have a sharp sting on my tail. I only use it to keep myself safe.',museum('southern-stingray'),wiki('Southern_stingray')]
+  ]},
+  moonjelly:{name:'Moon jellyfish', called:'a moon jellyfish', link:'Aurelia_aurita', says:[
+    ['I’m see-through, with four rings on top.','https://www.marlin.ac.uk/species/detail/2089',wiki('Aurelia_aurita')],
+    ['I look like the moon, and my tentacles are short.','https://www.montereybayaquarium.org/animals/animals-a-to-z/moon-jelly'],
+    ['Turtles like you eat jellyfish.','https://www.fws.gov/species/olive-ridley-sea-turtle-lepidochelys-olivacea']
+  ]},
+  mauve:{name:'Mauve stinger', called:'a mauve stinger', link:'Pelagia_noctiluca', says:[
+    ['Don’t touch! My sting really hurts.','https://www.marlin.ac.uk/species/detail/2106',wiki('Pelagia_noctiluca')],
+    ['If something bumps me at night, I glow.','https://www.wildlifetrusts.org/wildlife-explorer/marine/jellyfish/mauve-stinger',wiki('Pelagia_noctiluca')],
+    ['I’m really small enough to fit in your hand. This game draws me much bigger.','https://www.marlin.ac.uk/species/detail/2106',wiki('Pelagia_noctiluca')]
+  ]},
+  flyingfish:{name:'Flying fish', called:'a flying fish', link:'Flying_fish', says:[
+    ['I leap out of the sea and glide on fins like wings, to get away from hunters.',wiki('Flying_fish')],
+    ['I can push on the water with my tail to glide again.',wiki('Flying_fish')]
+  ]},
+  gold:{name:'Golden trevally', called:'a golden trevally', link:'Golden_trevally', says:[
+    ['I’m bright yellow when I’m young. I turn silver as I grow up.','https://fishesofaustralia.net.au/home/species/4274',wiki('Golden_trevally')],
+    ['I swim close to bigger animals to stay safe.','https://fishesofaustralia.net.au/home/species/4274',wiki('Golden_trevally')]
+  ]},
+  puffer:{name:'Porcupinefish', called:'a porcupinefish', link:'Long-spine_porcupinefish', says:[
+    ['When I’m scared I gulp down water and puff up, so I’m too big and prickly to eat.',wiki('Porcupinefish')],
+    ['I crunch snails, urchins and crabs with my hard beak, mostly at night.',wiki('Long-spine_porcupinefish')]
+  ]},
+  lionfish:{name:'Lionfish', called:'a lionfish', link:'Pterois', says:[
+    ['Look, but don’t touch! My spines have venom, and they hurt.',wiki('Pterois')],
+    ['I spread my fins like a fan when I hunt little fish.',wiki('Pterois')]
+  ]},
+  boxfish:{name:'Boxfish', called:'a boxfish', link:'Ostraciidae', says:[
+    ['My scales are joined into a hard box.',wiki('Ostraciidae')],
+    ['Only my fins, tail, eyes and mouth stick out.',wiki('Ostraciidae')]
+  ]},
+  seahorse:{name:'Seahorse', called:'a seahorse', link:'Seahorse', says:[
+    ['I hold on to plants with my tail, so the sea can’t carry me away.',wiki('Seahorse')],
+    ['Seahorse dads carry the eggs in a pouch.',wiki('Seahorse')]
+  ]},
+  moray:{name:'Moray eel', called:'a moray eel', link:'Moray_eel', says:[
+    ['I’m not being fierce. I open and shut my mouth to breathe.',wiki('Moray_eel')],
+    ['I live in holes in the reef. I’m a fish, but I have no scales.',wiki('Moray_eel')]
+  ]},
+
+  // The small fish at the reefs, and the ones out in open water. Each is the real fish that ours looks most like.
+  chromis:{name:'Blue-green chromis', called:'a blue-green chromis', link:'Chromis_viridis', says:[
+    ['I live in a big group, close to branching coral.',wiki('Chromis_viridis')],
+    ['Dads look after the eggs. They fan them with their fins.',wiki('Chromis_viridis')]
+  ]},
+  anthias:{name:'Sea goldie', called:'a sea goldie', link:'Sea_goldie', says:[
+    ['I live in a big, busy group above the reef.',wiki('Sea_goldie')],
+    ['I’m a male, so I’m pink. The females are orange.',wiki('Sea_goldie')]
+  ]},
+  damsel:{name:'Blue damselfish', called:'a blue damselfish', link:'Chrysiptera_cyanea', says:[
+    ['I’m bright blue, and smaller than your hand.',wiki('Chrysiptera_cyanea')],
+    ['Dads guard the eggs until they hatch.',wiki('Chrysiptera_cyanea')]
+  ]},
+  humbug:{name:'Humbug damselfish', called:'a humbug damselfish', link:'Whitetail_dascyllus', says:[
+    ['I’m white, with three black stripes.',wiki('Whitetail_dascyllus')],
+    ['I stay close to my own piece of coral, and hide in it.',wiki('Whitetail_dascyllus')]
+  ]},
+  ruby:{name:'Crowned squirrelfish', called:'a crowned squirrelfish', link:'Sargocentron_diadema', says:[
+    ['I’m red, with thin white stripes.',wiki('Sargocentron_diadema')],
+    ['I have big eyes, because I’m busy at night.',wiki('Holocentridae')]
+  ]},
+  clown:{name:'Clownfish', called:'a clownfish', link:'Clownfish', says:[
+    ['I live with a sea anemone. It stings other fish, but not me.',wiki('Clownfish')],
+    ['It keeps me safe, and I help to keep it clean.',wiki('Clownfish')]
+  ]},
+  gramma:{name:'Royal gramma', called:'a royal gramma', link:'Royal_gramma', says:[
+    ['I sometimes swim upside down, under a ledge!',wiki('Royal_gramma')],
+    ['Dads build the nest, and look after the eggs.',wiki('Royal_gramma')]
+  ]},
+  wrasse:{name:'Surge wrasse', called:'a surge wrasse', link:'Surge_wrasse', says:[
+    ['I live where big waves crash over the reef.',wiki('Surge_wrasse')],
+    ['I eat crabs, urchins and little fish.',wiki('Surge_wrasse')]
+  ]},
+  tang:{name:'Blue tang', called:'a blue tang', link:'Paracanthurus', says:[
+    ['I have a sharp spine on each side of my tail, to keep me safe.','https://australian.museum/learn/animals/fishes/blue-tang-paracanthurus-hepatus/',wiki('Paracanthurus')],
+    ['I help the coral, by eating plants that could grow all over it.',wiki('Paracanthurus')]
+  ]},
+  butterfly:{name:'Vagabond butterflyfish', called:'a butterflyfish', link:'Vagabond_butterflyfish', says:[
+    ['I have a black stripe right over my eye.',wiki('Vagabond_butterflyfish')],
+    ['I stay with my partner, and we look after our part of the reef.',wiki('Vagabond_butterflyfish')]
+  ]},
+  angel:{name:'Emperor angelfish', called:'an emperor angelfish', link:'Emperor_angelfish', says:[
+    ['When I was young I had round stripes. Now they’re straight.',wiki('Emperor_angelfish')],
+    ['If something scares me, I can make a knocking sound.',wiki('Emperor_angelfish')]
+  ]},
+  banner:{name:'Schooling bannerfish', called:'a bannerfish', link:'Schooling_bannerfish', says:[
+    ['The long streamer on my back is part of my fin.',wiki('Schooling_bannerfish')],
+    ['I live in a big group, and eat tiny animals in the water.',wiki('Schooling_bannerfish')]
+  ]},
+  parrot:{name:'Parrotfish', called:'a parrotfish', link:'Parrotfish', says:[
+    ['My teeth look like a parrot’s beak. I scrape my food off the rocks.',wiki('Parrotfish')],
+    ['I swallow bits of rock too, and they come out as sand!','https://oceanservice.noaa.gov/facts/sand.html']
+  ]},
+  fusilier:{name:'Fusilier', called:'a fusilier', link:'Caesio', says:[
+    ['I swim in a big group all day, eating tiny animals in the water.',wiki('Caesio'),wiki('Caesionidae')],
+    ['At night I hide in the reef.',wiki('Caesionidae')]
+  ]},
+  silver:{name:'Mackerel scad', called:'a mackerel scad', link:'Mackerel_scad', says:[
+    ['I live out in clear, open sea.',wiki('Mackerel_scad')],
+    ['I eat tiny animals that drift in the water, and bigger fish eat me!',wiki('Mackerel_scad')]
+  ]},
+
+  coral:{name:'Bleached coral', called:'this white coral', link:'Coral_bleaching', says:[
+    ['Coral is made of lots of tiny animals. We turned white because the sea got too warm.','https://oceanservice.noaa.gov/facts/coral.html','https://oceanservice.noaa.gov/facts/coral_bleach.html'],
+    ['This is happening to reefs all round the world.',wiki('Coral_bleaching')],
+    ['We’re still alive. If the water cools down in time, we can get better.','https://oceanservice.noaa.gov/facts/coral_bleach.html']
+  ]},
+  wreck:{name:'Shipwreck', called:'a shipwreck', link:'Shipwreck', says:[
+    ['This was a wooden ship that sank long ago.',wiki('Shipwreck')],
+    ['Now sea animals live on it.','https://oceanexplorer.noaa.gov/wp-content/uploads/2024/08/maritime-heritage-ecology-fact-sheet.pdf',wiki('Shipwreck')]
+  ]},
+  submarine:{name:'Research submarine', called:'a little submarine', link:'Submersible', says:[
+    ['Scientists ride inside this little submarine to explore the sea.','https://www.geomar.de/en/st/jago/overview'],
+    ['It has a big, strong window, and robot arms to pick things up.','https://www.geomar.de/en/st/jago/specifications-logistics',wiki('Submersible')]
+  ]}
+};
+// The order in the list of animals met.
+export const order = Object.keys(facts);
+
+// The other words in the panel and the list.
+export const phrases = {
+  swim:'Keep swimming',
+  back:'Back',
+  more:'Read more on Wikipedia',
+  paused:'It opens in a new tab. Your dive stays paused until you come back.',
+  link:'It opens in a new tab.',
+  offline:'You need the internet for this link.',
+  drawn:name=>name+', drawn by the game',
+  met:(some,all)=>some+' of '+all,
+  left:n=>n===1 ? 'One more to find!' : n+' more to find!'
+};
