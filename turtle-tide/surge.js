@@ -43,8 +43,10 @@ const nearShore = z=>smooth(surge.out[1],surge.out[0],-z);
 export const strength = (z,depth)=>surge.much*nearShore(z)*smooth(surge.deep[1],surge.deep[0],depth);
 
 // How far the water at a place has moved from its middle, east and south, and how fast it's going.
-export function flow(x,z,depth,time) {
-  const much = strength(z,depth), found = {x:0,z:0,vx:0,vz:0};
+export const flow = (x,z,depth,time)=>wave(x,z,time,strength(z,depth));
+// The same wave without its fading, for what grows in the kelp forest, which is further out than the wave reaches.
+export function wave(x,z,time,much=surge.much) {
+  const found = {x:0,z:0,vx:0,vz:0};
   if (!much) return found;
   phasesAt(time).forEach((phase,i)=>{
     const run = runs[i], a = run.kx*x+run.kz*z+phase, moved = much*Math.sin(a), going = -much*run.rate*Math.cos(a);
@@ -82,12 +84,12 @@ export const surgeShader = `
   uniform vec4 surgeRun, surgePush, surgeNow;
   uniform vec2 surgeHigh;
   float surgeStrength(vec3 at) { return surgeNow.z*${fading(surge.out,'-at.z')}*${fading(surge.deep,'-at.y')}; }
-  // How far the water at a place in the world has moved, east and south.
-  vec2 surge(vec3 at) {
-    float much = surgeStrength(at);
+  // How far the water at a place in the world has moved, east and south, if it's this strong there.
+  vec2 surgeWave(vec3 at, float much) {
     float a = sin(surgeRun.x*at.x+surgeRun.y*at.z+surgeNow.x), b = sin(surgeRun.z*at.x+surgeRun.w*at.z+surgeNow.y);
     return vec2(much*(surgePush.x*a+surgePush.z*b),much*(surgePush.y*a+surgePush.w*b));
   }
+  vec2 surge(vec3 at) { return surgeWave(at,surgeStrength(at)); }
   // How far a point on a plant moves, in the world, if it's this high above the root. The root stays where it is.
   vec3 surgeBend(vec3 root,float high,float gives) {
     vec2 push = surge(root)*gives*high/(high+.35);

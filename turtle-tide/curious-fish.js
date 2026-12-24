@@ -1,7 +1,8 @@
 import { center, chance } from './outcrops.js';
 import { pick, pillarsNear } from './reef-fish.js';
-import { chanceOn, reefsInSight, trailOf } from './reef-places.js';
+import { chanceOn, kelpInSight, reefsInSight, trailOf } from './reef-places.js';
 import { reefShape } from './coral-reef.js';
+import { nests, startBefore } from './kelp.js';
 import { onBank } from './areas.js';
 import { between, clamp, near, smooth, turned } from './sand.js';
 import { flow } from './surge.js';
@@ -23,7 +24,8 @@ export const kinds = {
   lionfish:{long:1.15, colours:[[.60,.11,.11],[1.0,.95,.93]], pace:.34, wide:1.2},
   boxfish:{long:1.1, colours:[[.17,.13,.50],[.13,.36,1.0],[1.0,1.0,1.0]], pace:.8, wide:1.3, high:.7},
   seahorse:{long:1.5, fixed:true, tall:1.3, colours:[[.93,.36,.62],[1.0,.86,.90],[.22,.62,.42]]},
-  moray:{long:1.6, fixed:true, tall:.95, colours:[[.17,.13,.24],[.98,.96,.94],[.60,.46,.52]]}
+  moray:{long:1.6, fixed:true, tall:.95, colours:[[.17,.13,.24],[.98,.96,.94],[.60,.46,.52]]},
+  garibaldi:{long:.85, colours:[[1.06,.28,.10],[1.1,.30,.11]], pace:.5, wide:1.1} // Redder than a real one, so that it isn't taken for a gold fish.
 };
 // The pufferfish.
 export const puffing = {
@@ -45,6 +47,9 @@ export const spinning = {near:7, turns:2, lasts:1.7, again:3.2, rests:[1.2,2.6],
 export const bowing = {near:8.5, bows:2, lasts:2.2, again:7, droop:.5};
 // The moray eel leans out of its hole, looks at the turtle, and slips back in when it's very close.
 export const peeping = {near:10, shy:2.7, safe:1.3, inside:.28, hides:.35, emerges:.9, breath:.42};
+// The garibaldi in the kelp forest guards its own rock. It comes out to meet the turtle when it's `near`, stops this far in front, shakes its
+// tail, and goes with it until it's `far` enough from the rock. In between it tidies its nest.
+export const guarding = {near:9.5, far:7.5, front:2.5, pace:1.9, shakes:.8, again:3.4, tidies:2.2, every:7};
 
 // Which kinds are at the places a player finds first. Each of the others has one or two of its own.
 const casts = {
@@ -143,7 +148,10 @@ export function pillarHomes(pillars) {
   const random = chance(4057,...[...pillars.key].map(c=>c.charCodeAt(0)));
   return pillars.curious = settle(castOf(pillars.key,'pillars',random),many.pillars,random,(kind,random)=>(kind.fixed ? ledge : crest)(pillars,random,kind));
 }
-export const homesNear = swim=>[...reefsInSight(swim).flatMap(reefHomes),...pillarsNear(swim).flatMap(pillarHomes)];
+// The garibaldis in the kelp forest, one for each nest.
+let guards;
+const kelpHomes = ()=>guards ??= nests.map((n,i)=>({kind:'garibaldi',wide:kinds.garibaldi.wide,x:n.x,z:n.z,depth:n.depth-1.1,nest:n.depth-.42,yaw:i*2.1,seed:17+i*23.7}));
+export const homesNear = swim=>[...reefsInSight(swim).flatMap(reefHomes),...kelpInSight(swim).flatMap(kelpHomes),...pillarsNear(swim).flatMap(pillarHomes)];
 
 // How each kind lives. `begin` adds what it needs to a fish, and `live` moves it on by one step. `seen` has where
 // the turtle is from it.
@@ -274,6 +282,42 @@ const lives = {
     }
   }
 };
+lives.garibaldi = {
+  begin(f) { Object.assign(f,{effort:0,wait:1,tidy:0,rest:guarding.every*pickOf(f)}); },
+  live(f,turtle,seen,dt,still) {
+    const {near:close,far,front,pace,shakes,again,tidies,every} = guarding, {home} = f, x = turtle.x-home.x, z = turtle.z-home.z, flat = Math.hypot(x,z) || 1;
+    const meets = seen.away<close && flat<far+front && Math.abs(turtle.depth-home.depth)<far;
+    f.wait -= dt;
+    if (meets) {
+      // Between the turtle and its nest, wherever the turtle goes.
+      const out = Math.max(.4,Math.min(far,flat-front)), depth = home.depth+clamp(turtle.depth-home.depth,-far*.8,.2);
+      const dx = home.x+x/flat*out-f.x, dz = home.z+z/flat*out-f.z, dy = depth-f.depth, away = Math.hypot(dx,dy,dz) || 1, quick = Math.min(pace,2.2*away)/away;
+      go(f,dx*quick,dy*quick,dz*quick,dt,.3);
+      if (seen.away<front+1.6 && f.wait<=0 && !still) {
+        f.shake = shakes;
+        f.wait = again;
+      }
+      face(f,Math.hypot(dx,dz)>2 ? undefined : facing(seen),dt,3.4);
+      f.tidy = 0;
+    } else {
+      f.rest -= dt;
+      if (f.rest<=0) {
+        f.tidy = tidies;
+        f.rest = every*(.7+.6*pickOf(f));
+      }
+      f.tidy = Math.max(0,(f.tidy ?? 0)-dt);
+      const goal = roam(f,dt);
+      if (f.tidy) go(f,clamp((home.x-f.x)*1.4,-.8,.8),clamp((home.nest-f.depth)*1.6,-.9,.9),clamp((home.z-f.z)*1.4,-.8,.8),dt,.35);
+      else go(f,goal.vx,goal.vy,goal.vz,dt,.4);
+      face(f,undefined,dt,2);
+    }
+    f.shake = Math.max(0,(f.shake ?? 0)-dt);
+    f.effort = near(f.effort,f.shake ? 1 : clamp(Math.hypot(f.vx,f.vz)/pace,.12,.6),dt,.12);
+    f.beat += dt*2*Math.PI*(1.1+4*f.effort);
+    f.pitch = near(f.pitch,f.tidy ? -.75 : clamp(-f.vy*.35,-.5,.5),dt,.3);
+    f.roll = still ? 0 : .10*Math.sin(f.age*.9);
+  }
+};
 // The way from a fish to the turtle.
 const facing = seen=>Math.atan2(seen.x,-seen.z);
 // The next of a fish's own random numbers.
@@ -384,6 +428,7 @@ export class CuriousFish {
 // where the turtle's own shell doesn't hide it.
 export function startBy(kind) {
   if (!kinds[kind]) return;
+  if (kind==='garibaldi') return startBefore(nests[0],13.5,10.5);
   const from = {x:0,z:-20}, away = p=>Math.hypot(p.x-from.x,p.z-from.z);
   const homes = new Set([from,{x:45,z:-30},{x:-63,z:-30},{x:-34,z:66},{x:-39,z:-177}].flatMap(homesNear));
   // In front of one that looks out from its own spot.

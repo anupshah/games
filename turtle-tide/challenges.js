@@ -35,6 +35,8 @@ export const things = {
   puffer:{words:'Find the pufferfish', within:[10,34], near:8},
   lionfish:{words:'Find the lionfish', within:[10,34], near:8},
   boxfish:{words:'Find the boxfish', within:[10,34], near:8},
+  garibaldi:{words:'Find the garibaldi', within:[10,30], near:7},
+  otter:{words:'Find the sea otter', within:[8,34], near:7},
   stingray:{words:'Find the stingray', within:[9,30], near:8},
   humpback:{words:'Swim beside the whale', within:[13,75], near:10, holds:1.5},
   whaleshark:{words:'Swim beside the whale shark', within:[11,40], near:8, holds:1.5},
@@ -43,7 +45,7 @@ export const things = {
   gold:{words:'Follow the gold fish', count:5, plain:true},
   sand:{words:'Swim down to the sand', plain:true}
 };
-const homely = ['seahorse','moray','puffer','lionfish','boxfish'];
+const homely = ['seahorse','moray','puffer','lionfish','boxfish','garibaldi'];
 const sandy = {deepest:12, least:4, near:.8}; // Only over shallow sand, from this far above it.
 const following = {far:26, least:4, wide:50}; // This many gold fish, this near and at most this far round to the side.
 

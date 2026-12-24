@@ -25,13 +25,13 @@ export const places = {
   ]}
 };
 export const entries = {...facts,...places};
-export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral'].includes(kind))],['Things and places',['submarine','coral','wreck',...Object.keys(places)]]];
+export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral','kelp'].includes(kind))],['Things and places',['submarine','coral','kelp','wreck',...Object.keys(places)]]];
 export const all = pages.flatMap(([,kinds])=>kinds);
 
-// The ones found so far, given the kinds met and the ids of the places on the map. Finding any wreck counts as seeing one.
+// The ones found so far, given the kinds met and the ids of the places on the map. Finding any wreck counts as seeing one, and so does finding the kelp.
 export function filled(known,ids=[]) {
   const seen = new Set([...ids]);
-  return all.filter(kind=>kind in known || places[kind] && [...seen].some(places[kind].found) || kind==='wreck' && [...seen].some(id=>id.startsWith('wreck/')));
+  return all.filter(kind=>kind in known || places[kind] && [...seen].some(places[kind].found) || ['wreck','kelp'].includes(kind) && [...seen].some(id=>id.startsWith(kind+'/')));
 }
 
 // Where to look, as a little picture and a few words. A clue never says the name.
@@ -40,6 +40,7 @@ export const homes = {
   open:['Out in the open sea','<path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 13q2.5-3 5 0t5 0 5 0 5 0M2 19q2.5-3 5 0t5 0 5 0 5 0"/>'],
   top:['At the top of the sea','<path d="M2 17q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/>'],
   sand:['Down on the sand','<path d="M12 3v10M7 9l5 5 5-5M2 20q5-4 10 0t10-1"/>'],
+  green:['In the green water','<path d="M7 22c3-5-3-8 0-13s0-5 1-7M16 22c-3-5 3-8 0-13s0-5-1-7M7 9 3 6M8 15l-5-1M16 9l5-3M16 15l5-1"/>'],
   ship:['By a sunken ship','<path d="M3 14h18l-3 6H7zM11 14V3l7 7h-7"/>']
 };
 export const clues = {
@@ -79,6 +80,10 @@ export const clues = {
   parrot:['reef','They crunch the rock with a beak.'],
   fusilier:['reef','They rush past together in a long blue stream.'],
   silver:['open','They’re small and shiny. Some swim along beside you.'],
+  otter:['green','It’s furry! It floats on its back among the tall seaweeds.'],
+  garibaldi:['green','It’s bright orange. It guards a rock down among the tall seaweeds.'],
+  urchin:['green','It’s a ball of spikes. Look on the rocks under the tall seaweeds.'],
+  kelp:['green','Swim past the rocks on the right, to where the water turns green.'],
   coral:['reef','Look for a patch with no colours, near the beach.'],
   wreck:['sand','It sailed on top of the sea, a long time ago.'],
   submarine:['open','It’s yellow, with bright lights and a friendly driver.'],

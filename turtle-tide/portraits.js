@@ -7,6 +7,7 @@ import { curiousBodies } from './curious-bodies.js';
 import { diverBodies } from './diver-bodies.js';
 import { Effort } from './effort.js';
 import { goldBody, goldPaint } from './effects.js';
+import { kelpPicture } from './kelp-bodies.js';
 import { fishBodies } from './fish-bodies.js';
 import { octopus, paint as disguise, sway as curl } from './octopus.js';
 import { declare, pool } from './sculpt.js';
@@ -23,6 +24,7 @@ const poses = {
   white:{wide:6, turn:-62, above:6}, tiger:{wide:6.6, turn:-66, above:8}, octopus:{wide:3.2, turn:-20, above:20, up:.35}, stingray:{wide:3.2, turn:-40, above:38},
   moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:6.4, turn:0, above:4, up:-.9}, flyingfish:{wide:1.8, turn:-50, above:30}, gold:{wide:.95, turn:-74, above:6},
   puffer:{wide:1.7, turn:-60, above:8}, lionfish:{wide:1.8, turn:-65, above:10}, boxfish:{wide:1.35, turn:-55, above:12}, seahorse:{wide:2.1, turn:-70, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
+  garibaldi:{wide:1.25, turn:-68, above:6}, otter:{wide:2.9, turn:-143, above:14}, urchin:{wide:.62, turn:0, above:30}, kelp:{wide:3.6, turn:0, above:0, up:-.2},
   coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
@@ -56,7 +58,7 @@ export function portraits(renderer,sea,landscape,player) {
     const bodies = curiousBodies(scene,solid);
     return (m,kind)=>{
       bodies.clear();
-      bodies.add({...m,kind,effort:{puffer:.8,boxfish:0,seahorse:0}[kind] ?? 1},1);
+      bodies.add({...m,kind,effort:{puffer:.8,boxfish:0,seahorse:0,otter:.5}[kind] ?? 1},1);
       bodies.done();
     };
   });
@@ -68,13 +70,17 @@ export function portraits(renderer,sea,landscape,player) {
       p.done();
     };
   });
+  const grows = kind=>stage(kind,scene=>{
+    kelpPicture(kind,scene,solid,deep);
+    return ()=>{};
+  });
   const makers = {
     humpback:kind=>beast(kind,({draw},m)=>draw(null,time,true,[m])),
     dolphin:kind=>beast(kind,({draw},m)=>draw(null,time,true,[],[m])),
     white:group({kind:'shark',breed:'white'}), tiger:group({kind:'shark',breed:'tiger'}), mauve:group({kind:'jellyfish'}),
     moonjelly:kind=>beast(kind,({crowd},m)=>crowd({stinging:[],tasty:[m]},eye,true)),
     blacktip:one('reef'), nurse:one('nurse'), whaleshark:one('whaleshark'), sunfish:one('sunfish'),
-    puffer:curious, lionfish:curious, boxfish:curious, seahorse:curious, moray:curious, flyingfish:curious,
+    puffer:curious, lionfish:curious, boxfish:curious, seahorse:curious, moray:curious, flyingfish:curious, garibaldi:curious, otter:curious,
     octopus:pooled('octopus',scene=>{
       const den = pool(scene,solid,octopus(),1,disguise,curl);
       declare(den.mesh.material,'varying float mood;','varying float mood;');
@@ -106,6 +112,7 @@ export function portraits(renderer,sea,landscape,player) {
         mesh.instanceMatrix.needsUpdate = true;
       };
     }),
+    kelp:grows, urchin:grows,
     turtle:()=>stage('turtle',scene=>m=>{
       scene.add(player.body);
       player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);

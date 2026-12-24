@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { greenness } from './kelp.js';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
 import { liftShader, numbers, surgeShader } from './surge.js';
@@ -111,16 +112,18 @@ const ocean = common + `
   uniform vec3 forwardRay;
   uniform bool economy;
   uniform float tank;
+  uniform float green;
   varying vec3 world;
   vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
   float caustic(vec3 p) {
     return texture2D(lightMap, projection(p)).r * exp(min(0.,p.y)*.17);
   }
   vec3 blue(vec3 ray) {
-    float day = exp(min(0., cameraPosition.y)*.068);
+    float day = exp(min(0., cameraPosition.y)*(.068+.022*green));
     float up = smoothstep(-.8, .55, ray.y);
     float gap = pow(max(0., dot(ray,forwardRay)), 18.);
     vec3 water = mix(vec3(.012,.115,.265), vec3(.005,.58,.77), up);
+    water = mix(water,mix(vec3(.002,.066,.062),vec3(.025,.50,.385),up),green);
     return water * mix(vec3(.22,.34,.65),vec3(1.),day)
       + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
   }
@@ -142,7 +145,7 @@ const ocean = common + `
       light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
     }
     float scatter = .34 - .18*max(ray.y,0.);
-    return light * scatter * stepSize * vec3(.58,.92,.91);
+    return light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
   }
 
   vec3 immerse(vec3 colour) {
@@ -166,6 +169,9 @@ const ocean = common + `
     #ifdef REEF
       // Clear the approach without changing the blue beyond the next pillars.
       haze *= mix(.24,1.,smoothstep(21.,34.,dist));
+    #endif
+    #ifdef KELP
+      haze *= mix(.42,1.,smoothstep(26.,54.,dist));
     #endif
     #ifdef CREATURE
       // Show a large animal's outline well before the turtle reaches it.
@@ -359,7 +365,7 @@ function reflections(scene, uniforms) {
 // Colours are authored directly in display space throughout the study.
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
-    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 } };
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 } };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
   const illuminate = lightField(uniforms);
@@ -442,6 +448,7 @@ export function water(scene) {
   function update(renderer, camera, player, swim, heading, time, economy) {
     uniforms.economy.value = economy;
     uniforms.time.value = time;
+    uniforms.green.value = greenness(camera.position.x,camera.position.z);
     for (const [name,values] of Object.entries(numbers(time))) uniforms[name].value.fromArray(values);
     uniforms.turtle.value.copy(player.body.position);
     const touch = 1-THREE.MathUtils.smoothstep(swim.depth,0,.16);

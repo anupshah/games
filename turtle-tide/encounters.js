@@ -1,6 +1,7 @@
 import { beats, bend as arching, body as bottlenose } from './dolphin.js';
 import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
+import { inKelp } from './kelp.js';
 import { randomSource } from './outcrops.js';
 import { cameraAngle, cameraPitch, cameraRise, clamp, from, lens, roomFor, sandDepth, smooth, step } from './swim.js';
 import { bend, body as humpback, length, raised, rate } from './whale.js';
@@ -209,7 +210,8 @@ export class Encounters {
       if (this.clock>=this.#next && this.clock>=this.#retry && !this.begin(body,air,fish)) this.#retry = this.clock+.5;
       return;
     }
-    const {kind} = group, {speed,sight,danger} = animals[kind];
+    // Well inside the kelp the leaves hide them. None comes near it, so the turtle has time to see one again on its way out.
+    const {kind} = group, {speed,sight,danger} = animals[kind], hides = inKelp(body.x,body.z,-3);
     let near = Infinity, touched;
     for (const m of group.members) {
       const was = m.offsets, away = m.distance;
@@ -226,7 +228,7 @@ export class Encounters {
       spheres(kind,m,(x,depth,z,radius,i)=>{
         const now = [x-body.x,body.depth-depth,z-body.z], old = was?.[i] ?? now;
         m.offsets.push(now);
-        visible ||= inView(body,x,depth,z,sight,this.tilt);
+        visible ||= !hides && inView(body,x,depth,z,sight,this.tilt);
         distance = Math.min(distance,Math.hypot(...now));
         if (swept(old,now)<radius+shell) touching = true;
       });

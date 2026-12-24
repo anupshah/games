@@ -61,13 +61,14 @@ test('the shaders add up the same numbers', () => {
   // The shader only uses sums that mean the same in both languages.
   const run = (code,given)=>new Function(...Object.keys(given),code)(...Object.values(given));
   const pair = (x,y)=>({x,y}), smoothstep = (a,b,x)=>{ const t = clamp((x-a)/(b-a),0,1); return t*t*(3-2*t); };
-  const body = name=>surgeShader.match(new RegExp(`${name}\\(vec3 at\\) \\{([^}]*)\\}`))[1].replaceAll('float ','let ');
+  const body = name=>surgeShader.match(new RegExp(`${name}\\(vec3 at[^)]*\\) \\{([^}]*)\\}`))[1].replaceAll('float ','let ');
   const {sin,cos} = Math;
   for (const much of [1,.25]) for (const t of times) for (const at of [{x:3,y:-2,z:-8},{x:-60,y:-7,z:-35},{x:12,y:-1,z:-50},{x:0,y:-1,z:30}]) {
     surge.much = much;
     const n = numbers(t), four = ([x,y,z,w])=>({x,y,z,w});
     const given = {at,smoothstep,sin,cos,vec2:pair,surgeRun:four(n.surgeRun),surgePush:four(n.surgePush),surgeNow:four(n.surgeNow),surgeHigh:four(n.surgeHigh)};
     given.surgeStrength = at=>run(body('surgeStrength'),{...given,at});
+    given.surgeWave = (at,much)=>run(body('surgeWave'),{...given,at,much});
     const got = run(body('surge'),given), w = flow(at.x,at.z,-at.y,t);
     assert.ok(Math.hypot(got.x-w.x,got.y-w.z)<1e-9);
     // Only the height matters here, so leave out the lines about the slope.
