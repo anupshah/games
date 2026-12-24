@@ -175,7 +175,7 @@ test('the link for dropping always has a piece fall well ahead, with a warning i
     d.run(.9);
     d.across = 0;
     d.run(6);
-    assert.equal(named(d,'bump').length+named(d,'snag').length,0,`${seed}`);
+    assert.ok(![...named(d,'bump'),...named(d,'snag')].some(e=>e.includes(piece)),`${seed}`);
   }
 });
 
@@ -183,28 +183,42 @@ test('the link for people has somebody pick up a piece, which is then gone for g
   for (const seed of seeds) {
     const d = dive({seed});
     assert.ok(d.run(9,()=>named(d,'pick').length>0),`${seed}`);
+    const piece = d.litter.pieces.find(p=>p.held);
     d.run(dropping.lifts+.2);
-    assert.equal(d.litter.pieces.length,0,`${seed}`);
-    assert.equal(d.litter.busy,false);
-    assert.ok(!d.paddlers.worker);
+    assert.ok(!d.litter.pieces.includes(piece),`${seed}`);
     d.run(5);
-    assert.equal(named(d,'bump').length,0,`${seed}`);
+    assert.ok(!named(d,'bump').some(e=>e.includes(piece)),`${seed}`);
   }
 });
 
-test('in other dives most of them only paddle, and there is never more than one piece', () => {
+test('in other dives there is often litter among them, never too much of it and always with a way between', () => {
   let dropped = 0, picked = 0, visits = 0;
   for (let seed=1; seed<=80; seed++) {
     const d = dive({seed,soon:null});
     if (!d.paddlers.people.length) continue;
     visits++;
-    d.run(18,()=>assert.ok(d.litter.pieces.filter(p=>!p.spent).length<2));
-    dropped += named(d,'drop').length>0;
+    d.run(18,()=>assert.ok(d.litter.pieces.filter(p=>!p.spent).length<=dropping.most));
+    dropped += named(d,'drop').length;
     picked += named(d,'pick').length>0;
   }
   assert.ok(visits>55 && visits<80,`${visits}`);
-  assert.ok(dropped>0 && dropped<.45*visits,`${dropped} of ${visits}`);
-  assert.ok(picked>.15*visits && picked<.6*visits,`${picked} of ${visits}`);
+  assert.ok(dropped>.7*visits && dropped<2.5*visits,`${dropped} in ${visits}`);
+  assert.ok(picked>.3*visits,`${picked} of ${visits}`);
+});
+
+test('someone who steers away from what the sign points at touches very little of it', () => {
+  let touched = 0, visits = 0;
+  for (let seed=1; seed<=60; seed++) {
+    const d = dive({seed,soon:null});
+    if (!d.paddlers.people.length) continue;
+    visits++;
+    d.run(18,()=>{
+      const {target} = d.litter, {x,z,heading} = d.body;
+      d.across = target ? (target.at.x-x)*Math.cos(heading)+(target.at.z-z)*Math.sin(heading)>0 ? -1 : 1 : 0;
+    });
+    touched += named(d,'bump').length+named(d,'snag').length;
+  }
+  assert.ok(touched<.2*visits,`${touched} in ${visits}`);
 });
 
 test('nobody comes when they are not welcome, or appears close by, and they go once the turtle is far away', () => {
