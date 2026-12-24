@@ -32,6 +32,27 @@ Read [the draft words, pictures and sounds](research-animal-facts.md) first. The
 
 **Needs the player** - Downloading the pictures needs their approval, so a session prepares the list and stops there for a yes.
 
+## Facts for the animals from Phase 3i.4
+
+These are checked against the sources beside them. The words are drafts until the player approves them.
+
+- **Grey nurse shark**
+  - "My teeth look scary, but I'm gentle if you leave me alone." ([Florida Museum](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/sand-tiger-shark/))
+  - "I swallow air at the top of the sea, so I can float very still." ([Wikipedia](https://en.wikipedia.org/wiki/Sand_tiger_shark))
+  - "People are working to protect me, because not many of us are left." ([NSW fisheries](https://www.dpird.nsw.gov.au/fishing/threatened-species/what-current/critically-endangered-species/grey-nurse-shark))
+  - It's also called the sand tiger shark. It isn't related to the nurse shark, so the link must go to the right page.
+- **Whale shark**
+  - "I'm the biggest fish in the sea. I'm a shark, not a whale." ([Florida Museum](https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/whale-shark/))
+  - "I eat tiny things like plankton and fish eggs, and little fish." (same page)
+  - "No other whale shark has spots just like mine." ([Wikipedia](https://en.wikipedia.org/wiki/Whale_shark))
+  - The striped yellow fish by its mouth are young golden trevally ([James Cook University](https://www.jcu.edu.au/news/releases/2023/august/trevallys-mystery-spread-probed)).
+- **Ocean sunfish**
+  - "I'm one of the heaviest bony fish in the sea, and I have hardly any tail." The biggest weighed 2,300 kg ([Wikipedia](https://en.wikipedia.org/wiki/Ocean_sunfish)).
+  - "I swim by waving my top and bottom fins to the same side together." ([Watanabe and Sato, 2008](https://pmc.ncbi.nlm.nih.gov/articles/PMC2562982/))
+  - "I dive deep to eat, where it's cold. Then I come up to get warm." ([Nakamura, Goto and Sato, 2015](https://datadryad.org/dataset/doi:10.5061/dryad.84393))
+  - "Sometimes I lie on my side at the top, and birds pick itchy pests off my skin." ([FISHBIO](https://fishbio.com/ocean-sunbathers/)). "Itchy" is a guess, so check it or leave it out.
+  - It's harmless to divers, and listed as Vulnerable (Wikipedia, same page).
+
 ## Phase 3k tasks
 
 - [ ] Find and check facts for the blacktip reef shark and the octopus.

@@ -95,8 +95,9 @@ export function sculpt() {
       return [[x,y,z-l*Math.cos(a)],[w*r,0,0],[0,h*r,0]];
     }),sides,paint);
   }
-  function geometry() {
-    const made = surface(points,faces,colours);
+  // `size` is for one that was made bigger than it is.
+  function geometry(size=1) {
+    const made = surface(size===1 ? points : points.map(n=>n*size),faces,colours);
     if (marks.some(Boolean)) made.setAttribute('marks',new THREE.Float32BufferAttribute(marks,2));
     return made;
   }

@@ -53,11 +53,16 @@ function wayRound(place) {
   return place.way = null;
 }
 
+// The random numbers for the pair at one place in the dive with this seed. The first says whether there is one.
+const luck = (place,own)=>place.bank ? chance(own,place.k,place.i,place.j,3) : chanceOn(place,own);
+export const divedAt = (place,seed)=>luck(place,seed%9973)()<=diving.some;
+
 // Every diver in sight. Where they are depends only on the place, the dive's `seed` and the time.
 export function diversNear(swim,time,seed=1) {
   const found = [], own = seed%9973;
-  function visit(place,random) {
+  function visit(place) {
     if (found.length>=diving.most || Math.hypot(place.x-swim.x,place.z-swim.z)>(place.radius ?? place.reach)+diving.out+diving.seen) return;
+    const random = luck(place,own);
     if (random()>diving.some) return;
     const way = wayRound(place);
     if (!way) return;
@@ -69,9 +74,9 @@ export function diversNear(swim,time,seed=1) {
   }
   banks.forEach((_,k)=>{
     const place = nearestPlace(k,swim);
-    if (place) visit(place,chance(own,k,place.i,place.j,3));
+    if (place) visit(place);
   });
-  for (const place of reefsNear(swim,diving.seen)) visit(place,chanceOn(place,own));
+  for (const place of reefsNear(swim,diving.seen)) visit(place);
   return found;
 }
 

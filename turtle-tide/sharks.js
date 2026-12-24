@@ -1,10 +1,11 @@
 import { smooth } from './sand.js';
 import { mix, sculpt, through } from './sculpt.js';
 
-// Three sharks, facing -Z, from measured proportions where there are any. The great white
+// Four sharks, facing -Z, from measured proportions where there are any. The great white
 // and the tiger shark end a dive. The blacktip reef shark is harmless, and has to look
-// it: small and slim, sandy brown, with black tips to its fins. The big two have a simple
-// version, without `fine`, for one that's only ever seen from far off.
+// it: small and slim, sandy brown, with black tips to its fins. So is the grey nurse shark, which
+// has to look like nothing but itself. The big two have a simple version, without `fine`, for
+// one that's only ever seen from far off.
 const dark = [.035,.05,.07], shine = [1.5,1.5,1.5];
 
 export function eyes(s,x,y,z,size) {
@@ -23,7 +24,8 @@ export function eyes(s,x,y,z,size) {
 // creatures.js turns it on the graphics card.
 export const jaws = {
   white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19]},
-  tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]}
+  tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]},
+  nurse:{front:-2.37, back:-1.86, lip:-.325, low:-.318, bow:.022, hinge:[.02,-1.52], open:[.07,.07]}
 };
 const inside = [.17,.125,.14], gum = [.55,.46,.47], tooth = [.80,.80,.74];
 
@@ -33,8 +35,9 @@ const inside = [.17,.125,.14], gum = [.55,.46,.47], tooth = [.80,.80,.74];
 const give = ({back},z,deep)=>smooth(0,.30,back+.42*deep-z);
 
 // A shark's body with its mouth cut into the underside of its head. The far-off version has the jaw
-// already open, because its shader doesn't move it.
-function bite(s,sections,sides,paint,mouth,{rows,count,tall},fine) {
+// already open, because its shader doesn't move it. `thin` is how wide a tooth is next to the usual,
+// and `wild` is how far the teeth lean every which way.
+function bite(s,sections,sides,paint,mouth,{rows,count,tall,thin=1,wild=0},fine) {
   const {front,back,lip,low,bow,hinge,open} = mouth, at = through(sections);
   const cut = z=>{ const t = Math.min(1,Math.max(0,(z-front)/(back-front))); return lip+(low-lip)*t**3+bow*Math.sin(Math.PI*t); };
   // How far round the body the lip is. In front of the mouth, the head goes all the way round.
@@ -112,14 +115,15 @@ function bite(s,sections,sides,paint,mouth,{rows,count,tall},fine) {
     const t = (i+.5+(moves+row)%2*.5)/count;
     if (Math.abs(2*t-1)>.94) continue;
     // The lower ones are narrower, and lean out a little. The upper ones are in the lip's shadow.
-    const {p,way,into} = place(t*total), wide = total/count*(moves ? .34 : .46), share = moves*give(mouth,p[2],0);
-    const long = tall*(1-.6*Math.abs(2*t-1)**2)*(row ? .8 : 1)*(1+.14*Math.sin(i*2.4+moves)), sign = moves ? 1 : -1;
+    const {p,way,into} = place(t*total), wide = thin*total/count*(moves ? .34 : .46), share = moves*give(mouth,p[2],0);
+    const long = tall*(1-.6*Math.abs(2*t-1)**2)*(row ? .8 : 1)*(1+(.14+.3*wild)*Math.sin(i*2.4+moves)), sign = moves ? 1 : -1;
+    const lean = (moves ? -.12 : .15)+wild*(.3*Math.sin(i*3.7+row*2)-.35), slant = wild*.45*Math.sin(i*5.3+row);
     const set = (along,rise,deep)=>{
       const q = p.map((n,k)=>n+way[k]*along+into[k]*(deep+.014+.026*row));
       q[1] += rise*sign;
       return turn(q,share);
     };
-    s.patch([set(-wide,.001,0),set(wide,.001,0),set(0,long,(moves ? -.12 : .15)*long),set(0,long*.3,-.008)],[.72,.72,1,.88].map(lit=>[...tooth.map(n=>n*lit*(row ? .82 : 1)*(moves ? 1 : .84)),fine ? share : 0,1]),[0,3,2,3,1,2,0,1,3]);
+    s.patch([set(-wide,.001,0),set(wide,.001,0),set(slant*long,long,lean*long),set(0,long*.3,-.008)],[.72,.72,1,.88].map(lit=>[...tooth.map(n=>n*lit*(row ? .82 : 1)*(moves ? 1 : .84)),fine ? share : 0,1]),[0,3,2,3,1,2,0,1,3]);
   }
 }
 
@@ -166,6 +170,65 @@ export function tigerShark(fine=true) {
   if (fine) eyes(s,.372,.075,-1.74,.05);
   return s.geometry();
 }
+
+// A grey nurse shark, 2.9 m long, from photographs from the side, the front and below. What tells it
+// from the others is its two back fins of nearly the same size, set far back, with one underneath to
+// match, a tail that's nearly all top, a flat pointed snout and a stout, humped body. Its teeth are
+// thin needles that show all the time. creatures.js paints its spots and gills. It's made about
+// twice as big, so that its mouth can be cut like a great white's.
+export function nurseShark() {
+  const s = sculpt(), bronze = [.58,.49,.375], edge = [.29,.24,.19], pale = [.93,.89,.80], sides = 30;
+  bite(s,[
+    [-2.70,-.215,.045,.022],[-2.66,-.213,.105,.055],[-2.57,-.208,.175,.095],[-2.43,-.200,.235,.137],[-2.26,-.186,.285,.19],[-2.06,-.165,.33,.26],
+    [-1.80,-.125,.375,.345],[-1.50,-.08,.415,.42],[-1.12,-.03,.448,.485],[-.74,.01,.458,.515],[-.32,.03,.435,.505],[.10,.045,.375,.455],
+    [.52,.065,.30,.375],[.95,.095,.215,.275],[1.33,.13,.145,.185],[1.62,.155,.105,.13],[1.86,.185,.075,.095],[2.04,.21,.04,.055]
+  ],sides,bronze,jaws.nurse,{rows:3,count:21,tall:.056,thin:.42,wild:.5},true);
+  const dusky = (root,tip,under)=>(p,v)=>{
+    const long = Math.hypot(...tip.map((n,k)=>n-root[k])), t = Math.hypot(...p.map((n,k)=>n-root[k]))/long;
+    return [...mix(under && under*v<0 ? pale : bronze,edge,.75*smooth(.72,1.0,t)),0,.25];
+  };
+  const fin = (root,tip,from,to,thick,sweep,steps,under)=>s.fin(root,tip,from,to,thick,dusky(root,tip,under),sweep,steps);
+  fin([0,.36,.06],[0,.94,.30],.66,.17,.05,.10,9);
+  fin([0,.24,1.04],[0,.71,1.26],.54,.15,.04,.09,8);
+  fin([0,-.04,1.17],[0,-.47,1.42],.50,.15,.04,.09,8);
+  // A long top to the tail, with a notch near its tip, and a short lobe under it.
+  fin([0,.18,1.80],[0,.86,2.62],.46,.20,.05,.02,10);
+  fin([0,.70,2.50],[0,.90,2.74],.22,.10,.022,.02,5);
+  fin([0,.15,1.90],[0,-.36,2.16],.46,.13,.04,.06,7);
+  for (const side of [-1,1]) {
+    fin([side*.36,-.27,-.92],[side*1.06,-.60,-.42],.66,.20,.055,.13,9,side);
+    fin([side*.13,-.27,.60],[side*.40,-.47,.84],.44,.12,.032,.06,6,side);
+    // A small pale eye with a dark middle.
+    const x = side*.262, y = -.125, z = -2.24;
+    s.ball([x,y,z],[.022,.036,.046],[.62,.61,.42,0,1],10,7);
+    s.ball([x+side*.014,y,z],[.012,.022,.022],[.02,.03,.04,0,1],8,6);
+    s.ball([x+side*.023,y+.010,z-.012],[.005,.007,.007],[1.5,1.5,1.5,0,1],5,4);
+  }
+  return s.geometry(2.9/5.4);
+}
+
+// Its colours, in metres from its middle. `own` is 1 where the colour is final and .25 on a fin.
+export const nursing = `
+  vec3 hide = tint*(.86+.28*texture2D(ripple,local.xz*.5+local.y*.3).b);
+  if (own<.1) {
+    // Pale underneath, with a soft edge that rises towards the tail and drops round the head.
+    float line = -.135+.03*sin(local.z*5.)+.17*smoothstep(.1,.95,local.z)+.02*smoothstep(-.9,-1.3,local.z);
+    hide = mix(hide,vec3(.93,.89,.80),smoothstep(line+.055,line-.035,local.y));
+    // Five gill slits, all in front of the fin.
+    float gill = abs(fract((local.z+.86+.12*local.y)*17.5)-.5);
+    float gills = step(-.86,local.z+.12*local.y)*step(local.z+.12*local.y,-.575)*smoothstep(-.17,-.14,local.y)*smoothstep(.075,.045,local.y)*step(.1,abs(local.x));
+    hide *= 1.-.55*gills*smoothstep(.17,.05,gill);
+  }
+  if (own<.9) {
+    // Rusty spots of all sizes, mostly on the back half.
+    vec2 place = vec2(local.z,local.y-abs(local.x)), at = place*vec2(9.5,10.5)+vec2(step(0.,local.x)*3.7,0.)+1.6*vec2(texture2D(ripple,place*.45).b,texture2D(ripple,place.yx*.4).b), seat = floor(at);
+    float chance = fract(sin(dot(seat,vec2(12.99,78.23)))*43758.5), size = .07+.21*fract(chance*31.);
+    vec2 off = fract(at)-.5-.34*vec2(chance-.5,fract(chance*17.)-.5);
+    float spot = smoothstep(size+.10,size-.08,length(off))*step(chance,mix(.10,.72,smoothstep(-.75,.15,local.z)))*smoothstep(-.15,-.06,local.y+.12*smoothstep(.2,.9,local.z));
+    hide = mix(hide,vec3(.31,.19,.115),.55*spot);
+    colour = lit(hide);
+  } else colour = mix(lit(tint),tint,.5);
+`;
 
 // A small, slim one, 1.7 m long. Everything about it is in the colours of its corners.
 export function reefShark() {
