@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { other, teaching, words } from './lesson.js';
 import { screen } from './screen.js';
+import { afloat } from './surge.js';
 import { clamp, smooth } from './swim.js';
 import { turtle } from './turtle.js';
 
@@ -87,7 +88,8 @@ export function lessonView(camera,scene,water,gentle) {
     shown = ring ? Math.min(1,shown+dt*3) : 0;
     hoop.visible = !!ring;
     if (!ring) return;
-    hoop.position.set(ring.x,-ring.depth,ring.z);
+    const {x,z} = afloat(ring,time);
+    hoop.position.set(x,-ring.depth,z);
     hoop.rotation.set(0,-ring.yaw,gentle.matches ? 0 : time*.35);
     hoop.scale.setScalar(gentle.matches ? 1 : .6+.4*smooth(0,1,shown)+.04*Math.sin(time*4));
     for (const {material} of hoop.children) material.opacity = shown;

@@ -2,7 +2,8 @@ import { colony, forms } from './gardens.js';
 import { channels, middle, nearestChannel, nearestPlace } from './areas.js';
 import { banks, bankRange, buildBank } from './banks.js';
 import { coralBanks } from './coral-bank.js';
-import { send, surface } from './sculpt.js';
+import { declare, send, surface } from './sculpt.js';
+import { surge, surgeShader } from './surge.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
@@ -22,8 +23,13 @@ function beach(scene, solid) {
     vec2 delta = (world.xz-turtle.xz)*vec2(1.,.84);
     float height = max(0.,turtle.y-world.y);
     float shadow = exp(-dot(delta,delta)/(.19+.09*height)) * exp(-.22*height);
+    // The finest sand slides back and forth over the ridges with the water.
+    vec2 at = world.xz-slid.xy;
+    float loose = texture2D(ripple,at*vec2(.9,.37)).b*.6+texture2D(ripple,at*1.9).b*.4;
+    sand *= 1.+slid.z*.1*(smoothstep(.42,.62,loose)-.45);
     colour = lit(sand)*(1.-.57*shadow);
-  `));
+  `,{},`slid = vec3(${surge.sand}*surge(position+modelMatrix[3].xyz),surgeStrength(position+modelMatrix[3].xyz));`));
+  declare(bottom.material,'varying vec3 slid;','varying vec3 slid;');
   bottom.renderOrder = 2;
   bottom.frustumCulled = false; // It's nearly always in view, so don't measure it each time it moves.
   scene.add(bottom);
@@ -76,6 +82,16 @@ function cliffs(scene, solid, opening = false) {
   material.defines.REEF = growth.defines.REEF = 1;
   growth.defines.GARDEN = 1;
   growth.vertexColors = true;
+  // The sea fans by the beach bend with the water, each from its own root. The rest are too far out for it to reach them.
+  const swaying = opening && solid(paint,{},`
+    vec3 at = (modelMatrix*instanceMatrix*vec4(p,1.)).xyz;
+    vec3 bend = surgeBend(vec3(at.x,foot,at.z),max(0.,at.y-foot),${surge.gives.fan});
+    p += (bend*mat3(instanceMatrix))/vec3(dot(instanceMatrix[0],instanceMatrix[0]),dot(instanceMatrix[1],instanceMatrix[1]),dot(instanceMatrix[2],instanceMatrix[2]));
+  `);
+  if (swaying) {
+    swaying.defines.REEF = 1;
+    declare(swaying,'attribute float foot;','');
+  }
   const cliff = new THREE.CylinderGeometry(.76,.94,2,12,12);
   const vertex = cliff.attributes.position;
   for (let i=0; i<vertex.count; i++) {
@@ -97,7 +113,7 @@ function cliffs(scene, solid, opening = false) {
     const batches = new Map();
     const tipColour = new THREE.Color(0xfff4ef);
     const temp = new THREE.Object3D();
-    build(({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle}) => {
+    build(({kind,hex,tip,x,y,z,w,h,l,tilt,yaw,angle,foot}) => {
       temp.position.set(x,y,z);
       temp.scale.set(w,h,l);
       const planted = forms.includes(kind);
@@ -116,13 +132,13 @@ function cliffs(scene, solid, opening = false) {
         if (accent>.975) colour.lerp(tipColour,.33);
       }
       if (!batches.has(kind)) batches.set(kind,[]);
-      batches.get(kind).push({matrix:temp.matrix.clone(),colour,radius:w});
+      batches.get(kind).push({matrix:temp.matrix.clone(),colour,radius:w,foot});
     });
     group.userData.gardens = [];
     for (const [kind,batch] of batches) {
       const planted = forms.includes(kind);
       function instances(geometry) {
-        const mesh = new THREE.InstancedMesh(geometry,planted ? growth : material,batch.length);
+        const mesh = new THREE.InstancedMesh(geometry,planted ? growth : kind==='branch' && swaying || material,batch.length);
         mesh.name = kind;
         mesh.renderOrder = 1;
         group.add(mesh);
@@ -143,6 +159,7 @@ function cliffs(scene, solid, opening = false) {
           near.setMatrixAt(i,matrix);
           near.setColorAt(i,colour);
         });
+        if (kind==='branch' && swaying) near.geometry.setAttribute('foot',new THREE.InstancedBufferAttribute(new Float32Array(batch.map(b=>b.foot)),1));
       }
     }
     scene.add(group);
@@ -170,14 +187,16 @@ function particles(scene, uniforms) {
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
     uniforms: { ...uniforms, scale: {value: 1} },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-    vertexShader: `
+    vertexShader: surgeShader + `
       attribute vec2 style;
       varying float alpha;
       uniform sampler2D lightMap;
       uniform float scale;
       void main() {
-        vec4 view = viewMatrix*vec4(position,1.);
-        float catchLight = texture2D(lightMap,(position.xz+vec2(.32,.46)*position.y)/24.).g;
+        vec3 at = position;
+        at.xz += surge(at);
+        vec4 view = viewMatrix*vec4(at,1.);
+        float catchLight = texture2D(lightMap,(at.xz+vec2(.32,.46)*at.y)/24.).g;
         alpha = style.y*(.67+catchLight*2.)*(1.-smoothstep(12.,30.,length(view.xyz)))*smoothstep(1.8,4.5,-view.z);
         gl_Position = projectionMatrix*view;
         gl_PointSize = clamp(style.x*scale/max(.1,-view.z),2.1,6.);

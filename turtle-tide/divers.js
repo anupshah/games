@@ -4,6 +4,7 @@ import { along, overReef, roundPillars } from './circuits.js';
 import { chance } from './outcrops.js';
 import { chanceOn, reefsNear } from './reef-places.js';
 import { turned } from './sand.js';
+import { afloat } from './surge.js';
 import { clamp, rocksAround, smooth } from './swim.js';
 
 // Pairs of divers who belong to a bank of pillars or a wide reef, and swim slowly round it.
@@ -68,7 +69,7 @@ export function diversNear(swim,time,seed=1) {
     if (!way) return;
     const start = random()*way.length, back = random()<.5;
     for (let i=0; i<2; i++) {
-      const p = along(way,start+(time*diving.speed-i*diving.apart),back), depth = p.depth+.35*i+.15*Math.sin(time*.5+i*2+start);
+      const on = along(way,start+(time*diving.speed-i*diving.apart),back), depth = on.depth+.35*i+.15*Math.sin(time*.5+i*2+start), p = afloat({...on,depth},time);
       if (Math.hypot(p.x-swim.x,p.z-swim.z)<diving.seen) found.push({...p,depth,y:-depth,pitch:p.pitch+.05,phase:time*3.1+i*2+start,own:i,...greet(p,swim,i)});
     }
   }

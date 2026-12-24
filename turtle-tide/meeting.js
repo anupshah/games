@@ -122,6 +122,14 @@ export class Meeting {
     return Math.min(speed,this.#cap);
   }
 
+  // The water near the beach moves them as it does the turtle, so the hand stays where the turtle can reach it.
+  drift(east,south) {
+    for (const p of this.people) {
+      p.x += east;
+      p.z += south;
+    }
+  }
+
   // `quiet` is true when nothing else is going on, `urgent` when the turtle needs air or is
   // breathing, and `air` is how much it has. Call this on every step of a dive.
   advance(body,{quiet,urgent,air}) {

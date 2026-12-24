@@ -3,6 +3,7 @@ import { banks, buildBank } from './banks.js';
 import { center, heading, outcrops } from './outcrops.js';
 import { reefLimit, reefTop } from './reef-places.js';
 import { clamp, near, sandDepth, sandHeight, smooth } from './sand.js';
+import { flow, raise, surge } from './surge.js';
 
 // World metres. Heading zero points along -Z, positive turns right.
 // Study starts are placed at this speed, so it doesn't follow energy.
@@ -26,7 +27,7 @@ export function place({x,z,depth,yaw},ahead,side,down=0) {
 // Shared with the displaced water mesh. Finer ripples only perturb its normal.
 export const waves = [[.085, .63, -.44, 1.17], [.062, -.38, -.93, -1.41], [.032, 1.39, .82, 1.8]];
 export function swell(x, z, time) {
-  let height = 0;
+  let height = raise(x,z,time);
   for (const [amp, a, b, rate] of waves) height += amp * Math.sin(a*x + b*z + rate*time);
   return height;
 }
@@ -222,6 +223,44 @@ export function advance(body, horizontal, vertical, dt) {
   const incline = clamp((body.depth - depth) / dt * .135,-.5,.56);
   body.pitch += (pitchAt(incline,depth) - body.pitch) * (1 - Math.exp(-8*dt));
   body.depth = depth;
+}
+
+// The water near the beach carries the turtle a little way back and forth. It only moves where it is, and never its heading,
+// its speed or its depth. Next to a rock it can move the turtle along or away, but no closer. Call it before `advance`, which
+// lifts the turtle over the coral and the sand.
+const beside = [.15,.5]; // It pushes less towards a rock from the second of these, and not at all by the first.
+export function carry(body, time) {
+  const now = flow(body.x,body.z,body.depth,time), was = body.water ?? now;
+  // Wherever a dive starts, the turtle is already part of the way through a wave.
+  const carried = body.carried ??= {x:now.x,z:now.z};
+  body.water = now;
+  let x = now.x-was.x, z = now.z-was.z;
+  const rocks = x || z ? obstacles(body) : [], gap = (rock,x,z)=>Math.hypot(body.x+x-rock.x,body.z+z-rock.z)-rock.radius-clearance;
+  for (const rock of rocks) {
+    const left = gap(rock,x,z);
+    if (left>beside[1]) continue;
+    const dx = body.x-rock.x, dz = body.z-rock.z, away = Math.hypot(dx,dz) || 1, into = -(x*dx+z*dz)/away;
+    if (into<=0) continue;
+    const less = into*smooth(beside[1],beside[0],left)/away;
+    x += dx*less;
+    z += dz*less;
+  }
+  // Between two rocks, sliding off one can lead into the other.
+  if (rocks.some(rock=>gap(rock,x,z)<Math.min(beside[0],gap(rock,0,0)-1e-6))) x = z = 0;
+  body.x += x;
+  body.z += z;
+  // Whatever a rock has stopped, the camera forgets little by little.
+  carried.x = now.x+(carried.x+x-now.x)*settling;
+  carried.z = now.z+(carried.z+z-now.z)*settling;
+}
+const settling = Math.exp(-step/2);
+// Where the turtle would be in still water, for judging the way to a fish by its middle.
+export const stilled = body=>body.water ? {...body,x:body.x-body.water.x,z:body.z-body.water.z} : body;
+// What the camera follows. It moves less than the turtle does, to be easy on the eyes.
+export function steadied(body, follow = surge.camera) {
+  if (!body.carried) return body;
+  const less = 1-follow;
+  return {...body,x:body.x-less*body.carried.x,z:body.z-less*body.carried.z};
 }
 
 // The countdown ends on a splash. Reach the air early enough for one unhurried

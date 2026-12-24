@@ -1,6 +1,7 @@
 import { chance } from './outcrops.js';
 import { apart, around, flee, join, steer, wriggle } from './reef-fish.js';
 import { between } from './sand.js';
+import { flow } from './surge.js';
 import { bottom, clamp, clearLine, deepest, from, obstacles, roomFor, smooth } from './swim.js';
 
 // Small silver fish out in open water. Some swim along beside the turtle for a while.
@@ -55,15 +56,15 @@ export class Companions {
   // `clear` is false when nothing should be in the way, and they leave at once. `calm`
   // says whether new ones can come. They keep away from `gold`, the fish to catch.
   // `visit` hears about each one and how big it looks.
-  advance(swim,dt,{clear,calm,gold},visit=()=>{}) {
-    if (dt) this.#move(swim,dt,clear,calm,gold); // Nothing changes while the game is paused.
+  advance(swim,dt,{clear,calm,gold,time=0},visit=()=>{}) {
+    if (dt) this.#move(swim,dt,clear,calm,gold,time); // Nothing changes while the game is paused.
     const g = this.group;
     if (!g) return;
     const size = smooth(going,going*.45,g.left)*smooth(0,g.way==='ahead' ? 1.4 : .3,g.age);
     for (const f of g.fish) visit(f,size);
   }
 
-  #move(swim,dt,clear,calm,gold) {
+  #move(swim,dt,clear,calm,gold,time) {
     this.#clock += dt;
     const was = this.#was ?? swim, moved = {x:swim.x-was.x,z:swim.z-was.z};
     this.#was = {x:swim.x,z:swim.z};
@@ -75,7 +76,7 @@ export class Companions {
     g.age += dt;
     if (!clear) this.leave();
     if (g.way==='beside') this.#along(g,swim,moved,dt,Math.sin(swim.yaw),Math.cos(swim.yaw));
-    else this.#before(g,swim,dt);
+    else this.#before(g,swim,dt,time);
     const sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), rocks = obstacles(swim);
     for (const f of g.fish) {
       if (g.way==='ahead' && !f.off && flee(f,swim,swim.speed,sin,cos).fear) this.#burst(f,swim);
@@ -175,11 +176,15 @@ export class Companions {
     return true;
   }
 
-  #before(g,swim,dt) {
+  #before(g,swim,dt,time) {
     const sin = Math.sin(g.heading), cos = Math.cos(g.heading), pace = ahead.pace*swim.speed, off = g.fish.some(f=>f.off);
     if (off || g.age>ahead.stays || g.fish.every(f=>from(swim,f).ahead<-3)) this.leave();
     if (g.left) g.left += dt;
+    const water = flow(swim.x,swim.z,swim.depth,time), was = g.water ?? water; // The same as the turtle, which moves the others too.
+    g.water = water;
     for (const f of g.fish) {
+      f.x += water.x-was.x;
+      f.z += water.z-was.z;
       if (f.off) {
         const [vx,vy,vz] = f.off;
         steer(f,vx,vy,vz,dt,14);

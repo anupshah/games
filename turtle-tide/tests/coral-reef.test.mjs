@@ -10,7 +10,7 @@ import { Shoal } from '../fish.js';
 import { center, outcrops, randomSource } from '../outcrops.js';
 import { pace, Race } from '../race.js';
 import { beside, garden, headland, hollowsOf, mount, reefLimit, reefsNear, reefTop, siting, terrace } from '../reef-places.js';
-import { advance, bottom, cameraReach, cameraRise, clearLine, deepest, depthLimit, openWater, sandDepth, step, swimmer } from '../swim.js';
+import { advance, bottom, carry, cameraReach, cameraRise, clearLine, deepest, depthLimit, openWater, sandDepth, step, swimmer } from '../swim.js';
 import { play } from './player.mjs';
 
 const steps = seconds=>Math.round(seconds/step);
@@ -182,7 +182,7 @@ test('ordinary fish and a whole dive with races and animals stay out of the reef
     fish.locate(body);
     for (const f of fish.nearby) assert.ok(f.depth<reefTop(f.x,f.z), `${f.id} is in ${place.id}`);
   }
-  const game = {step,advance,swimmer:()=>swimmer(10,45,1.65,0),Shoal,Energy,Air,capacity,ease,Race,Encounters};
+  const game = {step,advance,carry,swimmer:()=>swimmer(10,45,1.65,0),Shoal,Energy,Air,capacity,ease,Race,Encounters};
   for (const seed of [2,5]) play({...game},seed,{seconds:120,watch({body,treat,company}) {
     assert.ok(body.depth<=deepest(body)+1e-6);
     for (const s of treat?.shoals ?? []) if (s.depth) assert.ok(s.depth<=reefTop(s.x,s.z));

@@ -4,6 +4,7 @@ import { chanceOn, reefsInSight, trailOf } from './reef-places.js';
 import { reefShape } from './coral-reef.js';
 import { onBank } from './areas.js';
 import { between, clamp, near, smooth, turned } from './sand.js';
+import { flow } from './surge.js';
 import { bottom, clearLine, deepest, from, roomFor, startDepth, step } from './swim.js';
 
 // A few fish that are worth finding for what they do. They're only to look at: none can be caught, does harm
@@ -226,7 +227,7 @@ const lives = {
         } else if ((f.rest -= dt)<=0) {
           // Off to another place near home, once it has turned that way.
           if (!f.aimed) {
-            const a = pickOf(f)*6.28, r = home.wide*Math.sqrt(pickOf(f)), x = home.x+r*Math.sin(a)-f.x, z = home.z+r*Math.cos(a)-f.z;
+            const a = pickOf(f)*6.28, r = home.wide*Math.sqrt(pickOf(f)), x = home.x+f.water.x+r*Math.sin(a)-f.x, z = home.z+f.water.z+r*Math.cos(a)-f.z;
             f.way = Math.atan2(x,-z);
             f.aimed = clamp(Math.hypot(x,z),...hop);
             f.turns = -f.turns;
@@ -282,7 +283,7 @@ function pickOf(f) { return pick(f.seed,f.turn++); }
 function roam(f,dt) {
   const {pace} = kinds[f.kind], {home} = f;
   f.turn += dt*pace/home.wide*f.way;
-  const x = home.x+home.wide*Math.sin(f.turn), z = home.z+home.wide*Math.cos(f.turn*1.31+1), depth = home.depth+.22*Math.sin(f.turn*1.7);
+  const x = home.x+f.water.x+home.wide*Math.sin(f.turn), z = home.z+f.water.z+home.wide*Math.cos(f.turn*1.31+1), depth = home.depth+.22*Math.sin(f.turn*1.7);
   const dx = x-f.x, dz = z-f.z, far = Math.hypot(dx,dz) || 1, quick = Math.min(pace*2,1.6*far)/far;
   return {vx:dx*quick,vz:dz*quick,vy:clamp(depth-f.depth,-.5,.5)};
 }
@@ -323,7 +324,7 @@ function aside(f,turtle,dt) {
 
 function wake(home) {
   const f = {home,kind:home.kind,seed:home.seed,x:home.x,z:home.z,depth:home.depth,yaw:home.yaw,pitch:0,roll:0,vx:0,vy:0,vz:0,sx:0,sz:0,side:0,turns:1,spin:0,aim:[0,0],
-    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0};
+    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0,water:{x:0,z:0}};
   if (!home.fixed) {
     f.x += home.wide*Math.sin(f.turn);
     f.z += home.wide*Math.cos(f.turn*1.31+1);
@@ -342,7 +343,7 @@ export class CuriousFish {
   }
 
   // `still` is for reduced motion. `visit` hears about each one, and how big it looks from 0 to 1.
-  advance(turtle,dt,still=false,visit=()=>{}) {
+  advance(turtle,dt,still=false,visit=()=>{},time=0) {
     const [clear,gone] = curious.sight;
     if ((this.#look -= dt)<=0 || !dt && !this.fish.length) {
       this.#look = curious.look;
@@ -350,6 +351,13 @@ export class CuriousFish {
       this.fish = homesNear(turtle).filter(h=>Math.hypot(h.x-turtle.x,h.z-turtle.z)<gone+(had.has(h) ? 5 : 3)).map(h=>had.get(h) ?? wake(h));
     }
     for (const f of this.fish) {
+      // The ones that swim move with the water. The others hold on.
+      if (!f.home.fixed) {
+        const water = flow(f.home.x,f.home.z,f.home.depth,time);
+        f.x += water.x-f.water.x;
+        f.z += water.z-f.water.z;
+        f.water = water;
+      }
       // Steps of one length, so it moves the same at any frame rate.
       for (f.owed += dt; f.owed>=step; f.owed -= step) this.#move(f,turtle,still);
       const size = smooth(gone,clear,Math.hypot(f.x-turtle.x,f.z-turtle.z,f.depth-turtle.depth));

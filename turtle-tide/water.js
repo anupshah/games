@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
+import { liftShader, numbers, surgeShader } from './surge.js';
 import { waves } from './swim.js';
 
 // A seamless height field. Store its slopes too, so fine ripples don't need
@@ -203,14 +204,14 @@ const broad = waves.map(([amp,a,b,rate]) => `
     float phase = dot(k,world.xz) + ${rate} * time;
     world.y += ${amp} * sin(phase);
     gradient += ${amp} * k * cos(phase);
-  }`).join('');
+  }`).join('')+liftShader;
 
 function surface(uniforms) {
   const geometry = new THREE.PlaneGeometry(96,96,320,320);
   geometry.rotateX(-Math.PI/2);
   return new THREE.Mesh(geometry, new THREE.ShaderMaterial({
     uniforms, side: THREE.DoubleSide,
-    vertexShader: `
+    vertexShader: surgeShader + `
       uniform float time;
       varying vec3 world;
       varying vec2 gradient;
@@ -359,6 +360,8 @@ function reflections(scene, uniforms) {
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
     forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 } };
+  // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
+  for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
   const illuminate = lightField(uniforms);
   const {prepare,reflect} = reflections(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };
@@ -384,7 +387,7 @@ export function water(scene) {
   function solid(paint, extra = {}, displacement = '') {
     return new THREE.ShaderMaterial({
       uniforms: { ...uniforms, ...extra },
-      vertexShader: `
+      vertexShader: surgeShader + `
         uniform float time;
         varying vec3 world, norm, local;
         varying vec3 tint;
@@ -439,6 +442,7 @@ export function water(scene) {
   function update(renderer, camera, player, swim, heading, time, economy) {
     uniforms.economy.value = economy;
     uniforms.time.value = time;
+    for (const [name,values] of Object.entries(numbers(time))) uniforms[name].value.fromArray(values);
     uniforms.turtle.value.copy(player.body.position);
     const touch = 1-THREE.MathUtils.smoothstep(swim.depth,0,.16);
     uniforms.travel.value.set(Math.sin(swim.heading),-Math.cos(swim.heading));

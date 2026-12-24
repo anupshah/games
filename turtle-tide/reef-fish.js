@@ -5,6 +5,7 @@ import { kinds, reefShape } from './coral-reef.js';
 import { chance, outcrops } from './outcrops.js';
 import { chanceOn, hollowsOf, reefsInSight } from './reef-places.js';
 import { between, clamp, sandDepth, smooth, turned } from './sand.js';
+import { flow, surge } from './surge.js';
 
 // The small fish that live on the reefs, the pillars and the banks. They can't be
 // caught, so none is gold or orange-gold. Nothing here draws. Distances are in
@@ -323,7 +324,7 @@ export function join(h,time,place=f=>settle(h,f,time)) {
   for (let n=0; n<h.count; n++) {
     const a = pick(n+1,h.seed), b = pick(n+17,h.seed+3), c = pick(n+41,h.seed+7);
     const f = {kind:h.kind,n,a,b,c,long:between(fishes[h.kind].long,c),x:0,depth:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,bend:0,
-      beat:a*6.28,rate:0,swing:wriggle.swing[0],shade:.88+.24*b};
+      beat:a*6.28,rate:0,swing:wriggle.swing[0],shade:.88+.24*b,east:0,south:0};
     place(f);
     fish.push(f);
   }
@@ -360,6 +361,15 @@ export function steer(f,vx,vy,vz,dt,quick,yaw,tip=0) {
   f.rate = pace<1 ? rest+(swim-rest)*pace : Math.min(dash,swim+(pace-1)*1.5);
   f.beat += 2*Math.PI*dt*f.rate;
   f.swing += (small+(big-small)*clamp(pace/2,0,1)-f.swing)*(1-Math.exp(-8*dt));
+}
+
+// The water moves a fish a little way, on top of its own swimming.
+function sway(h,f,time) {
+  const water = flow(f.x,f.z,f.depth,time), much = surge.follows[h.way], {east,south} = f;
+  f.east = much*water.x;
+  f.south = much*water.z;
+  f.x += f.east-east;
+  f.z += f.south-south;
 }
 
 // How much a fish minds the turtle, and the way it swims off: out to the side of the
@@ -463,14 +473,18 @@ export class ReefFish {
     }
     for (const h of wanted) if (!had.has(h)) {
       Object.assign(h,{fish:join(h,time),owed:0,going:false,seen:Number(fresh)});
-      for (const f of h.fish) this.#clear(h,f);
+      for (const f of h.fish) {
+        sway(h,f,time);
+        this.#clear(h,f);
+      }
     }
     this.groups = [...wanted,...leaving];
   }
 
   #move(h,f,time,dt,close,swim,speed,sin,cos) {
     head(h,f,time);
-    const dx = goal.x-f.x, dy = goal.depth-f.depth, dz = goal.z-f.z, d = Math.hypot(dx,dy,dz)+1e-6;
+    sway(h,f,time);
+    const dx = goal.x+f.east-f.x, dy = goal.depth-f.depth, dz = goal.z+f.south-f.z, d = Math.hypot(dx,dy,dz)+1e-6;
     const pace = Math.min(goal.pace,d*3.2)/d;
     let vx = dx*pace, vy = dy*pace, vz = dz*pace, fear = 0;
     if (close) {

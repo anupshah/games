@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { kinds } from './curious-fish.js';
 import { flyer, flying } from './flying-fish.js';
 import { declare, mix, pool, sculpt, through } from './sculpt.js';
+import { surge } from './surge.js';
 
 // The shapes of the fish in curious-fish.js and flying-fish.js. Each is about one unit long, faces -Z and is a single draw.
 // A colour's fourth number says which part it is, for the shaders here: 0 is painted skin and 1 is left as it
@@ -393,7 +394,9 @@ const looks = {
       p.y += horse*high*.014*sin(beat*1.3);
       p = mix(p,spun(p,aim.x),horse);
       // Everything leans together with the water, further the higher it is.
-      p.xz += p.y*p.y*vec2(.13*sin(beat*.55),.08*cos(beat*.43));
+      float size = dot(instanceMatrix[0],instanceMatrix[0]);
+      p.xz += (1.-.7*surgeStrength(instanceMatrix[3].xyz))*p.y*p.y*vec2(.13*sin(beat*.55),.08*cos(beat*.43));
+      p += (surgeBend(instanceMatrix[3].xyz,max(0.,p.y)*sqrt(size),${surge.gives.seahorse})*mat3(instanceMatrix))/size;
       p.x += (1.-horse)*.03*p.y*sin(beat*.9+position.z*30.+position.x*20.);`,
     paint:`
       vec3 skin = tint;

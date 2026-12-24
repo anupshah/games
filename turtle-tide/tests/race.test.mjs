@@ -7,10 +7,10 @@ import { Energy, fade, fastest, resting } from '../energy.js';
 import { position, Shoal } from '../fish.js';
 import { Guide } from '../guide.js';
 import { ball, coming, danger, easier, groups, lasts, pace, Race, windup } from '../race.js';
-import { advance, clearLine, deepest, depthLimit, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { advance, carry, clearLine, deepest, depthLimit, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { play } from './player.mjs';
 
-const game = {step, advance, swimmer, Shoal, Energy, Air, capacity, ease, Race, Encounters};
+const game = {step, advance, carry, swimmer, Shoal, Energy, Air, capacity, ease, Race, Encounters};
 const steps = seconds => Math.round(seconds/step);
 const far = (a,b) => Math.hypot(a.x-b.x,a.z-b.z,a.depth-b.depth);
 const ahead = (body,p) => (p.x-body.x)*Math.sin(body.heading)-(p.z-body.z)*Math.cos(body.heading);

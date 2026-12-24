@@ -1,4 +1,5 @@
 import { randomSource } from './outcrops.js';
+import { flow } from './surge.js';
 import { bottom, openWater, smooth } from './swim.js';
 
 // A thin stream of bubbles rises from the seabed to the surface. Each belongs
@@ -56,8 +57,8 @@ export function eachBubble(swim,time,visit) {
     for (let k=Math.ceil(floor/spacing); k*spacing<top; k++) {
       const n = k-whole, hash = Math.sin(n*12.9898+s.x)*43758.5453, chance = hash-Math.floor(hash);
       const y = (k+travelled-whole)*spacing+.3*(chance-.5);
-      const wide = .07+.10*Math.sin(n*2.4);
-      visit(s.x+wide*Math.sin(time*2.1+n*1.7),y,s.z+wide*Math.cos(time*1.8+n*2.3),
+      const wide = .07+.10*Math.sin(n*2.4), water = flow(s.x,s.z,-y,time);
+      visit(s.x+water.x+wide*Math.sin(time*2.1+n*1.7),y,s.z+water.z+wide*Math.cos(time*1.8+n*2.3),
         .016+.036*chance**2,alpha*smooth(top,top-1.5,y)*smooth(floor,floor+1.5,y));
     }
   }

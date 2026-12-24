@@ -5,6 +5,7 @@ import { kinds, noise, reefShape, species } from './coral-reef.js';
 import { reefsInSight } from './reef-places.js';
 import { bleaching, patchNear } from './bleaching.js';
 import { clamp, smooth } from './sand.js';
+import { surge } from './surge.js';
 import { shipBody, shipPaint } from './wreck-bodies.js';
 
 // How the wide reefs look, and how much of them is drawn. Distances are in metres.
@@ -69,9 +70,14 @@ function material(solid,paint,sway='',head='') {
 }
 
 function materials(solid) {
-  const drift = (much,rate)=>`
+  // Where the shared wave reaches, it takes over from most of a plant's own movement.
+  const drift = (much,rate,gives)=>`
+    mat4 on = modelMatrix*instanceMatrix;
+    float size = dot(on[0],on[0]), own = 1.-.7*surgeStrength(on[3].xyz);
+    vec3 bend = surgeBend(on[3].xyz,max(0.,p.y)*sqrt(size),${gives.toFixed(2)});
     float swing = time*${rate}+instanceMatrix[3].x*.7+instanceMatrix[3].z*.5;
-    p.xz += ${much}*max(0.,p.y)*vec2(sin(swing+p.x*2.),cos(swing*.83+p.z*2.));`;
+    p.xz += own*${much}*max(0.,p.y)*vec2(sin(swing+p.x*2.),cos(swing*.83+p.z*2.));
+    p += (bend*mat3(on))/size;`;
   // Darker low down, where the coral around it keeps the light out.
   const root = 'float root = .5+.5*smoothstep(-.12,.42,local.y);';
   const all = {
@@ -92,7 +98,7 @@ function materials(solid) {
       float groove = .3+.7*smoothstep(.04,.34,abs(fract(lines)-.5));
       groove = mix(.72,groove,smoothstep(16.,6.,distance(world,cameraPosition)));
       colour = living(tint*root*(.62+.58*groove));`),
-    soft:material(solid,`colour = living(tint*(.62+.5*smoothstep(-.05,.55,local.y)));`,drift('.17','1.15')),
+    soft:material(solid,`colour = living(tint*(.62+.5*smoothstep(-.05,.55,local.y)));`,drift('.17','1.15',surge.gives.soft)),
     fan:material(solid,`
       vec2 q = local.xy+vec2(0.,.12);
       float r = length(q), a = atan(q.x,q.y), n = r<.28 ? 2.2 : r<.52 ? 4.4 : 8.8;
@@ -100,7 +106,7 @@ function materials(solid) {
       float branch = abs(fract(a*n+.35*sin(r*9.))-.5), web = abs(fract(r*15.+.4*sin(a*11.))-.5);
       float close = smoothstep(15.,7.,distance(world,cameraPosition));
       if (max(branch,web)<.31*close) discard;
-      colour = living(tint*(.7+.8*smoothstep(.2,.5,branch)));`,drift('.09','.9'))
+      colour = living(tint*(.7+.8*smoothstep(.2,.5,branch)));`,drift('.09','.9',surge.gives.fan))
   };
   all.fan.side = THREE.DoubleSide; // It's a single flat sheet.
   return all;
