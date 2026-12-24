@@ -26,6 +26,7 @@ const stubs = {
   './arrow.js': 'export const arrow = () => () => {};',
   './speech.js': 'export const speech = () => () => {};',
   './message.js': 'export const message = () => () => {};',
+  './lesson-view.js': 'export const lessonView = () => () => {};',
   './effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
