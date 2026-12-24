@@ -13,6 +13,7 @@ import { Faraway } from '../faraway.js';
 import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
+import { Harmless } from '../harmless.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
@@ -513,9 +514,9 @@ test('the links for trying an animal bring it into view soon after a dive starts
   }
 });
 
-test('the links for the harmless shark and the animals far off bring them soon, with no warning', async t => {
+test('the links for the harmless animals and the ones far off bring them soon, with no warning', async t => {
   const seen = {}, threats = [];
-  for (const [name, type] of [['tip', ReefShark], ['far', Faraway]]) {
+  for (const [name, type] of [['tip', ReefShark], ['far', Faraway], ['gentle', Harmless]]) {
     const {advance} = type.prototype;
     type.prototype.advance = function(...args) { seen[name] = this; return advance.apply(this, args); };
     t.after(() => { type.prototype.advance = advance; });
@@ -524,6 +525,7 @@ test('the links for the harmless shark and the animals far off bring them soon, 
   Danger.prototype.advance = function(...args) { advance.apply(this, args); threats.push(this.near); };
   t.after(() => { Danger.prototype.advance = advance; });
   for (const [name, found] of [['reefshark', () => seen.tip?.shark?.clear > .9], ['humpbacks', () => seen.far?.kind === 'humpbacks' && seen.far.members[0].clear > .5],
+    ['nurse', () => seen.gentle?.nurse.shark?.clear > .9], ['whaleshark', () => seen.gentle?.whale.shark?.clear > .9], ['sunfish', () => seen.gentle?.sunfish.fish?.clear > .9],
     ['farshark', () => seen.far?.kind && seen.far.kind !== 'humpbacks' && seen.far.members[0].clear > .5]]) for (const seed of [1, 2, 3]) {
     const game = await load(`?try=${name}&guide=1&seed=${seed}`);
     begin(game);
@@ -1603,4 +1605,25 @@ test('no rainbow fish or dolphins come while a humpback looks at the turtle and 
   Object.defineProperty(Race.prototype, 'busy', {configurable: true, get: () => true});
   again.run(1);
   assert.ok(!seen.live.members[0].face && seen.body.speed > 3);
+});
+
+test('beside a whale shark’s face the compass hides and nothing else comes, and low oxygen gives the turtle its speed back at once', async t => {
+  const others = friends(t), homed = compassed(t), seen = {}, {pace} = Harmless.prototype;
+  Harmless.prototype.pace = function(...args) { seen.gentle = this; return seen.speed = pace.apply(this, args); };
+  t.after(() => { Harmless.prototype.pace = pace; });
+  const game = await load('?try=whaleshark&seed=1&rainbow');
+  begin(game);
+  let looked = 0;
+  for (let i = 0; i < 600 && looked < 40; i++) {
+    game.frame();
+    if (!seen.gentle?.gazing) continue;
+    looked++;
+    assert.ok(looked < 3 || !homed.shown);
+    assert.ok(!others.group && !others.race.busy);
+  }
+  assert.equal(looked, 40);
+  assert.ok(seen.speed < 2);
+  while (!others.air.warning) others.air.advance(-1);
+  game.run(.1);
+  assert.ok(seen.speed > 3 && !seen.gentle.gazing);
 });

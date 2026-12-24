@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { bottlenose } from './bottlenose.js';
 import { sway as rippling } from './dolphin.js';
 import { animals } from './encounters.js';
+import { dotting, mottled, rowing, spotted, sunfish, swinging, trevally, whaleShark } from './gentle-bodies.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
 import { most } from './pod.js';
 import { smooth } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
-import { jaws, reefShark, tigerShark, whiteShark } from './sharks.js';
+import { jaws, nurseShark, nursing, reefShark, tigerShark, whiteShark } from './sharks.js';
 import { clearing, raise, rate, sway as fluking } from './whale.js';
 
 function jellyfish() {
@@ -46,10 +47,10 @@ const skin = `
   vec3 hide = tint*(.90+.20*mottle);
 `;
 // Turns a shark's jaw about its hinge. `effort` is how near it is, from 0 to 1, and the jaw
-// opens wider as it comes.
-const gape = ({hinge:[y,z],open:[less,more]})=>`
+// opens wider as it comes. `size` is how big the shark is next to the one that `jaws` is for.
+const gape = ({hinge:[y,z],open:[less,more]},size=1)=>`
   float turned = marks.x*mix(${less.toFixed(3)},${more.toFixed(3)},effort);
-  vec2 jaw = p.yz-vec2(${y.toFixed(3)},${z.toFixed(3)});
+  vec2 jaw = p.yz-vec2(${(y*size).toFixed(3)},${(z*size).toFixed(3)});
   p.yz += vec2(jaw.x*(cos(turned)-1.)+jaw.y*sin(turned),jaw.y*(cos(turned)-1.)-jaw.x*sin(turned));
   own = marks.y;
 `;
@@ -209,17 +210,24 @@ const looks = {
   `,'self = effort;'+sway,3,1.7]
 };
 
-// The reef shark, and animals that are only ever seen from far off, have their colours on
-// their corners, so they can all share one shader. `clearing` is how much of the usual haze
-// there is in front of them, and `effort` is how much of one can be seen, so that it can come
-// and go in the blue.
+// The harmless animals that come and go in the blue, and the ones that are only ever seen from far
+// off. `clearing` is how much of the usual haze there is in front of them, and `effort` is how much
+// of one can be seen. The reef shark and the far-off ones have their colours on their corners, so
+// they can all share one shader.
 const plain = `colour = lit(tint*(.92+.16*texture2D(ripple,local.xz*.21+local.y*.11).b));`;
 // How far it swings sideways, and where along the body the swing starts and is at its widest.
 const stroking = `shown = effort; p.x += stroke.x*smoothstep(stroke.y,stroke.z,p.z)*sin(beat-lag*p.z);`;
 const faint = {
   reef:{shape:reefShark, clearing:.36, stroke:[.155,-.35,.95], lag:3.6},
   white:{shape:()=>whiteShark(false), clearing:.25, stroke:[.40,.1,2.7], lag:1, rate:2.6},
-  tiger:{shape:()=>tigerShark(false), clearing:.25, stroke:[.36,-.3,2.9], lag:1.2, rate:2.4}
+  tiger:{shape:()=>tigerShark(false), clearing:.25, stroke:[.36,-.3,2.9], lag:1.2, rate:2.4},
+  // These have marks and paint of their own, except the striped fish round a whale shark. There's only ever one of each, and its `act` is
+  // something else that it does: how hard it swims, or how wide its mouth is.
+  nurse:{shape:nurseShark, clearing:.36, paint:nursing, names:'own',
+    sway:gape(jaws.nurse,2.9/5.4).replaceAll('effort','0.')+'shown = effort; p.x += act*.30*smoothstep(-.6,1.6,p.z)*sin(beat-2.1*p.z);'},
+  whaleshark:{shape:whaleShark, clearing:.27, paint:spotted, names:'around, part', sway:swinging, extra:dotting},
+  trevally:{shape:trevally, clearing:.27, many:9, stroke:[.05,-.1,.24], lag:9},
+  sunfish:{shape:sunfish, clearing:.34, paint:mottled, names:'own', sway:rowing, reflects:true}
 };
 
 const lost = [56,44]; // A whale crossing the turtle's way comes out of the haze, and goes, between these distances.
@@ -262,25 +270,27 @@ export function creatures(scene,solid) {
     return pools.get(name);
   }
   function faintOf(name) {
-    const {shape,clearing,stroke,lag} = faint[name], key = 'faint/'+name;
+    const {shape,clearing,stroke,lag,paint=plain,sway=stroking,names,extra='',reflects,many=1} = faint[name], key = 'faint/'+name;
     if (!pools.has(key)) {
-      const made = pool(scene,solid,shape(),1,plain,stroking,false), {material} = made.mesh;
+      const made = pool(scene,solid,shape(),many,paint,sway,false), {material} = made.mesh;
       material.defines.FAINT = 1;
-      Object.assign(material.uniforms,{clearing:{value:clearing},stroke:{value:stroke},lag:{value:lag}});
-      declare(material,'varying float shown; uniform vec3 stroke; uniform float lag;','varying float shown; uniform float clearing;');
-      made.mesh.layers.set(1); // Too far off, or too deep, to look for in the reflection.
+      Object.assign(material.uniforms,{clearing:{value:clearing}},names ? {act:{value:0}} : {stroke:{value:stroke},lag:{value:lag}});
+      const parts = 'varying float shown'+(names ? ', '+names : '')+';';
+      declare(material,parts+(names ? 'attribute vec2 marks; uniform float act;' : ' uniform vec3 stroke; uniform float lag;'),parts+' uniform float clearing;'+extra);
+      if (!reflects) made.mesh.layers.set(1); // Too far off, or too deep, to look for in the reflection.
       pools.set(key,made);
     }
     return pools.get(key);
   }
-  // The harmless ones that main.js keeps apart from the encounters: `reef`, or a shark from
-  // faraway.js. Each member has a `clear` from 0 to 1. The reef shark counts its own `beat`.
+  // The ones that main.js keeps apart from the encounters: `reef`, a shark from faraway.js, or one
+  // from harmless.js. Each member has a `clear` from 0 to 1. The harmless ones count their own `beat`.
   function show(name,members,time) {
     if (!members.length && !pools.has('faint/'+name)) return;
     const animals = faintOf(name);
     animals.clear();
     for (const m of members) if (m.clear!==0) {
-      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.phase+(m.beat ?? time*faint[name].rate),effort:m.clear,scale:m.scale});
+      if (faint[name].names) animals.mesh.material.uniforms.act.value = m.act;
+      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.phase+(m.beat ?? time*faint[name].rate),effort:m.clear,scale:m.scale});
     }
     animals.done();
   }
@@ -322,7 +332,7 @@ export function creatures(scene,solid) {
       // A jellyfish squeezes in step with the area that stings, and needs only a number of its
       // own. A whale's tail keeps in step with the part of it that nudges.
       const jelly = name==='jellyfish';
-      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,phase:m.beat ?? m.phase+time*rate,
+      animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat ?? m.phase+time*rate,
         effort:jelly ? m.phase : name==='whale' ? smooth(...lost,m.distance) : name in jaws ? smooth(...wide,m.distance) : 1});
     }
     animals.done();
