@@ -2,17 +2,18 @@ import * as THREE from 'three';
 import { nearestPlace, onBank, remember } from './areas.js';
 import { banks } from './banks.js';
 import { Companions } from './companions.js';
+import { reefShape } from './coral-reef.js';
 import { crab, crabAt, crabsNear, sway as scurry } from './crabs.js';
 import { diverBodies } from './diver-bodies.js';
 import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
 import { hiding, Lookout, octopus, paint as disguise, sway as curl } from './octopus.js';
-import { reefShape } from './coral-reef.js';
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
-import { chanceOn, perch, reefsInSight } from './reef-places.js';
+import { chanceOn, perch, reefsInSight, reefTop } from './reef-places.js';
+import { between } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
-import { clamp, roomFor, sandDepth, sandHeight, smooth, speed } from './swim.js';
+import { clamp, roomFor, sandDepth, sandHeight, speed } from './swim.js';
 import { haze } from './water.js';
 
 // Everything here is scenery and does no harm. The turtle bumps gently into the
@@ -110,19 +111,24 @@ export function denOf(place) {
     phase,side,yaw:Math.atan2(side*Math.sin(place.yaw),-side*Math.cos(place.yaw)),scale:2.1};
 }
 
+// Whether an octopus that jets from one coral to another goes over the ship between them, and not through it.
+const overWood = (a,b)=>Array.from({length:39},(_,i)=>(i+1)/40).every(t=>{
+  const [x,y,z] = ['x','y','z'].map(k=>between([a[k],b[k]],t));
+  return y+4*hiding.arch*Math.hypot(b.x-a.x,b.z-a.z)*t*(1-t)>-reefTop(x,z)-.1;
+});
 // An octopus on a wide reef sits on one of its big round corals.
 export function reefDen(place) {
   if (place.den!==undefined) return place.den;
-  const random = chanceOn(place,4409);
+  const random = chanceOn(place,4409), on = ({x,z,on})=>({x,z,y:on.y+on.tall*.86});
   // There's one at every wreck, on one of the round corals beside the ship.
   if (reefShape(place.k).ship) {
-    const on = ({x,z,on})=>({x,z,y:on.y+on.tall*.86}), spots = Array.from({length:14},()=>perch(place,random,c=>c.den)).filter(Boolean).map(on);
-    return place.den = spots.length ? {...spots[0],perches:spots.slice(1),phase:random()*26,yaw:random()*6.28,scale:1.5} : null;
+    const [home,...spots] = Array.from({length:14},()=>perch(place,random,c=>c.den)).filter(Boolean).map(on);
+    return place.den = home ? {...home,perches:spots.filter(p=>overWood(home,p)),phase:random()*26,yaw:random()*6.28,scale:1.5} : null;
   }
   const some = random()<scenery.octopus;
   const head = some && perch(place,random,c=>c.form!=='table' && c.form!=='plate' && c.r>1 && -c.y<8);
   if (!head) return place.den = null;
-  const on = ({x,z,on})=>({x,z,y:on.y+on.tall*.86}), den = {...on(head),phase:random()*26,yaw:random()*6.28,scale:1.5};
+  const den = {...on(head),phase:random()*26,yaw:random()*6.28,scale:1.5};
   // Other big corals it can get away to.
   den.perches = Array.from({length:12},()=>perch(place,random,c=>c.form!=='table' && c.form!=='plate' && c.r>.8 && -c.y<11)).filter(Boolean).map(on);
   return place.den = den;

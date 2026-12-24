@@ -75,7 +75,7 @@ export class Submarine {
     m.act = near(m.act,m.speed/cruising.speed,dt,1); // How hard its propellers work.
     m.beat += dt*(3+5*m.act);
     this.#watch(turtle,m,dt);
-    m.distance = p.away>8 ? p.away-cruising.close[1]*.25 : gap(turtle,this.parts());
+    m.distance = p.away>8 ? p.away-1.5 : gap(turtle,this.parts());
   }
 
   // The pilot looks at a turtle in front of the window, smiles, and waves now and then.
