@@ -70,6 +70,8 @@ import { hull, hullParts, inView, Trawler, trawling } from './trawler.js';
 import { trawlerBodies } from './trawler-bodies.js';
 import { Rides, riding } from './rides.js';
 import { rideBodies } from './ride-bodies.js';
+import { Zap, zapping } from './zap.js';
+import { zapBody } from './zap-body.js';
 import { paddlerBodies } from './paddler-bodies.js';
 import { submarineBody } from './submarine-body.js';
 import { passing } from './streams.js';
@@ -164,6 +166,7 @@ const drawSubmarine = submarineBody(scene,sea.solid);
 const drawLitter = litterBodies(scene,sea.solid);
 const drawShips = trawlerBodies(scene,sea.solid,sea.above);
 const drawRides = rideBodies(scene,sea.solid,sea.uniforms);
+const drawZap = zapBody(player);
 const drawPaddlers = paddlerBodies(sea.above,sea.solid,6,sea.uniforms);
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 // How much the water near the beach moves back and forth. The older study views keep it still.
@@ -188,7 +191,7 @@ let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let showLesson; // Draws the lesson, once there has been one.
 let had = 0; // How many fish there were when the lesson last looked.
 let world; // The seed for what lives around the reefs.
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, zap;
 // Everything that starts again with each dive.
 function renew(seed) {
   air = new Air();
@@ -215,6 +218,7 @@ function renew(seed) {
   paddlers = new Paddlers(world,params.get('try'));
   ships = new Trawler(encounters.seed,params.get('try'),first);
   rides = new Rides(encounters.seed,{course:1,course1:1,course2:2,course3:3}[params.get('try')],first);
+  zap = new Zap();
   game.update({snag:'',lost:0});
   race = treat();
   dare = 0;
@@ -257,6 +261,7 @@ if (values) {
 const bests = real ? ridden() : [];
 const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
+const veil = document.getElementById('veil'), retry = document.getElementById('retry');
 const finger = new Finger(), leaning = new Tilt();
 let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
 // The kinds of animal that the player has met, with how many "What is this?" boxes each has had. A link for trying something
@@ -442,7 +447,7 @@ function enterPlay(values) {
 }
 
 // Whatever was still on the screen when a dive starts afresh.
-const cleared = {race:0,racing:'',riding:'',breathing:false,warning:'',hint:'',hinting:'',asking:false};
+const cleared = {race:0,racing:'',riding:'',retry:false,breathing:false,warning:'',hint:'',hinting:'',asking:false};
 let answering = false; // An iPhone is asking the player about tilting.
 function start() {
   if (study) {
@@ -601,6 +606,9 @@ play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
 document.querySelector('#again').onclick = relearn;
+// A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
+retry.onclick = ()=>rides.retry();
+retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
 document.querySelector('#met').onclick = ()=>panel.choose({how:manner()});
 if (params.get('try')==='book' && !study) panel.choose({how:manner()});
 for (const name of ['sound','music']) {
@@ -631,7 +639,7 @@ window.addEventListener('keydown',event=>{
     if (['Enter',' '].includes(event.key) && !event.target.closest('button')) {
       event.preventDefault();
       if (!swimming()) start();
-      else if (event.key==='Enter' && !study) ask();
+      else if (event.key==='Enter' && !study) rides.offering ? rides.retry() : ask();
     }
     if (!study && ['Escape','KeyP'].includes(event.code)) {
       if (game.phase==='paused') start();
@@ -789,7 +797,7 @@ function draw(dt) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
     fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : race.fish,[...light,...shining()]);
-    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,rides.rush)*(air.warning ? .4 : 1));
+    rushPast(swim,player.body.position,gentle.matches ? 0 : race.rush*(air.warning ? .4 : 1));
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
   animals.show('reef',tip.members,time);
@@ -798,11 +806,12 @@ function draw(dt) {
   animals.show('trevally',harmless.whale.fish,time);
   animals.show('sunfish',harmless.sunfish.members,time);
   drawSubmarine(harmless.submarine.members,swim,time);
-  animals.crowd(wall,camera,gentle.matches);
+  animals.crowd(rides.jellies.length ? {stinging:rides.jellies,tasty:[]} : wall,camera,gentle.matches);
   drawPaddlers.draw(paddlers.people,time,(x,z)=>swell(x,z,time));
   const crafts = [...ships.crafts,...rides.crafts];
   drawShips.draw(crafts,swim,time,gentle.matches);
   drawRides.draw(rides,swim,time,gentle.matches);
+  drawZap(zap,time,gentle.matches);
   drawLitter.draw(litter.pieces,litter.snag,camera,swim,player.tip,time,gentle.matches);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
@@ -812,6 +821,7 @@ function draw(dt) {
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});
   renderer.render(scene,camera);
+  if (Number(veil.style.opacity)!==rides.veil) veil.style.opacity = rides.veil;
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
 }
@@ -1058,11 +1068,19 @@ function ride(across) {
     } else if (event==='fish') gather(what);
     else if (event==='ring') audio.ring(row);
     else if (event==='hit') {
-      audio.bump();
+      if (what.kind==='jelly') {
+        zap.begin();
+        audio.zap();
+      } else audio.bump();
       for (let i=0; i<6; i++) fx.bubble(swim.x+Math.sin(swim.heading),-swim.depth,swim.z-Math.cos(swim.heading));
     } else if (event==='end') return arrived(what);
+    else if (event==='again') {
+      // It has had a breath on the way, so there's always enough oxygen for another try.
+      air = new Air();
+      audio.slip();
+    }
   });
-  game.update({ride:rides.points,along:Math.round(rides.share*100)/100,stars:rides.stars,riding:rides.on ? 'on' : ''});
+  game.update({ride:rides.points,along:Math.round(rides.share*100)/100,stars:rides.stars,riding:rides.on ? 'on' : '',retry:rides.offering});
 }
 // The end of a ride. Returns the best score before it.
 function arrived({n,score,bonus,stars}) {
@@ -1130,6 +1148,7 @@ function inTheWay() {
   for (const p of litter.pieces) if (!p.spent) found.push({x:p.at.x,y:-p.at.depth,z:p.at.z,radius:littering.radius[p.kind]+.3});
   for (const {x,y,z,radius} of ships.crafts.flatMap(inView)) found.push({x,y,z,radius});
   if (fish) found.push({...position(fish,time),radius:fish.radius ?? .36});
+  for (const m of rides.jellies) if (m.distance<9) add('jellyfish',m);
   if (rides.ring) found.push({x:rides.ring.x,y:-rides.ring.depth,z:rides.ring.z,radius:riding.ring});
   return found;
 }
@@ -1143,8 +1162,12 @@ function noticed(event,m,kind) {
 // Let them drift apart behind the end screen, so nothing stops mid-touch.
 function part(dt) {
   parting -= dt;
+  zap.advance(dt);
   time += dt;
-  const pace = 1.7*smooth(0,1,parting)*dt;
+  apartBy(1.7*smooth(0,1,parting),dt);
+}
+function apartBy(speed,dt) {
+  const pace = speed*dt;
   swim.x += away[0]*pace;
   swim.z += away[2]*pace;
   swim.depth = clamp(swim.depth-away[1]*pace*.6,0,deepest(swim));
@@ -1275,8 +1298,23 @@ function tire(level,clear,dt) {
   if (effort.puff && !held) fx.sigh(player.mouth(effort.side));
 }
 
+// A jellyfish has stung the turtle in an ordinary swim. The player sees the zap before the end screen, and nothing else happens meanwhile.
+function shudder() {
+  const ends = zap.advance(step);
+  apartBy(zapping.drifts,step);
+  if (ends) end(ends);
+}
+// The dive is over because of a dangerous animal.
+function end({reason}) {
+  if (!session.pause()) return clock();
+  parting = 1.8;
+  transition('met',{reason});
+}
+
 function simulate(horizontal,vertical) {
   time += step;
+  if (zap.holding) return shudder();
+  zap.advance(step);
   const entry = entering ? plunge(swim,vertical) : undefined;
   entering = entry!==undefined;
   if (!study) {
@@ -1361,10 +1399,11 @@ function simulate(horizontal,vertical) {
   teach();
   wayfind();
   if (!touched && !stung) return;
-  if (!session.pause()) return clock();
-  parting = 1.8;
   away = stung ? wall.away() : encounters.away();
-  transition('met',{reason:touched || 'wall'});
+  const reason = touched || 'wall';
+  if (reason==='shark') return end({reason});
+  zap.begin({reason});
+  audio.zap();
 }
 
 function frame(now) {
@@ -1423,7 +1462,7 @@ function frame(now) {
         simulate(...leading && race.left && !air.warning ? pilot(swim,race.shoals) : [horizontal,vertical]);
       }
       if (held) remainder = 0;
-      if (!study && game.phase==='playing') curious(dt);
+      if (!study && game.phase==='playing' && !zap.holding) curious(dt);
       if (real && game.phase==='playing' && ((saveIn -= dt)<=0 || game.score!==before)) keep();
     }
   }

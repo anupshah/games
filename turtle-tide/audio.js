@@ -1,3 +1,4 @@
+import { zap, zapping } from './electricity.js';
 import { lowAir } from './heartbeat.js';
 import { hz } from './instruments.js';
 import { createMusic } from './music.js';
@@ -20,6 +21,7 @@ const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, 
 // Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
 const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
 const rumbling = 1, thuds = 5, swishes = 1.25, muddy = 380; // How loud a ship's engine is right beside the turtle, how many beats a second it has, how many swishes, and the highest pitch that comes through from far off.
+const zapped = .36; // How loud the zap from a jellyfish is.
 const streamLoop = 4; // Seconds before the recording repeats itself.
 const idle = 5; // Seconds of silence before the browser's audio is turned off, to save the battery.
 
@@ -43,7 +45,7 @@ const whistles = [
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound;
+  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound, shock, shocking;
   const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
@@ -505,6 +507,18 @@ export function sounds(game, theme) {
       }
     }
   }
+  // The zap takes about 60 ms to make, so it's made over the first frames of a dive.
+  function charge() {
+    const until = performance.now() + 2;
+    shocking ??= zapping();
+    while (!shock && performance.now() < until) {
+      const {done, value} = shocking.next();
+      if (!done) continue;
+      shock = context.createBuffer(1, value.length, zap.rate);
+      shock.getChannelData(0).set(value);
+      shocking = undefined;
+    }
+  }
   function score(depth, effort, race, drift, danger, ride) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
@@ -518,6 +532,7 @@ export function sounds(game, theme) {
   function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0) {
     score(depth, effort, race, drift, danger, ride);
     if (!enabled()) return;
+    if (!shock) charge();
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
     const welcoming = game.phase !== 'playing';
     if (welcoming) depth = 0;
@@ -696,6 +711,15 @@ export function sounds(game, theme) {
       const v = voice('bump', 2), now = context.currentTime;
       tone(v, 300, 150, now, .16, .2, 'triangle', .008);
       wash(v, 1900, 1100, now + .02, .14, .5, .01, 1.6);
+    },
+    // A jellyfish has stung the turtle.
+    zap() {
+      if (!playing() || !shock) return;
+      const v = voice('zap'), source = context.createBufferSource();
+      source.buffer = shock;
+      v.gain.gain.value = zapped / effectsLevel;
+      source.connect(v.gain);
+      startSource(v, source, context.currentTime, zap.lasts);
     },
     // The bag slips off a flipper: a soft swish that rises, and two small bubbles.
     slip() {

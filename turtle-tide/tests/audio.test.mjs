@@ -27,7 +27,7 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.ok(targets.some(e => Math.abs(e[1] - .3285) < 1e-9));
   assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
   audio.unlock();
-  assert.equal(context.buffers, 3); // The water, the people talking and a ship's engine.
+  assert.equal(context.buffers, 4); // The water, the people talking, a ship's engine and the zap.
   assert.equal(context.decoded, 21);
   assert.equal(Context.instances.length, contexts);
   audio.mute();

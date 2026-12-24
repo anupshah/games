@@ -8,12 +8,12 @@ You're looking for real bugs in Turtle Tide, a children's browser game. The play
 
 **Only read the game.** Write nothing except notes in this folder. Don't run the game or its tests, and don't use git for anything except `git show`. Someone else is changing the files at the same time, so always read the fixed version below and not the files on the disk.
 
-Take the first file in the list that has no note yet, and repeat until the list is finished or you reach your limit.
+Take the first file in the list that has no note yet, and repeat until the list is finished or you reach your limit. Leave the notes that are already there as they are.
 
-1. Create its note, named after the file: `litter.js` gets `litter.js.md`. Start it with these two lines:
+1. Create its note, named after the file: `sharks.js` gets `sharks.js.md`. Start it with these two lines:
    - `Status: started`
-   - `Version: 5f784ea`
-2. Read the file with `git show 5f784ea:turtle-tide/litter.js`. Open another file only if you can't judge a bug without it.
+   - `Version: 5972f6e`
+2. Read the file with `git show 5972f6e:turtle-tide/sharks.js`. Open another file only if you can't judge a bug without it.
 3. Add each finding to the note as soon as you're sure of it, so nothing is lost if you're cut off.
 4. Change the first line to `Status: finished`. If there were no bugs, say what you checked in a line or two.
 
@@ -28,20 +28,28 @@ Take the first file in the list that has no note yet, and repeat until the list 
 
 **The list, most useful first**
 
-1. `litter.js`
-2. `saved-dive.js`
-3. `air.js`
-4. `lesson.js`
-5. `jelly-wall.js`
-6. `encounters.js`
-7. `session.js`
-8. `steering.js`
-9. `pod.js`
-10. `paddlers.js`
-11. `race.js`
-12. `swim.js`
+1. `sharks.js`
+2. `catching.js`
+3. `guide.js`
+4. `visitor.js`
+5. `harmless.js`
+6. `divers.js`
+7. `kelp.js`
+8. `leap.js`
+9. `challenges.js`
+10. `preferences.js`
+11. `surge.js`
+12. `hints.js`
+13. `energy.js`
+14. `effort.js`
+15. `nudge.js`
+16. `curious-fish.js`
+17. `flying-fish.js`
+18. `wrecks.js`
+19. `octopus.js`
+20. `homeward.js`
 
-`trawler.js` is done, and `rides.js` is about to change, so skip both.
+`trawler.js` is done. `rides.js`, `ride-bodies.js`, `streaks.js` and `trawler-bodies.js` are about to change, so skip those.
 
 ## For the coordinator
 

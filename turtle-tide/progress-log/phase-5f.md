@@ -25,13 +25,72 @@
 
 ## Phase 5f tasks
 
-- [ ] Change the rides, and add the new hard one with its turns, climbs, dives and jellyfish.
-- [ ] Test that each can be finished with keys, by dragging and by tilting, and that swimming straight on isn't enough for two stars.
-- [ ] Show the zap on the turtle, in a ride and in an ordinary swim.
-- [ ] Add Try again.
-- [ ] Turn the streaks into a moving vortex.
-- [ ] Make the nets look like real rope, and wave.
-- [ ] Measure the frame times.
+- [x] Change the rides, and add the new hard one with its turns, climbs, dives and jellyfish.
+- [x] Test that each can be finished with keys, by dragging and by tilting, and that swimming straight on isn't enough for two stars.
+- [x] Show the zap on the turtle, in a ride and in an ordinary swim.
+- [x] Add Try again.
+- [x] Turn the streaks into a moving vortex.
+- [x] Make the nets look like real rope, and wave.
+- [x] Measure the frame times.
 - [ ] Player review.
 
+## Waiting for the player
+
+Add one of these to the end of the game's address, such as `turtle-tide.html?try=course3`. They save nothing.
+
+- **`?try=course1`, `?try=course2` and `?try=course3`** - Press "Swim!" and swim on through the ring. Does ride 1 ask for enough steering? Is ride 3 hard but fair, with keys, by dragging and by tilting?
+- **The swirling water** - On any of those rides, does it feel like being inside a tunnel of water? Does it make anyone dizzy, or hide anything?
+- **Try again** - Finish a ride, or swim out of the side of one, and press the button or Enter. Is it easy to press while steering, and does it stay long enough?
+- **`?try=jellyfish`** - Touch the jellyfish with sound on. Can you see the zap before the dive ends, and is the buzz right? Nobody has heard it yet. Touch one in `?try=course3` too, where the ride goes on.
+- **`?try=net`** - Swim up to the net, and into it. Does it look like real rope now?
+- **On the phone** - Is it still smooth in ride 3 and beside a net?
+
 ## Progress log
+
+### 2026-12-24 - built, and waiting for the player
+
+**The rides** (`rides.js`)
+
+| Ride | Length | Speed | Rings | Two and three stars from | Swimming straight on, in the tests |
+|---|---|---|---|---|---|
+| 1 | 440 m | 10 m/s | 15 | 45% and 78% | 1 star, 3 rings |
+| 2 | 500 m | 11.5 m/s | 19 | 48% and 82% | 1 star, 10 rings |
+| 3 | 500 m | 11.5 m/s | 22 | 40% and 75% | 1 star, 2 to 8 rings |
+
+- **Ride 3** - The stream turns the turtle only 40% of the way, so the player has to steer the rest. It has eight jellyfish, nets, three pillars and a ship.
+- **Stand-in players** - They swam each ride 12 times, with keys and with a finger or a tilted phone, which the tests treat the same. A good one got two or three stars every time. A child got one to three on ride 1, and one or two on rides 2 and 3. Every ride was finished, in 46 to 52 seconds.
+- **Finding a ring** - There's room for one about as often as before: 30%, 27% and 26% of 600 places for the three rides, against 30%, 30% and 26%.
+- **Best scores** start afresh, under `turtleTideFastRides`.
+- **The links** put the ring 3.2 m deep, so a turtle that swims straight on goes through it.
+
+**Try again** (`rides.js`, `main.js`)
+
+- It stays for 8 seconds. Enter works too, and the words say so for a screen reader.
+- The turtle gets a full breath each time, so there's always enough oxygen. With less than 85 seconds of the ten minutes left, the button doesn't come.
+- A pale veil of water hides the move for a moment.
+- A player can repeat a ride for more fish. That's a choice the player may want to change.
+
+**The zap** (`zap.js`, `zap-body.js`, `electricity.js`)
+
+- Threads of light run over the shell and flippers for 1.15 seconds. They get brighter once and fade once, so nothing flashes.
+- In an ordinary swim the dive ends 1.05 seconds after the touch, and nothing else can happen in between. A shark still ends it at once.
+- The sound lasts 0.95 seconds and is made from the jellyfish's own snaps and buzz, which are as they were. In ride 3 the effects peaked at 0.46 with it and 0.10 just before.
+
+**The nets** (`trawler-bodies.js`, `ride-bodies.js`)
+
+- The strings are twisted and thicker at the knots, some are worn thin, and about one in thirty has snapped. Loose ends hang from the ropes, never beside the way through.
+- The wave is at most 17 cm in a fishing net. In a ride it's up to 33 cm in the middle of a net and nothing at its edges, so the turtle is stopped where the edge is drawn.
+
+**The swirling water** (`vortex.js`)
+
+- It's one mesh that follows any stream, so Phase 5g can use it too. Beside the turtle it goes round about once in 14 seconds.
+- It's faint near the camera and fades out ahead. The first ring keeps its own swirl. The streaks are now only in the dolphins' race.
+
+**Results**
+
+- **Looked at** at 390 x 844: all three rides, the zap in a ride and in an ordinary swim, a net from far off and from inside, and Try again. At 844 x 390: ride 3 and Try again. With reduced motion: ride 3 with the still water and the zap. There were no errors.
+- **Frame time** at 390 x 844, as the mean with the graphics card made to finish each frame: 12.2 ms before and 12.5 ms after on the same ride (the old ride 3, now ride 2), and 12.0 and 10.6 ms by a net with its ship. Runs vary by more than that. Ride 3 has no earlier version to compare with.
+- **First frames** - The first five frames of a ring took 11 ms at most, and those of a ride 10 ms, against 10 and 9 before.
+- **Tests** - The full set was run once after the last change to the code: 994 tests, none failed.
+- **For Phase 6** - `zap.js`, `zap-body.js` and `vortex.js` are new files to cache.
+- **Not checked** - A real phone, a real finger or real tilting, and how the zap sounds. The zap in an ordinary swim wasn't looked at with reduced motion.
