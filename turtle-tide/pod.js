@@ -3,7 +3,7 @@ import { inView } from './encounters.js';
 import { gazeAt } from './meeting.js';
 import { randomSource } from './outcrops.js';
 import { between, turned } from './sand.js';
-import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smooth, step } from './swim.js';
+import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
 // A pod of dolphins that races in from one side, plays round the turtle and races off again.
 // The dolphins do all the work of staying close. Nothing here changes how the turtle swims.
@@ -20,6 +20,8 @@ export const podding = {
   air:42, // The least oxygen for them to set out. A whole visit takes about 25.
   many:[9,12], few:[6,7], // How many there are, and how many for a slower phone.
   start:[36,34], // They start this far ahead of the turtle and to one side, out of sight.
+  racing:12.8, // The fastest they swim beside the turtle in a race, which is a little faster than it does.
+  tricks:[2.6,4.4], // Seconds between one of them rolling or coming up for a breath in a race, and the next.
   fast:9.6, // As they race in and off again,
   lively:9, // and the most as they play.
   joined:9, // They start to play once most of them are this near,
@@ -42,6 +44,9 @@ const clear = {round:1.75, behind:-4.6, front:1.9, side:1.8, ahead:8.5};
 // small pod is still all round the turtle. The third has her calf beside her.
 const places = [[3.7,2.1,-.1],[4.9,-2.3,.15],[6.4,3.3,.6],[0,0,0],[7.4,-1.0,1.1],[9.2,1.5,-.4],[5.4,-3.7,-.7],[10.4,-2.7,.4],[8.0,4.4,-1.0],[11.4,2.6,1.2],[3.0,-3.1,1.1],[12.6,-.4,.3]];
 const mother = 2, baby = 3, small = .53;
+// Where they swim in a race, which is out to the sides, so the way ahead and the fish are clear. They come from behind.
+const under = {down:1.9, behind:-3, front:9, wide:2.2, near:1.5}; // Where one that's about to cross the way ahead goes.
+const lanes = [[3.4,3.3,.1],[4.6,-3.5,.3],[6.8,4.6,-.3],[8,-4.9,-.2],[1.2,-4.6,.8],[.6,4.9,.9]], behind = 15;
 // What they do, by how far into the visit it starts. A leap is a roll when the turtle is deep.
 const acts = [[.5,'bob'],[1.4,'roll'],[2.4,'leap'],[3.3,'cross'],[4.6,'wave'],[6.2,'leap'],[7.4,'bob'],[8.6,'roll'],[9.6,'leap'],[10.4,'cross'],
   [11.6,'wave'],[12.8,'gaze'],[13.8,'leap'],[15,'bob'],[16,'roll'],[17,'leap'],[17.8,'cross']];
@@ -51,7 +56,7 @@ const lasts = {bob:2.8, roll:1.5, cross:2.4, wave:5, gaze:3, leap:6, breathe:2.2
 const jump = {depth:2.3, up:5.7, along:7.2, ahead:[10.5,17], wide:3.3};
 
 export class Pod {
-  // '' for none about, then 'coming', 'playing' and 'leaving'.
+  // '' for none about, then 'coming', 'playing' and 'leaving', or 'racing' and 'leaving'.
   state = '';
   members = [];
   age = 0; // How long this state has lasted.
@@ -64,7 +69,7 @@ export class Pod {
   wave = 0;
   flipper = 1;
   gaze = 0;
-  #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #acts = []; #friend = null; #waved = null; #exit = 0; #urgent = false; #narrow = 0;
+  #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #acts = []; #friend = null; #waved = null; #exit = 0; #urgent = false; #narrow = 0; #trick = 0;
 
   // `soon` brings them early, for trying it.
   constructor(seed=1,soon=false) {
@@ -81,14 +86,15 @@ export class Pod {
 
   // `quiet` is true when nothing else is going on, `urgent` when the turtle needs air or is
   // breathing, `other` when something that matters more has started, and `air` is how much it
-  // has. `few` is for a slower phone, `narrow` is how narrow the screen is and `calm` is for
+  // has. `race` is true in a race that they swim in. `few` is for a slower phone, `narrow` is how narrow the screen is and `calm` is for
   // reduced motion. `on` hears about breaths and splashes. Call this on every step of a dive.
-  advance(body,{quiet,urgent=false,other=false,air=90,few=false,narrow=0,calm=false},on=()=>{}) {
+  advance(body,{quiet,urgent=false,other=false,race=false,air=90,few=false,narrow=0,calm=false},on=()=>{}) {
     this.#clock += step;
     this.age += step;
     this.#urgent = urgent;
     this.#narrow = narrow;
-    if (this.busy && (urgent || other)) this.#leave(body);
+    if (this.busy && (urgent || other) || this.state==='racing' && (urgent || !race)) this.#leave(body);
+    if (!this.state && race && !urgent) this.#join(body,few);
     if (!this.state) {
       if (this.due && (this.#look -= step)<=0) {
         this.#look = podding.retry;
@@ -111,6 +117,11 @@ export class Pod {
         this.#go('playing');
       }
     } else if (this.state==='playing') this.#play(body,calm);
+    else if (this.state==='racing' && this.age>=this.#trick) {
+      this.#trick = this.age+between(podding.tricks,this.#random());
+      if (body.depth<5 && this.#random()<.5) this.#start('breathe',body,calm);
+      else if (!calm) this.#start('roll',body,calm);
+    }
     for (const m of this.members) this.#move(m,body,on);
     if (this.state==='leaving' && this.members.every(m=>m.distance>podding.range)) {
       this.members = [];
@@ -135,23 +146,38 @@ export class Pod {
     if (!way) return false;
     const count = Math.round(between(few ? podding.few : podding.many,random()));
     this.side = way;
+    this.#gather(here,places.slice(0,count),0,()=>place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)),body.heading-way*2);
+    this.#go('coming');
+    return true;
+  }
+
+  // They come up on both sides from behind the turtle, for a race.
+  #join(body,few) {
+    const here = {...body,yaw:body.heading};
+    this.side = 1;
+    this.#gather(here,lanes.slice(0,few ? 4 : lanes.length),baby+1,([ahead,side,down])=>place(here,ahead-behind,side*1.3,down),body.heading);
+    this.#trick = podding.tricks[1];
+    this.#go('racing');
+  }
+
+  // A pod with a place for each `spot`, and `at` says where each one starts. `first` is the number of the first.
+  #gather(here,spots,first,at,yaw) {
+    const random = this.#random;
     this.#frame = {...here,busy:0};
-    this.#course = body.heading;
+    this.#course = here.heading;
     this.#apart = this.#tight = this.#check = 0;
     this.#friend = null;
-    this.members = places.slice(0,count).map((spot,i)=>{
-      const p = place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)), yaw = body.heading-way*2;
+    this.members = spots.map((spot,k)=>{
+      const p = at(spot), i = first+k;
       return {x:p.x,z:p.z,depth:clamp(p.depth,1,sandDepth(-p.z)-1.5),yaw,pitch:0,roll:0,scale:i===baby ? small : .9+.15*random(),beat:7*random(),effort:1,way:yaw,last:yaw,curve:0,arch:0,flipper:0,wag:0,
         own:i,seat:[...spot],at:[...spot],speed:podding.fast,vx:Math.sin(yaw)*podding.fast,vz:-Math.cos(yaw)*podding.fast,sink:0,level:0,heave:0,lift:0,bank:0,spin:0,turn:0,
         drift:[random(),random(),random()].map(n=>[n*6.28,.35+.5*n]),act:null,distance:Infinity,target:null};
     });
     for (const m of this.members) m.level = m.depth;
-    this.#go('coming');
-    return true;
   }
 
   #leave(body) {
-    const {heading} = body, urgent = this.#urgent, played = this.state==='playing' && this.age>=podding.plays;
+    const {heading} = body, urgent = this.#urgent, played = this.state==='racing' || this.state==='playing' && this.age>=podding.plays;
     // Off ahead and to one side, where there's room to see them go.
     const ways = [.55,.85,1.2,.3,1.6].flatMap(n=>[n,-n]).map(n=>heading-this.side*n);
     this.#exit = ways.find(yaw=>[8,16,24,32,40].every(far=>{
@@ -176,7 +202,7 @@ export class Pod {
     this.#rocks = rocksAround(body,32);
     const tight = body.avoid || !roomFor(body,podding.tight) || sandDepth(-body.z)<podding.sand-2;
     this.#tight = tight ? this.#tight+1 : 0;
-    if (this.busy && this.#tight>7) this.#leave(body);
+    if ((this.busy || this.state==='racing') && this.#tight>7) this.#leave(body);
   }
 
   #play(body,calm) {
@@ -217,8 +243,21 @@ export class Pod {
   }
 
   // Where one is heading for: ahead, to the right and further down from the turtle.
+  // In a race the turtle turns towards them faster than they can get out of its way, so they duck under it. Returns how
+  // soon and how nearly one will be in the way, from 0 to 1.
+  #crossing(m,body) {
+    let most = 0;
+    for (const time of [0,.25,.5,.8,1.1]) {
+      const turn = body.turn*turnRate*(body.agile ?? 1)*time, mid = body.heading+turn/2;
+      const then = {...body,x:body.x+Math.sin(mid)*body.speed*time,z:body.z-Math.cos(mid)*body.speed*time,heading:body.heading+turn};
+      const {ahead,side} = from(then,{x:m.x+m.vx*time,z:m.z+m.vz*time,depth:m.depth});
+      if (ahead>under.behind && ahead<under.front) most = Math.max(most,smooth(under.wide,under.near,Math.abs(side)));
+    }
+    return most;
+  }
+
   #goal(m,body) {
-    const {act} = m, narrow = this.#narrow, t = this.#clock, squeeze = 1-.27*narrow;
+    const {act} = m, narrow = this.#narrow, t = this.#clock, squeeze = 1-(this.state==='racing' ? .16 : .27)*narrow;
     let [ahead,side,down] = m.seat;
     side *= squeeze;
     // They close up while the turtle turns or dives, or they'd swing off the edge of the screen.
@@ -242,7 +281,7 @@ export class Pod {
   #move(m,body,on) {
     const {state} = this, {act} = m, frame = this.#frame, {pitch} = m;
     if (act && (act.age += step)>lasts[act.kind]) m.act = null;
-    let vx, vz, level, top = state==='playing' ? podding.lively : podding.fast;
+    let vx, vz, level, top = state==='playing' ? podding.lively : state==='racing' ? podding.racing : podding.fast;
     if (state==='leaving') {
       vx = Math.sin(m.exit)*top;
       vz = -Math.cos(m.exit)*top;
@@ -268,6 +307,11 @@ export class Pod {
       vx = m.sx+(spot.x-m.x)*eager;
       vz = m.sz+(spot.z-m.z)*eager;
       level = spot.depth;
+      // One that's up for a breath stays above until it's over to its own side, and one that's below waits to go up.
+      const crossing = state==='racing' ? this.#crossing(m,body) : 0;
+      if (crossing && m.level<body.depth-1) level = Math.min(level,m.level);
+      else level += Math.max(0,body.depth+under.down-level)*crossing;
+      if (crossing && act?.kind==='breathe' && m.level>=body.depth-1) m.act = null;
       if (parent) top += 1;
     }
     [vx,vz] = this.#avoid(m,body,vx,vz);

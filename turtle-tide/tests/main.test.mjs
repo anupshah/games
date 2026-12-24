@@ -57,9 +57,10 @@ const stubs = {
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
   './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
+  './challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
-    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose() {}, hide() { this.open = false; }};
+    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { this.open = false; }};
   };`,
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
@@ -87,7 +88,7 @@ async function load(search = '', saved = {}, since = 0) {
     return {
       style: {setProperty() {}}, dataset: {}, classList: {add() {}}, firstChild: {}, attributes,
       setAttribute(name, value) { attributes[name] = String(value); },
-      addEventListener() {}, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
+      addEventListener(name, run) { if (name === 'click') this.opens = run; }, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
       animate: () => ({cancel() {}}), focus() {}, closest() {}
     };
   };
@@ -1628,8 +1629,9 @@ test('words lead to a humpback’s face in the corner away from it, stop as it l
       assert.ok(!calls(game));
     }
     assert.ok(waved > .9);
-    saved.turtleTideFaces = localStorage.getItem('turtleTideFaces');
-    assert.equal(saved.turtleTideFaces, String(Math.min(3, dive)));
+    // A link for trying something saves nothing, so the count is given to the next dive here.
+    assert.equal(localStorage.getItem('turtleTideFaces'), saved.turtleTideFaces ?? null);
+    saved.turtleTideFaces = String(Math.min(3, dive));
   }
 });
 
@@ -2178,4 +2180,137 @@ test('oxygen that was nearly gone comes back with enough to reach the top', asyn
   begin(again);
   again.run(.2);
   assert.ok(seen.air.level > saving.air-.4 && !seen.air.warning);
+});
+
+// Watch the small challenges for as long as `seconds`, with the turtle steered by `drive`.
+async function challenged(t, search, saved, seconds, drive) {
+  const seen = {asked: [], done: 0, shown: 0, now: null};
+  let subject = null, last = null, finished = false;
+  t.after(() => { for (const name of ['carded', 'boxed', 'beside']) delete globalThis[name]; });
+  globalThis.boxed = s => { subject = s; };
+  const game = await load(search, saved);
+  globalThis.carded = challenge => {
+    seen.now = challenge;
+    if (challenge.now && challenge.now !== last) seen.asked.push(challenge.now.kind);
+    if (challenge.done && !finished) seen.done++;
+    [last, finished] = [challenge.now, challenge.done];
+    if (!challenge.shown) return;
+    seen.shown++;
+    assert.ok(!subject && !game.get('hint').textContent && !game.get('notice').textContent && game.get('aside').dataset.racing !== 'on');
+    assert.ok(game.air() > 32 && !game.get('aside').dataset.warning);
+    assert.ok(Number(localStorage.getItem('turtleTidePractice')) >= guiding.enough || search.includes('try=challenge'));
+  };
+  begin(game);
+  for (let i = 0; i < seconds*20 && game.phase() === 'playing'; i++) {
+    drive?.(game, i/20, seen);
+    game.frame();
+  }
+  return {game, seen};
+}
+const practisedAlready = {turtleTidePractice: String(guiding.enough)};
+
+test('a small challenge comes in an ordinary dive, and never with a box, a message, a race or little oxygen', async t => {
+  let asked = 0, dives = 0, shown = 0;
+  // It goes down again after each breath, and up for the next one in good time.
+  const breathe = (game, time) => {
+    const up = game.air() < 45;
+    if (up !== breathe.up) {
+      game.emit('keyup', {key: up ? 'ArrowUp' : 'ArrowDown'});
+      if (up) game.press('ArrowDown');
+    }
+    breathe.up = up;
+    if (!up) time%8 < .5 ? game.press('ArrowUp') : game.emit('keyup', {key: 'ArrowUp'});
+  };
+  for (let seed = 1; seed <= 8; seed++) {
+    breathe.up = false;
+    const {seen} = await challenged(t, `?seed=${seed}`, practisedAlready, 240, breathe);
+    asked += seen.asked.length;
+    shown += seen.shown/20;
+    dives++;
+  }
+  t.diagnostic(`${asked} challenges in ${dives} dives of up to 4 minutes, on the screen for ${Math.round(shown)} s in all`);
+  assert.ok(asked >= dives && asked <= 4*dives, `${asked}`);
+});
+
+test('a player who is still learning is never asked', async t => {
+  const {seen} = await challenged(t, '?seed=2', {turtleTidePractice: '0'}, 60);
+  assert.ok(practised() >= guiding.enough || !seen.asked.length);
+});
+
+test('doing a challenge gives three fish, and trying one saves nothing', async t => {
+  const m = {}, far = {x: 0, z: 0};
+  globalThis.beside = (swim, add) => add('stingray', m, {...far, depth: swim.depth});
+  const {game, seen} = await challenged(t, '?try=challenge&seed=3', {}, 0);
+  globalThis.beside = (swim, add) => {
+    if (seen.now?.now && !seen.now.done) far.near = Math.max(4, (far.near ?? 14)-.3);
+    Object.assign(far, {x: swim.x+(far.near ?? 14)*Math.sin(swim.heading), z: swim.z-(far.near ?? 14)*Math.cos(swim.heading)});
+    add('stingray', m, {...far, depth: swim.depth});
+  };
+  let before = 0;
+  for (let i = 0; i < 400 && !seen.done; i++) {
+    before = Number(game.get('score').value) || 0;
+    game.frame();
+  }
+  assert.equal(seen.asked[0], 'stingray');
+  assert.equal(seen.done, 1);
+  assert.ok(game.get('score').value >= before+3);
+  assert.equal(localStorage.getItem('turtleTideBest'), null);
+});
+
+test('a challenge goes at once when a dangerous animal comes, and none starts while it is there', async t => {
+  const m = {}, near = company(t, 'shark', 40);
+  near.place = false;
+  const {game, seen} = await challenged(t, '?try=challenge&seed=3', {}, 0);
+  globalThis.beside = (swim, add) => add('stingray', m, {x: swim.x+13*Math.sin(swim.heading), z: swim.z-13*Math.cos(swim.heading), depth: swim.depth});
+  for (let i = 0; i < 100 && !seen.now?.now; i++) game.frame();
+  assert.ok(seen.now.now);
+  near.place = true;
+  game.run(.15);
+  assert.ok(near.live.current && !seen.now.now && !seen.now.shown);
+  for (let i = 0; i < 200 && near.live.current && game.phase() === 'playing'; i++) {
+    game.frame();
+    assert.ok(!near.live.current || !seen.now.now);
+  }
+});
+
+test('trying a race starts it by itself, goes where it says without steering, and saves nothing', async () => {
+  for (const [name, least] of [['wreckrace', 7], ['deeprace', 14], ['dolphinrace', 0]]) {
+    const game = await load(`?try=${name}&seed=4`);
+    game.get('play').onclick();
+    let deepest = 0, began = Infinity;
+    for (let t = 0; t < 42; t += .05) {
+      game.frame();
+      if (game.get('race').hidden === false) began = Math.min(began, t);
+      deepest = Math.max(deepest, parseFloat(game.get('depth').value ?? game.get('depth').textContent) || 0);
+    }
+    assert.ok(began < 14, `${name}: ${began}`);
+    assert.ok(deepest >= least, `${name}: ${deepest}`);
+    assert.ok(Number(game.get('score').value) > 10, name);
+    assert.equal(localStorage.getItem('turtleTideBest'), null);
+    assert.equal(localStorage.getItem('turtleTideDive'), null);
+  }
+});
+
+test('the book on the game screen pauses the dive, and closing it counts down and carries on', async () => {
+  const game = await load();
+  game.get('play').onclick();
+  game.run(1);
+  // Nothing during the countdown.
+  globalThis.shown = null;
+  game.get('book').opens();
+  assert.equal(globalThis.shown, null);
+  assert.equal(game.phase(), 'countdown');
+  game.run(8);
+  const air = game.air();
+  game.get('book').opens();
+  assert.equal(game.phase(), 'paused');
+  assert.equal(globalThis.shown, 'book');
+  assert.equal(game.get('main').hidden, true); // The pause screen isn't behind it.
+  game.run(5);
+  assert.equal(game.air(), air);
+  globalThis.shut();
+  assert.equal(game.phase(), 'countdown');
+  game.run(3.3);
+  assert.equal(game.phase(), 'playing');
+  assert.ok(Math.abs(game.air()-air) <= 1);
 });

@@ -1,0 +1,115 @@
+import { facts, order } from './animal-facts.js';
+
+// The ocean book: every animal in animal-facts.js, and a few places. Each one is a shadow until the player has met it, and
+// a shadow gives a clue. The animals met are saved as before, and the places are the ones already on the map, so the book
+// keeps nothing of its own.
+
+const wiki = page=>'https://en.wikipedia.org/wiki/'+page;
+// `found` says which of the map's ids belong to a place. The words are like the ones in animal-facts.js, and need the player's yes too.
+export const places = {
+  trader:{name:'Broken ship', called:'the broken ship', link:'Merchant_ship', found:id=>id==='wreck/0/0', says:[
+    ['A ship like this took things from one land to another.',wiki('Merchant_ship')],
+    ['It broke in two. You can swim right through the middle!',wiki('Shipwreck')]
+  ]},
+  galleon:{name:'Big old galleon', called:'the big old galleon', link:'Galleon', found:id=>id==='wreck/1/0', says:[
+    ['Galleons sailed the sea hundreds of years ago.',wiki('Galleon')],
+    ['Most had three or four masts to hold their sails.',wiki('Galleon')]
+  ]},
+  jars:{name:'Ship of jars', called:'the ship of jars', link:'Amphora', found:id=>id==='wreck/2/0', says:[
+    ['This ship was full of tall jars with two handles.',wiki('Amphora')],
+    ['Long ago, jars like these held wine and olive oil.',wiki('Amphora')]
+  ]},
+  hill:{name:'Coral hill', called:'a coral hill', link:'Coral_reef', found:id=>id.startsWith('deep/'), says:[
+    ['This is a hill under the sea, a long way from the beach.',wiki('Seamount')],
+    ['Most corals grow near the top of the sea, because they need sunlight.','https://oceanservice.noaa.gov/facts/coral.html',wiki('Coral_reef')]
+  ]}
+};
+export const entries = {...facts,...places};
+export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral'].includes(kind))],['Things and places',['submarine','coral','wreck',...Object.keys(places)]]];
+export const all = pages.flatMap(([,kinds])=>kinds);
+
+// The ones found so far, given the kinds met and the ids of the places on the map. Finding any wreck counts as seeing one.
+export function filled(known,ids=[]) {
+  const seen = new Set([...ids]);
+  return all.filter(kind=>kind in known || places[kind] && [...seen].some(places[kind].found) || kind==='wreck' && [...seen].some(id=>id.startsWith('wreck/')));
+}
+
+// Where to look, as a little picture and a few words. A clue never says the name.
+export const homes = {
+  reef:['By the coral','<path d="M12 21v-9M12 16 7 12V6M12 14l5-4V5M7 9 4 7M17 8l3-2M12 12V3"/>'],
+  open:['Out in the open sea','<path d="M2 7q2.5-3 5 0t5 0 5 0 5 0M2 13q2.5-3 5 0t5 0 5 0 5 0M2 19q2.5-3 5 0t5 0 5 0 5 0"/>'],
+  top:['At the top of the sea','<path d="M2 17q2.5-3 5 0t5 0 5 0 5 0M12 13V3M7 8l5-5 5 5"/>'],
+  sand:['Down on the sand','<path d="M12 3v10M7 9l5 5 5-5M2 20q5-4 10 0t10-1"/>'],
+  ship:['By a sunken ship','<path d="M3 14h18l-3 6H7zM11 14V3l7 7h-7"/>']
+};
+export const clues = {
+  turtle:['reef','Look in the middle of your screen!'],
+  diver:['reef','They blow bubbles near the reef, and they like to wave.'],
+  humpback:['open','Listen for a slow song, far from the beach. It’s very, very big.'],
+  dolphin:['open','They come in a big gang to leap and play with you.'],
+  whaleshark:['open','It’s huge and spotty, and it swims slowly in deep water.'],
+  sunfish:['open','It’s big and round and flat. It likes to lie in the sun.'],
+  blacktip:['reef','It’s shy, and it swims round the reefs. Look at the tips of its fins.'],
+  nurse:['reef','It floats very still beside tall rocks. It’s gentle.'],
+  white:['open','You may see one far away. Look, but keep your distance!'],
+  tiger:['open','It has stripes on its sides. Look from far away!'],
+  octopus:['reef','It sits on big round coral, then curls up to hide.'],
+  stingray:['sand','It’s as flat as a pancake. Look down on the sand near the beach.'],
+  moonjelly:['open','It’s pale and see-through, and you can eat it. Look in a big crowd.'],
+  mauve:['open','It’s purple, and it glows. Look, but don’t touch!'],
+  flyingfish:['top','Look up! They jump right out of the water.'],
+  gold:['open','It’s yellow, and it’s your favourite snack.'],
+  puffer:['reef','If you get close, it blows up like a balloon.'],
+  lionfish:['reef','It has red and white stripes, and long spiky fins.'],
+  boxfish:['reef','It’s blue and square, and it loves to spin.'],
+  seahorse:['reef','It holds on tight with its curly tail.'],
+  moray:['reef','It peeps out of a hole and opens its mouth wide.'],
+  chromis:['reef','A cloud of little green ones floats over the coral.'],
+  anthias:['reef','They’re bright pink, in a big busy group.'],
+  damsel:['reef','They’re tiny and very, very blue.'],
+  humbug:['reef','They’re white with black stripes, like a sweet.'],
+  ruby:['reef','They’re red with big eyes.'],
+  clown:['reef','They’re orange with white stripes, and they stay in one place.'],
+  gramma:['reef','They’re half purple and half pink.'],
+  wrasse:['reef','They’re green and pink, and they chase each other.'],
+  tang:['reef','They’re dark blue and round, and nibble at the coral.'],
+  butterfly:['reef','They’re white, with a black mask over their eyes.'],
+  angel:['reef','It’s dark blue with bright stripes, and it’s often alone.'],
+  banner:['reef','They’re black and white, with a long streamer on top.'],
+  parrot:['reef','They crunch the rock with a beak.'],
+  fusilier:['reef','They rush past together in a long blue stream.'],
+  silver:['open','They’re small and shiny. Some swim along beside you.'],
+  coral:['reef','Look for a patch with no colours, near the beach.'],
+  wreck:['sand','It sailed on top of the sea, a long time ago.'],
+  submarine:['open','It’s yellow, with bright lights and a friendly driver.'],
+  trader:['ship','Swim straight out from the beach, then look to the left.'],
+  galleon:['ship','It’s far out from the beach, a little to the right.'],
+  jars:['ship','Swim along the coast to the left. Look for a big pile of pots.'],
+  hill:['sand','Swim a long way out. It comes up from the bottom of the deep sea.']
+};
+
+// The words in the book.
+export const words = {
+  some:(found,most)=>found===most ? 'You’ve found all '+most+'!' : 'You’ve found '+found+' of '+most,
+  shadow:'What is this?',
+  start:'Swim close to an animal and it goes in your book. Tap a shadow for a clue!', // While there's little in it.
+  hidden:'Not found yet. Get a clue',
+  picture:'A dark shape'
+};
+// The ones already found for `?try=book`.
+export const sample = ['turtle','gold','chromis','clown','octopus','puffer','dolphin','humpback','stingray','coral'];
+
+// "How to play" in the book, each with a picture. The first is for how this player steers.
+const pointer = '<circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/>';
+export const steers = {
+  drag:[pointer,'Drag to steer. Up dives, down rises.'],
+  tilt:['<rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(18 12 12)"/><path d="M2 7q-2 5 0 11M22 17q2-5 0-11"/>','Tilt or drag to steer. Tilt away to dive, and towards you to rise.'],
+  keys:[pointer,'Press ← and → to turn, ↑ to dive and ↓ to rise.']
+};
+export const rules = [
+  ['<path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/>','Swim up for air when your oxygen is low.','air'],
+  ['<path d="M7 12Q14 0 23 12Q14 24 7 12L1 18Q4 12 1 6Z"/><circle cx="18" cy="11" r="1"/>','Eat fish for energy and speed.','fish'],
+  ['<path d="M7 12Q14 0 23 12Q14 24 7 12L1 18Q4 12 1 6Z"/><circle cx="18" cy="11" r="1"/>','Catch a rainbow fish to start a race!','race'],
+  ['<path d="M12 3 22 20H2Z"/><path d="M12 9v5m0 3v.1"/>','If you see this sign, swim away!','danger']
+];
+export const little = 4; // The book explains itself while fewer than this many have been found. The turtle and the gold fish come at once.

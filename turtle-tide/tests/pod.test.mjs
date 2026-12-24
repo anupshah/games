@@ -321,3 +321,32 @@ test('ordinary dives have the pod and not two or three dolphins that only cross'
   }
   assert.ok(kinds.size>1 && !kinds.has('dolphin'),[...kinds].join());
 });
+
+test('in a race a few of them come from behind on both sides, keep up with it, and never cut through the turtle as it turns', () => {
+  for (const narrow of [0, 1]) for (let seed = 1; seed <= 8; seed++) {
+    const pod = new Pod(seed), body = Object.assign(swimmer(), {x: -220, z: -580, depth: 4, heading: 2, yaw: 2, speed: 4, agile: 1.4});
+    let beside = 0, steps = 0, ahead = 0;
+    for (let t = 0; t < 33; t += step) {
+      body.speed = Math.min(11, t < 3 ? 4 : 4+7*(t-3));
+      advance(body, t > 12 && t < 13 ? .5 : 0, 0, step);
+      pod.advance(body, {quiet: false, other: true, race: true, narrow});
+      if (t < step) assert.ok(pod.members.length >= 4 && pod.members.every(m => from(body, m).ahead < -4));
+      if (t < 7) continue;
+      steps++;
+      const at = pod.members.map(m => from(body, m));
+      if (at.filter(p => p.away < 13).length >= 4) beside++;
+      if (at.some(p => p.ahead > 2 && p.ahead < 14 && Math.abs(p.side) < 6)) ahead++;
+      // The turtle is about a metre wide, so any nearer than this a dolphin would swim through it.
+      for (const p of at) assert.ok(p.ahead < -2 || p.ahead > 6 || Math.hypot(p.side, p.down) > .75, JSON.stringify(p));
+    }
+    assert.ok(beside > .9*steps && ahead > .8*steps, `${beside/steps} ${ahead/steps}`);
+    pod.advance(body, {quiet: false, other: true, race: false, narrow});
+    assert.equal(pod.state, 'leaving');
+    for (let t = 0; t < 14 && pod.state; t += step) {
+      body.speed = Math.max(4, body.speed-4*step);
+      advance(body, 0, 0, step);
+      pod.advance(body, {quiet: false, other: false, narrow});
+    }
+    assert.equal(pod.state, '');
+  }
+});

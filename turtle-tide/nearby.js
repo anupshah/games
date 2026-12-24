@@ -3,6 +3,7 @@ import { onBank } from './areas.js';
 import { homesNear } from './curious-fish.js';
 import { reefsInSight, reefTop, wrecksNear } from './reef-places.js';
 import { patchNear } from './bleaching.js';
+import { cruising } from './reef-shark.js';
 import { offering } from './what.js';
 import { position } from './fish.js';
 import { sandDepth } from './swim.js';
@@ -10,25 +11,26 @@ import { sandDepth } from './swim.js';
 const heads = {humpback:4.6, whaleshark:3.4}; // How far each one's head is from its middle.
 // Everything about that a "What is this?" box could be about, as {kind, m, x, depth, z}. The kinds are the names in
 // animal-facts.js. `crest` is how deep its top is, where that has to be in view and not its middle. `only` asks for just
-// one kind, which is quicker. `life` is what wildlife.js has near the turtle.
+// one kind, which is quicker. A `quick` one goes past fast, so a short look has to be enough. `life` is what wildlife.js has near the turtle.
 export function animalsNear(sea,life,swim,time,only) {
-  const found = [], add = (kind,m,at=m)=>{ if (!only || kind===only) found.push({kind,m,x:at.x,depth:at.depth,crest:at.crest,z:at.z}); };
+  const found = [], add = (kind,m,at=m)=>{ if (!only || kind===only) found.push({kind,m,x:at.x,depth:at.depth,crest:at.crest,z:at.z,quick:at.quick}); };
   const clear = m=>m.clear===undefined || m.clear>.6;
   // The ring goes round the head of the longest ones. Their middle is often out of view when they're close.
   const face = (kind,m)=>heads[kind] ? {x:m.x+heads[kind]*Math.sin(m.yaw)*Math.cos(m.pitch ?? 0),z:m.z-heads[kind]*Math.cos(m.yaw)*Math.cos(m.pitch ?? 0),depth:m.depth-heads[kind]*Math.sin(m.pitch ?? 0)} : m;
-  const all = (kind,members)=>{ for (const m of members) if (clear(m)) add(kind,m,face(kind,m)); };
-  const {encounters:{current:group},faraway,pod,tip,harmless,wall,flyers,shoal} = sea;
+  const all = (kind,members,quick)=>{ for (const m of members) if (clear(m)) add(kind,m,{...face(kind,m),quick}); };
+  const {encounters:{current:group},faraway,pod,tip,harmless,wall,flyers,shoal,leap} = sea;
   if (group) all({jellyfish:'mauve',whale:'humpback',shark:group.breed ?? 'white'}[group.kind] ?? group.kind,group.members);
   all(faraway.kind==='humpbacks' ? 'humpback' : faraway.kind,faraway.members);
-  all('dolphin',pod.members);
-  all('blacktip',tip.members);
+  if (leap) all('humpback',leap.members,true);
+  all('dolphin',pod.members,pod.state==='leaving');
+  all('blacktip',tip.members,tip.shark?.speed>.6*cruising.quick);
   all('nurse',harmless.nurse.members);
   all('whaleshark',harmless.whale.members);
   all('sunfish',harmless.sunfish.members);
   all('submarine',harmless.submarine.members);
   all('mauve',wall.stinging);
   all('moonjelly',wall.tasty.filter(m=>!m.eaten));
-  all('flyingfish',flyers.members);
+  all('flyingfish',flyers.members,true);
   if (!only || only==='gold') for (const f of shoal.nearby) {
     const {x,y,z} = position(f,time);
     add('gold',f,{x,depth:-y,z});

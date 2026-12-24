@@ -1,15 +1,17 @@
-import { facts, order, phrases } from './animal-facts.js';
+import { phrases } from './animal-facts.js';
+import { all as everything, clues, entries, filled, homes, little, pages, rules, steers, words } from './book.js';
 
 const wary = 450; // Milliseconds before a tap counts, so the one that opened the panel can't also press what's under it.
 
-// The panel with a few words about one animal, and the list of the animals met. `portraits` draws them, and `known` has
-// the kinds that the player has met.
-export function whatPanel(portraits,known) {
-  const one = document.getElementById('animal'), all = document.getElementById('animals'), list = all.querySelector('ul');
+// The panel with a few words about one animal, and the ocean book. `portraits` draws them, `known` has the kinds that the
+// player has met, and `places` gives the ids of the places on the map.
+export function whatPanel(portraits,known,places=()=>[]) {
+  const one = document.getElementById('animal'), all = document.getElementById('animals'), book = all.querySelector('.pages');
+  const start = all.querySelector('.intro'), playing = all.querySelector('details'), guide = all.querySelector('.rules'), found = all.querySelector('.found');
   const title = one.querySelector('h2'), picture = one.querySelector('canvas'), photo = one.querySelector('img'), credit = one.querySelector('figcaption');
-  const says = one.querySelector('.says'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('button');
+  const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('button');
   const count = all.querySelector('p'), leave = all.querySelector('button'), pictures = new Map();
-  let opened = 0, after, diving = false, turn = 0;
+  let opened = 0, after, leaving, was, diving = false, turn = 0;
 
   for (const dialog of [one,all]) {
     dialog.addEventListener('click',event=>{
@@ -20,11 +22,22 @@ export function whatPanel(portraits,known) {
     // Holding Enter down to open it mustn't close it again.
     dialog.addEventListener('keydown',event=>{ if (event.repeat && ['Enter',' '].includes(event.key)) event.preventDefault(); },true);
   }
-  back.addEventListener('click',()=>one.close());
+  // How big the panel was, because it has no size once it's closed.
+  function measure() { was = {width:one.offsetWidth,height:one.offsetHeight,picture:picture.hidden ? photo : picture}; }
+  back.addEventListener('click',()=>{
+    measure();
+    one.close();
+  });
+  one.addEventListener('cancel',measure);
   leave.addEventListener('click',()=>all.close());
   one.addEventListener('close',()=>{
     const then = after;
     after = null;
+    then?.(was);
+  });
+  all.addEventListener('close',()=>{
+    const then = leaving;
+    leaving = null;
     then?.();
   });
   function online() {
@@ -35,17 +48,21 @@ export function whatPanel(portraits,known) {
   function draw(canvas,kind) {
     try { portraits.draw(canvas,kind); } catch (error) { console.error(error); } // The words matter more than the picture.
   }
-  // `then` is called once it closes. `dive` is true in the middle of a dive.
-  function show(kind,{dive=false,then}={}) {
-    const {name,says:words,link,photo:real} = facts[kind];
+  // `then` is called once it closes, with how big it was. `dive` is true in the middle of a dive. A `shadow` has a clue, and never says what it is.
+  function show(kind,{dive=false,then,shadow=false}={}) {
+    const [home,clue] = clues[kind], [where,icon] = homes[home], entry = entries[kind], {link} = entry;
+    const name = shadow ? words.shadow : entry.name, says = shadow ? [[clue]] : entry.says, real = shadow ? null : entry.photo;
     after = then;
     diving = dive;
     title.textContent = name;
-    says.replaceChildren(...words.map(([text])=>{
+    lines.replaceChildren(...says.map(([text])=>{
       const p = document.createElement('p');
       p.textContent = text;
       return p;
     }));
+    place.hidden = !shadow;
+    place.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg> '+where;
+    more.parentElement.hidden = shadow;
     more.href = 'https://en.wikipedia.org/wiki/'+link;
     more.textContent = phrases.more;
     back.textContent = dive ? phrases.swim : phrases.back;
@@ -55,9 +72,10 @@ export function whatPanel(portraits,known) {
       photo.src = new URL(real.file,import.meta.url);
       photo.alt = real.alt;
       credit.textContent = real.credit;
-    } else picture.setAttribute('aria-label',phrases.drawn(name));
+    } else picture.setAttribute('aria-label',shadow ? words.picture : phrases.drawn(name));
     online();
     one.dataset.kind = kind;
+    one.dataset.shadow = shadow;
     opened = performance.now();
     one.showModal();
     one.scrollTop = 0;
@@ -69,39 +87,72 @@ export function whatPanel(portraits,known) {
     }
   }
 
-  function choose() {
-    const met = order.filter(kind=>kind in known), {length} = order, left = length-met.length, mine = ++turn;
-    count.textContent = phrases.met(met.length,length);
-    const waiting = [];
-    list.replaceChildren(...met.map(kind=>{
-      const item = document.createElement('li'), button = document.createElement('button'), name = document.createElement('span');
-      let small = pictures.get(kind);
-      if (!small) {
-        small = document.createElement('canvas');
-        [small.width,small.height] = [240,160];
-        small.setAttribute('aria-hidden',true);
-        waiting.push([small,kind]);
-      }
-      name.textContent = facts[kind].name;
-      button.append(small,name);
-      button.addEventListener('click',()=>show(kind));
-      item.append(button);
+  // The ocean book. Whatever hasn't been found yet is a shadow, and pressing it gives a clue. `then` is called once it closes,
+  // `dive` is true in the middle of a dive, and `how` is how this player steers.
+  function choose({dive=false,then,how='drag'}={}) {
+    const mine = ++turn, met = new Set(filled(known,places()));
+    leaving = then;
+    count.textContent = words.some(met.size,everything.length);
+    start.textContent = met.size<little ? words.start : '';
+    leave.textContent = dive ? phrases.swim : phrases.back;
+    playing.open = false;
+    guide.replaceChildren(...[[...steers[how],'steer'],...rules].map(([icon,text,kind])=>{
+      const item = document.createElement('li');
+      item.dataset.kind = kind;
+      item.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg><span></span>';
+      item.lastChild.textContent = text;
       return item;
-    }),...left ? [Object.assign(document.createElement('li'),{className:'left',textContent:phrases.left(left)})] : []);
+    }));
+    found.replaceChildren(...pages.map(([title,kinds])=>{
+      const section = document.createElement('section'), heading = document.createElement('h3'), list = document.createElement('ul');
+      heading.textContent = title;
+      list.replaceChildren(...kinds.map(kind=>tile(kind,met.has(kind))));
+      section.append(heading,list);
+      return section;
+    }));
     opened = performance.now();
     all.showModal();
-    list.scrollTop = 0;
+    book.scrollTop = 0;
     leave.focus({preventScroll:true});
-    // One for each frame, so the list never holds up a touch.
+    // Only the ones that are nearly in view, and one for each frame, so the book never holds up a touch.
+    const waiting = [], near = new IntersectionObserver(list=>{
+      for (const {target,isIntersecting} of list) if (isIntersecting) {
+        near.unobserve(target);
+        waiting.push(target);
+      }
+    },{root:book,rootMargin:'160px'});
+    for (const canvas of book.querySelectorAll('canvas:not([data-drawn])')) near.observe(canvas);
     (function next() {
       requestAnimationFrame(()=>{
-        const [canvas,kind] = waiting.shift() ?? [];
-        if (!canvas || !all.open || mine!==turn) return;
-        draw(canvas,kind);
-        pictures.set(kind,canvas);
+        if (!all.open || mine!==turn) return near.disconnect();
+        const canvas = !one.open && waiting.shift();
+        if (canvas) {
+          draw(canvas,canvas.dataset.kind);
+          canvas.dataset.drawn = true;
+        }
         next();
       });
     })();
+  }
+  function tile(kind,met) {
+    const item = document.createElement('li'), button = document.createElement('button'), name = document.createElement('span'), [where,icon] = homes[clues[kind][0]];
+    let small = pictures.get(kind);
+    if (!small) {
+      pictures.set(kind,small = document.createElement('canvas'));
+      [small.width,small.height] = [240,160];
+      small.dataset.kind = kind;
+      small.setAttribute('aria-hidden',true);
+    }
+    if (met) name.textContent = entries[kind].name;
+    else {
+      button.className = 'shadow';
+      button.setAttribute('aria-label',words.hidden+': '+where);
+      name.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg> ?';
+    }
+    button.append(small,name);
+    button.addEventListener('click',()=>show(kind,{shadow:!met}));
+    item.append(button);
+    return item;
   }
 
   return {
@@ -109,7 +160,7 @@ export function whatPanel(portraits,known) {
     get open() { return one.open || all.open; },
     // Something else has taken over the screen.
     hide() {
-      after = null;
+      after = leaving = null;
       for (const dialog of [one,all]) if (dialog.open) dialog.close();
     }
   };

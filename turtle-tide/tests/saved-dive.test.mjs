@@ -41,7 +41,7 @@ test('the ids of the fish in the sea are never mistaken for a race’s', () => {
     assert.equal(about(swimmer(60), {collected}).caught.length, collected.size);
   }
   const names = [...readFileSync(new URL('../race.js', import.meta.url), 'utf8').matchAll(/(?:tower|school)\('(\w+)\/'/g)].map(m => m[1]);
-  assert.deepEqual(names.sort(), ['ball', 'shoal']);
+  assert.deepEqual([...new Set(names)].sort(), ['ball', 'shoal']);
 });
 
 test('fish already caught stay caught', () => {

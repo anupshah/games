@@ -12,7 +12,7 @@
 //           photo:{file:'photos/octopus.webp', alt:'An octopus on a reef', credit:'Photo: Name, CC BY 4.0'}
 //
 // To add something new, add it here, then give subjects in what.js how near it has to be, tell nearby.js where it is,
-// and add how to draw it to portraits.js.
+// add how to draw it to portraits.js, and give it a clue in book.js.
 const wiki = page=>'https://en.wikipedia.org/wiki/'+page;
 const museum = page=>'https://www.floridamuseum.ufl.edu/discover-fish/species-profiles/'+page+'/';
 
@@ -191,7 +191,7 @@ export const facts = {
     ['It has a big, strong window, and robot arms to pick things up.','https://www.geomar.de/en/st/jago/specifications-logistics',wiki('Submersible')]
   ]}
 };
-// The order in the list of animals met.
+// The order in the ocean book, which is in book.js with the clues.
 export const order = Object.keys(facts);
 
 // The other words in the panel and the list.
@@ -202,7 +202,5 @@ export const phrases = {
   paused:'It opens in a new tab. Your dive stays paused until you come back.',
   link:'It opens in a new tab.',
   offline:'You need the internet for this link.',
-  drawn:name=>name+', drawn by the game',
-  met:(some,all)=>some+' of '+all,
-  left:n=>n===1 ? 'One more to find!' : n+' more to find!'
+  drawn:name=>name+', drawn by the game'
 };

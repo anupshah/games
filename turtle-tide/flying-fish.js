@@ -20,7 +20,7 @@ export const flying = {
 export const flyer = {long:flying.long, colours:[[.10,.27,.70],[.90,.97,1.0],[.62,.84,1.0]]};
 
 // A curve between two heights which leaves and arrives at a set rate, in metres a second.
-function curve(t,over,[a,rise],[b,fall]) {
+export function curve(t,over,[a,rise],[b,fall]) {
   const u = t/over, v = u*u, w = v*u;
   return a*(2*w-3*v+1)+rise*over*(w-2*v+u)+b*(3*v-2*w)+fall*over*(w-v);
 }

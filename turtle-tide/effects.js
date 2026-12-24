@@ -130,8 +130,9 @@ export function effects(scene,solid) {
   }
   // A dolphin diving back in after a leap pulls a trail of bubbles down with it, and leaves rings
   // of foam on the waterline.
-  function splash({x,z,yaw}) {
+  function splash({x,z,yaw},kind) {
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
+    if (kind==='whale') return crash(x,z,sin,cos);
     for (let i=0; i<26; i++) {
       const along = 1.5*Math.random(), side = (Math.random()-.5)*.7;
       emit(x+sin*along+cos*side,-.15-.75*along,z-cos*along+sin*side,sin*(1+3*Math.random())+(Math.random()-.5)*1.4,-1.8*Math.random(),-cos*(1+3*Math.random())+(Math.random()-.5)*1.4,false).size *= 1.6+2.2*Math.random();
@@ -140,6 +141,20 @@ export function effects(scene,solid) {
       const a = i*2.4, p = emit(x,0,z,0,0,0,false);
       Object.assign(p,{ring:{x,z,a,r:.15+.3*Math.random(),out:1.1+.5*(i%2),spin:.6},life:1.5+.5*Math.random()});
       p.size *= 3.4;
+    }
+  }
+  // The same for a whale, all along its body. It's a long way off, so the bubbles are large.
+  function crash(x,z,sin,cos) {
+    for (let i=0; i<90; i++) {
+      const along = 12*Math.random()-6, side = 4*Math.random()-2;
+      const p = emit(x+sin*along+cos*side,-.2-2.5*Math.random(),z-cos*along+sin*side,(Math.random()-.5)*4,-3.5*Math.random(),(Math.random()-.5)*4,false);
+      p.size *= 7+9*Math.random();
+      p.life += .8;
+    }
+    for (let i=0; i<30; i++) {
+      const a = i*2.4, p = emit(x,0,z,0,0,0,false);
+      Object.assign(p,{ring:{x,z,a,r:2+2*Math.random(),out:3+1.5*(i%2),spin:.4},life:2.2+.6*Math.random()});
+      p.size *= 9;
     }
   }
   // A flying fish going through the surface leaves a small ring, and a few bubbles.
