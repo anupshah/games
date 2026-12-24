@@ -203,14 +203,15 @@ test('a dive to come back to is offered in words, and ending it is asked about f
   assert.ok(get('welcome').hidden && get('finish').hidden && !get('goals').hidden && button() === 'Swim ');
   game.update({phase: 'ready', reason: 'back', score: 12});
   assert.equal(get('h1').textContent, 'Welcome back!');
-  assert.equal(get('welcome').textContent, 'Carry on with your dive?');
+  assert.equal(get('welcome').innerHTML, 'Carry on with your dive?');
   assert.ok(!get('welcome').hidden && get('goals').hidden && !get('finish').hidden && button() === 'Carry on ');
   assert.equal(get('finish').textContent, 'New dive');
   assert.match(get('result').textContent, /^12 fish\s+·\s+Best 20$/);
   // The main button is always the one that keeps the dive, and it takes the focus.
   document.activeElement = get('finish');
   game.update({reason: 'sure'});
-  assert.equal(get('welcome').textContent, 'This dive with 12 fish will end.');
+  assert.equal(get('welcome').innerHTML, '<b>New dive?</b> <span>This dive with 12 fish will end.</span>');
+  assert.ok(get('result').hidden);
   assert.ok(button() === 'Carry on ' && get('finish').textContent === 'Yes, new dive');
   assert.equal(document.activeElement, get('play'));
   game.update({phase: 'countdown', reason: ''});
@@ -218,6 +219,7 @@ test('a dive to come back to is offered in words, and ending it is asked about f
   assert.ok(get('finish').textContent === 'Finish' && get('welcome').hidden);
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   assert.match(html, /id="play" aria-describedby="title welcome /);
+  assert.match(html, /<p id="welcome" hidden><\/p>\s*<div class="choices">/); // The question is beside the buttons.
 });
 
 test('a dive that was already the best still says so at the end after coming back', () => {

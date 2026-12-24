@@ -31,7 +31,7 @@ export function bindHUD(game,study) {
     ready:Object.assign(['Turtle Tide','Swim'],{
       // There's a dive to carry on with. `sure` asks again before it ends.
       back:['Welcome back!','Carry on'],
-      sure:['New dive?','Carry on']
+      sure:['Welcome back!','Carry on']
     }),
     paused:['Paused','Keep swimming'],
     finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
@@ -67,7 +67,7 @@ export function bindHUD(game,study) {
     element('tilt').hidden = !on;
     element('way').textContent = on ? 'Drag up or tilt away to dive.\nDrag down or tilt towards you to rise.' : 'Drag to steer. Up dives, down rises.';
   });
-  const ending = score=>'This dive'+(score ? ' with '+score+' fish' : '')+' will end.';
+  const ending = score=>'<b>New dive?</b> <span>This dive'+(score ? ' with '+score+' fish' : '')+' will end.</span>';
   function show(phase) {
     if (phase==='countdown' && game.reason!=='look') target = game.beat ?? game.best;
     menu.dataset.phase = phase;
@@ -88,7 +88,8 @@ export function bindHUD(game,study) {
     play.firstChild.textContent = action+' ';
     const choice = phase==='ready' ? game.reason : '';
     welcome.hidden = !choice;
-    welcome.textContent = {back:'Carry on with your dive?',sure:ending(game.score)}[choice] ?? '';
+    welcome.dataset.asks = choice;
+    welcome.innerHTML = {back:'Carry on with your dive?',sure:ending(game.score)}[choice] ?? '';
     finish.hidden = phase!=='paused' && !choice;
     finish.textContent = {back:'New dive',sure:'Yes, new dive'}[choice] ?? 'Finish';
     const {next} = game;
@@ -108,7 +109,7 @@ export function bindHUD(game,study) {
       !open && game.place>1 && ordinal(game.place)+' best dive',
       game.score>target && !open ? 'New best!' : game.best && 'Best '+game.best
     ].filter(Boolean).join('   ·   ');
-    result.hidden = !result.textContent;
+    result.hidden = !result.textContent || choice==='sure'; // The question says it.
     // Everything else on the screen is in place by now, so this is all the room there is.
     if (!map.hidden) drawMap(map,game.map);
     // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
