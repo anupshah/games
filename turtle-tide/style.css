@@ -88,20 +88,36 @@ button {
   min-height: 48px;
   padding: .48em 1.4em;
   &:hover { filter: brightness(1.06); }
-  &:disabled { filter: saturate(.35); cursor: default; & svg { display: none; } } /* While the game loads. */
+  &:disabled { display: none; } /* While the game loads. */
+}
+/* While the game loads, these take the place of the button and the turtle. */
+#loading, #about { display: none; main:has(#play:disabled) & { display: grid; } }
+#about {
+  position: absolute;
+  inset: 0;
+  place-content: center;
+  width: min(88vw, 23em);
+  margin: auto;
+  font-size: clamp(20px, 3.2dvh, 30px);
+  font-weight: 750;
+  line-height: 1.35;
+  text-wrap: balance;
 }
 #loading {
+  gap: 8px;
+  justify-items: center;
+  font-size: clamp(21px, 3.3dvh, 30px);
+  font-weight: 900;
+}
+progress {
   --fill: repeating-linear-gradient(115deg, #ffe77a 0 12px, #ffc94d 12px 24px) 0 0 / 26.48px 100%;
   appearance: none;
-  display: none;
   width: min(260px, 62vw);
   height: 14px;
-  margin: 0 auto 14px;
   overflow: hidden;
   background: #002e49d9;
   border: 2px solid #c2faff63;
   border-radius: 14px;
-  .start:has(#play:disabled) > & { display: block; }
   &::-webkit-progress-bar { background: none; }
   &::-webkit-progress-value { background: var(--fill); border-radius: 14px; transition: inline-size .4s; }
   &::-moz-progress-bar { background: var(--fill); border-radius: 14px; }

@@ -408,6 +408,6 @@ test('every control the scripts look up by id is in the page', () => {
 test('the loading bar is nearly full once every script has arrived', () => {
   const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'), scripts = new Set(['main.js']);
   for (const name of scripts) for (const [, found] of read(name).matchAll(/from '\.\/([^']+)'/g)) scripts.add(found);
-  const most = Number(read('../turtle-tide.html').match(/<progress id="loading" max="(\d+)"/)[1]), all = scripts.size+2; // Three.js is two more.
+  const most = Number(read('../turtle-tide.html').match(/<progress max="(\d+)"/)[1]), all = scripts.size+2; // Three.js is two more.
   assert.ok(all <= most && all > most*.9, `${all} of ${most}`);
 });
