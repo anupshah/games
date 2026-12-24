@@ -243,3 +243,13 @@ The player said that the white coral's box should ask what's happened, and that 
 - **The question** - "What's happened here?", then "What happened there?" once the turtle has gone past. Any entry in `animal-facts.js` can have its own questions in `asks`.
 - **The words** - "Global warming is making seas warmer all round the world. It's part of climate change." NOAA's page on [climate change and coral reefs](https://oceanservice.noaa.gov/facts/coralreef-climate.html) and NASA's on [the difference between the two](https://science.nasa.gov/climate-change/faq/whats-the-difference-between-climate-change-and-global-warming/) were both read for this.
 - **Room for them** - The first sentence is now "We're lots of tiny animals", which saves a line. Without that, the panel scrolled at 844 x 390.
+
+### 2026-12-24 - Who caused it, and what helps
+
+The player said that some children will be young teenagers and are learning about this. The words can say that humans caused it while the coral suffers, and that people can help by using less fossil fuel. The kind of pollution matters, because Phase 5 has litter.
+
+- "We're tiny animals, and we're suffering. The sea got too warm, so we turned white."
+- "Humans caused global warming, mostly by burning fossil fuels. It's part of climate change." It says "mostly" because [NASA](https://science.nasa.gov/climate-change/what-is-climate-change/) says "primarily".
+- "We can get better if the sea cools. People can help by burning less coal, oil and gas." NOAA's page on [climate change and coral reefs](https://oceanservice.noaa.gov/facts/coralreef-climate.html) lists burning fossil fuels as a cause, and driving less as a way to help.
+
+In Phase 5, write about litter as its own kind of pollution, so the two aren't mixed up.

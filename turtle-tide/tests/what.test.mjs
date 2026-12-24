@@ -152,7 +152,7 @@ test('the words keep to what is known to be true', () => {
   assert.match(facts.turtle.name, /Olive ridley/);
   assert.doesNotMatch(words('mauve'), /turtle/i);
   assert.match(facts.coral.asks[0], /happened/);
-  assert.match(words('coral'), /global warming.*climate change/i);
+  assert.match(words('coral'), /humans caused global warming, mostly by burning fossil fuels.*climate change.*less coal, oil and gas/i);
   assert.match(words('lionfish'), /don’t touch/);
   assert.doesNotMatch(words('boxfish'), /spin|twirl/i);
   assert.doesNotMatch(words('nurse'), /nurse shark/i);
