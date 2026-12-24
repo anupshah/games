@@ -122,7 +122,9 @@ test('the seahorse holds on to its plant, and turns to look and bows', () => {
   run(life, body, 6, f => { if (f === fish) low = Math.max(low, f.aim[1]); });
   assert.ok(low > bowing.droop+.4);
   assert.deepEqual([fish.x, fish.z, fish.depth, fish.yaw], [home.x, home.z, home.depth, home.yaw]);
-  assert.ok(Math.cos(Math.atan2(body.x-fish.x, fish.z-body.z)-fish.yaw-fish.look) > .6);
+  // Side-on, with its face a little towards the turtle.
+  const front = Math.cos(Math.atan2(body.x-fish.x, fish.z-body.z)-fish.yaw-fish.look);
+  assert.ok(front > .1 && front < .5, `${front}`);
 });
 
 test('the moray eel leans out, slips back in when the turtle is very close, and looks out again', () => {

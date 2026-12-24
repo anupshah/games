@@ -87,3 +87,10 @@ The facts and their sources are in [Phase 3k](phase-3k.md#facts-for-the-fish-fro
 - Not checked: a real phone, and a whole dive played to its end.
 
 New files to cache in Phase 6: `curious-fish.js`, `curious-bodies.js` and `flying-fish.js`.
+
+### 2026-12-24 - After the player's first look, on a phone
+
+- **White page while loading** - The player saw white behind the loading screen for a long time. Everything on the page is fixed, so the page had no height and its blue background wasn't drawn. `html` is now as tall as the screen, so the blue shows as soon as the style sheet has loaded.
+- **Seahorse** - The player saw it once, face on, and asked for it side-on. It now keeps its side to the turtle, with its face a little towards it.
+- **Moray eel** - The player didn't see it, and said that may be fine for now.
+- **Download** - About 1.25 MB in all: 0.36 MB for the game's own code, 0.3 MB for Three.js and 0.6 MB for the sounds.
