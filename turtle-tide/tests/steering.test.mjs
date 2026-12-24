@@ -41,6 +41,9 @@ test('the same drag is enough on a phone either way round, and a tablet needs li
   close(reach(390, 844), reach(844, 390));
   assert.ok(reach(390, 844) > 50 && reach(390, 844) < 60);
   assert.equal(reach(820, 1180), dragging.full);
+  // In a tiny window, a longer drag still never steers less.
+  const tiny = reach(300, 35);
+  assert.ok(drag(tiny, 0, tiny)[0] === 1 && drag(dragging.still+1, 0, tiny)[0] > 0 && drag(dragging.still+1, 0, tiny)[0] < 1);
 });
 
 test('going back the other way never takes long, however far the finger went', () => {

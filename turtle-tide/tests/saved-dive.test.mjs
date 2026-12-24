@@ -140,3 +140,35 @@ test('a long dive is still small and quick to save', () => {
   const back = restore(parse(text));
   assert.equal(back.collected.size, 5000);
 });
+
+test('a dive that another page has is left alone, even when this page couldn’t save', () => {
+  for (const early of [true, false]) {
+    const shared = store(), {setItem} = shared, a = savedDive({storage: () => shared}), b = savedDive({storage: () => shared});
+    savedDive({storage: () => shared}).begin(good);
+    // It fills up before this page has the dive, or afterwards.
+    if (early) shared.setItem = fail;
+    a.begin(a.read());
+    shared.setItem = fail;
+    a.save({...good, score: 9});
+    assert.ok(!a.taken());
+    shared.setItem = setItem;
+    b.begin(b.read());
+    assert.ok(a.taken());
+    a.save({...good, score: 9});
+    a.clear();
+    assert.equal(b.read()?.score, good.score);
+    assert.ok(!b.taken());
+  }
+});
+
+test('a dive that couldn’t be saved for a while is saved again once there’s room', () => {
+  const shared = store(), {setItem} = shared, page = savedDive({storage: () => shared});
+  shared.setItem = fail;
+  page.begin(good);
+  page.save(good);
+  shared.setItem = setItem;
+  page.save({...good, score: 9});
+  assert.equal(page.read().score, 9);
+  page.clear();
+  assert.equal(shared.data.size, 0);
+});

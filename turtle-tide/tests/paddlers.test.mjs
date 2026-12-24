@@ -14,7 +14,7 @@ const [bank] = sandbanks.at, seeds = Array.from({length:12},(_,i)=>i*7+1);
 // The turtle, its air, the litter and the people, stepped as main.js steps them. It starts where the links do.
 function dive({seed=1,soon='people',at={x:bank.x,z:bank.z-27,heading:Math.PI},welcome=true,empty=false}={}) {
   const body = Object.assign(swimmer(),at,{yaw:at.heading}), events = [];
-  const d = {body,events,litter:new Litter(seed,soon),paddlers:new Paddlers(seed,soon),air:new Air(capacity),time:0,up:0,across:0,welcome,
+  const d = {body,events,litter:new Litter(seed,soon),paddlers:new Paddlers(seed,soon),air:new Air(capacity),time:0,up:0,across:0,welcome,calm:true,
     run(seconds,until) {
       for (let i=0; i<Math.round(seconds/step); i++) {
         d.time += step;
@@ -22,7 +22,7 @@ function dive({seed=1,soon='people',at={x:bank.x,z:bank.z-27,heading:Math.PI},we
         advance(body,d.across,ease(body,d.up,d.air.warning,step),step);
         d.air.advance(body.depth ? -body.depth : .062);
         d.litter.advance(body,{calm:false,open:true,air:d.air,met:true,time:d.time},(event,p)=>events.push([event,p,d.time]));
-        d.paddlers.advance(body,{welcome:d.welcome,litter:d.litter},(event,p,at)=>events.push([event,p,d.time,at]));
+        d.paddlers.advance(body,{welcome:d.welcome,calm:d.calm,litter:d.litter},(event,p,at)=>events.push([event,p,d.time,at,Math.hypot(at.x-body.x,at.z-body.z)]));
         const found = d.paddlers.touching(body).flat();
         if (found.length) nudge(body,found,!!d.air.warning || d.air.breathing,step);
         if (until?.()) return true;
@@ -261,4 +261,24 @@ test('each of them is somebody different, and the picture stands on its own feet
   assert.ok(folk.some(p=>p.child) && folk.some(p=>!p.child));
   const p = posing('dad',.5,-3), {legs} = p.pose(2);
   for (const {to} of legs) assert.ok(to[1]>-3.1 && to[1]<-2.4 && Math.hypot(to[0],to[2])<1.2,to.join());
+});
+
+test('nobody lets go of anything close to the turtle, or once something else is on', () => {
+  let drops = 0;
+  for (let seed=1; seed<=80; seed++) {
+    const a = seed*2.399, heading = a+Math.PI+.5*(seed*.618%1-.5);
+    const d = dive({seed,soon:null,at:{x:bank.x+34*Math.sin(a),z:bank.z-34*Math.cos(a),heading}});
+    d.body.speed = 5;
+    d.run(12);
+    for (const [,,,at,far] of named(d,'drop')) {
+      drops++;
+      assert.ok(far>dropping.late,`${seed}: ${far}`);
+    }
+  }
+  assert.ok(drops>20,`${drops}`);
+  const d = dive({soon:'dropped'});
+  assert.ok(d.run(9,()=>d.paddlers.worker?.job.does==='drop'));
+  d.calm = false;
+  d.run(5);
+  assert.equal(named(d,'drop').length,0);
 });

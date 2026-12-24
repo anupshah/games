@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { away, createSession } from '../session.js';
+import { away, createSession, thisTab } from '../session.js';
 
 const key = 'turtleTideSession';
 const sessionLength = 600_000;
@@ -192,4 +192,34 @@ test('Turtle Tide timing is independent of Meadow Hop', () => {
   assert.equal(session.start(), true);
   assert.equal(session.pause(), true);
   for (const [name, value] of Object.entries(otherGame)) assert.equal(data.get(name), value);
+});
+
+test('a finished break doesn’t come back when the page is looked at again before playing', () => {
+  const { advance, load } = setup();
+  const session = load();
+  session.start();
+  advance(sessionLength);
+  session.touch();
+  advance(breakLength);
+  const later = load();
+  later.read();
+  assert.deepEqual(later.status(), during(sessionLength));
+});
+
+test('a link for trying something and the ordinary game never share their time', t => {
+  const was = ['localStorage', 'sessionStorage'].map(name => [name, Object.getOwnPropertyDescriptor(globalThis, name)]);
+  t.after(() => was.forEach(([name, old]) => old ? Object.defineProperty(globalThis, name, old) : delete globalThis[name]));
+  for (const full of [false, true]) {
+    for (const [name] of was) Object.defineProperty(globalThis, name, {value: store(), configurable: true});
+    if (full) localStorage.setItem = fail;
+    let time = 1_000_000;
+    const now = () => time, trial = createSession({now, places: thisTab});
+    trial.start();
+    time += sessionLength;
+    trial.touch();
+    const game = createSession({now});
+    assert.equal(game.start(), true);
+    game.pause();
+    assert.equal(createSession({now, places: thisTab}).status().expired, true);
+  }
 });

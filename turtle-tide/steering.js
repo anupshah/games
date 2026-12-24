@@ -44,7 +44,7 @@ function pull(x,y,{still,slant},full) {
   return [axis(x,y),axis(y,x)];
 }
 
-export const reach = (width,height)=>Math.min(dragging.full,dragging.share*Math.min(width,height));
+export const reach = (width,height)=>clamp(dragging.share*Math.min(width,height),2*dragging.still,dragging.full);
 
 // From how far a finger has moved, in pixels right and down. Up the screen dives.
 export function drag(dx,dy,full) {

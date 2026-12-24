@@ -422,3 +422,21 @@ test('a group comes a little nearer to a turtle that only just misses it, but ne
   }
   assert.ok(moved>.5, `${moved}`);
 });
+
+test('an animal from an earlier race never changes where the next one goes', () => {
+  const places = [-1,1].map(way=>{
+    const {race,body} = going(3);
+    race.met({x:body.x+way*2000,z:body.z-3000,yaw:0});
+    swim(race,body,90,{watch:()=>!race.on && !race.shoals.length});
+    swim(race,body,90,{steer:chase,watch:()=>race.windup>0});
+    assert.ok(race.windup);
+    const {x,z,heading,depth} = body, sin = Math.sin(heading), cos = Math.cos(heading);
+    const whale = {x:x+30*sin+40*cos,z:z-30*cos+40*sin,depth,yaw:heading,visible:false}, seen = [];
+    swim(race,body,6,{options:()=>({...good,animals:[whale]}),watch:()=>{
+      for (const s of race.shoals) if (!seen.includes(s)) seen.push(s);
+    }});
+    assert.ok(seen.length);
+    return seen.map(({x,z})=>[x,z]);
+  });
+  assert.deepEqual(...places);
+});

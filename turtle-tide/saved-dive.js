@@ -49,21 +49,22 @@ export function restore(dive) {
 // The one saved dive. Each page that swims it gives it a new id, so two pages can't both carry on with it and
 // count it twice. Storage can be blocked or full, and then the dive is only kept for this visit.
 export function savedDive({storage = ()=>localStorage, now = Date.now} = {}) {
-  let mine = '', works = false;
+  let mine = '', stored; // `stored` is the id that was last known to be in the storage. A full one keeps an older id than `mine`.
   const read = ()=>{ try { return parse(storage().getItem(saving.key)); } catch { return null; } };
   // Whether another page has ended this page's dive, or carried on with it.
-  const taken = ()=>!!mine && works && read()?.id!==mine;
+  const taken = ()=>!!mine && read()?.id!==stored;
   function write(dive) {
     try {
       storage().setItem(saving.key,JSON.stringify({...dive,version:saving.version,id:mine,at:now()}));
-      works = true;
-    } catch { works = false; }
+      stored = mine;
+    } catch { /* It's full, so what was there stays. */ }
   }
   return {
     read, taken,
     get mine() { return !!mine; },
     begin(dive) {
       mine = Math.random().toString(36).slice(2) || 'dive';
+      stored = read()?.id;
       write(dive);
     },
     save(dive) { if (mine && !taken()) write(dive); },

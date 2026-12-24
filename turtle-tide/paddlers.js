@@ -40,6 +40,7 @@ export const dropping = {
   again:[2.5,5], // How long after one the next comes.
   from:[8,17], // How far away the turtle has to be, so there's time to see it and steer round it,
   ahead:.8, // and this much of the way to it has to be straight ahead.
+  late:6, // They keep hold of it if the turtle has come nearer than this by the time they'd let go.
   arm:.62, // How far from the person it goes in.
   takes:1.5, // How long the hand is at the top of the water. The piece goes in halfway.
   picks:.75, // The chance that somebody picks it up afterwards,
@@ -421,7 +422,8 @@ export class Paddlers {
       job.arm = smooth(0,.35,t)*smooth(1,.62,t);
       if (!job.done && t>=.5) {
         job.done = true;
-        const at = {x:job.at[0],z:job.at[2]}, piece = litter.drop(job.kind,at) ?? litter.drop('cup',at);
+        const at = {x:job.at[0],z:job.at[2]};
+        const piece = calm && away(turtle,at)>dropping.late && (litter.drop(job.kind,at) ?? litter.drop('cup',at));
         if (piece) {
           on('drop',now,{...at,depth:0});
           this.#mine(piece,this.#later());
