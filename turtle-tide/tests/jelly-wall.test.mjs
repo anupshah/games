@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease } from '../catching.js';
+import { ease, reach } from '../catching.js';
 import { Danger } from '../danger.js';
 import { reward, slowest, snack } from '../energy.js';
 import { crowding, gulp, JellyWall, most, words } from '../jelly-wall.js';
@@ -309,6 +309,24 @@ test('eating a pale one draws it into the mouth, tells the game once, and gives 
   for (let i=0; i<1.2*gulp/step; i++) wall.advance(body,{},(event,what)=>heard.push([event,what===m]));
   assert.deepEqual(heard.filter(([,same])=>same).map(([event])=>event),['eat','gone']);
   assert.ok(!wall.tasty.includes(m));
+});
+
+test('a pale one is drawn in from further away than a fish, smoothly and only once it is close', () => {
+  assert.ok(crowding.reach>reach*1.5);
+  for (const [side,caught] of [[crowding.reach-.2,true],[crowding.reach+.5,false]]) {
+    const {wall,body} = meeting(4), [m] = wall.tasty, heard = [];
+    Object.assign(body,{x:m.x-side,z:m.z+3,depth:m.depth,heading:0,yaw:0,speed:0});
+    wall.stinging = wall.stinging.filter(s=>flat(s,m)>12);
+    let last = {x:m.x-body.x,z:m.z-body.z};
+    for (let i=0; i<2/step; i++) {
+      body.z -= 3*step;
+      wall.advance(body,{},(event,what)=>what===m && heard.push(event));
+      const now = {x:m.x-body.x,z:m.z-body.z};
+      if (!heard.includes('gone')) assert.ok(flat(now,last)<.13, `${flat(now,last)}`);
+      last = now;
+    }
+    assert.equal(heard.includes('gone'),caught);
+  }
 });
 
 test('a touch only counts once it has been in view, and gives a way to turn from', () => {
