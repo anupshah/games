@@ -259,7 +259,7 @@ aside {
   font-weight: 850;
   text-wrap: balance;
   white-space: pre-line;
-  &:is([data-from=guide], [data-from=friend]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
+  &:is([data-from=guide], [data-from=whale], [data-from=friend]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
   &[data-from=danger] {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
@@ -589,7 +589,7 @@ main[data-phase=met] {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #hint:is([data-from=treat], [data-from=danger], [data-from=friend]) {
+  #race, #hint:is([data-from=treat], [data-from=danger], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
@@ -597,8 +597,8 @@ main[data-phase=met] {
   #race { right: var(--right); width: min(200px, 26vw); }
   #hint:is([data-from=treat], [data-from=danger]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
-     other side. */
-  #hint[data-from=friend] {
+     other side. The words about a whale go in the corner away from it. */
+  #hint:is([data-from=friend], [data-from=whale]) {
     max-width: min(29vw, 11em);
     padding-inline: .6em;
     &[data-up=left] { left: var(--left); }

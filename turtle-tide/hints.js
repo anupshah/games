@@ -3,7 +3,8 @@ import { reading, timing } from './reading.js';
 // One short message, shared by everything that explains itself in words. It
 // starts by the turtle and then moves up under the bars. The low oxygen warning
 // isn't in this list, because it always comes first: pass `quiet` while it shows.
-export const ranks = ['guide','friend','treat','danger']; // Later ones win.
+export const ranks = ['guide','whale','friend','treat','danger']; // Later ones win.
+const brief = ['whale']; // These go as soon as they're out of date, even if there hasn't been time to read them.
 export const least = 1.2; // Seconds before the same speaker can say something else.
 
 const rank = from=>ranks.indexOf(from);
@@ -24,7 +25,8 @@ export class Hints {
     const from = quiet ? '' : ranks.findLast(name=>this.#said[name]) ?? '', text = from && this.#said[from];
     if (text===this.text) return;
     const stays = from===this.from ? least : timing.arrive+reading(this.text);
-    if (!quiet && this.text && this.age<stays && rank(from)<=rank(this.from)) return;
+    const over = brief.includes(this.from) && !this.#said[this.from];
+    if (!quiet && !over && this.text && this.age<stays && rank(from)<=rank(this.from)) return;
     this.text = text;
     this.from = from;
     this.age = 0;

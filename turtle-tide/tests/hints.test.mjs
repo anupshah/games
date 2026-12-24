@@ -58,6 +58,23 @@ test('a line stays until there has been time to read it, unless something more i
   assert.deepEqual([hints.text, hints.age], [long, 0]);
 });
 
+test('the words about a whale go as soon as they’re out of date, and come between the lesson and the divers', () => {
+  const hints = new Hints();
+  hints.say('guide', 'Fish');
+  hints.say('whale', long);
+  hints.advance(.1);
+  assert.equal(hints.text, long);
+  hints.say('friend', 'Humans');
+  hints.advance(.1);
+  assert.equal(hints.text, 'Humans');
+  hints.say('friend', '');
+  hints.advance(5);
+  assert.equal(hints.text, long);
+  hints.say('whale', '');
+  hints.advance(.01);
+  assert.equal(hints.text, 'Fish');
+});
+
 test('the same speaker can say something new sooner, because its old words are out of date', () => {
   const hints = new Hints();
   hints.say('treat', long);

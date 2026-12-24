@@ -1449,3 +1449,75 @@ test('a pause holds a meeting still, a replay starts without one, and a new play
   begin(fresh);
   while (fresh.phase() === 'playing' && fresh.get('score').value < guiding.enough) { fresh.frame(); assert.equal(seen.now.quiet && seen.live.state === 'coming', false); }
 });
+
+// A family of humpbacks, with the turtle brought beside the mother's face by hand.
+function whales(t) {
+  const seen = {live: null, body: null, up: '', posed: null, looks: 0};
+  const {pace} = Faraway.prototype;
+  Faraway.prototype.pace = function(...args) { seen.live = this; seen.body = args[0]; return pace.apply(this, args); };
+  globalThis.written = (...args) => { seen.up = args[7]; };
+  t.after(() => { Faraway.prototype.pace = pace; delete globalThis.written; });
+  seen.beside = side => {
+    const [m] = seen.live.members, {body} = seen;
+    const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw);
+    Object.assign(body, {x: m.x+sin+side*2.6*cos, z: m.z-cos+side*2.6*sin, depth: m.depth+.4, heading: m.yaw, yaw: m.yaw});
+  };
+  return seen;
+}
+const calls = game => /whale’s face/.test(hint(game));
+
+test('words lead to a humpback’s face in the corner away from it, stop as it looks, and come until there have been three whole looks', async t => {
+  const seen = whales(t), saved = {};
+  for (let dive = 1; dive <= 4; dive++) {
+    const game = await load('?try=humpbacks&seed=1&alongside=1', saved);
+    begin(game);
+    let said = 0;
+    for (let i = 0; i < 100; i++) {
+      game.frame();
+      if (!calls(game)) continue;
+      said++;
+      assert.equal(seen.up, seen.live.friend.corner);
+    }
+    assert.equal(said > 10, dive < 4, `dive ${dive}`);
+    for (let i = 0; i < 100 && !seen.live.members[0].clear; i++) game.frame();
+    seen.beside(1);
+    game.frame();
+    assert.ok(seen.live.members[0].face && !calls(game));
+    let waved = 0;
+    for (let i = 0; i < 320; i++) {
+      game.frame();
+      waved = Math.max(waved, seen.live.friend.wave);
+      assert.ok(!calls(game));
+    }
+    assert.ok(waved > .9);
+    saved.turtleTideFaces = localStorage.getItem('turtleTideFaces');
+    assert.equal(saved.turtleTideFaces, String(Math.min(3, dive)));
+  }
+});
+
+test('low oxygen clears the words about a whale’s face in one frame, and a look cut short doesn’t count', async t => {
+  const seen = whales(t), air = friends(t), game = await load('?try=humpbacks&seed=1&alongside=1');
+  begin(game);
+  for (let i = 0; i < 200 && !calls(game); i++) game.frame();
+  assert.ok(calls(game));
+  while (!air.air.warning) air.air.advance(-1);
+  game.frame();
+  assert.equal(hint(game), '');
+  assert.match(game.get('notice').textContent, /Swim up/);
+  const again = await load('?try=humpbacks&seed=1&alongside=1');
+  begin(again);
+  again.run(4);
+  seen.beside(-1);
+  again.run(10.5);
+  assert.ok(seen.live.friend.wave > .9 && seen.live.friend.flipper === 1);
+  // A pause in the middle holds the wave still.
+  again.get('pause').onclick();
+  const {wave} = seen.live.friend, face = {...seen.live.members[0].face};
+  again.run(5);
+  assert.deepEqual([seen.live.friend.wave, seen.live.members[0].face], [wave, face]);
+  begin(again);
+  again.press('ArrowDown');
+  again.run(1.2);
+  assert.ok(!seen.live.members[0].face && seen.live.friend.wave < .01 && seen.body.speed > 3);
+  assert.equal(localStorage.getItem('turtleTideFaces'), null);
+});

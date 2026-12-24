@@ -3,7 +3,7 @@ import { fishAround } from './fish.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { cameraAngle, cameraPitch, cameraRise, clamp, from, lens, roomFor, sandDepth, smooth, step } from './swim.js';
-import { bend, body as humpback, length, rate } from './whale.js';
+import { bend, body as humpback, length, raised, rate } from './whale.js';
 
 // Every value that sets when the animals appear and how they behave is here.
 // Distances are in metres and times in seconds.
@@ -107,6 +107,9 @@ function locate(group,m) {
   return m;
 }
 
+// Whether a part of a whale is in one of its flippers. The others off to the side are its tail.
+export const isFlipper = (ahead,side)=>!!side && ahead>-2;
+
 // The world position of each sphere in an animal, or in any `body` like theirs.
 export function spheres(kind,m,visit,like) {
   const body = like?.body ?? bodyOf(kind,m);
@@ -119,7 +122,10 @@ export function spheres(kind,m,visit,like) {
       up += move.up;
       radius *= move.width;
     }
-    if (kind==='whale') up += bend(ahead,m.beat ?? 0);
+    if (kind==='whale') {
+      if (isFlipper(ahead,side)) [side,up] = raised(side,up,m.face);
+      up += bend(ahead,m.beat ?? 0);
+    }
     if (kind==='dolphin') up += arching(ahead,m.beat ?? 0,m.effort ?? 1,m.arch ?? 0);
     const far = size*(ahead*flat-up*climb);
     side *= size;

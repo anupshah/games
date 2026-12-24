@@ -70,7 +70,7 @@ test('a best from a dive cut short by closing the tab joins the list', () => {
 test('damaged scores are ignored without losing the good ones or the sound settings', () => {
   for (const damaged of ['', '{', 'null', '{"a":1}', '"99"', '7']) {
     const storage = store({turtleTideBest: '6', turtleTideDives: damaged, turtleTideSound: 'false'});
-    assert.deepEqual(open(storage).values, {best: 6, practice: 0, jellyfish: 0, shark: 0, friends: 0, sound: false, music: false}, damaged);
+    assert.deepEqual(open(storage).values, {best: 6, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, sound: false, music: false}, damaged);
     assert.deepEqual(saved(storage), [6], damaged);
   }
   for (const best of ['many', '-4', 'Infinity', '2.5']) {

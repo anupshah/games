@@ -1,4 +1,4 @@
-import { bodyOf, shell, spheres } from './encounters.js';
+import { bodyOf, isFlipper, shell, spheres } from './encounters.js';
 import { clamp, deepest, roomFor, smooth, turnRate } from './swim.js';
 
 // How a friendly animal or a person moves the turtle aside. Distances are in
@@ -27,6 +27,8 @@ export function parts(kind,m,like) {
   (like?.body ?? bodyOf(kind,m)).forEach(([ahead,,,side=0],i,all)=>{
     const [next,,,over=0] = all[i+1] ?? [];
     found[i].joins = i+1<all.length && Math.sign(side)===Math.sign(over) && (!side || ahead-next<2);
+    // A flipper that a whale is waving with never pushes the turtle.
+    found[i].waving = kind==='whale' && side*(m.face?.wave ?? 0)>0 && isFlipper(ahead,side);
   });
   return found;
 }
@@ -73,6 +75,7 @@ export function clearTrail(body,found,trail,slope) {
 export function nudge(body,found,climbing,dt) {
   let nearest, over = 0;
   for (const [i,part] of found.entries()) {
+    if (part.waving) continue;
     const p = part.joins ? along(body,part,found[i+1]) : part;
     const v = [body.x-p.x,p.depth-body.depth,body.z-p.z], d = Math.hypot(...v), deep = p.radius+shell+nudging.soft-d;
     if (deep>over) [nearest,over] = [{p,v,d},deep];

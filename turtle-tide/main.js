@@ -37,7 +37,7 @@ import { diversNear } from './divers.js';
 import { Meeting } from './meeting.js';
 import { joining } from './companions.js';
 import { animals as rules, breeds, display, Encounters, spheres } from './encounters.js';
-import { frameFace } from './face.js';
+import { frameFace, inviting } from './face.js';
 import { Faraway } from './faraway.js';
 import { Pod } from './pod.js';
 import { ReefShark, reefShark as blacktip } from './reef-shark.js';
@@ -163,7 +163,7 @@ if (values) {
   game.update(values);
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
-  if (params.has('guide')) game.update({practice:0,jellyfish:0,shark:0});
+  if (params.has('guide')) game.update({practice:0,jellyfish:0,shark:0,faces:0});
 }
 const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
@@ -466,7 +466,7 @@ function pose() {
   const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : visit);
+  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : faraway.friend.wave ? faraway.friend : visit);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   // It leans in to the diver's hand, and where it swims stays the same.
   const [east,up,south] = visit.lean.map(n=>n*visit.nuzzle);
@@ -721,11 +721,14 @@ function teach() {
     cheer = 0;
     game.update({cue:''});
   }
+  // The words that lead to a whale's face, until the player has had the whole look a few times.
+  const calling = game.faces<inviting.enough ? faraway.friend.words : '';
   const {targets} = race;
-  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !race.on && cheer<=0,step);
+  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited(),step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
+  hints.say('whale',calling);
   hints.say('friend',visit.words);
   hints.say('treat',race.words);
   beware();
@@ -759,8 +762,10 @@ function simulate(horizontal,vertical) {
   entering = entry!==undefined;
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,energy.advance(step,race.on)));
+    const {friend} = faraway, {looks} = friend;
     swim.speed = faraway.pace(swim,swim.speed,{vertical,air:air.level,urgent:pressing(),race:race.busy,
-      divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger});
+      divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger,still:gentle.matches});
+    if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.agile = race.agility;
   }
   // The first dive keeps its own pace, and a key held through it stays at full.
@@ -878,7 +883,8 @@ function frame(now) {
   draw(dt);
   // The arrow waits for the turtle to face forward again.
   if (game.asking) speak(player.mouth(0));
-  if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,dt,hints.from!=='friend' ? '' : visit.side<0 ? 'left' : 'right');
+  if (!study) write(hints.text,hints.age,player.mouth(0),swim,hints.text ? inTheWay() : [],gentle.matches,dt,
+    hints.from==='friend' ? visit.side<0 ? 'left' : 'right' : hints.from==='whale' ? faraway.friend.corner : '');
   // A sign left from the last dive goes at once, before the countdown shows.
   if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);

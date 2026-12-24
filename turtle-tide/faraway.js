@@ -49,6 +49,9 @@ export class Faraway {
   #random; #only; #wait; #group; #sharks; #whales = true;
   #face = new Face();
 
+  // What the turtle does as it waves to a whale, for `motion.js`, and the words that lead to one's face.
+  get friend() { return this.#face; }
+
   view(body,narrow,still) { return this.#face.view(body,narrow,still); }
 
   pace(body,speed,conditions) {
