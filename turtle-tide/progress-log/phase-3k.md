@@ -213,7 +213,7 @@ Add these to the end of the game's address. A link with `?try=` never changes th
 3. **See the bleached coral** - Open `turtle-tide.html?try=bleached` and press Swim. The white patch is straight ahead, and its box comes a second or two after the dive begins, with no steering. Is it white enough, and do the words feel right for a young child?
 4. **Try reading Wikipedia on a phone** - With the plain address, open a box, follow the link, read for a while and come back. The panel should still be open. If the phone closed the game, it should offer to carry on with the dive.
 5. **Play a normal dive with a child** - Do boxes come too often, too rarely or at a bad moment? `apart` and `times` in `what.js` change that.
-6. **Choose photographs** - Say yes or no to the list above, and whether CC BY-SA is fine. Nothing is downloaded before that.
+6. **Photographs** - Decided for now: see the last note below. Nothing to do.
 7. **Listen** - The music and sounds should stop when the panel opens, and come back after the countdown. Only their levels were measured.
 8. **Try a screen reader** - With VoiceOver on, the box should be announced as "What is a lionfish?".
 
@@ -263,3 +263,7 @@ The player rewrote them, because the tenses were mixed:
 - "We can get better, but only if the sea cools. People can help by burning less coal, oil and gas. But please hurry."
 
 The only changes to theirs are "got" for "gotten", which is the British form, and a comma. The picture in this panel is smaller than in the others, so that nothing needs scrolling at 390 x 844, 844 x 390 or 320 x 568. At 667 x 375 it scrolls by about 10 pixels.
+
+### 2026-12-24 - No photographs for now
+
+The player chose to keep the pictures drawn by the game. A real photograph might not look like the animal that the child has just seen in the game. They'll think about it more later, so the list of proposed photographs stays here. Don't download any until they ask.
