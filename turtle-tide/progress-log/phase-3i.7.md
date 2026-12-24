@@ -97,3 +97,8 @@ New files to cache in Phase 6: `curious-fish.js`, `curious-bodies.js` and `flyin
 - **Progress bar** - The player asked for a styled `<progress>` with the word Loading. It takes one step for each script that arrives, up to 97 of 100, and goes when the button turns into Swim. With reduced motion its stripes keep still. A test fails if the number of scripts no longer fits the bar.
 - **Loading is a label** - The player pointed out that it isn't really a button. While the game loads, the word Loading and its bar take the button's place.
 - **What the game is** - The player suggested explaining it on the same screen. Three pairs of short sentences take turns until the turtle appears: being a sea turtle and meeting animals up close, races and danger, then energy and oxygen. The player asked for danger to be mentioned without listing the kinds, since more will come later. Each pair stays up long enough to read at three words a second, as the player asked. On a fast connection there may be no time to read them all, so [Phase 3n](phase-3n.md) shouldn't count on them having been read.
+
+### 2026-12-24 - Review
+
+- **Pufferfish** - One that was frightened again while it was still half puffed up snapped down to its first gulp before it grew. It grows from the size it already is.
+- **Nothing else needed a fix** - The other fish, the flying fish, their drawing, the loading screen and Retry were read through. Finding the homes at a new reef takes under 1.5 ms on the computer.

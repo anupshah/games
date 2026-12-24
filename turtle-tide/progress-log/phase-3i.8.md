@@ -84,9 +84,9 @@ Uncommitted, on codex/turtle-tide after cc48eb3. All 740 tests pass.
 
 #### The wall
 
-- About 72 purple ones and 93 pale ones, in 8 columns 10 m apart with an open lane between each two. The lanes bend a little, go all the way through, and are open to the surface.
+- About 72 purple ones and 85 pale ones, in 8 columns 10 m apart with an open lane between each two. The lanes bend a little, go all the way through, and are open to the surface.
 - No purple one comes nearer to the surface than about 3.5 m, so there's clear water above. There's a way round each side.
-- No pale one starts within 3.4 m of a purple one.
+- No pale one starts within 4.2 m of a purple one.
 - **Going up** - The purple ones move aside for a turtle that's climbing. One that's climbing while short of oxygen can't be stung at all.
 - **On a slower phone** a third are left out, and the rest are in the same places.
 - **Leaving** - It goes once the turtle is well past it or out of sight of it. A turtle that stays for 75 seconds sees them swim off and down into the haze.
@@ -146,3 +146,13 @@ Measured on a computer with the wall shown and hidden in turns.
 #### Not checked
 
 - A real phone, a real screen reader, and how anything sounds.
+
+### 2026-12-24 - Review
+
+- **Chasing pale ones was too risky** - Some floated 3.4 m from a purple one. They start at least 4.2 m away, and nearer to the middle of the lanes. That leaves about 85 pale ones where there were 93.
+- **The effect** - 700 simulated players each swam at the old layout and the new one. They went straight for pale ones and only turned away 0.9 seconds after the warning. 3.1% were stung before and 1.3% after. Those stung with less than a second of warning went from 14 to 6. They ate 6.8 pale ones each, and 7.5 before.
+- **Quick players** - Those who turned away after 0.4 seconds were stung about as rarely as before, 2 in 700 against 3. The shortest warning is still about 0.3 seconds.
+- **The tables above** are from the old layout. These players are simpler than the ones there, so the two sets of numbers can't be compared.
+- **Moving aside** - No test noticed when the purple ones stopped moving aside for a climbing turtle. There's a test for that.
+- **Taking turns** - `main.js` checks that no other animal is about in one place, `nobody()`. When each animal comes hasn't changed. The wall, the pod and the dangerous animals keep their own lists, because each leaves something out on purpose.
+- **Tests** - All 741 pass, and the game starts and runs in a browser without errors. The new layout hasn't been looked at in play.
