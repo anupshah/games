@@ -14,6 +14,7 @@ import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { Harmless } from '../harmless.js';
+import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
@@ -49,7 +50,7 @@ const stubs = {
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, prepare() {}});',
+  './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, reset() {}, spot() {}, busy: false});',
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
@@ -66,7 +67,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, Meeting, Pod, Race, ReefShark, Shoal]
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Meeting, Pod, Race, ReefShark, Shoal]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -1684,4 +1685,181 @@ test('each harmless animal is drawn, moves the turtle aside, holds everything el
   Object.defineProperty(Harmless.prototype, 'due', {configurable: true, get: () => true});
   game.run(.1);
   assert.ok(seen.near.hold);
+});
+
+// Follow the wall of jellyfish. `seen.at` is told about the turtle before each step.
+function crowds(t) {
+  const seen = {heard: [], showed: []}, {advance} = JellyWall.prototype, {advance: meet} = Encounters.prototype;
+  JellyWall.prototype.advance = function(body, given, on) {
+    Object.assign(seen, {wall: this, body, given});
+    seen.at?.(body, this);
+    return advance.call(this, body, given, on);
+  };
+  Encounters.prototype.advance = function(...args) { seen.near = this; return meet.apply(this, args); };
+  globalThis.heard = name => seen.heard.push(name);
+  globalThis.showed = name => seen.showed.push(name);
+  globalThis.crowded = wall => { seen.drawn = wall; };
+  t.after(() => { delete globalThis.heard; delete globalThis.showed; delete globalThis.crowded; });
+  // Go on until there's a wall, and its first ones have been seen.
+  seen.find = game => {
+    for (let i = 0; i < 400 && !seen.wall?.words; i++) game.frame();
+    assert.ok(seen.wall.busy && seen.wall.words);
+  };
+  // Put the turtle against one that stings, which has been in view.
+  seen.sting = () => {
+    const m = seen.wall.stinging.find(m => m.scale);
+    m.seen = 4;
+    seen.at = body => { m.seen = 4; Object.assign(body, {x: m.x, z: m.z+.6, depth: m.depth+.2}); };
+  };
+  return seen;
+}
+const stored = key => Number(localStorage.getItem(key) ?? 0);
+
+test('the link for a wall of jellyfish brings one with its words, no warning yet and nothing else', async t => {
+  const seen = crowds(t);
+  for (const seed of [1, 2, 3]) {
+    const game = await load(`?try=wall&seed=${seed}`), signs = [];
+    globalThis.signed = (...args) => signs.push(args);
+    t.after(() => { delete globalThis.signed; });
+    begin(game);
+    seen.find(game);
+    game.run(.2);
+    assert.equal(hint(game), crowdWords);
+    assert.equal(game.get('hint').dataset.from, 'wall');
+    assert.equal(seen.drawn, seen.wall);
+    assert.ok(seen.near.hold && !seen.near.current);
+    assert.deepEqual(seen.wall.group.members, []);
+    game.run(timing.arrive+reading(crowdWords));
+    assert.ok(seen.wall.taught);
+    delete seen.wall;
+  }
+});
+
+test('eating a pale jellyfish gives a little energy and its own sound, but no fish', async t => {
+  const seen = crowds(t), game = await load('?try=wall&seed=2&energy=30');
+  begin(game);
+  seen.find(game);
+  const energy = game.energy(), score = game.get('score').value, m = seen.wall.tasty[0];
+  seen.wall.stinging = seen.wall.stinging.filter(s => Math.hypot(s.x-m.x, s.z-m.z) > 14);
+  seen.at = body => Object.assign(body, {x: m.x, z: m.z+.5, depth: m.depth});
+  seen.heard.length = 0;
+  game.frame();
+  seen.at = null;
+  game.run(.5);
+  assert.equal(seen.heard.filter(name => name === 'slurp').length, 1);
+  assert.ok(!seen.heard.includes('fish'));
+  assert.equal(seen.showed.filter(name => name === 'swallowed').length, 1);
+  assert.ok(game.energy() > energy && game.energy() <= energy+3, `${energy} to ${game.energy()}`);
+  assert.equal(game.get('score').value, score);
+  assert.equal(game.phase(), 'playing');
+});
+
+test('one in a wall that stings ends the dive once with its own words, and a replay starts afresh', async t => {
+  const seen = crowds(t), game = await load('?try=wall&seed=2');
+  begin(game);
+  seen.find(game);
+  seen.sting();
+  game.run(.2);
+  assert.equal(game.phase(), 'met');
+  assert.equal(game.get('h1').textContent, 'Oops, a jellyfish!');
+  assert.match(game.get('info').textContent, /pale/);
+  const {wall} = seen, {age} = wall, count = wall.stinging.length;
+  game.run(5);
+  // The rest drift on while the turtle swims away, then hold still.
+  assert.ok(wall.age > age+1 && wall.age < age+2.5 && wall.stinging.length === count);
+  seen.at = null;
+  begin(game);
+  game.run(.2);
+  assert.equal(game.phase(), 'playing');
+  assert.ok(seen.wall !== wall && !seen.wall.busy && hint(game) !== crowdWords);
+});
+
+test('a pause, the end of a dive and a break all work in the middle of a wall', async t => {
+  const seen = crowds(t), game = await load('?try=wall&seed=2');
+  begin(game);
+  seen.find(game);
+  game.run(2);
+  game.get('pause').onclick();
+  const {wall} = seen, {age} = wall, [m] = wall.stinging, {x} = m;
+  game.run(20);
+  assert.deepEqual([wall.age, m.x], [age, x]);
+  begin(game);
+  game.run(.1);
+  assert.ok(seen.wall === wall && wall.age > age && wall.age < age+.5);
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  assert.equal(game.phase(), 'finished');
+  begin(game);
+  delete seen.wall;
+  seen.find(game);
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  const last = seen.wall, at = last.age;
+  game.run(10);
+  assert.equal(last.age, at);
+  game.skip(60_000);
+  game.frame();
+  begin(game);
+  game.run(.1);
+  assert.ok(seen.wall !== last && !seen.wall.busy);
+});
+
+test('its words are counted once for each wall, over any number of dives, and stop after the first few', async t => {
+  const seen = crowds(t), saved = {turtleTidePractice: '99', turtleTideDives: '[5]', turtleTideBest: '5'};
+  const place = (body, wall) => {
+    if (!wall.busy && !seen.tried) seen.tried = wall.begin(Object.assign(body, {x: -220, z: -580, heading: 2, yaw: 2, depth: 6}));
+  };
+  const visit = async count => {
+    Object.assign(seen, {tried: false, at: null, wall: null});
+    const game = await load('?seed=4', {...saved, turtleTideWalls: String(count)});
+    begin(game);
+    game.run(1);
+    seen.at = place;
+    let said = 0;
+    for (let i = 0; i < 260; i++) { game.frame(); said += hint(game) === crowdWords; }
+    assert.ok(seen.tried);
+    return {said, count: stored('turtleTideWalls')};
+  };
+  for (let count = 0; count < crowding.lessons; count++) {
+    const after = await visit(count);
+    assert.ok(after.said*.05 > timing.arrive+reading(crowdWords), `${after.said*.05} s`);
+    assert.equal(after.count, count+1);
+  }
+  assert.deepEqual(await visit(crowding.lessons), {said: 0, count: crowding.lessons});
+});
+
+test('a player’s first dive never has a wall, and a low oxygen warning clears its words', async t => {
+  const seen = crowds(t), first = await load('?seed=3', {});
+  begin(first);
+  first.run(1);
+  assert.ok(seen.given.first);
+  const game = await load('?try=wall&seed=2');
+  begin(game);
+  seen.find(game);
+  game.run(.2);
+  assert.equal(hint(game), crowdWords);
+  const {advance} = Air.prototype;
+  let air;
+  Air.prototype.advance = function(...args) { air = this; return advance.apply(this, args); };
+  game.frame();
+  while (!air.warning) air.advance(-1);
+  game.run(1);
+  assert.ok(seen.given.urgent);
+  assert.equal(hint(game), '');
+  assert.ok(seen.wall.busy);
+});
+
+test('it works in the same way with reduced motion', async t => {
+  const seen = crowds(t);
+  globalThis.reduced = true;
+  t.after(() => { delete globalThis.reduced; });
+  const game = await load('?try=wall&seed=2');
+  begin(game);
+  seen.find(game);
+  game.run(.3);
+  assert.equal(hint(game), crowdWords);
+  seen.sting();
+  game.run(.2);
+  assert.equal(game.phase(), 'met');
 });

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { Hints, least } from '../hints.js';
+import { words } from '../jelly-wall.js';
 import { reading, timing } from '../reading.js';
 
 const long = 'one two three four five six seven eight nine', enough = timing.arrive+reading(long);
@@ -20,6 +21,17 @@ test('one line shows at a time, the most important first', () => {
   hints.say('danger', '');
   hints.advance(.1);
   assert.equal(hints.text, 'Boost');
+});
+
+test('the words for a wall of jellyfish come after a danger, and before a race', () => {
+  const hints = new Hints();
+  hints.say('treat', 'Boost');
+  hints.say('wall', words);
+  hints.advance(.1);
+  assert.equal(hints.text, words);
+  hints.say('danger', 'Shark');
+  hints.advance(timing.arrive+timing.least+.1);
+  assert.equal(hints.text, 'Shark');
 });
 
 test('the divers\' question comes before the lesson, and after a race or a danger', () => {

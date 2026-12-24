@@ -2,10 +2,11 @@ import { guiding } from './catching.js';
 import { add } from './dives.js';
 import { warning } from './danger.js';
 import { inviting } from './face.js';
+import { crowding } from './jelly-wall.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
-  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces'};
+  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls'};
 const placesKey = 'turtleTidePlaces';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -15,7 +16,7 @@ function list(text) {
 
 // Storage can be blocked, so every read and write is optional.
 export function preferences(storage = () => localStorage) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, sound:true, music:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
     try {
@@ -51,6 +52,7 @@ export function preferences(storage = () => localStorage) {
     for (const name of ['jellyfish','shark']) values[name] = count(name,warning.lessons);
     values.friends = count('friends',Infinity);
     values.faces = count('faces',inviting.enough);
+    values.walls = count('walls',crowding.lessons);
     values.sound = storage().getItem(keys.sound)!=='false';
     const music = storage().getItem(keys.music);
     // A player who muted the game before it had music starts with music off.

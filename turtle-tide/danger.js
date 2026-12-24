@@ -13,6 +13,7 @@ export const warning = {
   touching:1.1, // `near` is 1 from here in.
   rise:.25, // How quickly `near` follows a danger that's coming closer,
   fall:.7, // and how quickly it clears.
+  crowd:10, // In a wall of jellyfish it only hears about the ones that are close, and the music builds from this near.
   lessons:3 // Each kind is explained in words this many times, over any number of dives. After that the sign is enough.
 };
 // None of these mentions a key or a finger, because any way of steering will do.
@@ -43,11 +44,11 @@ export class Danger {
     // How fast the turtle is going up, in metres a second.
     this.#climb += (((this.#was ?? body.depth)-body.depth)/step-this.#climb)*(1-Math.exp(-6*step));
     this.#was = body.depth;
-    const reach = risky ? Math.min(animals[group.kind].sight,warning.soon*body.speed) : 0;
+    const reach = group?.crowd ? warning.crowd : risky ? Math.min(animals[group.kind].sight,warning.soon*body.speed) : 0;
     this.#choose(body,risky ? group.members : [],reach);
     const {target} = this;
     if (target && !this.#said) {
-      this.#said = learnt[group.kind]>=warning.lessons ? '-'
+      this.#said = group.crowd || learnt[group.kind]>=warning.lessons ? '-' // A wall has its own words.
         : group.racing ? words.race : group.kind==='jellyfish' && group.members.length>1 ? words.bunch : words[group.kind];
     }
     // Only for one that's swimming closer and hasn't been warned about, so it never starts again behind the turtle.

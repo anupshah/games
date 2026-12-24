@@ -489,6 +489,15 @@ export function sounds(game, theme) {
       const v = playing() && play('mouthful', pick('fish', 3), 6);
       if (v) v.gain.gain.value = mouthfuls / effectsLevel;
     },
+    // The turtle eats a pale jellyfish: a soft, wet gulp of two round bubbles, each rising. It's a clear note
+    // with no edge, so it's nothing like the crackle and buzz of one that stings.
+    slurp() {
+      if (!playing()) return;
+      const v = voice('slurp', 3), now = context.currentTime;
+      tone(v, 290, 560, now, .15, .3, 'sine', .02);
+      tone(v, 380, 830, now + .1, .13, .2, 'sine', .015);
+      wash(v, 500, 900, now, .16, .18, .04, 1.2);
+    },
     // A few high notes that rise as the rainbow fish is caught. They fit every chord.
     rainbow() {
       if (!playing()) return;

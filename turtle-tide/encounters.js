@@ -156,6 +156,14 @@ export function inView(body,x,depth,z,sight=Infinity,tilt=0) {
   });
 }
 
+// How near a part of an animal came to the turtle on its way from one place to the next. This is the
+// whole path since the last step, not only where it ended.
+export function swept(old,now) {
+  const move = now.map((v,k)=>v-old[k]), length = move[0]**2+move[1]**2+move[2]**2;
+  const t = length ? clamp(-(old[0]*move[0]+old[1]*move[1]+old[2]*move[2])/length,0,1) : 0;
+  return Math.hypot(...old.map((v,k)=>v+t*move[k]));
+}
+
 export class Encounters {
   current = null;
   met = 0;
@@ -213,10 +221,7 @@ export class Encounters {
         m.offsets.push(now);
         visible ||= inView(body,x,depth,z,sight,this.tilt);
         distance = Math.min(distance,Math.hypot(...now));
-        // Check the whole path since the last step, not only where it ended.
-        const move = now.map((v,k)=>v-old[k]), length = move[0]**2+move[1]**2+move[2]**2;
-        const t = length ? clamp(-(old[0]*move[0]+old[1]*move[1]+old[2]*move[2])/length,0,1) : 0;
-        if (Math.hypot(...old.map((v,k)=>v+t*move[k]))<radius+shell) touching = true;
+        if (swept(old,now)<radius+shell) touching = true;
       });
       m.visible = visible;
       m.distance = distance;

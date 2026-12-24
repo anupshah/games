@@ -5,39 +5,44 @@ import { animals } from './encounters.js';
 import { dotting, mottled, rowing, spotted, sunfish, swinging, trevally, whaleShark } from './gentle-bodies.js';
 import { eye, humpback } from './humpback.js';
 import { sway } from './jellyfish.js';
+import { gulp, most as crowded } from './jelly-wall.js';
+import { flap, moonJelly, pale } from './moon-jelly.js';
 import { most } from './pod.js';
 import { smooth } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
 import { jaws, nurseShark, nursing, reefShark, tigerShark, whiteShark } from './sharks.js';
 import { clearing, raise, rate, sway as fluking } from './whale.js';
 
-function jellyfish() {
+// `light` is for one that's too far off for its details to show.
+function jellyfish(light=false) {
   const s = sculpt(), violet = [.50,.25,.86], rim = [.94,.66,1.0], pale = [1.0,.80,.96], pink = [1.0,.50,.80];
   // Down the outside of the bell, round the frill and up inside it.
   const profile = [[.0,.62],[.2,.61],[.42,.55],[.63,.43],[.79,.26],[.89,.05],[.94,-.16],[.93,-.28],[.84,-.27],[.76,-.12],[.55,.10],[.2,.2]];
   // Twice as many rings, on a smooth line through those.
-  const rings = profile.flatMap((p,i)=>{
+  const rings = light ? profile : profile.flatMap((p,i)=>{
     const [a,b,c] = [profile[Math.max(0,i-1)],profile[i+1],profile[Math.min(profile.length-1,i+2)]];
     return b ? [p,p.map((n,k)=>(9*(n+b[k])-a[k]-c[k])/16)] : [p];
   });
-  s.tube(rings.map(([r,y])=>[[0,y,0],[Math.max(.01,r),0,0],[0,0,Math.max(.01,r)]]),32,(p,v,t)=>{
+  s.tube(rings.map(([r,y])=>[[0,y,0],[Math.max(.01,r),0,0],[0,0,Math.max(.01,r)]]),light ? 14 : 32,(p,v,t)=>{
     const a = Math.atan2(p[2],p[0]), petal = smooth(.55,1,Math.cos(a*8))*smooth(.05,.25,t)*smooth(.62,.4,t);
     return mix(mix(violet,rim,smooth(.38,.62,t)),pale,petal*.55).map(n=>n*(t>.7 ? .62 : 1));
   });
   // Four ruffled arms under the bell.
   for (let i=0; i<4; i++) {
     const a = i*Math.PI/2+.4, x = .17*Math.cos(a), z = .17*Math.sin(a);
-    s.tube(Array.from({length:15},(_,k)=>{
-      const t = k/14, w = (.13-.09*t)*(1+.42*Math.sin(k*2.4+i)), r = 1+.5*t;
+    const parts = light ? 6 : 14;
+    s.tube(Array.from({length:parts+1},(_,k)=>{
+      const t = k/parts, w = (.13-.09*t)*(1+.42*Math.sin(t*33.6+i)), r = 1+.5*t;
       return [[x*r,.12-1.95*t,z*r],[w*Math.sin(a),0,-w*Math.cos(a)],[.035*Math.cos(a),.02,.035*Math.sin(a)]];
-    }),6,(p,v,t)=>mix(pale,pink,t*.7));
+    }),light ? 4 : 6,(p,v,t)=>mix(pale,pink,t*.7));
   }
   for (let i=0; i<16; i++) {
     const a = i*Math.PI/8+.12*(i%3), r = i%2 ? .84 : .66, long = 2.35+.85*Math.abs(Math.sin(i*2.3));
-    s.tube(Array.from({length:23},(_,k)=>{
-      const t = k/22, w = .026*(1-.6*t), near = r*(1-.48*t);
+    const parts = light ? 7 : 22;
+    s.tube(Array.from({length:parts+1},(_,k)=>{
+      const t = k/parts, w = .026*(1-.6*t), near = r*(1-.48*t);
       return [[near*Math.cos(a),-.2-long*t,near*Math.sin(a)],[w,0,0],[0,0,w]];
-    }),4,(p,v,t)=>mix(pink,[1,.80,.95],Math.abs(Math.sin(t*14+i))*.6));
+    }),light ? 3 : 4,(p,v,t)=>mix(pink,[1,.80,.95],Math.abs(Math.sin(t*14+i))*.6));
   }
   return s.geometry();
 }
@@ -237,6 +242,11 @@ const wide = [17,6]; // A shark's mouth opens from its cruising width to its wid
 // takes a moment, so a real dive calls prepare() before it starts.
 export function creatures(scene,solid) {
   const pools = new Map(), calm = {value:false};
+  // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
+  function lights(material) {
+    material.uniforms.calm = calm;
+    declare(material,'flat varying float self;','flat varying float self; uniform bool calm;');
+  }
   function poolOf(name) {
     const [shape,paint,sway,size] = looks[name];
     if (!pools.has(name)) {
@@ -254,11 +264,7 @@ export function creatures(scene,solid) {
         declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
-      if (name==='jellyfish') {
-        material.uniforms.calm = calm;
-        // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
-        declare(material,'flat varying float self;','flat varying float self; uniform bool calm;');
-      }
+      if (name==='jellyfish') lights(material);
       if (name==='dolphin') {
         const parts = 'varying float fin, own; flat varying float self;';
         declare(material,'attribute vec2 marks; attribute vec4 moves;'+parts,parts);
@@ -293,6 +299,40 @@ export function creatures(scene,solid) {
       animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.phase+(m.beat ?? time*faint[name].rate),effort:m.clear,scale:m.scale});
     }
     animals.done();
+  }
+  // The wall from jelly-wall.js: the stinging ones close to the camera, the rest of them, and the pale ones.
+  const wall = {
+    near:[jellyfish,looks.jellyfish[1],looks.jellyfish[2],14],
+    // Its colours are lifted from far off, or the haze would leave only a dark outline.
+    far:[()=>jellyfish(true),looks.jellyfish[1]+'colour *= 1.+1.1*smoothstep(16.,44.,distance(world,cameraPosition));',looks.jellyfish[2],crowded.stinging],
+    pale:[moonJelly,pale,flap,crowded.tasty]
+  };
+  function wallOf(name) {
+    const key = 'wall/'+name;
+    if (!pools.has(key)) {
+      const [shape,paint,sway,size] = wall[name], made = pool(scene,solid,shape(),size,paint,sway), {material} = made.mesh;
+      material.defines.DANGER = 1; // The pale ones too, so that all of it comes out of the haze together.
+      if (name!=='pale') lights(material);
+      made.mesh.layers.set(1); // There are too many to draw again for the reflection.
+      pools.set(key,made);
+    }
+    return pools.get(key);
+  }
+  const detail = 13; // Further off than this from the camera, nobody can tell which of the two shapes it is.
+  function crowd({stinging,tasty},camera,still) {
+    if (!stinging.length && !tasty.length && !pools.has('wall/pale')) return;
+    const [near,far,food] = ['near','far','pale'].map(wallOf), {position:eye,rotation} = camera;
+    const sin = Math.sin(rotation.y), cos = Math.cos(rotation.y);
+    for (const each of [near,far,food]) each.clear();
+    calm.value = still;
+    // How far off one is, or less than 0 for one that's behind the camera.
+    const off = m=>{ const dx = m.x-eye.x, dz = m.z-eye.z; return -dx*sin-dz*cos<-3 ? -1 : Math.hypot(dx,dz,m.depth+eye.y); };
+    for (const m of stinging) {
+      const away = off(m);
+      if (away>=0) (away<detail && near.mesh.count<wall.near[3] ? near : far).add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,scale:m.scale,phase:m.beat,effort:m.phase});
+    }
+    for (const m of tasty) if (off(m)>=0) food.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat,scale:m.scale*(1-.6*Math.min(1,m.eaten/gulp))});
+    for (const each of [near,far,food]) each.done();
   }
   // A dolphin in a pod has a `beat` of its own. One that's only crossing beats at a steady rate.
   function dolphins(members,time) {
@@ -337,5 +377,5 @@ export function creatures(scene,solid) {
     }
     animals.done();
   }
-  return {draw, show, prepare() { Object.keys(looks).forEach(poolOf); Object.keys(faint).forEach(faintOf); }};
+  return {draw, show, crowd, prepare() { Object.keys(looks).forEach(poolOf); Object.keys(faint).forEach(faintOf); Object.keys(wall).forEach(wallOf); }};
 }

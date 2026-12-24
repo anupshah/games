@@ -191,6 +191,13 @@ export function effects(scene,solid) {
       Object.assign(emit(x,y,z,Math.cos(a)*out,Math.sin(a)*out,(Math.random()-.5)*2,true),{star:2+Math.random(),follow:.9,life:.9+.5*Math.random(),size:.05+.06*Math.random()});
     }
   }
+  // A few pale bubbles and motes where the turtle ate a jellyfish.
+  function swallowed({x,z,depth}) {
+    for (let i=0; i<9; i++) {
+      const a = i*Math.PI*2/9, p = emit(x,.1-depth,z,Math.cos(a)*.9,Math.sin(a)*.9+.3,(Math.random()-.5)*.8,i%3===0);
+      Object.assign(p,p.star ? {star:2+Math.random(),size:.09} : {size:.03+.03*Math.random()},{follow:.9,life:.7+.3*Math.random()});
+    }
+  }
   // A few motes drift off the shell while the energy lasts.
   function shimmer(swim,body) {
     if (Math.random()>step*9) return;
@@ -286,5 +293,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,shimmer,catchFish,bubble,blow,splash,flick,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,blow,splash,flick,wake,reset};
 }

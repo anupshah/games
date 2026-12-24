@@ -3,6 +3,7 @@ import { clamp, near } from './swim.js';
 // Energy runs from 0 to 1. Every value that sets how it feels is here.
 export const starting = .4;
 export const reward = .05; // For each fish.
+export const snack = .02; // For each pale jellyfish, which is mostly water.
 export const resting = .2; // It never falls below this.
 export const fade = 45; // Seconds for the energy above resting to fall by about two thirds.
 export const slowest = 3.4; // Metres a second, at resting energy.
@@ -24,7 +25,7 @@ export class Energy {
   level = starting;
   speed = pace(starting);
 
-  feed() { this.level = Math.min(1,this.level+reward); }
+  feed(amount=reward) { this.level = Math.min(1,this.level+amount); }
 
   // `full` holds it at the top, for a race.
   advance(dt,full=false) {

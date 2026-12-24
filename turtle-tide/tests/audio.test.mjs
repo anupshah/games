@@ -463,3 +463,29 @@ test('every sound the game asks for is in the sounds folder', () => {
   assert.equal(names.length, 21);
   for (const name of names) assert.ok(existsSync(new URL(`../sounds/${name}.m4a`, import.meta.url)), name);
 });
+
+test('eating a pale jellyfish is two short, pure notes that rise, made in code, and quiet with the sound off', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const before = context.nodes.length, {decoded} = context;
+  audio.slurp();
+  const notes = context.nodes.slice(before).filter(n => n.type === 'sine');
+  assert.equal(notes.length, 2);
+  for (const {frequency: {events}} of notes) {
+    const heard = events.map(([, value]) => value);
+    assert.ok(Math.max(...heard) < 900 && heard.at(-1) > heard[0], `${heard}`);
+  }
+  assert.equal(context.decoded, decoded);
+  context.advance(.6);
+  assert.equal(playing(), 0);
+  // Eating several at once stays soft.
+  for (let i = 0; i < 20; i++) audio.slurp();
+  context.advance(.05);
+  assert.ok(playing() <= 9, `${playing()}`);
+  context.advance(1);
+  game.sound = false;
+  audio.mute();
+  context.advance(.2);
+  audio.slurp();
+  assert.equal(playing(), 0);
+});
