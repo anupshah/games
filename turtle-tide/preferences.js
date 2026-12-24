@@ -5,11 +5,12 @@ import { warning } from './danger.js';
 import { inviting } from './face.js';
 import { crowding } from './jelly-wall.js';
 import { steps } from './lesson.js';
+import { rides as ways } from './rides.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt'};
-const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals';
+const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideRides';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
 function list(text) {
@@ -42,6 +43,16 @@ export function preferences(storage = () => localStorage, open) {
     } catch { return {}; }
   }
   const keepAnimals = known=>save(animalsKey,JSON.stringify({...animals(),...known}));
+  // The best score and the most stars in each fast ride. One that hasn't been finished has neither.
+  function rides() {
+    let saved;
+    try { saved = JSON.parse(storage().getItem(ridesKey)); } catch { /* There aren't any. */ }
+    return ways.map((_,i)=>{
+      const {best,stars} = saved?.[i] ?? {};
+      return caught(best) && caught(stars) && stars<=3 ? {best,stars} : {best:0,stars:0};
+    });
+  }
+  const keepRides = bests=>save(ridesKey,JSON.stringify(rides().map((r,i)=>({best:Math.max(r.best,bests[i]?.best ?? 0),stars:Math.max(r.stars,bests[i]?.stars ?? 0)}))));
   // Anything that isn't a proper count is 0.
   function count(name,most) {
     const saved = Number(storage().getItem(keys[name]));
@@ -89,5 +100,5 @@ export function preferences(storage = () => localStorage, open) {
       });
     }
   }
-  return {values,dives,latest,save,remember,places,keepPlaces,animals,keepAnimals};
+  return {values,dives,latest,save,remember,places,keepPlaces,animals,keepAnimals,rides,keepRides};
 }

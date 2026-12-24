@@ -2,6 +2,7 @@ import * as tune from './tune.js';
 import { createInstruments } from './instruments.js';
 import { near, smooth } from './sand.js';
 import { createRaceMusic } from './race-music.js';
+import { piece } from './ride-music.js';
 import { beneath, createDangerMusic } from './danger-music.js';
 
 const lookahead = .25;
@@ -265,14 +266,16 @@ export function createMusic(context, output, theme = tune) {
   }
   // A race has music of its own, which is made the first time it's needed. The
   // tune fades under its first drum, then starts a new section a bar after the
-  // last chord.
+  // last chord. Each fast ride has its own too, for the same players: `ride` is which one, or 0 in a race.
+  // A ride's is made while its ring is in view, so it doesn't hold up the frame in which the ride starts.
   let chase, racing = false;
-  function race(since, volume, joined) {
+  const chases = [], made = ride => chases[ride] ??= createRaceMusic(context, front, impulse, ride ? piece(ride) : undefined);
+  function race(since, volume, joined, ride) {
     if (!racing) {
       racing = true;
       running = true;
       level(0, .1);
-      chase ??= createRaceMusic(context, front, impulse);
+      chase = made(ride);
     }
     chase.play(since, volume, joined);
   }
@@ -308,12 +311,13 @@ export function createMusic(context, output, theme = tune) {
     // a breath or a warning, and `hush` also stops the tune. `metres` is the depth.
     // `effort` runs from 0 to 1 and sets the tempo. `since` is how many seconds ago
     // a race's rainbow fish was caught, or -1 when there isn't a race. `drift` runs from 0, in tune, to 1, the most off key.
-    // `danger` is how near a dangerous animal is, and its kind.
-    play(volume = 1, hush = false, metres = 0, effort = 0, since = -1, drift = 0, danger = safe) {
+    // `danger` is how near a dangerous animal is, and its kind. In a fast ride `since` is how long ago that began, and `ride` is which one it is, or is about to be.
+    play(volume = 1, hush = false, metres = 0, effort = 0, since = -1, drift = 0, danger = safe, ride = 0) {
       const now = context.currentTime;
       stray(hush ? 0 : drift);
       const joined = approach(hush ? safe : danger, since);
-      if (since >= 0 && !hush) return race(since, volume, joined);
+      if (since >= 0 && !hush) return race(since, volume, joined, ride);
+      if (ride) made(ride);
       if (racing) rejoin(volume, hush);
       if (hush) thin = true;
       follow(metres);

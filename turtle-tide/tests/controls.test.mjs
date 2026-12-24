@@ -4,9 +4,12 @@ import test from 'node:test';
 import { Air } from '../air.js';
 import { Encounters } from '../encounters.js';
 import { Race } from '../race.js';
+import { Rides } from '../rides.js';
 import { Shoal } from '../fish.js';
+import { reach } from '../steering.js';
 import { maxDepth } from '../swim.js';
 import { angles, page, rolled } from './phone.mjs';
+import { rider } from './rider.mjs';
 
 // Run the real game loop with made-up fingers and a made-up tilt sensor, and only
 // the drawing and sound replaced. Nothing here meets a fish, an animal or a race.
@@ -35,6 +38,7 @@ const stubs = {
   './submarine-body.js': 'export const submarineBody = () => () => {};',
   './litter-bodies.js': 'export const litterBodies = () => ({draw() {}});',
   './trawler-bodies.js': 'export const trawlerBodies = () => ({draw() {}});',
+  './ride-bodies.js': 'export const rideBodies = () => ({draw() {}});',
   './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './wildlife.js': 'export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
   './portraits.js': 'export const portraits = () => ({draw() {}});',
@@ -68,7 +72,7 @@ let games = 0;
 // `coarse` is a phone or tablet, and `touch` is anything with a touchscreen.
 // `lock` is what happens when the page asks the screen not to turn: it's 'granted',
 // 'refused', or missing altogether. `wake` is the same for keeping the screen on.
-async function load({saved = {}, secure = true, sensor = true, answer, silent = false, coarse = true, touch = coarse, lock = 'refused', wake = 'granted'} = {}) {
+async function load({saved = {}, secure = true, sensor = true, answer, silent = false, coarse = true, touch = coarse, search = '', lock = 'refused', wake = 'granted'} = {}) {
   const elements = new Map(), frames = [], events = {}, data = new Map(Object.entries({turtleTideLearnt: '4', ...saved}));
   const phone = {hold: 50, right: 0, away: 0, screen: 0, asked: 0, locks: 0, tries: 0, fixed: '', lights: []};
   const element = () => {
@@ -127,7 +131,7 @@ async function load({saved = {}, secure = true, sensor = true, answer, silent = 
   Object.assign(globalThis, {
     document: {body: element(), querySelector: name => get(name.replace(/^#/, '')), getElementById: get,
       createElement: element, addEventListener: (name, run) => (events[name] ??= []).push(run), hidden: false},
-    matchMedia: query => ({matches: query.includes('any-pointer: coarse') ? touch : query.includes('coarse') && coarse}), location: {search: ''}, innerWidth: 390, innerHeight: 844,
+    matchMedia: query => ({matches: query.includes('any-pointer: coarse') ? touch : query.includes('coarse') && coarse}), location: {search}, innerWidth: 390, innerHeight: 844,
     devicePixelRatio: 1, localStorage: store(data), sessionStorage: store(session), isSecureContext: secure,
     screen: {orientation},
     requestAnimationFrame: run => frames.push(run),
@@ -655,4 +659,42 @@ test('a page brought back by the back button uses the session as it is now', asy
   assert.equal(game.phase(), 'ready');
   await game.tap('play');
   assert.equal(game.phase(), 'countdown');
+});
+
+test('each fast ride can be finished with keys, by dragging and by tilting, by a good player and a child', async t => {
+  let seen;
+  const {advance} = Rides.prototype;
+  Rides.prototype.advance = function(turtle, options, on) {
+    seen.rides = this;
+    return advance.call(this, turtle, options, (event, what, row) => {
+      if (event === 'end' || event === 'left') seen[event] = what;
+      return on(event, what, row);
+    });
+  };
+  t.after(() => { Rides.prototype.advance = advance; });
+  const got = {};
+  for (const n of [1, 2, 3]) for (const how of ['keys', 'drag', 'tilt']) for (const kind of ['good', 'child']) {
+    seen = {};
+    const game = await load({search: `?try=course${n}&seed=3`}), hand = rider(kind, 3, how !== 'keys'), far = reach(390, 844);
+    await game.tap('play');
+    while (game.phase() === 'countdown') game.frame();
+    if (how === 'drag') game.pointer('down', 1, 200, 500);
+    let held = [];
+    for (let time = 0; time < 90 && !seen.end && !seen.left; time += .05) {
+      const {ring, ride} = seen.rides ?? {}, [across, down] = ring ? [0, Math.max(-1, Math.min(1, ring.depth-body.depth))] : hand(ride, body, time);
+      if (how === 'keys') {
+        const keys = [across > .3 ? 'ArrowRight' : across < -.3 && 'ArrowLeft', down > .3 ? 'ArrowUp' : down < -.3 && 'ArrowDown'].filter(Boolean);
+        for (const key of held) if (!keys.includes(key)) game.release(key);
+        for (const key of keys) if (!held.includes(key)) game.press(key);
+        held = keys;
+      } else if (how === 'drag') game.pointer('move', 1, 200+across*far, 500-down*far);
+      else Object.assign(game.phone, {right: across*20, away: down*18});
+      game.frame();
+    }
+    assert.equal(game.phase(), 'playing');
+    assert.ok(seen.end && !seen.left, `ride ${n} with ${how} by a ${kind}`);
+    got[`${n} ${how} ${kind}`] = `${seen.end.stars} stars, ${seen.end.score}`;
+    assert.ok(seen.end.stars >= (kind === 'good' ? 2 : 1), `ride ${n} with ${how}: ${got[`${n} ${how} ${kind}`]}`);
+  }
+  t.diagnostic(JSON.stringify(got));
 });

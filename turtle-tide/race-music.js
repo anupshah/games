@@ -9,12 +9,11 @@ import { lasts, windup } from './race.js';
 // sounds is here.
 export const bar = 1; // Seconds. At two beats to a bar that's 120 beats a minute.
 export const metre = 8; // Sixteenth notes in a bar.
-const sixteenth = bar / metre;
 const leans = [0, 3, 6];
 const lookahead = .25;
 const slip = .1; // Rejoin the race's clock at the next bar if it's this far out.
 const loud = 1; // All of it, next to Golden trail.
-const levels = {deep: .76, tom: .5, tap: .26, tick: .1, low: .15, bass: .085, run: .075, shiver: .085, violins: .075, horn: .12, crash: .13, swell: .2};
+const usual = {deep: .76, tom: .5, tap: .26, tick: .1, low: .15, bass: .085, run: .075, shiver: .085, violins: .075, horn: .12, crash: .13, swell: .2};
 
 // Bass first, then the notes for the strings. No chord has a B or a C sharp in
 // it, because golden fish ring on C.
@@ -75,8 +74,14 @@ const beats = [
 ];
 const ready = ['X . . . . . . .', 'X . . . o . . .', 'X . o . X o X X'];
 
-export function createRaceMusic(context, output, impulse) {
-  const wave = levels => overtones(context, levels);
+// `tune` can be another piece for the same players, as in ride-music.js. One that has a `round` goes back to that row after its last, and
+// goes on until it's ended. `louder` can have its own levels for some of the players.
+export function createRaceMusic(context, output, impulse, tune = {bar, windup, lasts, score}) {
+  return players(context, output, impulse, tune);
+}
+function players(context, output, impulse, {bar, windup, lasts, score, round, louder}) {
+  const sixteenth = bar / metre, levels = {...usual, ...louder};
+  const wave = parts => overtones(context, parts);
   const bowed = wave([1, .62, .5, .34, .27, .19, .14, .1, .07, .05]);
   const mellow = wave([1, .75, .5, .3, .17, .09, .04]), bright = wave([.2, .45, .7, .8, .75, .62, .5, .38, .28, .2, .13, .08]);
   const sources = new Set();
@@ -100,7 +105,8 @@ export function createRaceMusic(context, output, impulse) {
   const noise = context.createBuffer(1, Math.ceil(context.sampleRate), context.sampleRate), grains = noise.getChannelData(0);
   for (let i = 0; i < grains.length; i++) grains[i] = Math.random() * 2 - 1;
 
-  let running = false, origin = 0, at = 0, volume = 1;
+  let running = false, origin = 0, at = 0, volume = 1, closed = 0;
+  const row = second => second < score.length ? second : round + (second - score.length) % (score.length - round);
 
   function begin(source, when, length, ...rest) {
     sources.add(source);
@@ -268,7 +274,7 @@ export function createRaceMusic(context, output, impulse) {
   }
   return {
     // When the last chord has rung for a bar, for whatever comes next.
-    get after() { return origin + windup + lasts + bar; },
+    get after() { return (round === undefined ? origin + windup + lasts : closed) + bar; },
     // Call on every frame of a race. `since` is how many seconds ago the rainbow
     // fish was caught. After a break it comes back in at the start of a bar. `joined`
     // is called for each quick note, for a part that plays along: its chord, its
@@ -295,14 +301,17 @@ export function createRaceMusic(context, output, impulse) {
         if (when < now - .02) continue;
         // It goes on past the last chord, so whatever plays along isn't left without a beat as the
         // race ends. It keeps the chord before, because its own part is about to take over.
-        joined?.(second < windup ? 'Dm' : score[Math.min(second - windup, lasts - 1)][0], i, when, sixteenth);
+        joined?.(second < windup ? 'Dm' : score[row(Math.min(second - windup, lasts - 1))][0], i, when, sixteenth);
         if (second < windup) countIn(second, i, when);
-        else if (second < windup + lasts) race(second - windup, i, when);
+        else if (second < windup + lasts) race(row(second - windup), i, when);
         else if (!i) finish(when);
       }
     },
-    // The race is over, so let the last chord ring.
-    end() { running = false; },
+    // The race is over, so let the last chord ring. A piece without a set length plays it now, on the next quick note.
+    end() {
+      if (running && round !== undefined) finish(closed = origin + at * sixteenth);
+      running = false;
+    },
     // Stop early. `speed` is how gently, in seconds.
     stop(speed = .012) {
       running = false;

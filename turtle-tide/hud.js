@@ -4,6 +4,7 @@ import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
 import { drawMap } from './map.js';
 import { lasts } from './race.js';
+import { words } from './rides.js';
 
 const element = id=>document.getElementById(id);
 const ordinal = n=>n+({1:'st',2:'nd',3:'rd'}[n] ?? 'th');
@@ -156,6 +157,14 @@ export function bindHUD(game,study) {
     element('race').dataset.last = seconds<=5 ? seconds : '';
     element('drain').style.transform = 'scaleX('+seconds/lasts+')';
   });
+  game.watch('riding',state=>{
+    hud.dataset.riding = state;
+    element('ride').hidden = state!=='on';
+    element('news').textContent = state==='on' ? 'Go! '+words.on : '';
+  });
+  game.watch('ride',points=>{ element('points').value = points; });
+  game.watch('stars',n=>{ element('stars').textContent = words.stars(n); });
+  game.watch('along',share=>{ element('along').style.transform = 'scaleX('+share+')'; });
   function warnOf(value) {
     hud.dataset.warning = value;
     const move = value && moves[game.steering];
