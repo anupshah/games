@@ -4,6 +4,7 @@
 // Each has:
 //   name    the title of the panel
 //   called  how to say it in the middle of a sentence
+//   asks    optional. What its box asks in place of "What is this?", then once the turtle has gone past, then in full
 //   says    two or three short sentences, each with the pages that it was checked against
 //   link    the last part of the address of its Wikipedia page
 //   photo   optional. Without one, the panel shows a picture drawn by the game. For a real photograph, put a small copy
@@ -175,9 +176,10 @@ export const facts = {
     ['I eat tiny animals that drift in the water, and bigger fish eat me!',wiki('Mackerel_scad')]
   ]},
 
-  coral:{name:'Bleached coral', called:'this white coral', link:'Coral_bleaching', says:[
-    ['Coral is made of lots of tiny animals. We turned white because the sea got too warm.','https://oceanservice.noaa.gov/facts/coral.html','https://oceanservice.noaa.gov/facts/coral_bleach.html'],
-    ['This is happening to reefs all round the world.',wiki('Coral_bleaching')],
+  coral:{name:'Bleached coral', called:'this white coral', link:'Coral_bleaching',
+    asks:['What’s happened here?','What happened there?','What’s happened to this white coral?'], says:[
+    ['We’re lots of tiny animals. We turned white because the sea got too warm.','https://oceanservice.noaa.gov/facts/coral.html','https://oceanservice.noaa.gov/facts/coral_bleach.html'],
+    ['Global warming is making seas warmer all round the world. It’s part of climate change.','https://oceanservice.noaa.gov/facts/coralreef-climate.html','https://science.nasa.gov/climate-change/faq/whats-the-difference-between-climate-change-and-global-warming/'],
     ['We’re still alive. If the water cools down in time, we can get better.','https://oceanservice.noaa.gov/facts/coral_bleach.html']
   ]},
   wreck:{name:'Shipwreck', called:'a shipwreck', link:'Shipwreck', says:[

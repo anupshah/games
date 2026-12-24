@@ -235,3 +235,11 @@ Add these to the end of the game's address. A link with `?try=` never changes th
   - **Easier to see** - The first patch moved to the front slope of the headland. It's 11 m across and all white, with white on the ground and the small growths too. The link starts 17 m from its middle.
   - **Checked in a browser** at 390 x 844, 844 x 390 and 320 x 568, with no steering. The coral's box came first each time, about 1.3 seconds into the dive, and was up for about 5 seconds at the two larger sizes. In a model of 112 straight swims past the patch, from 4 directions on 4 screen shapes, 98 had the coral's box. The other 14 passed 4 to 6 m to one side of its middle.
   - **Frame time** at the patch on a computer, 844 x 390, was 17.2 to 18.4 ms (3 runs), and 18.0 to 18.2 ms with the earlier coral colours (2 runs). Not measured on a phone.
+
+### 2026-12-24 - What's happened to the coral
+
+The player said that the white coral's box should ask what's happened, and that its words should mention global warming and climate change.
+
+- **The question** - "What's happened here?", then "What happened there?" once the turtle has gone past. Any entry in `animal-facts.js` can have its own questions in `asks`.
+- **The words** - "Global warming is making seas warmer all round the world. It's part of climate change." NOAA's page on [climate change and coral reefs](https://oceanservice.noaa.gov/facts/coralreef-climate.html) and NASA's on [the difference between the two](https://science.nasa.gov/climate-change/faq/whats-the-difference-between-climate-change-and-global-warming/) were both read for this.
+- **Room for them** - The first sentence is now "We're lots of tiny animals", which saves a line. Without that, the panel scrolled at 844 x 390.

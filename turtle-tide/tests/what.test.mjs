@@ -130,8 +130,9 @@ test('it stays with the same animal, and with the same diver when the list is ma
 test('everything with a box has a name, a few short sentences with their sources, and a link', () => {
   for (const kind of [...Object.keys(subjects), ...Object.keys(fishes), ...Object.keys(curious), 'turtle']) if (kind !== 'rainbow') assert.ok(facts[kind], kind);
   assert.deepEqual(order, Object.keys(facts));
-  for (const [kind, {name, called, says, link, photo}] of Object.entries(facts)) {
+  for (const [kind, {name, called, asks, says, link, photo}] of Object.entries(facts)) {
     assert.ok(name && /^(an? |this )/.test(called), kind);
+    assert.ok(!asks || asks.length === 3 && asks.every(text => text.endsWith('?')), kind);
     assert.ok(says.length >= 2 && says.length <= 3, kind);
     for (const [text, ...sources] of says) {
       assert.ok(text.length <= 90, `${kind}: ${text}`);
@@ -150,6 +151,8 @@ test('the words keep to what is known to be true', () => {
   const words = kind => facts[kind].says.map(([text]) => text).join(' ');
   assert.match(facts.turtle.name, /Olive ridley/);
   assert.doesNotMatch(words('mauve'), /turtle/i);
+  assert.match(facts.coral.asks[0], /happened/);
+  assert.match(words('coral'), /global warming.*climate change/i);
   assert.match(words('lionfish'), /don’t touch/);
   assert.doesNotMatch(words('boxfish'), /spin|twirl/i);
   assert.doesNotMatch(words('nurse'), /nurse shark/i);
