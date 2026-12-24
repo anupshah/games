@@ -27,7 +27,7 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.ok(targets.some(e => Math.abs(e[1] - .3285) < 1e-9));
   assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
   audio.unlock();
-  assert.equal(context.buffers, 2); // The water, and the people talking.
+  assert.equal(context.buffers, 3); // The water, the people talking and a ship's engine.
   assert.equal(context.decoded, 21);
   assert.equal(Context.instances.length, contexts);
   audio.mute();
@@ -396,6 +396,39 @@ test('people paddling murmur in one voice of their own, and are quiet for a warn
   assert.equal(playing(), 1);
   audio.mute();
   context.advance(.1);
+  assert.equal(playing(), 0);
+});
+
+test('a ship’s engine is one sound that gets louder and clearer as it comes, and stops for the low oxygen warning', async () => {
+  const {audio, game, context} = await setup();
+  const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
+  const last = param => param.events.filter(e => e[0] === 'target').at(-1)[1];
+  const {buffers, nodes: {length: before}} = context;
+  audio.engine(0, 0, .05);
+  assert.equal(playing(), 0);
+  audio.engine(.2, -1, .05);
+  const made = context.nodes.slice(before), low = made.find(n => n.frequency.events.length), pan = made.find(n => n.pan.events.length);
+  const loud = made.find(n => n.gain.events.some(e => e[0] === 'target'));
+  const far = [last(loud.gain), last(low.frequency)];
+  assert.ok(last(pan.pan) < 0);
+  for (let i = 0; i < 100; i++) audio.engine(1, 0, .05);
+  assert.equal(playing(), 1);
+  assert.equal(context.buffers, buffers); // Nothing is made while playing.
+  assert.ok(last(loud.gain) > 3*far[0] && last(low.frequency) > 3*far[1]);
+  game.breathing = true;
+  const usual = last(loud.gain);
+  audio.engine(1, 0, .05);
+  assert.ok(last(loud.gain) < usual);
+  game.breathing = false;
+  game.warning = 'up';
+  audio.engine(1, 0, .05);
+  context.advance(1);
+  assert.equal(playing(), 0);
+  game.warning = '';
+  audio.engine(1, 0, .05);
+  assert.equal(playing(), 1);
+  audio.mute();
+  context.advance(1);
   assert.equal(playing(), 0);
 });
 

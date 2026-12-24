@@ -1,0 +1,274 @@
+import * as THREE from 'three';
+import { declare, pool, sculpt, surface } from './sculpt.js';
+import { floorAt, halfAt, hull, net } from './trawler.js';
+import { place } from './swim.js';
+import { haze } from './water.js';
+
+// How the fishing ship and the net in trawler.js are drawn. Both face -Z, and the sea is at 0. Everything is made once, and each part
+// is one draw however many ships there are.
+const most = 3; // How many there can be at once.
+const bottom = [.30,.10,.09], side = [.10,.16,.24], line = [.93,.93,.88], deck = [.45,.33,.22], white = [.90,.92,.92], glass = [.10,.17,.24];
+const dark = [.10,.11,.13], bronze = [.72,.52,.24], rope = [.97,.90,.62], orange = [1.05,.42,.06], steel = [.80,.86,.90], lead = [.17,.18,.21], bright = [1.1,.86,.10];
+const clearing = {ship:.2, net:.16}; // How much of the usual haze there is in front of each, so they're seen in good time.
+// The turtle is nearly twice life size. So are the floats, weights, ropes and bars, and the space between the bars. The ship is life size, like
+// a boat half as long beside a real turtle. The holes in the net are a few times too big, so they can be seen on a phone.
+const cell = .36, cord = .03; // How big the holes are, and how thick the string is.
+
+// A round tube along some points.
+function pipe(s,points,r,colour,sides=6) {
+  s.tube(points.map((p,i)=>{
+    const a = points[Math.max(0,i-1)], b = points[Math.min(points.length-1,i+1)], way = new THREE.Vector3(...b).sub(new THREE.Vector3(...a)).normalize();
+    const u = new THREE.Vector3().crossVectors(way,Math.abs(way.y)>.9 ? new THREE.Vector3(1,0,0) : new THREE.Vector3(0,1,0)).normalize(), v = new THREE.Vector3().crossVectors(u,way);
+    return [p,u.multiplyScalar(r).toArray(),v.multiplyScalar(r).toArray()];
+  }),sides,colour);
+}
+const box = (s,[x,y,z],[w,h,l],colour)=>s.loft([z-l,z+l].map(at=>[[x-w,y-h,at],[x+w,y-h,at],[x+w,y+h,at],[x-w,y+h,at]]),()=>colour);
+
+function ship() {
+  const s = sculpt(), {screw} = hull;
+  // From the bow to the stern: how wide it is at the water, how deep, how wide the deck is and how high.
+  const rows = [[-13.2,.05,.1,.5,2.9],[-12.4,.45,1.3,1.5,2.8],[-11,1.15,2.1,2.4,2.6],[-8.5,2.15,2.55,3.1,2.3],[-5,2.95,2.7,3.4,2],[0,3.2,2.75,3.5,1.8],[5,3.15,2.7,3.5,1.8],[8.5,3,2.35,3.4,1.9],[10.4,2.8,1.45,3.3,2],[12.2,2.6,.75,3.2,2.1],[13,2.5,.4,3.1,2.1]];
+  s.loft(rows.map(([z,wide,deep,top,high])=>{
+    // It's sharp at the bow and round in the middle.
+    const sharp = THREE.MathUtils.smoothstep(-z,3,12);
+    const under = Array.from({length:15},(_,i)=>{
+      const a = (i/14-.5)*Math.PI, x = Math.sin(a), y = Math.cos(a), full = Math.sign(x)*Math.abs(x)**.75;
+      return [wide*(full+(x-full)*sharp),-deep*(y**.62+(1-Math.abs(x)-y**.62)*sharp),z];
+    });
+    return [[-top,high,z],[-(top+wide)/2,.35,z],...under,[(top+wide)/2,.35,z],[top,high,z]];
+  }),([,y])=>y>1.7 ? deck : y>.2 ? side : y>-.12 ? line : bottom);
+  // The keel, the arm that holds the propeller's shaft, and the rudder.
+  s.body([[-9,-2.45,.12,.25],[-4,-2.7,.16,.3],[6,-2.7,.16,.3],[9,-2.5,.16,.42],[10.6,-2.1,.1,.5],[11.3,-2.15,.06,.12]],8,bottom);
+  pipe(s,[[0,-screw.depth,9],[0,-screw.depth,screw.back+.1]],.13,dark,8);
+  s.loft([-.55,-3.15].map(y=>[[-.07,y,13],[.07,y,13],[.05,y,13.95],[-.05,y,13.95]]),()=>bottom);
+  // A round guard goes all the way round the propeller.
+  const round = Array.from({length:29},(_,i)=>i*Math.PI/14);
+  s.loft(round.map(a=>[[1.12,-.36],[1.24,-.3],[1.2,.3],[1.12,.34]].map(([r,z])=>[r*Math.sin(a),-screw.depth+r*Math.cos(a),screw.back+z])),()=>dark);
+  // What's above the water only shows in its picture.
+  box(s,[0,3.6,-4.6],[2.1,1.7,2.3],white);
+  box(s,[0,4.35,-4.7],[2.14,.42,2.28],glass);
+  box(s,[0,5.6,-4.2],[1.5,.3,1.6],white);
+  pipe(s,[[0,2,-1.6],[0,10.5,-1.6]],.14,line,8);
+  for (const way of [-1,1]) {
+    pipe(s,[[way*.4,2.4,-1.5],[way*7.4,9.6,-1.5]],.12,orange,8);
+    pipe(s,[[0,10.3,-1.6],[way*7.4,9.6,-1.5]],.035,dark,4);
+    box(s,[way*3.15,2.45,1],[.05,.35,9],white);
+  }
+  box(s,[0,2.5,4],[1.2,.6,1.4],lead);
+  return s.geometry();
+}
+
+function blades() {
+  const s = sculpt();
+  s.ball([0,0,0],[.2,.2,.3],bronze,10,6);
+  for (let i=0; i<4; i++) {
+    const a = i*Math.PI/2, out = [Math.sin(a),Math.cos(a)], on = [Math.cos(a),-Math.sin(a)];
+    s.tube([[.12,.1],[.35,.26],[.65,.34],[.88,.25],[.99,.05]].map(([r,w])=>[[out[0]*r,out[1]*r,0],[on[0]*w,on[1]*w,w*.55],[on[0]*-.02,on[1]*-.02,.035]]),8,bronze);
+  }
+  return s.geometry();
+}
+
+// The water that the propeller stirs up: a flat trail at the top, and two sheets through the middle of it.
+function trail() {
+  const points = [], marks = [], faces = [], long = 26;
+  for (const [turn,deep,wide] of [[0,-.3,1],[.8,-hull.screw.depth,.62],[-.8,-hull.screw.depth,.62]]) {
+    const first = points.length/3;
+    for (let i=0; i<=12; i++) for (let k=0; k<=4; k++) {
+      const t = i/12, u = k/2-1, w = u*wide*(1.1+2.6*t), rise = turn ? t*1.4 : 0;
+      points.push(w*Math.cos(turn),deep+rise+w*Math.sin(turn),hull.screw.back+.5+t*long*(turn ? .45 : 1));
+      marks.push(u,t);
+      if (!i || !k) continue;
+      const at = first+i*5+k;
+      faces.push(at,at-1,at-5,at-1,at-6,at-5);
+    }
+  }
+  const geometry = surface(points,faces,points.map(()=>1));
+  geometry.setAttribute('marks',new THREE.Float32BufferAttribute(marks,2));
+  return geometry;
+}
+
+// How high the top edge of each side is. It's at the top of the water until it comes down to the roof.
+const topAt = back=>-.1-(net.roof-.1)*THREE.MathUtils.smoothstep(back,4.6,net.neck);
+// One line of string across the net, from the top of one side, round under it, to the top of the other.
+function around(back,u) {
+  const half = halfAt(back), low = floorAt(back), top = topAt(back), a = u*Math.PI/2, x = Math.sin(a), y = Math.cos(a);
+  return [half*Math.sign(x)*Math.abs(x)**.7,top-(low+top)*y**.6,back];
+}
+const door = {from:7.95, to:9.55, half:.72}; // The hole for the hatch, in the roof.
+const over = (back,u)=>[halfAt(back)*u,topAt(back)+.16*(1-u*u),back];
+
+// The netting. Each point has its place in the pattern of holes, and how freely it moves.
+function netting() {
+  const points = [], knots = [], faces = [], across = 26, holes = 34;
+  const rows = [...Array.from({length:20},(_,i)=>net.tail*i/19)];
+  const add = (p,k)=>{ points.push(...p); knots.push(...k); return points.length/3-1; };
+  let before = null;
+  for (const back of rows) {
+    const now = Array.from({length:across+1},(_,i)=>{
+      const u = 2*i/across-1, free = Math.min(1,back/1.5)*Math.min(1,(1-Math.abs(u))*4)*(back>8 && back<11 ? .2 : 1);
+      return add(around(back,u),[u*holes/2,back/cell,free]);
+    });
+    if (before) for (let i=1; i<now.length; i++) faces.push(now[i],before[i],now[i-1],before[i],before[i-1],now[i-1]);
+    before = now;
+  }
+  // The roof, with a hole in it.
+  const ends = [net.neck,door.from,door.to,10.5,12.5,14.5,net.tail];
+  for (let r=1; r<ends.length; r++) {
+    const [a,b] = [ends[r-1],ends[r]], hole = r===2, at = back=>door.half/halfAt(back);
+    for (const [from,to] of hole ? [[-1,-1],[1,1]] : [[-1,1]]) {
+      const n = hole ? 2 : 8, line = (back)=>Array.from({length:n+1},(_,i)=>{
+        const u = !hole ? from+(to-from)*i/n : from*(1-(1-at(back))*i/n);
+        return add(over(back,u),[u*halfAt(back)/cell*1.3,back/cell,0]);
+      });
+      const [p,q] = [line(a),line(b)];
+      for (let i=1; i<=n; i++) faces.push(q[i],q[i-1],p[i],p[i],q[i-1],p[i-1]);
+    }
+  }
+  const geometry = surface(points,faces,points.map(()=>1));
+  geometry.setAttribute('knot',new THREE.Float32BufferAttribute(knots,3));
+  return geometry;
+}
+// The flap over the hatch. It turns about its back edge, and lies on the roof once it has opened, out of the way of the turtle.
+function flap() {
+  const long = door.to-door.from, points = [], knots = [], faces = [];
+  for (let i=0; i<=3; i++) for (let k=0; k<=3; k++) {
+    const x = door.half*(2*k/3-1), z = -long*i/3;
+    points.push(x,.04+.1*(1-(x/door.half)**2),z);
+    knots.push(x/cell*2,z/cell*1.5,0);
+    if (i && k) faces.push(i*4+k,i*4+k-1,i*4+k-4,i*4+k-1,i*4+k-5,i*4+k-4);
+  }
+  const geometry = surface(points,faces,points.map(()=>1));
+  geometry.setAttribute('knot',new THREE.Float32BufferAttribute(knots,3));
+  return geometry;
+}
+
+// Everything solid about the net: its floats, weights and ropes, the boards that hold it open, and the bars.
+function rig() {
+  const s = sculpt(), edge = Array.from({length:25},(_,i)=>around(0,i/12-1)), wide = net.half[0][1];
+  pipe(s,edge,.05,rope);
+  pipe(s,[[-wide,-.1,0],[0,-.1,0],[wide,-.1,0]],.05,rope);
+  // Floats go along the front, and down both sides to the neck.
+  for (let x=-wide; x<=wide+.01; x+=1) s.ball([x,-.1,0],[.21,.19,.19],orange,8,6);
+  for (const way of [-1,1]) {
+    const top = [0,1.5,3,4.5,6,net.neck].map(back=>[way*halfAt(back),topAt(back),back]);
+    pipe(s,top,.045,rope);
+    for (const [x,y,z] of top.slice(1,-1)) s.ball([x,y,z],[.18,.18,.2],orange,8,6);
+    // The boards that hold the net open, and the ropes to them.
+    const board = [way*(wide+.7),-1.9,-5];
+    s.loft([-1,1].map(end=>[[board[0]-way*.5*end-.05,-2.7,board[2]+end*.95],[board[0]-way*.5*end+.05,-2.7,board[2]+end*.95],[board[0]-way*.5*end+.05,-1.1,board[2]+end*.95],[board[0]-way*.5*end-.05,-1.1,board[2]+end*.95]]),()=>[.42,.30,.18]);
+    pipe(s,[[board[0]-way*.5,-1.3,-4.1],[way*wide,-.1,0]],.035,rope,5);
+    pipe(s,[[board[0]-way*.5,-2.5,-4.1],edge[way<0 ? 6 : 18]],.035,rope,5);
+    pipe(s,[board,[way*3,.4,-14],[0,3,-21]],.045,rope,5);
+  }
+  // The weights along the bottom.
+  for (let i=5; i<=19; i++) s.ball(edge[i],[.13,.13,.13],lead,7,5);
+  // The bars lean back at the top, towards the hatch.
+  const mid = -(net.roof+net.floor[3][1])/2, tall = (net.floor[3][1]-net.roof)/2, broad = halfAt(net.bars)-.05, lean = y=>net.bars+.42*(y-mid)/tall;
+  pipe(s,Array.from({length:21},(_,i)=>{ const a = i*Math.PI/10, y = mid+tall*Math.cos(a); return [broad*Math.sin(a),y,lean(y)]; }),.05,steel,7);
+  for (let i=-5; i<=5; i++) {
+    const x = i*.22;
+    const y = tall*Math.sqrt(1-(x/broad)**2);
+    pipe(s,[[x,mid-y,lean(mid-y)],[x,mid+y,lean(mid+y)]],.028,steel,6);
+  }
+  // The way out has a bright edge.
+  const [a,b,h] = [door.from,door.to,door.half], roof = back=>topAt(back)+.1;
+  pipe(s,[[-h,roof(a),a],[h,roof(a),a],[h,roof(b),b],[-h,roof(b),b],[-h,roof(a),a]],.05,bright,7);
+  // Where the tail is tied up.
+  const end = [0,-(net.roof+floorAt(net.tail))/2,net.tail];
+  s.ball(end,[.34,.4,.16],[.30,.52,.40],10,4);
+  return s.geometry();
+}
+
+export function trawlerBodies(scene,solid) {
+  const calm = {value:1};
+  function made(geometry,haziness,look='colour = lit(tint)+tint*.06;') {
+    const p = pool(scene,solid,geometry,most,look,'shown = effort;',false), {material} = p.mesh;
+    material.defines.FAINT = 1;
+    material.uniforms.clearing = {value:haziness};
+    declare(material,'varying float shown;','uniform float clearing;\nvarying float shown;');
+    p.mesh.layers.set(1);
+    return p;
+  }
+  const hulls = made(ship(),clearing.ship,'colour = lit(tint)*.55+tint*.06;'), screws = made(blades(),clearing.ship), rigs = made(rig(),clearing.net,'colour = lit(tint)+tint*.22;');
+
+  // The string is as wide as it is near by, and never thinner than a pixel. Where it would be, it gets fainter instead, so it doesn't
+  // shimmer, and from far off it's an even veil.
+  function string(geometry) {
+    const look = `
+      if (reflecting) discard;
+      float cover = 1.-(1.-stringy(knots.x+knots.y))*(1.-stringy(knots.x-knots.y));
+      float far = distance(world,cameraPosition);
+      cover = (cover*.94+.05)*shown*exp(-clearing*(${haze('far')}))*smoothstep(.25,.9,far);
+      if (cover<.012) discard;
+      colour = lit(tint)*.75+tint*.32;`;
+    const p = pool(scene,solid,geometry,most,look,`
+      shown = effort; knots = knot.xy;
+      p += knot.z*calm*vec3(.13*sin(time*1.1+p.z*.7+p.y),.10*sin(time*.9+p.x*.8+p.z*.5),0.);`,false), {material} = p.mesh;
+    Object.assign(material.uniforms,{clearing:{value:clearing.net},calm});
+    declare(material,'attribute vec3 knot; uniform float calm; varying float shown; varying vec2 knots;',`uniform float clearing; varying float shown; varying vec2 knots;
+      float stringy(float k) {
+        float wide = fwidth(k), off = abs(fract(k-.5)-.5), half_ = ${(cord/cell/1.4).toFixed(4)}, drawn = max(half_,.6*wide);
+        float on = (1.-smoothstep(drawn-.5*wide,drawn+.5*wide,off))*half_/drawn;
+        return mix(on,2.*half_,smoothstep(.35,.8,wide));
+      }`);
+    material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,cover)');
+    Object.assign(material,{transparent:true,depthWrite:false});
+    p.mesh.renderOrder = 1;
+    p.mesh.layers.set(1);
+    return p;
+  }
+  const nets = string(netting()), flaps = string(flap());
+
+  const foam = pool(scene,solid,trail(),most,`
+    if (reflecting) discard;
+    float far = distance(world,cameraPosition), t = trailing.y;
+    vec2 at = vec2(trailing.x*(.05+.09*t)+own,t*1.1-time*.075);
+    float froth = texture2D(ripple,at*3.1).b*.6+texture2D(ripple,at*7.3+vec2(.3,-time*.04)).b*.4;
+    float cover = smoothstep(.36+.12*t,.66,froth)*(1.-trailing.x*trailing.x)*(1.-t)*smoothstep(0.,.05,t)*smoothstep(1.5,5.,far);
+    cover *= .95*shown*exp(-.15*(${haze('far')}));
+    if (cover<.01) discard;
+    colour = vec3(.80,.96,1.);`,'shown = effort; trailing = marks; own = beat;',false), {material:froth} = foam.mesh;
+  declare(froth,'attribute vec2 marks; varying float shown, own; varying vec2 trailing;','varying float shown, own; varying vec2 trailing;');
+  froth.fragmentShader = froth.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,cover)');
+  Object.assign(froth,{transparent:true,depthWrite:false});
+  foam.mesh.renderOrder = 2;
+  foam.mesh.layers.set(1);
+
+  const pools = [hulls,screws,rigs,nets,flaps,foam], matrix = new THREE.Matrix4(), turn = new THREE.Matrix4(), base = new THREE.Matrix4();
+  const green = [.60,.92,.62], pale = [.95,.92,.55];
+  // `lift` is for its picture, where there's no water to float in.
+  function add(c,time,still,lift=0) {
+    base.makeRotationY(-c.yaw).setPosition(c.x,lift,c.z);
+    if (c.hull) {
+      hulls.add({matrix:base,effort:c.shown});
+      turn.makeRotationZ(c.beat*(still ? .5 : 1.6)).setPosition(0,-hull.screw.depth,hull.screw.back);
+      screws.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown});
+      foam.add({matrix:base,effort:c.shown*Math.min(1,(c.speed ?? 0)/1.2),phase:.37});
+    }
+    if (!c.net) return;
+    const at = place({...c,depth:0},-net.at.back,c.side*net.at.side), open = c.flap ?? 0;
+    base.setPosition(at.x,lift,at.z);
+    rigs.add({matrix:base,effort:c.shown});
+    nets.add({matrix:base,effort:c.shown,colour:green});
+    turn.makeRotationX(.1+(still ? 0 : .04*Math.sin(time*1.7)*(1-open))+3.02*open).setPosition(0,topAt(door.to)+.1,door.to);
+    flaps.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown,colour:pale});
+  }
+  return {
+    draw(crafts,swim,time,still) {
+      calm.value = still ? .3 : 1;
+      if (!crafts.length && !hulls.mesh.visible && !nets.mesh.visible) return;
+      for (const p of pools) p.clear();
+      for (const c of crafts.slice(0,most)) add(c,time,still);
+      for (const p of pools) p.done();
+    },
+    // Alone, for its picture in "What is this?".
+    portrait(kind,yaw,y) {
+      for (const p of pools) p.clear();
+      const c = {hull:kind==='ship',net:kind!=='ship',side:1,yaw,x:0,z:0,shown:1,speed:0,beat:.4,flap:kind==='hatch' ? .75 : 0};
+      // The middle of what's shown is at 0.
+      if (c.net) Object.assign(c,place({...c,depth:0},net.at.back+(kind==='hatch' ? 8.8 : 5),-net.at.side));
+      add(c,2,true,y);
+      for (const p of pools) p.done();
+    }
+  };
+}
