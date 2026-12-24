@@ -90,3 +90,10 @@ The player tried it on a phone and didn't see "This dive with 12 fish will end."
 - **The number of fish** - It hides while the question shows, because the question says it.
 
 **For later screens** - Put a question or a warning about a button beside that button, not at the top.
+
+### 2026-12-24 - Code review
+
+Read `saved-dive.js`, `session.js`, and the parts of `main.js` that save a dive, bring it back and take a break.
+
+- **Fixed** - A damaged save with an impossibly large score froze the page as it opened, because the game counted up to that score. A score over a million is now treated as damage, like the other values.
+- **Checked by breaking it** - The tests notice when a dive can come back with too little oxygen.

@@ -26,7 +26,7 @@ export function parse(text) {
     const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,met} = d;
     const good = d.version===saving.version && typeof d.id==='string' && count(d.at)
       && number(x,-farthest,farthest) && number(z,-farthest,farthest) && number(depth,0,100) && number(heading,-longest,longest)
-      && number(air,0,capacity+1) && number(energy,0,1) && count(score) && number(lasted,0,longest) && number(time,0,longest)
+      && number(air,0,capacity+1) && number(energy,0,1) && count(score) && score<=longest && number(lasted,0,longest) && number(time,0,longest)
       && Number.isSafeInteger(seed) && count(met) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
     return good ? d : null;
   } catch { return null; }

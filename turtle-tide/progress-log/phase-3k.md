@@ -267,3 +267,9 @@ The only changes to theirs are "got" for "gotten", which is the British form, an
 ### 2026-12-24 - No photographs for now
 
 The player chose to keep the pictures drawn by the game. A real photograph might not look like the animal that the child has just seen in the game. They'll think about it more later, so the list of proposed photographs stays here. Don't download any until they ask.
+
+### 2026-12-24 - Code review
+
+Read the box, the panel, the pictures, the white coral and how `main.js` joins them. No bugs found in the box or the panel.
+
+- **Tidied** - `main.js` has one helper, `menaced`, for whether a danger is there or on its way. It was written out in three places. Two comments in `what.js` now say "ocean book" and not "list of animals met".

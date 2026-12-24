@@ -127,3 +127,7 @@ I looked for how Endless Ocean, ABZÛ and Ecco the Dolphin teach diving, and for
 **New files to cache in Phase 6** - `lesson.js`, `lesson-view.js` and `lesson.css`.
 
 **What's next** - Stop until the player chooses. Then build that one, take the others out of `lesson.js` and `lesson-view.js`, and add a way to skip it and see it again.
+
+### 2026-12-24 - Code review
+
+Read `lesson.js` and `lesson-view.js` only for whether they can affect the ordinary game, and for serious bugs. Without one of the three links no lesson is made, nothing is drawn and the styles aren't loaded. Nothing was changed.

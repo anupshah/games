@@ -127,6 +127,11 @@ test('a best from a dive that’s still open doesn’t join the list until it en
   assert.deepEqual(list(8, 3), [8, [8]]);
 });
 
+test('a score that no dive could reach is damage, and is never counted up to', () => {
+  assert.ok(parse(JSON.stringify({...good, score: 5000})));
+  assert.equal(parse(JSON.stringify({...good, score: 3e7})), null);
+});
+
 test('a long dive is still small and quick to save', () => {
   const collected = new Set(Array.from({length: 5000}, (_, i) => 'blue/12/-34/'+i)), shared = store(), page = savedDive({storage: () => shared});
   page.begin(about(swimmer(60), {collected}));

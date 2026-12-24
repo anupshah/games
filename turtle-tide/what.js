@@ -3,7 +3,7 @@ import { clamp, from } from './swim.js';
 // When a small box beside an animal asks "What is this?". Every value that sets how often one comes, and which
 // animal it's about, is here. Distances are in metres and times in seconds.
 export const offering = {
-  times:3, // Each kind has a box this many times, and once in a dive. After that it's in the list of animals met.
+  times:3, // Each kind has a box this many times, and once in a dive. After that it's only in the ocean book.
   first:9, // A dive has this long without one,
   apart:24, // and there's this long between them.
   soon:.5, // Both of those when trying it, once "Swim!" has gone.
@@ -24,7 +24,7 @@ export const offering = {
   recalls:3.5,
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
   quick:5,
-  met:1, // An animal joins the list once it's been easy to see for this long.
+  met:1, // An animal goes in the ocean book once it's been easy to see for this long.
   air:32, // The least oxygen. The low oxygen warning starts below this.
   danger:26, // No box while a shark or a jellyfish that stings is nearer than this,
   wall:9 // or one in a wall of jellyfish is nearer than this.
@@ -105,7 +105,7 @@ export class What {
     const close = about.filter(a=>a.far<a.near*(a.quick ? offering.further : 1)).sort((a,b)=>a.first-b.first || this.#had(a.kind)-this.#had(b.kind) || early(a)-early(b));
     const kinds = new Set(), found = [], tried = new Map();
     // One of each kind is enough. Looking for a clear view takes the most time, so only try a few, and only for a kind
-    // that could have a box or join the list.
+    // that could have a box or go in the book.
     for (const a of close) {
       const {kind} = a, times = tried.get(kind) ?? 0;
       if (kinds.has(kind) || times>=offering.tries || kind in this.#known && !this.#may(kind)) continue;

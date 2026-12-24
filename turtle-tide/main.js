@@ -855,7 +855,7 @@ const whaling = ()=>faraway.kind==='humpbacks', beside = ()=>faraway.near<40, di
 const occupied = ()=>beside() || distantShark() || harmless.busy || wall.busy;
 // Whether no animal is with the turtle or about to come: neither a group, the pod, a harmless one nor a wall. Each
 // place that asks adds whatever else it waits for. `own` is the one that's asking, which doesn't wait for itself.
-const nobody = own=>!encounters.current && !pod.state && (own===leap || !leap.busy) && [harmless,wall].every(a=>a===own || !a.busy && !a.due);
+const nobody = own=>!encounters.current && !pod.state && !leap.busy && [harmless,wall].every(a=>a===own || !a.busy && !a.due);
 // Whether a whale is looking at the turtle or waving goodbye to it, or the view is on a whale shark's face.
 const gazing = ()=>faraway.members.some(m=>m.face) || harmless.gazing;
 const alongside = far=>whaling() ? faraway.members.filter(m=>m.distance<far) : [];
@@ -980,7 +980,7 @@ function instruct(across,down) {
   const caught = shoal.collected.size-had;
   had = shoal.collected.size;
   lesson.advance(swim,{across,down,entering,caught,breathing:air.breathing,time,
-    clear:!air.warning && !(air.breathing && air.age<1) && !threat.target && !threat.near && !threat.coming},step,(event,p)=>{
+    clear:!air.warning && !(air.breathing && air.age<1) && !menaced()},step,(event,p)=>{
     if (event==='catch') catchFish(p.f,p.x,p.y,p.z);
     if (event==='ring') fx.burst({x:p.x,y:-p.depth,z:p.z});
     if (event==='step' && !air.breathing) audio.sparkle();
@@ -1028,8 +1028,10 @@ function wayfind() {
     && !gazing()); // The view swings away from where the turtle's going.
 }
 
+// Whether there's a danger to point out, near or on its way.
+const menaced = ()=>!!(threat.target || threat.near || threat.coming);
 // Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first.
-const calm = ()=>!pressing() && air.level>offering.air && swim.depth>1 && !race.busy && !visit.state && !threat.target && !threat.near && !threat.coming
+const calm = ()=>!pressing() && air.level>offering.air && swim.depth>1 && !race.busy && !visit.state && !menaced()
   && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !risky({encounters,wall},swim);
 let filed = 0, pages = 0; // How much the book had in it when it was last looked at.
 function curious(dt) {
@@ -1049,7 +1051,7 @@ function curious(dt) {
 // jellyfish or little oxygen, or while a new player is learning.
 function suggest(sea,dt) {
   const {current:group} = encounters, fish = shoal.nearby;
-  const safe = !entering && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !threat.target && !threat.near && !threat.coming
+  const safe = !entering && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
     && !(group && rules[group.kind].danger) && game.practice>=guiding.enough;
   const event = challenge.advance(swim,dt,{safe,calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,fish,
     find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position)});
@@ -1184,10 +1186,14 @@ function frame(now) {
       }
       if (!countdown) {
         inhaling = 0;
-        enterPlay({cue:'Swim!'});
-        cheer = 1.1;
-        if (fresh) audio.plunge();
-        plunging = entering = fresh;
+        // A race that's still counting has its own numbers to show.
+        cheer = race.windup ? 0 : 1.1;
+        enterPlay({cue:cheer ? 'Swim!' : ''});
+        // The book can be opened in the middle of a first dive, which goes on afterwards.
+        if (fresh) {
+          audio.plunge();
+          plunging = entering = true;
+        }
       }
       else if (Math.ceil(countdown)!==previous) {
         game.update({cue:String(Math.ceil(countdown))});

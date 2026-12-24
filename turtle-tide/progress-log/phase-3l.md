@@ -85,3 +85,10 @@ Add each of these to the end of the game's address. None of them changes anythin
 - [ ] Turn on VoiceOver or TalkBack, and open the book from the icon.
 
 **2026-12-24, checked by the coordinator.** All 823 tests pass. Played in the browser with no page errors: the flying fish box and panel, the book from its icon, the challenge card, the leap, and the ship and dolphin races. `?try=leap` now skips the beginner's guide too, because a tip there replaced "What was that?" after a second. In an ordinary dive a whale only leaps once the guide is done. The book was seen at 568 x 320, and nothing overlaps.
+
+**2026-12-24, code review.** Read the book, its icon, the challenges, the leap, the race routes and the racing dolphins.
+
+- **Fixed: the book in the first moments of a dive** - Opening it while the turtle was still going under stopped that dive. The turtle stayed at 0.4 m when the book closed. It now goes on down to 1.6 m as usual, checked in the browser.
+- **Fixed: the book during a race's "3, 2, 1"** - "Swim!" got in the way of the numbers, and one number sounded twice. The numbers now carry on by themselves.
+- **New tests** - Four deliberate breaks went unnoticed, so each has a test: the book closes when another page takes the dive, a pause ends a challenge, no dangerous animal starts during a leap, and racing dolphins go at once when the turtle needs air.
+- **Tidied** - Took out a condition in `main.js` that was never used, and put a comment in `pod.js` back beside its own function.
