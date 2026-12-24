@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { aloft, bending, looming, sizeFor } from './aloft.js';
 import { greenness } from './kelp.js';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
@@ -106,21 +107,16 @@ function lightField(uniforms) {
   };
 }
 
-// The people paddling, for the parts of the sea that they change: rings round their legs at the top of the water, a wobbling shape
-// of whoever stands above it, and their shadows on the sand. There are none anywhere else, so it costs nothing there.
+// The people paddling, for the parts of the sea that they change: rings round their legs at the top of the water, and
+// their shadows on the sand. There are none anywhere else, so it costs nothing there.
 const most = 6;
 export const paddled = `
   uniform float waders;
-  uniform vec4 wader[${most}]; // Where each is, how far they come up out of the water, and how big they are.
-  uniform vec3 waderSkin[${most}], waderTop[${most}];
+  uniform vec3 wader[${most}]; // Where each is, and how big they are.
 `;
-export function ashore(uniforms,people,level) {
+export function ashore(uniforms,people) {
   uniforms.waders.value = Math.min(most,people.length);
-  people.slice(0,most).forEach((p,i)=>{
-    uniforms.wader.value[i].set(p.x,p.z,Math.max(.25,p.floats ? .62*p.size : p.high-p.deep-level(p.x,p.z)),p.size);
-    uniforms.waderSkin.value[i].fromArray(p.skin);
-    uniforms.waderTop.value[i].fromArray(p.top ? p.cloth : p.skin);
-  });
+  people.slice(0,most).forEach((p,i)=>uniforms.wader.value[i].set(p.x,p.z,p.size));
 }
 export const waderShadow = `
   float waderShade(vec3 at) {
@@ -130,7 +126,7 @@ export const waderShadow = `
       // It falls away from the feet, on the side away from the sun.
       vec2 d = at.xz-wader[i].xy, way = vec2(.32,.46)*max(.4,-at.y);
       float t = clamp(dot(d,way)/dot(way,way),0.,1.), far = length(d-t*way);
-      shade *= 1.-mix(.5,.3,t)*exp(-far*far/(mix(.05,.13,t)*wader[i].w));
+      shade *= 1.-mix(.5,.3,t)*exp(-far*far/(mix(.05,.13,t)*wader[i].z));
     }
     return shade;
   }
@@ -263,6 +259,11 @@ function surface(uniforms) {
       uniform float mirrorStrength;
       uniform vec3 contact;
       uniform vec2 travel;
+      uniform sampler2D aloft, aloftDepth;
+      uniform vec2 aloftReach;
+      uniform bool aloftOn;
+      uniform vec3 aloftSize;
+      uniform float aloftBend;
       varying vec2 gradient;
 
       // Wind ripples run across the slower swells. Filter the short waves
@@ -314,36 +315,6 @@ function surface(uniforms) {
         return sky + vec3(1.,.86,.61)*(.32*pow(glare,13.)+.32*pow(glare,110.)+2.5*sparkle);
       }
 
-      // Whoever is above the water, where the way out through it from at goes past them: a head, and a body under it.
-      vec3 standing(vec3 sky, vec3 at, vec3 view, float blur) {
-        for (int i=0; i<${most}; i++) {
-          if (float(i)>=waders) break;
-          vec2 d = wader[i].xy-at.xz;
-          float flat2 = max(.0004,dot(view.xz,view.xz)), t = dot(d,view.xz)/flat2, size = wader[i].w, top = wader[i].z;
-          if (t<=0.) continue;
-          float high = view.y*t, off = length(d-view.xz*t), soft = .05*size+blur*(.6+.25*t);
-          float head = smoothstep(top-.30*size,top-.24*size,high), wide = size*mix(.21,.105,head);
-          float cover = (1.-smoothstep(wide-soft,wide+soft,off))*(1.-smoothstep(top-soft,top+soft,high));
-          vec3 c = mix(waderTop[i],waderSkin[i],head);
-          sky = mix(sky,c*vec3(.72,.80,.84)+vec3(.02,.06,.08),.92*cover);
-        }
-        return sky;
-      }
-
-      // A slower phone has no real reflection, so whoever stands there gets a plain one. Without it their bodies would end at a sharp line.
-      vec3 mirrored(vec3 under, vec3 at, vec3 down) {
-        for (int i=0; i<${most}; i++) {
-          if (float(i)>=waders) break;
-          vec2 d = wader[i].xy-at.xz;
-          float t = dot(d,down.xz)/max(.0004,dot(down.xz,down.xz)), size = wader[i].w, hips = 1.75*size-wader[i].z-.86*size;
-          if (t<=0. || t>20.) continue;
-          float deep = -down.y*t, off = length(d-down.xz*t), low = smoothstep(hips-.05,hips+.05,deep), wide = size*mix(.19,.13,low);
-          float cover = (1.-smoothstep(.6*wide,1.25*wide,off))*(1.-smoothstep(hips+.6*size,hips+.86*size,deep));
-          under = mix(under,mix(waderTop[i],waderSkin[i],low)*vec3(.42,.72,.86),.6*cover*exp(-.05*t));
-        }
-        return under;
-      }
-
       vec3 reflected(vec3 ray, vec3 n) {
         vec3 bounce = reflect(ray,n);
         float lit = smoothstep(-.64,.12,bounce.y);
@@ -360,7 +331,7 @@ function surface(uniforms) {
           vec4 sampleColour = textureLod(mirror,uv,1.5);
           float weight = mirrorStrength*(1.-smoothstep(.42,.50,edge));
           under = under*(1.-weight*sampleColour.a) + weight*sampleColour.rgb*vec3(.56,.87,1.);
-        } else if (waders>0.) under = mirrored(under,world,normalize(mix(ray*vec3(1.,-1.,1.),bounce,.39)));
+        }
         return under;
       }
 
@@ -377,11 +348,69 @@ function surface(uniforms) {
         vec3 air = normalize(1.333*(ray-n*cosine) + n*sqrt(max(k,.0001)));
         float fresnel = .02+.98*pow(1.-sqrt(max(k,.015)),5.);
         vec3 sky = daylight(air,blur);
-        if (waders>0.) sky = standing(sky,world,air,blur);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
-        gl_FragColor = vec4(immerse(colour),1.);
+        colour = immerse(colour);
+        if (aloftOn) {
+          // It's straight ahead through the water, so it joins up with what's under the water, and only the ripples bend it.
+          // The fine ripples would break it into specks.
+          vec2 q = world.xz/24., easy = gradient+.55*(textureLod(ripple,q*1.7+time*vec2(.021,.012),2.5).rg-.5)+.3*(textureLod(ripple,q.yx*4.3+time*vec2(-.04,.03),2.).gr-.5)+.12*slopes;
+          vec2 bent = vec2(dot(easy,vec2(viewMatrix[0][0],viewMatrix[2][0]))*aloftSize.z,-dot(easy,vec2(viewMatrix[0][2],viewMatrix[2][2])));
+          vec2 here = gl_FragCoord.xy*aloftSize.xy, there = here+bent*aloftBend/(1.+6.*blur);
+          // Anything nearer than the surface is under the water, like a leg, and it would show twice.
+          float near = aloftReach.x*aloftReach.y/(aloftReach.y-textureLod(aloftDepth,there,0.).r*(aloftReach.y-aloftReach.x));
+          vec4 above = textureLod(aloft,near<-(viewMatrix*vec4(world,1.)).z ? here : there,0.);
+          colour = colour*(1.-.94*above.a)+.94*above.rgb;
+        }
+        gl_FragColor = vec4(colour,1.);
       }`
   }));
+}
+
+// A picture of what's above the water, from the same place as the screen's. See aloft.js.
+function overhead(scene, uniforms) {
+  const group = new THREE.Group(), target = new THREE.WebGLRenderTarget(1,1,{samples:4,depthTexture:new THREE.DepthTexture(1,1)}), whole = new THREE.Vector2();
+  const frustum = new THREE.Frustum(), matrix = new THREE.Matrix4(), ball = new THREE.Sphere();
+  scene.add(group);
+  Object.assign(uniforms,{ aloft: { value: target.texture }, aloftDepth: { value: target.depthTexture }, aloftReach: { value: new THREE.Vector2() }, aloftOn: { value: false }, aloftSize: { value: new THREE.Vector3() }, aloftBend: { value: 0 }, raised: { value: false } });
+  const sees = (x,y,z,radius)=>frustum.intersectsSphere(ball.set(ball.center.set(x,y,z),radius));
+  function size(renderer, economy) {
+    renderer.getDrawingBufferSize(whole);
+    target.setSize(...sizeFor(whole.x,whole.y,economy));
+  }
+  function take(renderer, view) {
+    const alpha = renderer.getClearAlpha();
+    uniforms.aloftOn.value = false;
+    uniforms.raised.value = true;
+    renderer.setClearAlpha(0);
+    renderer.setRenderTarget(target);
+    renderer.render(group,view);
+    renderer.setRenderTarget(null);
+    renderer.setClearAlpha(alpha);
+    uniforms.raised.value = false;
+  }
+  // Take one before the dive with everything in it. Otherwise the first ship to come near would hold up the game for a moment.
+  function prepare(renderer, view, economy) {
+    const were = group.children.map(m=>[m,m.count,m.visible]);
+    for (const m of group.children) Object.assign(m,{count:1,visible:true});
+    size(renderer,economy);
+    take(renderer,view);
+    for (const [m,count,visible] of were) Object.assign(m,{count,visible});
+  }
+  function look(renderer, view, {crafts,people,calm}, economy) {
+    uniforms.aloftOn.value = false;
+    if (!crafts.length && !people.length) return;
+    view.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
+    const looks = looming(crafts,people,view.position,sees);
+    if (!looks) return;
+    size(renderer,economy);
+    uniforms.aloftReach.value.set(view.near,view.far);
+    uniforms.aloftSize.value.set(1/whole.x,1/whole.y,whole.y/whole.x);
+    uniforms.aloftBend.value = bending(looks,calm);
+    take(renderer,view);
+    uniforms.aloftOn.value = true;
+  }
+  return {group, prepare, look};
 }
 
 // The reflection camera faces down from the opposite side of mean sea
@@ -435,10 +464,9 @@ export function water(scene) {
     forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 } };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
-  Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector4()) },
-    waderSkin: { value: Array.from({length:most},()=>new THREE.Vector3()) }, waderTop: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
+  Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
   const illuminate = lightField(uniforms);
-  const {prepare,reflect} = reflections(scene,uniforms);
+  const {prepare:prepareReflection,reflect} = reflections(scene,uniforms), above = overhead(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
@@ -464,6 +492,7 @@ export function water(scene) {
       uniforms: { ...uniforms, ...extra },
       vertexShader: surgeShader + `
         uniform float time;
+        uniform bool raised;
         varying vec3 world, norm, local;
         varying vec3 tint;
         void main() {
@@ -480,6 +509,9 @@ export function water(scene) {
             #endif
           #endif
           world = (transform*vec4(p,1.)).xyz;
+          #ifdef RISES
+            if (raised) world.y *= world.y>0. ? ${aloft.taller} : 1.;
+          #endif
           mat3 m = mat3(transform);
           norm = normalize(m*(normal/vec3(dot(m[0],m[0]),dot(m[1],m[1]),dot(m[2],m[2]))));
           gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
@@ -487,7 +519,7 @@ export function water(scene) {
       fragmentShader: ocean + `
         varying vec3 norm, local;
         varying vec3 tint;
-        uniform bool reflecting;
+        uniform bool reflecting, raised;
         uniform sampler2D pattern;
         uniform vec3 pigment;
         vec3 lit(vec3 albedo) {
@@ -501,9 +533,24 @@ export function water(scene) {
           vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
           return albedo * (fill+direct+glow) + rim + glow*.23;
         }
+        // Out of the water, in plain daylight.
+        vec3 sunlit(vec3 albedo) { return albedo*(.86+.14*norm.y+.36*max(0.,dot(normalize(norm),normalize(sun)))); }
         void main() {
           vec3 colour;
           ${paint}
+          #ifdef RISES
+            if (raised) {
+              float far = distance(world,cameraPosition), seen = smoothstep(.45,1.3,far);
+              #ifdef FAINT
+                seen *= shown*exp(-clearing*(${haze('far')}));
+              #else
+                seen *= exp(-(${haze('far')}));
+              #endif
+              if (seen<.01) discard;
+              gl_FragColor = vec4((colour*vec3(.84,.93,.98)+vec3(.04,.10,.13))*seen,seen);
+              return;
+            }
+          #endif
           if (reflecting) {
             float fade = 1.-smoothstep(5.,28.,distance(world,cameraPosition));
             gl_FragColor = vec4(colour*fade,fade);
@@ -514,7 +561,7 @@ export function water(scene) {
     });
   }
 
-  function update(renderer, camera, player, swim, heading, time, economy) {
+  function update(renderer, camera, player, swim, heading, time, economy, risen = {crafts:[],people:[]}) {
     uniforms.economy.value = economy;
     uniforms.time.value = time;
     uniforms.green.value = greenness(camera.position.x,camera.position.z);
@@ -527,6 +574,12 @@ export function water(scene) {
     roof.position.set(Math.round(camera.position.x/.3)*.3,0,Math.round(camera.position.z/.3)*.3);
     illuminate(renderer);
     reflect(renderer,camera,economy);
+    above.look(renderer,camera,risen,economy);
   }
-  return { solid, update, prepare, uniforms };
+  function prepare(renderer, camera, economy) {
+    if (!economy) prepareReflection(renderer,camera);
+    above.prepare(renderer,camera,economy);
+  }
+  // Whatever comes up out of the water goes in `above`, and its material needs RISES.
+  return { solid, update, prepare, uniforms, above: above.group };
 }

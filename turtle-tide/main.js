@@ -162,9 +162,9 @@ const drawRainbow = rainbowFish(scene,sea.solid);
 const rushPast = streaks(scene);
 const drawSubmarine = submarineBody(scene,sea.solid);
 const drawLitter = litterBodies(scene,sea.solid);
-const drawShips = trawlerBodies(scene,sea.solid);
+const drawShips = trawlerBodies(scene,sea.solid,sea.above);
 const drawRides = rideBodies(scene,sea.solid,sea.uniforms);
-const drawPaddlers = paddlerBodies(scene,sea.solid,6,sea.uniforms);
+const drawPaddlers = paddlerBodies(sea.above,sea.solid,6,sea.uniforms);
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 // How much the water near the beach moves back and forth. The older study views keep it still.
 const swaying = ()=>study || params.get('waves')==='0' ? 0 : gentle.matches ? surge.calm : 1;
@@ -585,7 +585,7 @@ function inspect() {
 if (!study) {
   animals.prepare();
   renderer.compile(scene,camera);
-  if (!economy) sea.prepare(renderer,camera);
+  sea.prepare(renderer,camera,economy);
   model.prepare(swim,document.querySelector('#compass .turtle'),document.querySelector('#compass .beach'));
 }
 if (!ready) start();
@@ -797,7 +797,8 @@ function draw(dt) {
   drawSubmarine(harmless.submarine.members,swim,time);
   animals.crowd(wall,camera,gentle.matches);
   drawPaddlers.draw(paddlers.people,time,(x,z)=>swell(x,z,time));
-  drawShips.draw([...ships.crafts,...rides.crafts],swim,time,gentle.matches);
+  const crafts = [...ships.crafts,...rides.crafts];
+  drawShips.draw(crafts,swim,time,gentle.matches);
   drawRides.draw(rides,swim,time,gentle.matches);
   drawLitter.draw(litter.pieces,litter.snag,camera,swim,player.tip,time,gentle.matches);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
@@ -806,7 +807,7 @@ function draw(dt) {
     quiet:game.phase==='playing' && nobody() && !race.busy && !air.warning && !air.breathing && !visit.state,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
-  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy);
+  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});
   renderer.render(scene,camera);
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;

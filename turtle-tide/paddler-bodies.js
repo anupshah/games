@@ -47,6 +47,25 @@ function trunk() {
   return s.geometry();
 }
 
+// A head only ever shows through the top of the water, so it's a simple one. It's about the middle of the hips, like the trunk.
+const chin = .57;
+function face() {
+  const s = sculpt();
+  s.ball([0,.675,-.004],[.08,.118,.098],skin,14,10);
+  s.ball([0,.665,-.102],[.013,.02,.018],skin,6,4);
+  for (const way of [-1,1]) {
+    s.ball([way*.031,.692,-.09],[.012,.014,.01],[.12,.12,.16],6,4);
+    s.ball([way*.08,.67,0],[.014,.03,.02],skin,6,4);
+  }
+  s.ball([0,.62,-.086],[.026,.008,.01],[.75,.30,.30],6,4);
+  return s.geometry();
+}
+function hair() {
+  const s = sculpt();
+  s.ball([0,.705,.02],[.093,.108,.10],skin,14,10);
+  return s.geometry();
+}
+
 function swimRing() {
   const s = sculpt(), n = 28;
   // Striped, with the white parts wider at the front.
@@ -73,13 +92,12 @@ function beachBall() {
 
 // Anything that would come between the camera and the turtle, or right up to the camera, thins out like a fine mesh.
 const thin = `
-  if (reflecting && world.y>0.) discard;
   float toCamera = distance(world,cameraPosition);
   vec3 toTurtle = turtle-cameraPosition;
   float along = clamp(dot(world-cameraPosition,toTurtle)/dot(toTurtle,toTurtle),0.,1.);
   float beside = distance(world,cameraPosition+along*toTurtle);
   float kept = min(smoothstep(.45,1.3,toCamera),along<.8 && dot(toTurtle,toTurtle)<64. ? max(.22,smoothstep(.3,.85,beside)) : 1.);
-  if (!reflecting && fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005838))))>kept) discard;
+  if (!raised && fract(52.982*fract(dot(floor(gl_FragCoord.xy),vec2(.06711,.005838))))>kept) discard;
 `;
 // Skin with a little warmth under it, and the pale light from the water that wraps round it.
 const flesh = `
@@ -129,6 +147,7 @@ function limbs(scene,solid,geometry,size,first,second,paint) {
   const extra = {}, matrix = new THREE.Matrix4();
   for (const [name,n] of Object.entries(dyes)) geometry.setAttribute(name,extra[name] = new THREE.InstancedBufferAttribute(new Float32Array(size*n),n));
   return {
+    mesh:made.mesh,
     clear:made.clear,
     add(l,p,dress) {
       const i = made.mesh.count;
@@ -148,6 +167,7 @@ function limbs(scene,solid,geometry,size,first,second,paint) {
 
 const suits = {swimsuit:.1, shorts:1, tight:.2, suit:.3}; // How a leg is dressed. From .5 it has loose shorts.
 
+// They all go in one group, `scene`, since they come up out of the water.
 export function paddlerBodies(scene,solid,size,uniforms) {
   const legs = limbs(scene,solid,leg(),2*size,thigh,shin,`
     float high = local.y, isCloth = worn.x;
@@ -161,14 +181,14 @@ export function paddlerBodies(scene,solid,size,uniforms) {
     float px = fwidth(high)+.001, covered = max(isCloth,smoothstep(hem-px,hem+px,high));
     vec3 suit = mix(clothing,striped,worn.z>.5 ? smoothstep(.016,.012,abs(abs(local.x)-.1))*step(0.,local.x)+smoothstep(-.284,-.288,high) : worn.z>.15 && worn.z<.25 ? smoothstep(hem+.03+px,hem+.03,high) : 0.);
     vec3 look = mix(bare,suit,covered);
-    colour = mix(lit(look),look,.2);
+    colour = raised ? sunlit(look)*.84 : mix(lit(look),look,.2);
   `);
   const arms = limbs(scene,solid,arm(),2*size,upper,lower,`
     float high = local.y, px = fwidth(high)+.001, elbow = exp(-pow((high+${upper.toFixed(2)})/.03,2.))*step(0.,local.z);
     vec3 bare = warm(tint,.4*elbow+.45*smoothstep(-.6,-.69,high));
     float hem = worn.z>.25 && worn.z<.35 ? -.5 : worn.z>.15 && worn.z<.25 ? -.15 : 1.;
     vec3 look = mix(bare,clothing,smoothstep(hem-px,hem+px,high));
-    colour = mix(lit(look),look,.2);
+    colour = raised ? sunlit(look)*.84 : mix(lit(look),look,.2);
   `);
   const body = pool(scene,solid,trunk(),size,`${thin}
     float high = local.y, px = fwidth(high)+.001;
@@ -179,7 +199,7 @@ export function paddlerBodies(scene,solid,size,uniforms) {
     look = mix(look,striped,(1.-worn.y)*band);
     if (worn.z>.5 && high>.10) look = mix(look,striped,step(.5,fract(high*11.))*top*step(high,neck));
     look *= 1.-.25*exp(-dot(local.xy-vec2(0.,.155),local.xy-vec2(0.,.155))/.00012)*step(local.z,0.)*(1.-max(top,worn.y));
-    colour = mix(lit(look),look,.2);
+    colour = raised ? sunlit(look)*.84 : mix(lit(look),look,.2);
   `,`
     vec3 turnedNormal = dress.y<.5 && p.y<.09 ? normalize(vec3(p.x/.029,.08,p.z/.0121)) : normal;
     float hipped = shape.x, belly = shape.y, wide = shape.z;
@@ -194,9 +214,16 @@ export function paddlerBodies(scene,solid,size,uniforms) {
   const own = {shape:3, dress:4, wear:3, trim:3}, extra = {};
   for (const [name,n] of Object.entries(own)) body.mesh.geometry.setAttribute(name,extra[name] = new THREE.InstancedBufferAttribute(new Float32Array(size*n),n));
   declare(body.mesh.material,`${Object.entries(own).map(([name,n])=>`attribute vec${n} ${name};`).join('\n')}\nvarying vec4 worn;\nvarying vec3 clothing, striped;`,'varying vec4 worn;\nvarying vec3 clothing, striped;');
-  const toy = geometry=>pool(scene,solid,geometry,2,`${thin}colour = mix(lit(tint),tint,.25);`);
+  const grown = `p.y = ${chin}+(p.y-${chin})*beat; p.xz *= beat;`; // A child's head is bigger for its body.
+  const tops = `${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.2);`;
+  const heads = pool(scene,solid,face(),size,tops,grown), hairs = pool(scene,solid,hair(),size,tops,`if (p.y<.69 && p.z>-.03) p.y -= effort*.17*smoothstep(.69,.61,p.y);${grown}`);
+  const toy = geometry=>pool(scene,solid,geometry,2,`${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.25);`);
   const toys = {ring:toy(swimRing()), bucket:toy(bucket()), ball:toy(beachBall())};
-  const all = [legs,arms,body,...Object.values(toys)], place = new THREE.Object3D();
+  const all = [legs,arms,body,heads,hairs,...Object.values(toys)], place = new THREE.Object3D();
+  for (const {mesh} of all) {
+    mesh.material.defines.RISES = 1;
+    mesh.layers.set(1); // Their legs in the reflection would look like more people, over the heads of these.
+  }
   place.rotation.order = 'YXZ';
   const put = (toy,[x,y,z],yaw,scale,pitch=0,roll=0)=>toys[toy].add({x,y,z,yaw,pitch,roll,scale});
   return {
@@ -207,12 +234,16 @@ export function paddlerBodies(scene,solid,size,uniforms) {
         const {hip,lean,sway,legs:two,arms:both,float} = p.pose(time), {size,suit,top,hips=0,belly=0} = p;
         for (const l of two) legs.add(l,p,suits[suit]);
         for (const l of both) arms.add(l,p,top ? suits[suit]===1 ? .2 : suits[suit] : .1);
-        const n = body.mesh.count;
+        const n = body.mesh.count, child = p.child ? 1.2 : 1;
         place.position.set(...hip);
         place.rotation.set(-lean,-p.yaw,sway);
         place.scale.setScalar(size);
         place.updateMatrix();
         body.add({matrix:place.matrix,colour:p.skin});
+        if (!lone) {
+          heads.add({matrix:place.matrix,colour:p.skin,phase:child});
+          hairs.add({matrix:place.matrix,colour:p.hair,phase:child,effort:Number(!!p.long)});
+        }
         extra.shape.setXYZ(n,hips,belly,p.wide);
         extra.dress.setXYZW(n,Number(!!top),Number(suit!=='shorts'),Number(suit==='shorts'),0);
         extra.wear.setXYZ(n,...p.cloth);
@@ -231,7 +262,7 @@ export function paddlerBodies(scene,solid,size,uniforms) {
       });
       for (const p of all) p.done();
       if (body.mesh.visible) for (const name in extra) extra[name].needsUpdate = true;
-      if (!lone) ashore(uniforms,people,level);
+      if (!lone) ashore(uniforms,people);
     }
   };
 }
