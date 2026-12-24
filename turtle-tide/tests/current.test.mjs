@@ -87,16 +87,16 @@ test('someone who does nothing is carried from the start to the end, fast, and t
 });
 
 test('it drops, climbs and banks, swings the turtle right round in each corkscrew, and is gentler with reduced motion', () => {
-  const ride = still => {
+  const ride = (still, light = 0) => {
     const {body, current} = riding(4, 0, 0, {still}), seen = {deepest: 0, sink: 0, rise: 0, bank: 0, rounds: [], tips: 0, far: 0, jerk: 0};
     const sinks = [];
     let angle = null, round = 0, inside = null;
-    swim(body, current, 60, {still, until: (_, c) => !c.on || c.s > 690, watch(b, was, c, event) {
+    swim(body, current, 60, {still, steer: () => [light, light / 2], until: (_, c) => !c.on || c.s > 690, watch(b, was, c, event) {
       if (event) return;
       const dx = across(b, c), dy = b.depth - c.way.level(c.s), now = Math.atan2(dy, dx), sink = (b.depth - was.depth) / step;
       const screw = river.screws.findIndex(([from, to]) => c.s >= from && c.s <= to);
       if (screw !== inside) { if (inside >= 0 && inside !== null) seen.rounds.push(round); round = 0; inside = screw; }
-      if (angle !== null) round += turned(now - angle);
+      if (angle !== null && Math.hypot(dx, dy) > .1) round += turned(now - angle); // Right in the middle, a tiny move is half a turn.
       angle = now;
       sinks.push(sink);
       if (sinks.length > 12) seen.jerk = Math.max(seen.jerk, Math.abs(sink - sinks.at(-13)) / .1);
@@ -110,8 +110,12 @@ test('it drops, climbs and banks, swings the turtle right round in each corkscre
     return seen;
   };
   const wild = ride(false), calm = ride(true);
-  assert.equal(wild.rounds.length, 3);
-  for (const round of wild.rounds) assert.ok(round > 5.2 && round < 7.6, `${wild.rounds}`);
+  // A phone that's held a little to one side doesn't stop the corkscrews.
+  for (const light of [0, .25, -.25]) {
+    const {rounds} = ride(false, light);
+    assert.equal(rounds.length, river.screws.length);
+    for (const round of rounds) assert.ok(round > (light ? 4.5 : 5.2) && round < 7.6, `${light}: ${rounds}`);
+  }
   assert.ok(wild.deepest > 18 && wild.sink > 4.5 && wild.rise > 4.5 && wild.bank > .5 && wild.far < river.wide - 1.5 && wild.jerk < 40, JSON.stringify(wild));
   assert.ok(calm.rounds.every(n => Math.abs(n) < .8) && calm.bank < .01 && calm.tips < .01 && calm.sink < 3.5 && calm.deepest < 13, JSON.stringify(calm));
 });
@@ -131,6 +135,12 @@ test('the player can leave through any side within a few seconds, from anywhere,
     assert.ok(Math.abs(Math.hypot(body.x - was.x, body.z - was.z) / t - 4) < .3 && current.agility === 1);
   }
   assert.ok(slowest < 5.5, `${slowest}`);
+  // Half of that is enough too, and with low oxygen so is pointing up a little.
+  for (const s of [30, 130, 210, 390, 500, 640]) for (const [steer, warned] of [[[.5, 0]], [[-.5, 0]], [[0, -.5]], [[0, -.15], true]]) {
+    const {body, current} = riding(s);
+    const {time} = swim(body, current, 12, {steer: () => steer, warned, until: (b, c) => !c.on || b.depth < 1});
+    assert.ok(time < 8, `${s} ${steer} ${time}`);
+  }
 });
 
 test('it bursts where the turtle breaks through its side, less with reduced motion, and has its music while it lasts', () => {

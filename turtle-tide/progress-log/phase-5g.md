@@ -48,7 +48,7 @@ The player decided this on 24 December: "Try again: use highest score. Make that
 Add this to the end of the game's address: `turtle-tide.html?try=current`. It saves nothing.
 
 - **Joining** - Press "Swim!" and swim straight on for about 7 seconds. From outside, can you see a river tearing past? Does going in feel like bursting through it?
-- **The ride** - Ride to the end without steering, for about 45 seconds. Is it a roller coaster now? It has three drops and three corkscrews. `water` in `current.js` is the speed, `dips` the drops and `screws` the corkscrews.
+- **The ride** - Ride to the end without steering, for about 45 seconds. Is it a roller coaster now? It has three drops and five corkscrews. `water` in `current.js` is the speed, `dips` the drops and `screws` the corkscrews.
 - **Feeling queasy** - Does anyone? `tipping` in `main.js` is how far the view banks, and `tips` in `current.js` is how far it looks down a drop.
 - **The music** - It's the rainbow race's. Does it start and end at the right moments?
 - **Leaving** - Steer to one side until you're flung out. Then go back in, and hold up for air. Are both easy, with keys, by dragging and by tilting, in a drop and in a corkscrew too?
@@ -147,3 +147,14 @@ The player found it too relaxed and the water static: "It should be like a rolle
 - **Not checked** - A real phone, a real finger or real tilting, how any of it sounds, and how the ride feels.
 
 **Checked by the coordinator** - Played with `?try=current` at 390 x 844: from outside, bursting in and about nine seconds of riding, with no errors. The water can be seen turning and rushing past.
+
+### 2026-12-24 - more upside-down rolls
+
+The player liked the ride and asked for a few more of these. They'd only seen one of the three.
+
+- **Why they saw one** - Any steering calmed the rolls, and pointing up at all counted as a climb for air. A phone that's held a little off level does both. In a test, tilting up by 7% was enough to swim out of the current in 3 seconds.
+- **Light steering** - Steering by less than 25% no longer calms the rolls (`lightly` in `current.js`), and pointing up by less than 20% isn't a climb (`lifts`). With low oxygen, any pointing up is a climb, as before.
+- **Two more corkscrews** - There are five (`screws`), at the first dip, right before the second one, and on the way up from the big drop. The two new ones take about 4 seconds.
+- **Getting out** - Full steering still takes at most 5.5 seconds. Half of that takes under 8 in the tests, by either side or up.
+- **Tests** - The full run at the end passed.
+- **Looked at** - A few seconds of riding at 390 x 844, with no errors. The moment upside down wasn't in the pictures, only measured.

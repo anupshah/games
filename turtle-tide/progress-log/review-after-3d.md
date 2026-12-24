@@ -638,3 +638,9 @@ The results go in [Phase 5g](phase-5g.md). The water turned once in 29 seconds, 
 
 - **Approved, so keep them as they are:** the people paddling, the other turtles, and the fishing ship's net.
 - **To do:** the changes to the fast rides are listed in [Phase 5f](phase-5f.md#the-players-changes-to-make-next).
+
+## The roller coaster looks good (2026-12-24)
+
+> Looks good. Could be tossed upside down a little bit more maybe. I saw one movement like that which was great
+
+The details are in [Phase 5g](phase-5g.md).

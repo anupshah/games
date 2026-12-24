@@ -1,7 +1,7 @@
 import { reach } from './catching.js';
 import { randomSource } from './outcrops.js';
 import { between, near, smooth, turned } from './sand.js';
-import { clamp, step } from './swim.js';
+import { clamp, step, verticalRate } from './swim.js';
 import { stroking, swimming } from './turtles.js';
 import { swept } from './ride-music.js';
 import { level, Way } from './way.js';
@@ -23,7 +23,7 @@ export const river = {
   long:704, // How far it goes.
   // How deep its middle is at places along it: [how far along, how deep]. It drops three times, and dips in the bends.
   dips:[[0,7.6],[30,7.6],[72,17],[112,8.8],[144,11],[174,8.8],[256,8.8],[290,7.6],[298,7.6],[342,18],[388,9],[424,12],[456,8.8],[536,8.8],[552,8],[588,15.5],[626,8.8],[704,7.6]],
-  screws:[[176,256],[458,538],[598,678]], // Where the corkscrews are.
+  screws:[[96,164],[176,256],[360,428],[458,538],[598,678]], // Where the corkscrews are.
   wide:7, // From the middle to the side, all the way round. The top of it is just under the top of the water, so a breath is always outside it.
   room:12, deep:27 // The clear water round its middle, to each side and down.
 };
@@ -44,6 +44,8 @@ export const carrying = {
   // radian in a metre, and at most this far round. It goes back to its place in about `settles` seconds. Steering calms all of it, so the way
   // out is always straight, and none of it pushes a climbing turtle down.
   hangs:1.8, swings:3.3, banks:24, over:.9, settles:1.1, steered:.8,
+  lightly:[.25,.55], // Steering less than the first of these doesn't calm it, because a tilted phone is hardly ever quite level.
+  lifts:.2, // Nor does pointing up by less than this, unless oxygen is low. Any more is a climb for air.
   leans:.18, // About how long the turtle takes to roll with it.
   tips:.5, // How much of a drop or a climb the view and the turtle tip with.
   gentler:.4, // How much of each dip is left with reduced motion. There are no corkscrews then.
@@ -226,7 +228,8 @@ export class Current {
     const off = turned(turtle.heading-way.at(s).yaw), over = Math.abs(off)-c.most, most = c.turns*step;
     turtle.heading -= clamp(over>0 ? Math.sign(off)*over : off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/c.straightens)),-most,most);
     // It swings the turtle round its middle.
-    const steers = Math.min(1,Math.max(Math.abs(across),Math.abs(down))), climbs = down<0 || turtle.push<0, was = deep.level(this.s), calm = still || warned;
+    const steers = smooth(...c.lightly,Math.max(Math.abs(across),Math.abs(down))), was = deep.level(this.s), calm = still || warned;
+    const least = warned ? 0 : c.lifts, climbs = down<-least || turtle.push<-least*verticalRate(turtle.depth,-1);
     const [from] = swung(this.s), [round,screw] = swung(s), y = turtle.depth-was, turn = calm ? 0 : (round-from)*(1-c.steered*steers);
     const goes = calm ? 0 : (1-steers)*(1-Math.exp(-step/c.settles))*smooth(0,1.2,this.#age), hangs = between([c.hangs,c.swings],screw);
     const swing = x*Math.cos(turn)-y*Math.sin(turn), rises = x*Math.sin(turn)+y*Math.cos(turn);
