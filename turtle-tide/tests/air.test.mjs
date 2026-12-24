@@ -144,3 +144,16 @@ test('a partial touch drag takes longer to reach air and can run out of time', (
   assert.equal(late.level, 0);
   assert.equal(late.breathing, false);
 });
+
+test('a bag’s extra drain never takes the last part of a step below nothing', () => {
+  // Leaving the surface part way through a breath can leave part of a step.
+  for (let n = 20; n < 60; n++) {
+    const air = new Air(1);
+    tick(air, n, 0);
+    while (air.level) {
+      air.advance(-2);
+      air.drain();
+      assert.ok(air.level >= 0, `${n}: ${air.level}`);
+    }
+  }
+});

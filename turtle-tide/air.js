@@ -38,7 +38,7 @@ export class Air {
 
   // One step's worth more, while a bag has hold of a flipper.
   drain() {
-    if (!this.breathing && this.#remaining>0) this.#remaining--;
+    if (!this.breathing) this.#remaining = Math.max(0,this.#remaining-1);
   }
 
   // `held` is for a fast ride, which takes no oxygen.

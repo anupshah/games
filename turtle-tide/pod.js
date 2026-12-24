@@ -233,7 +233,7 @@ export class Pod {
       return;
     }
     let m;
-    if (kind==='leap') m = best(free.filter(m=>m.seat[0]>4),m=>Math.abs(from(body,m).ahead-8)+m.leaps*20);
+    if (kind==='leap') m = best(free.filter(m=>m.seat[0]>4),m=>Math.abs(from(body,m).ahead-8)+(m.leaps ?? 0)*20);
     else if (kind==='wave') m = best(seen.length ? seen : free,close);
     else m = best((seen.length ? seen : free).filter(m=>m!==this.#waved),m=>close(m)+6*this.#random()) ?? free[0];
     if (!m) return;

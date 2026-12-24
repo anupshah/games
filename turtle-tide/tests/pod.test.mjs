@@ -361,3 +361,22 @@ test('racing dolphins go at once when the turtle needs air, and don’t come whi
   go({urgent: true});
   assert.equal(pod.state, 'leaving');
 });
+
+test('they take turns to leap', ()=>{
+  let again = 0, leaps = 0;
+  for (const seed of seeds) {
+    const leapt = new Map(), was = new Map();
+    visit({seed,at:{...open,depth:1.5},steer:hold(1.5),each:p=>{
+      for (const m of p.members) {
+        if (m.act!==was.get(m) && m.act?.kind==='leap') {
+          leaps++;
+          if (leapt.get(m) && p.members.some(o=>o!==m && o.seat[0]>4 && !o.act && !leapt.get(o) && o.own>1)) again++;
+          leapt.set(m,true);
+        }
+        was.set(m,m.act);
+      }
+    }});
+  }
+  assert.ok(leaps>10,`${leaps}`);
+  assert.equal(again,0);
+});

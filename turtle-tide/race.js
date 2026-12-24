@@ -339,6 +339,7 @@ export class Race {
   #catch(body,air,p,on) {
     this.windup = windup;
     this.caught = this.#check = this.#over = 0;
+    this.#meet = null;
     this.#danger = this.#random()<danger.chance || this.#trial===danger.kind;
     this.route = this.#vary ? routeFor(body,air,this.#ways,typeof this.#vary==='string' ? this.#vary : undefined) : null;
     if (this.route) this.#danger = false; // One thing at a time.
@@ -497,7 +498,7 @@ export class Race {
       const scatter = s.ball && this.#danger && (s.bitten>danger.scatter || this.left<danger.by);
       if (s.leaving || scatter || s.lost>(s.ball ? ball : groups).patience || !this.on && !s.last) s.leaving += step;
       if (s.last && (s.last -= step)<=0) s.last = 0;
-      if (s.leaving>=groups.leaving) this.shoals.splice(this.shoals.indexOf(s),1);
+      if (s.leaving>=groups.leaving) this.shoals = this.shoals.filter(o=>o!==s); // It may have been eaten just now.
     }
   }
 

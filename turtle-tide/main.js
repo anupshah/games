@@ -984,10 +984,10 @@ function astonish() {
 // The wall of jellyfish, which comes when nothing else is about. It doesn't wait for a harmless animal that's only due, because that one
 // waits for the wall. A pale one is food, but it isn't a fish, so it doesn't count towards the score or the lesson. Returns true
 // when the turtle is stung.
-function crowd() {
+function crowd(climbing) {
   const stung = wall.advance(swim,{quiet:!lesson?.on && !litter.busy && !paddlers.busy && !ships.busy && !rides.busy && !sheltered() && !encounters.current && !leap.busy && !race.busy && !visited() && !visit.state && !beside() && !distantShark() && !harmless.busy
     && !tip.members.length && !faraway.kind && !pod.state && !pod.due && !flyers.members.length && !guide.pointing,
-    hope:!litter.busy && !ships.busy && !rides.busy && !faraway.kind && !visit.state && !pod.state && !harmless.busy,first:encounters.gentle,few:economy,urgent:pressing(),air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
+    hope:!litter.busy && !ships.busy && !rides.busy && !faraway.kind && !visit.state && !pod.state && !harmless.busy,first:encounters.gentle,few:economy,urgent:pressing(),climbing,air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
     if (event==='gone') return fx.swallowed(m);
     energy.feed(snack);
     audio.slurp();
@@ -1355,7 +1355,7 @@ function simulate(horizontal,vertical) {
   encounters.whales = whaling();
   encounters.friend = !!tip.shark || harmless.sharks;
   encounters.tilt = tilt;
-  const touched = encounters.advance(swim,air,shoal.nearby,noticed), stung = crowd();
+  const touched = encounters.advance(swim,air,shoal.nearby,noticed), stung = crowd(vertical<0);
   brush(vertical<0);
   if (lesson) instruct(horizontal,vertical);
   teach();

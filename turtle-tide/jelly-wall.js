@@ -87,14 +87,14 @@ export class JellyWall {
 
   // `quiet` is true when nothing else is about. `hope` is false while something is that could stay for a long time, so
   // it's no use asking the others to wait. `first` is true in a player's first dive, `few` on a slower
-  // phone, `urgent` when the turtle needs air, and `tilt` is 1 while the player looks up. `fish` are
+  // phone, `urgent` when the turtle needs air, `climbing` when the player steers up, and `tilt` is 1 while the player looks up. `fish` are
   // the golden ones nearby. `learnt` is how many crowds have been explained before. `on` hears about each one
   // that's eaten. Returns true when a stinging one has been touched.
-  advance(turtle,{quiet=true,hope=true,first=false,few=false,urgent=false,air=90,tilt=0,fish=[],learnt=0}={},on=()=>{}) {
+  advance(turtle,{quiet=true,hope=true,first=false,few=false,urgent=false,climbing=false,air=90,tilt=0,fish=[],learnt=0}={},on=()=>{}) {
     this.#clock += step;
     this.#climb = near(this.#climb,((this.#was ?? turtle.depth)-turtle.depth)/step,step,.15);
     this.#was = turtle.depth;
-    if (this.busy) return this.#swim(turtle,urgent,tilt,learnt,on);
+    if (this.busy) return this.#swim(turtle,urgent,climbing,tilt,learnt,on);
     if ((this.#look -= step)>0) return false;
     this.#look = crowding.retry;
     const turn = !first && hope && this.#clock>=this.#at && sandDepth(-turtle.z)>=crowding.deep;
@@ -183,7 +183,7 @@ export class JellyWall {
     }
   }
 
-  #swim(turtle,urgent,tilt,learnt,on) {
+  #swim(turtle,urgent,climbing,tilt,learnt,on) {
     this.#place(step);
     this.#tick++;
     const {close,parting,notice} = crowding, sin = Math.sin(turtle.heading), cos = Math.cos(turtle.heading);
@@ -206,7 +206,8 @@ export class JellyWall {
       // Out of the way of a turtle on its way up.
       const inWay = ahead>-1.5 && ahead<parting.ahead && Math.abs(side)<parting.clear || Math.hypot(ahead,side)<parting.round;
       const aside = rising && inWay && m.depth<turtle.depth+2.5;
-      const way = Math.sign(side) || 1;
+      // The climb takes a moment to get going, and a gentle one never reaches `climb`.
+      const safe = urgent && (up || climbing && aside), way = Math.sign(side) || 1;
       m.slide = near(m.slide,aside ? way*parting.speed : 0,step,.2);
       m.east = cos*m.slide;
       m.south = sin*m.slide;
@@ -225,7 +226,7 @@ export class JellyWall {
         const now = [x-turtle.x,turtle.depth-depth,z-turtle.z];
         m.offsets.push(now);
         m.distance = Math.min(m.distance,Math.hypot(...now));
-        if (swept(was?.[k] ?? now,now)<radius+shell && m.seen>=needed && !(urgent && up)) touched = true;
+        if (swept(was?.[k] ?? now,now)<radius+shell && m.seen>=needed && !safe) touched = true;
         const t = clamp((now[0]*going[0]+now[1]*going[1]+now[2]*going[2])/pace,0,close.soon);
         if (t && Math.hypot(...now.map((v,n)=>v-t*going[n]))<close.miss) soon = true;
       });

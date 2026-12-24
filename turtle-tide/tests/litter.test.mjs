@@ -272,3 +272,26 @@ test('a piece that somebody has picked up goes once the turtle is far away, even
   d.run(.1);
   assert.deepEqual(d.litter.pieces,[]);
 });
+
+test('a bag that somebody drops is the only one in that dive', () => {
+  let dropped = 0;
+  for (let seed=1; seed<=30; seed++) {
+    const d = dive({seed}), bags = new Set();
+    // Too little oxygen for a bag, until one that's due has been waiting for a while.
+    const swim = (seconds,level)=>d.run(seconds,()=>{
+      d.air = new Air(level);
+      for (const p of d.litter.pieces) if (p.kind==='bag') bags.add(p);
+    });
+    swim(littering.first[1]+5,littering.air+5);
+    d.air = new Air(capacity);
+    swim(.1,capacity);
+    if (bags.size) continue;
+    const bag = d.put('bag',{side:15});
+    if (!bag) continue;
+    dropped++;
+    d.litter.gone(bag);
+    swim(90,capacity);
+    assert.equal(bags.size,0,`seed ${seed}`);
+  }
+  assert.ok(dropped>5,`${dropped}`);
+});

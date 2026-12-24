@@ -190,3 +190,9 @@ test('a diagonal reversal reaches air within budget from either side of the pill
     }
   }
 });
+
+test('no time passing changes nothing', () => {
+  const body = swimmer(110, 0, 8), was = {...body};
+  advance(body, 1, 1, 0);
+  assert.deepEqual(body, was);
+});

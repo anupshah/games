@@ -1,12 +1,11 @@
 // The ten minutes of play and the minute's break after them. Times are in milliseconds.
-const key = 'turtleTideSession';
 const sessionLength = 10 * 60_000;
 const breakLength = 60_000;
 export const away = 10 * 60_000; // After a rest this long, the next session starts afresh.
 
 // Kept for the whole browser, so that closing the page doesn't skip the break. The second is for when the first is full.
 const everywhere = [()=>globalThis.localStorage, ()=>globalThis.sessionStorage];
-// Links for trying things keep their own time, in their own tab.
+// Links for trying things keep their own time, in their own tab and under their own name.
 export const thisTab = [()=>globalThis.sessionStorage];
 
 function parse(text) {
@@ -18,6 +17,7 @@ function parse(text) {
 
 // `places` are the storages to use, best first. Without any that work, the time is only kept for this visit.
 export function createSession({ now = Date.now, places = everywhere } = {}) {
+  const key = places===thisTab ? 'turtleTideTrial' : 'turtleTideSession';
   // How much of the session had been used at a moment, and whether the clock has been running since. Once the
   // ten minutes are used, it runs on through the break.
   let used = 0, at = now(), running = false;
@@ -63,10 +63,11 @@ export function createSession({ now = Date.now, places = everywhere } = {}) {
     settle();
   }
   read();
-  // The break was over before the page opened.
+  // The break was over before the page opened. Save that, or the next read would bring it back.
   if (used>=sessionLength+breakLength) {
     used = 0;
     running = false;
+    save();
   }
 
   function status() {

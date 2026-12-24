@@ -204,6 +204,7 @@ export function verticalRate(depth, vertical) {
     : 3.15 + 1.45*smooth(4,10,depth);
 }
 export function advance(body, horizontal, vertical, dt) {
+  if (!dt) return;
   const {turn,pace} = steer(body,horizontal);
   const angle = turn*turnRate*body.agile*dt;
   const mid = body.heading+angle/2;

@@ -354,3 +354,12 @@ test('after a touch they only drift, and trying it brings another', () => {
   }
   assert.ok(walls>=2);
 });
+
+test('steering up when short of oxygen is safe at once, and a touch stings at every other time', () => {
+  for (const [options,stung] of [[{urgent:true,climbing:true},false],[{urgent:true},true],[{climbing:true},true],[{},true]]) {
+    const {wall,body} = meeting(6), m = wall.stinging[0];
+    Object.assign(body,{x:m.x,z:m.z+.5,depth:m.depth,heading:Math.PI,yaw:Math.PI,speed:0});
+    m.seen = 4;
+    assert.equal(wall.advance(body,options),stung,JSON.stringify(options));
+  }
+});

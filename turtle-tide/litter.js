@@ -110,7 +110,10 @@ export class Litter {
     const random = this.#random, angle = random()*2*Math.PI;
     const piece = {kind,x,z,depth,at:{x,z,depth},phase:random()*6.28,east:littering.drift*Math.sin(angle),south:littering.drift*Math.cos(angle),
       down:0,spin:1,turned:random()*6.28,size:1,age:0,spent:false,gone:0,first:this.#unmet,met:false};
-    if (kind==='bag') this.#bag = true;
+    if (kind==='bag') {
+      this.#bag = true;
+      this.#kind = ''; // One that was still to come would be a second.
+    }
     this.pieces.push(piece);
     return piece;
   }
