@@ -31,7 +31,16 @@ export const scenery = {
 
 const dark = [.04,.06,.08];
 
-function stingray() {
+export const speckled = `
+  float speckle = texture2D(ripple,local.xz*.5).b;
+  colour = lit(tint*(.82+.36*speckle));
+`;
+export const flapping = `
+  float wing = smoothstep(.12,1.,abs(p.x));
+  p.y += wing*(.20*sin(beat-3.4*p.z)+.07);
+  p.x += .09*max(0.,p.z-.7)*sin(beat*.5-2.*p.z);
+`;
+export function stingray() {
   const s = sculpt(), top = [.46,.41,.35], under = [.95,.93,.86];
   // A flat diamond, made as cross-sections from nose to tail.
   const outline = [[-.78,.02,.02],[-.7,.14,.05],[-.5,.42,.085],[-.25,.76,.105],[0,1.0,.105],[.12,.98,.10],[.3,.72,.09],[.5,.38,.07],[.66,.16,.05],[.76,.05,.03]];
@@ -139,21 +148,14 @@ export function reefDen(place) {
 // `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are.
 export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
   const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape), odd = new CuriousFish(), oddities = curiousBodies(scene,solid);
-  const rays = pool(scene,solid,stingray(),5,`
-    float speckle = texture2D(ripple,local.xz*.5).b;
-    colour = lit(tint*(.82+.36*speckle));
-  `,`
-    float wing = smoothstep(.12,1.,abs(p.x));
-    p.y += wing*(.20*sin(beat-3.4*p.z)+.07);
-    p.x += .09*max(0.,p.z-.7)*sin(beat*.5-2.*p.z);
-  `);
+  const rays = pool(scene,solid,stingray(),5,speckled,flapping);
   const den = pool(scene,solid,octopus(),1,disguise,curl);
   declare(den.mesh.material,'varying float mood;','varying float mood;');
   const crabs = pool(scene,solid,crab(),4,'colour = mix(lit(tint),tint,.35);',scurry,false);
   const buddies = diverBodies(scene,solid,diving.most+4);
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
-  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [], heard;
+  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [], settled = [], heard;
 
   function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
@@ -191,6 +193,19 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
     get busy() { return !!sighting; },
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
+    // Tells `add` about each animal close enough to ask about, as its kind, the animal, and where it is.
+    near(swim,add,only) {
+      const by = ({x,z})=>Math.abs(x-swim.x)<14 && Math.abs(z-swim.z)<14;
+      for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (by(f)) add(h.kind,f);
+      for (const f of company.group?.fish ?? []) add('silver',f);
+      for (const f of odd.fish) if (by(f)) add(f.kind,f);
+      if (lookout.home && lookout.out>.7) {
+        const {x,y,z} = lookout.pose;
+        add('octopus',lookout,{x,depth:-y-.3,z});
+      }
+      for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
+      for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});
+    },
     reset(seed,soon) { small.reset(); odd.reset(); company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
     draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[]}={}) {
       const dt = clamp(time-last,0,.1);
@@ -221,9 +236,11 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       }
       for (const place of reefsInSight(swim)) visit(reefDen(place));
 
+      settled = [];
       if (sandDepth(-swim.z)<16) for (const ray of raysNear(swim)) {
         const r = rayAt(ray,time,look==='stingray' ? 2.2 : 6), d = Math.hypot(r.x-swim.x,r.z-swim.z);
         if (d>scenery.seen) continue;
+        settled.push({ray,at:r});
         rays.add({...r,phase:ray.phase+time*2.1,scale:.95});
         transform.position.set(r.x,sandHeight(r.x,r.z)+.045,r.z);
         transform.rotation.set(0,-r.yaw,0);

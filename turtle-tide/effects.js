@@ -7,7 +7,7 @@ import { send, surface } from './sculpt.js';
 import { smooth, step, swell } from './swim.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
-function fishGeometry() {
+export function goldBody() {
   const points = [], faces = [];
   for (const [x,height,width] of [
     [-.35,.145,.012],[-.20,.03,.022],[-.13,.066,.055],
@@ -29,7 +29,7 @@ function fishGeometry() {
   return surface(points,faces);
 }
 
-export function effects(scene,solid) {
+export function goldPaint(solid) {
   const gold = solid(`
     float edge = abs(dot(normalize(norm),normalize(cameraPosition-world)));
     float stripe = (1.-smoothstep(.01,.035,abs(local.y+.014)));
@@ -49,8 +49,13 @@ export function effects(scene,solid) {
   `);
   gold.defines = {REEF:1};
   gold.side = THREE.DoubleSide;
+  return gold;
+}
+
+export function effects(scene,solid) {
+  const gold = goldPaint(solid);
   // In a race, two balls of fish can still be leaving when a third arrives.
-  const most = 256+3*ball.fish, school = new THREE.InstancedMesh(fishGeometry(),gold,most);
+  const most = 256+3*ball.fish, school = new THREE.InstancedMesh(goldBody(),gold,most);
   school.frustumCulled = false;
   school.setColorAt(0,new THREE.Color(1,1,1));
   scene.add(school);

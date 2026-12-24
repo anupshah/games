@@ -18,6 +18,13 @@ import { Homeward } from './homeward.js';
 import { compass } from './compass.js';
 import { Chart, charting, plenty, trial } from './chart.js';
 import { arrow } from './arrow.js';
+import { animalsNear, reefHere, risky } from './nearby.js';
+import { order } from './animal-facts.js';
+import { bleaching } from './bleaching.js';
+import { offering, What } from './what.js';
+import { whatBox } from './what-box.js';
+import { whatPanel } from './what-panel.js';
+import { portraits } from './portraits.js';
 import { tank } from './tank.js';
 import { Danger, warning } from './danger.js';
 import { sign } from './sign.js';
@@ -83,7 +90,8 @@ const player = turtle(scene,sea.solid);
 // `flyingfish` brings a shoal of those.
 // `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wall` brings a crowd of jellyfish. `wreck`
 // starts in front of the nearest sunken ship. `hello` brings the
-// two friendly divers. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
+// two friendly divers. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
+// `what=1` with any of the others brings its box as soon. `animals` has every kind in the list of animals met. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
 // a place of their own to start from.
@@ -110,7 +118,8 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // few places already found, and `places` starts there with many. The whales start where there's
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
+const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -134,6 +143,7 @@ const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),app
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let dived = false; // Whether the player has finished a dive before.
+let wonder; // Which animal asks "What is this?"
 let world; // The seed for what lives around the reefs.
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, wall;
 // Everything that starts again with each dive.
@@ -159,6 +169,7 @@ function renew(seed) {
   dare = 0;
   homeward = new Homeward();
   guide = new Guide();
+  wonder?.begin();
   hints = new Hints();
   praise = false;
   threat = new Danger();
@@ -177,7 +188,7 @@ let saveIn = 0, asked = 0; // The wait until it's saved again, and when the play
 // Trying the map leaves everything that's saved as it was.
 const trying = {map:trial,places:plenty}[params.get('try')], unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
 const keeper = savedDive(), open = study ? null : keeper.read();
-const {values,dives,latest,save,remember,places,keepPlaces} = study ? {} : preferences(trying ? ()=>unsaved : undefined,open?.score);
+const {values,dives,latest,save,remember,places,keepPlaces,animals:friends,keepAnimals} = study ? {} : preferences(trying ? ()=>unsaved : undefined,open?.score);
 const log = study ? null : diveLog(dives,save,latest);
 dived = !!dives?.length;
 if (values) {
@@ -190,6 +201,12 @@ const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
 const finger = new Finger(), leaning = new Tilt();
 let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
+// The kinds of animal that the player has met, with how many "What is this?" boxes each has had. A link for trying something
+// starts the boxes again and never changes what's saved.
+const known = {turtle:0,...study ? {} : friends()}, curiosity = ['what','bleached'].includes(params.get('try')) || params.has('what');
+if (!real) for (const kind of params.get('try')==='animals' ? order : Object.keys(known)) known[kind] = 0;
+wonder = new What(known,curiosity);
+let resuming = false; // Whether the countdown carries on with a dive that was paused for the panel.
 // How the player last steered without tilting, or probably will on this screen.
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
 const motion = study ? null : sensor(game,leaning);
@@ -198,6 +215,7 @@ const awake = study ? null : phone(game);
 window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
+const box = study ? null : whatBox(camera,ask), panel = study ? null : whatPanel(portraits(renderer,sea,landscape,player),known);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -291,7 +309,11 @@ function arrive() {
 
 function transition(phase,values={}) {
   // A drag or key held through the countdown should steer on the first step.
-  if (phase!=='playing') clear();
+  if (phase!=='playing') {
+    clear();
+    wonder.drop();
+  }
+  if (phase!=='paused') panel?.hide();
   retime();
   // Record a dive however it ends. A pause or a break doesn't end it.
   const swam = ['playing','paused'].includes(game.phase);
@@ -317,7 +339,7 @@ function transition(phase,values={}) {
     // Putting the phone down between dives isn't a tilt to steer.
     if (rested) leaning.rest();
   }
-  game.update({cue:'',...values,phase});
+  game.update({cue:'',learning:'',...values,phase});
 }
 
 function clock() {
@@ -341,8 +363,9 @@ function enterPlay(values) {
     return;
   }
   afterBreak = false;
-  const again = game.phase==='paused';
+  const again = game.phase==='paused' || resuming;
   kept = null;
+  resuming = false;
   transition('playing',values);
   if (!real || again) return;
   keeper.begin(snapshot());
@@ -393,9 +416,39 @@ function start() {
   audio.count(3);
 }
 
+// The pause screen. The map shows the turtle facing the way the screen and the compass do.
+function rest() {
+  transition('paused',{reason:'',next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time)}});
+}
+
+// Pause for the panel about the animal with a box.
+function ask() {
+  if (game.phase!=='playing' || !wonder.subject) return;
+  if (!session.pause()) return clock();
+  const kind = wonder.open();
+  if (real) keepAnimals(known);
+  transition('paused',{learning:kind});
+  audio.mute();
+  panel.show(kind,{dive:true,then:carryOn});
+}
+// Count down again, then go on with the same dive.
+function carryOn() {
+  clock();
+  if (game.phase!=='paused') return;
+  if (moved()) return arrive();
+  audio.unlock();
+  resuming = true;
+  transition('countdown',{reason:'look',cue:'3'});
+  countdown = 3;
+  audio.count(3);
+}
+
 function pause() {
   if (study) return;
-  if (game.phase==='countdown') {
+  if (resuming) {
+    resuming = false;
+    rest();
+  } else if (game.phase==='countdown') {
     afterBreak = false;
     inhaling = 0;
     if (!kept) {
@@ -405,8 +458,7 @@ function pause() {
     transition('ready',{reason:kept ? 'back' : ''});
     clock();
   } else if (game.phase==='playing') {
-    // The map shows the turtle facing the way the screen and the compass do.
-    if (session.pause()) transition('paused',{next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time)}});
+    if (session.pause()) rest();
     else clock();
   }
   // Leaving the game, or a cancelled countdown, is quiet until the next tap.
@@ -451,6 +503,7 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
+document.querySelector('#met').onclick = ()=>panel.choose();
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
@@ -463,6 +516,7 @@ for (const name of ['pointerdown','pointerup','keydown']) window.addEventListene
 if (!study) for (const name of ['pointerup','click','keydown']) window.addEventListener(name,()=>audio.wake());
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
+  if (panel?.open) return; // It has its own buttons, and Escape closes it.
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();
@@ -478,6 +532,7 @@ window.addEventListener('keydown',event=>{
     if (['Enter',' '].includes(event.key) && !event.target.closest('button')) {
       event.preventDefault();
       if (!swimming()) start();
+      else if (event.key==='Enter' && !study) ask();
     }
     if (!study && ['Escape','KeyP'].includes(event.code)) {
       if (game.phase==='paused') start();
@@ -888,7 +943,7 @@ function teach() {
   // The words that lead to a whale's face, until the player has had the whole look a few times.
   const calling = game.faces<inviting.enough ? faraway.friend.words : '';
   const {targets} = race;
-  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !calling && !race.on && cheer<=0,step);
+  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited(),step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
@@ -911,6 +966,15 @@ function wayfind() {
   }
   homeward.advance(swim,!entering && !air.warning && !game.breathing && !race.on && !threat.target && !threat.near && !hints.text
     && !gazing()); // The view swings away from where the turtle's going.
+}
+
+// Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first.
+const calm = ()=>!pressing() && air.level>offering.air && swim.depth>1 && !race.busy && !visit.state && !threat.target && !threat.near && !threat.coming
+  && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !risky({encounters,wall},swim);
+function curious(dt) {
+  const sea = {encounters,faraway,pod,tip,harmless,wall,flyers,shoal};
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm(),reef:()=>reefHere(swim)});
+  if (changed && real) keepAnimals(known);
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
@@ -1023,7 +1087,7 @@ function frame(now) {
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
       // A dive that's carried on with waits where it is, and a new one takes its first breath.
-      const fresh = !kept;
+      const fresh = !kept && !resuming;
       if (fresh) {
         greeting = Math.min(1,countdown*1.18);
         inhaling = ascend(swim,countdown);
@@ -1049,6 +1113,7 @@ function frame(now) {
         simulate(horizontal,vertical);
       }
       if (held) remainder = 0;
+      if (!study && game.phase==='playing') curious(dt);
       if (real && game.phase==='playing' && ((saveIn -= dt)<=0 || game.score!==before)) keep();
     }
   }
@@ -1059,6 +1124,7 @@ function frame(now) {
     hints.from==='friend' ? visit.side<0 ? 'left' : 'right' : hints.from==='whale' ? faraway.friend.corner : '');
   // A sign left from the last dive goes at once, before the countdown shows.
   if (!study) mark(threat,threat.target ? parts(threat.kind,threat.target) : [],player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
+  if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
   if (!study) show(homeward,game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {

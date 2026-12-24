@@ -117,6 +117,20 @@ test('the end of a dive celebrates only a real best score', () => {
   assert.deepEqual(dive(6, 7), ['6 fish', 'Best 7']);
 });
 
+test('the panel about an animal hides the pause screen, and closing it carries on like any other pause', () => {
+  const {game, get} = page({best: 9}), menu = get('main');
+  game.update({phase: 'playing', score: 4});
+  game.update({learning: true, phase: 'paused'});
+  assert.ok(menu.hidden && get('aside').hidden);
+  game.update({reason: 'look', phase: 'countdown'});
+  assert.ok(menu.hidden && !get('aside').hidden);
+  assert.equal(String(get('aside').dataset.again), 'true');
+  // Pausing in that countdown is an ordinary pause.
+  game.update({learning: false, reason: '', phase: 'paused'});
+  assert.equal(menu.hidden, false);
+  assert.equal(get('title').textContent || get('h1').textContent, 'Paused');
+});
+
 test('goals and controls show whenever the player is about to swim', () => {
   const {game, get} = page();
   for (const phase of ['ready', 'paused', 'rested']) {

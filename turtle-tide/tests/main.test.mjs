@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { Air, capacity } from '../air.js';
+import { order } from '../animal-facts.js';
 import { sounds } from '../audio.js';
 import { guiding } from '../catching.js';
 import { Encounters, pacing } from '../encounters.js';
@@ -53,7 +54,13 @@ const stubs = {
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
-  './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, reset() {}, spot() {}, busy: false});',
+  './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
+  './portraits.js': 'export const portraits = () => ({draw() {}});',
+  './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
+  './what-panel.js': `export const whatPanel = (portraits, known) => {
+    globalThis.met = known;
+    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose() {}, hide() { this.open = false; }};
+  };`,
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
 registerHooks({
@@ -658,6 +665,74 @@ test('low oxygen clears a danger\'s words at once, but its sign stays', async t 
   assert.ok(signs.at(-1)[2] > 0 && seen.live.current);
 });
 
+test('the box about an animal pauses the dive, and closing the panel counts down and carries on with the same one', async t => {
+  const seen = watch(t), m = {}, boxes = [], notes = [];
+  globalThis.boxed = subject => boxes.push(subject?.kind);
+  globalThis.heard = name => notes.push(name);
+  t.after(() => { for (const name of ['boxed', 'heard', 'beside', 'asked', 'met', 'shown', 'shut']) delete globalThis[name]; });
+  const game = await load('', {turtleTideCatches: 9});
+  globalThis.beside = (swim, add) => add('nurse', m, {x: swim.x+2*Math.cos(swim.heading)+8*Math.sin(swim.heading), z: swim.z-8*Math.cos(swim.heading), depth: swim.depth});
+  begin(game);
+  for (let i = 0; i < 600 && boxes.at(-1) !== 'nurse'; i++) game.frame();
+  assert.equal(boxes.at(-1), 'nurse');
+  assert.ok(met.nurse === 0 && met.turtle === 0);
+  const score = game.get('score').value, air = game.air();
+  notes.length = 0;
+  asked();
+  assert.equal(game.phase(), 'paused');
+  assert.equal(shown, 'nurse');
+  assert.ok(notes.includes('mute'));
+  assert.ok(game.get('main').hidden && game.get('aside').hidden);
+  assert.equal(JSON.parse(localStorage.getItem('turtleTideAnimals')).nurse, 3);
+  const {energy, body} = seen, {level} = energy, {x, z} = body;
+  game.run(60);
+  game.press('Enter'); // The panel has its own buttons, and the page behind it does nothing.
+  assert.equal(game.phase(), 'paused');
+  assert.deepEqual([energy.level, body.x, body.z, game.air()], [level, x, z, air]);
+  shut();
+  assert.equal(game.phase(), 'countdown');
+  game.run(2.5);
+  assert.deepEqual([game.phase(), energy.level, body.x, game.air()], ['countdown', level, x, air]);
+  game.run(1);
+  assert.equal(game.phase(), 'playing');
+  assert.equal(seen.energy, energy);
+  assert.equal(seen.body, body);
+  assert.ok(Math.hypot(body.x-x, body.z-z) < 5 && game.get('score').value >= score);
+});
+test('a link shows every animal in the list, for checking the words, and saves none of them', async () => {
+  await load('?try=animals');
+  assert.equal(Object.keys(met).length, order.length);
+  assert.equal(localStorage.getItem('turtleTideAnimals'), null);
+});
+test('Pause during that countdown shows the pause screen, and Resume goes on with the same dive', async t => {
+  const seen = watch(t), m = {};
+  t.after(() => { for (const name of ['beside', 'asked', 'met', 'shown', 'shut', 'boxed']) delete globalThis[name]; });
+  const game = await load('?try=what');
+  let kind;
+  globalThis.boxed = subject => { kind = subject?.kind; };
+  globalThis.beside = (swim, add) => add('nurse', m, {x: swim.x+8*Math.sin(swim.heading), z: swim.z-8*Math.cos(swim.heading), depth: swim.depth});
+  begin(game);
+  for (let i = 0; i < 200 && kind !== 'nurse'; i++) game.frame();
+  game.press('Enter');
+  assert.equal(shown, 'nurse');
+  assert.equal(localStorage.getItem('turtleTideAnimals'), null); // Trying it changes nothing that's kept.
+  const {energy, body} = seen;
+  shut();
+  game.run(1);
+  game.get('pause').onclick();
+  assert.equal(game.phase(), 'paused');
+  assert.equal(game.get('main').hidden, false);
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.energy === energy && seen.body === body);
+  // The countdown for a new dive still goes back to the start screen.
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  game.get('play').onclick();
+  game.run(.5);
+  game.get('pause').onclick();
+  assert.equal(game.phase(), 'ready');
+});
 test('animals wait for the countdown, a pause holds them still, and Finish still works beside one', async t => {
   const seen = company(t, 'shark'), game = await load();
   game.get('play').onclick();

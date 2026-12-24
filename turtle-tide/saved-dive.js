@@ -9,7 +9,7 @@ import { swimmer } from './swim.js';
 // bring back the same view. The animals start afresh, so nothing dangerous is ever near.
 export const saving = {
   key:'turtleTideDive',
-  version:1, // Add one when an update moves the reefs or the fish, or changes what's saved. Older dives are then left out.
+  version:2, // Add one when an update moves the reefs or the fish, or changes what's saved. Older dives are then left out.
   every:5, // It's saved this often in a dive, because a phone can close a page without warning,
   air:30, // and comes back with at least this much oxygen, which is enough to get to the top from anywhere.
   fish:3000, // It remembers this many caught fish. After that the first ones come back to the sea.

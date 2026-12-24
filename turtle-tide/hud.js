@@ -69,15 +69,19 @@ export function bindHUD(game,study) {
   });
   const ending = score=>'This dive'+(score ? ' with '+score+' fish' : '')+' will end.';
   function show(phase) {
-    if (phase==='countdown') target = game.beat ?? game.best;
+    if (phase==='countdown' && game.reason!=='look') target = game.beat ?? game.best;
     menu.dataset.phase = phase;
-    menu.hidden = !screens[phase];
-    hud.hidden = !menu.hidden;
-    hud.dataset.again = phase==='countdown' && game.beat!==null; // The turtle is already low in the frame.
+    // The panel about an animal takes the place of the pause screen.
+    const learning = phase==='paused' && !!game.learning;
+    menu.hidden = !screens[phase] || learning;
+    hud.hidden = !!screens[phase];
+    hud.dataset.again = phase==='countdown' && (game.beat!==null || game.reason==='look'); // The turtle is already low in the frame.
     map.replaceChildren(); // The picture takes a few megabytes.
+    if (hud.hidden) {
+      cues.replaceChildren();
+      element('news').textContent = ''; // Or it's read out again after a pause.
+    }
     if (menu.hidden) return;
-    cues.replaceChildren();
-    element('news').textContent = ''; // Or it's read out again after a pause.
     const [heading,action,message] = screens[phase][game.reason] ?? screens[phase];
     title.textContent = heading;
     play.hidden = element('steering').hidden = !action;
@@ -160,6 +164,7 @@ export function bindHUD(game,study) {
     notice.append(show);
   }
   game.watch('warning',warnOf);
+  game.watch('steering',how=>{ hud.dataset.steering = how; });
   game.watch('steering',()=>{ if (game.warning) warnOf(game.warning); });
   game.watch('hint',text=>{ element('hint').textContent = text; });
   game.watch('hinting',from=>{ element('hint').dataset.from = from; });
