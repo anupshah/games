@@ -15,6 +15,7 @@ import { fishes, living, ReefFish } from './reef-fish.js';
 import { chanceOn, perch, reefsInSight, reefTop } from './reef-places.js';
 import { between } from './sand.js';
 import { declare, mix, pool, sculpt } from './sculpt.js';
+import { afloat, surge } from './surge.js';
 import { clamp, roomFor, sandDepth, sandHeight, speed } from './swim.js';
 import { haze } from './water.js';
 
@@ -102,7 +103,8 @@ export function raysNear({x,z}) {
 function rayAt({x,z,phase,turn},time,r=6) {
   const a = phase+turn*time*.51/r;
   const px = x+r*Math.sin(a), pz = z-r*Math.cos(a);
-  return {x:px,z:pz,y:sandHeight(px,pz)+.30+.06*Math.sin(time*.4+phase),yaw:a+turn*Math.PI/2,roll:-.09*turn};
+  const p = afloat({x:px,z:pz,depth:sandDepth(-pz)},time,surge.follows.ray);
+  return {x:p.x,z:p.z,y:sandHeight(p.x,p.z)+.30+.06*Math.sin(time*.4+phase),yaw:a+turn*Math.PI/2,roll:-.09*turn};
 }
 
 // Where a bank's octopus sits, if it has one.
@@ -214,10 +216,10 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       for (const p of [rays,den,buddies,crabs]) p.clear();
       fish.clear(camera);
       small.advance(swim,time,dt,economy,fish.add);
-      company.advance(swim,dt,{clear,calm,gold},fish.add);
+      company.advance(swim,dt,{clear,calm,gold,time},fish.add);
       fish.done();
       oddities.clear();
-      odd.advance(swim,dt,still,oddities.add);
+      odd.advance(swim,dt,still,oddities.add,time);
       for (const f of flyers) oddities.add(f,1);
       oddities.done();
       for (const home of crabsNear(swim)) if (Math.hypot(home.x-swim.x,home.z-swim.z)<24) crabs.add(crabAt(home,time,swim));

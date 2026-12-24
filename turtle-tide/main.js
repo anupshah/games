@@ -66,7 +66,8 @@ import { passing } from './streams.js';
 import { sensor } from './sensor.js';
 import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
-import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, clamp, deepest, from, lens, plunge, sandDepth, smooth, speed, startDepth, step, swimmer, verticalRate } from './swim.js';
+import { raise, surge } from './surge.js';
+import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, carry, clamp, deepest, from, lens, near, plunge, sandDepth, smooth, speed, startDepth, steadied, step, stilled, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -98,7 +99,8 @@ const player = turtle(scene,sea.solid);
 // `flyingfish` brings a shoal of those.
 // `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wall` brings a crowd of jellyfish. `wreck`
 // starts in front of the nearest sunken ship. `hello` brings the
-// two friendly divers. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
+// two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
+// other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
 // `learn1`, `learn2` and `learn3` are three ways to teach a new player, in lesson.js.
 // `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
@@ -128,7 +130,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, leap:roomy, learn1:{}, learn2:{}, learn3:{}, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, learn1:{}, learn2:{}, learn3:{}, dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -143,6 +145,9 @@ const drawRainbow = rainbowFish(scene,sea.solid);
 const rushPast = streaks(scene);
 const drawSubmarine = submarineBody(scene,sea.solid);
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
+// How much the water near the beach moves back and forth. The older study views keep it still.
+const swaying = ()=>study || params.get('waves')==='0' ? 0 : gentle.matches ? surge.calm : 1;
+surge.much = swaying();
 // A fixed seed repeats the same animals for the same swim.
 const chosen = Number(params.get('seed'));
 const teaches = study ? undefined : lessons[params.get('try')];
@@ -682,17 +687,18 @@ function pose() {
 const closer = .3; // How much nearer the divers look while they're with the turtle, unless motion is reduced.
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
-  const {x,z} = swim, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches,dt);
+  // It doesn't go up and down with the broad waves, and moves less than the turtle does to and fro.
+  const eye = steadied(swim,gentle.matches ? 0 : surge.camera), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches,dt);
   const yaw = face?.yaw ?? swim.yaw;
-  const y = player.body.position.y;
+  const y = player.body.position.y-smooth(1,0,swim.depth)*raise(player.nose.x,player.nose.z,time);
   const back = rear - greeting*(.47+.31*narrow);
   const angle = cameraAngle(tilt);
   const blend = face?.blend ?? 0, slope = -Math.tan(angle)*(1-.57*blend);
   const reach = back*Math.cos(angle)*(1-blend)+(face?.reach ?? 0)*blend;
   const {current:group} = encounters, big = [...group?.kind==='whale' ? group.members.filter(m=>m.distance<12) : [],...alongside(12)].map(m=>parts('whale',m)).concat(harmless.touching(12));
-  let trail = cameraTrail(face ? {...swim,yaw} : swim,reach);
+  let trail = cameraTrail(face ? {...eye,yaw} : eye,reach);
   // The camera comes in at once to keep out of a big animal, and goes back out gently.
-  const wanted = big.length ? trail-clearTrail({...swim,yaw,depth:-y},big.flat(),trail,slope) : 0;
+  const wanted = big.length ? trail-clearTrail({...eye,yaw,depth:-y},big.flat(),trail,slope) : 0;
   tucked = Math.max(wanted,tucked*Math.exp(-2.5*dt));
   trail = Math.max(Math.min(trail,.9),trail-tucked);
   const cameraZ = z+Math.cos(yaw)*trail;
@@ -974,6 +980,13 @@ function part(dt) {
   wall.coast(dt);
 }
 
+// Let the water move the turtle, and whoever is with it in the same way.
+function float() {
+  const {x,z} = swim;
+  carry(swim,time);
+  visit.drift(swim.x-x,swim.z-z);
+}
+
 // The first lesson, on the links that have one. Danger and low oxygen come before it.
 let had = 0; // How many fish there were when it last looked.
 function instruct(across,down) {
@@ -1003,7 +1016,7 @@ function teach() {
   // The words that lead to a whale's face, until the player has had the whole look a few times.
   const calling = game.faces<inviting.enough ? faraway.friend.words : '';
   const {targets} = race;
-  guide.advance(swim,targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
+  guide.advance(stilled(swim),targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited(),step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
@@ -1088,6 +1101,7 @@ function simulate(horizontal,vertical) {
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.agile = race.agility;
   }
+  float();
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   advance(swim,horizontal,entry ?? ease(swim,vertical,air.warning,step),step);
@@ -1170,12 +1184,17 @@ function frame(now) {
   const interval = last===undefined ? 0 : (now-last)/1000, dt = Math.min(.1,interval);
   last = now;
   if (!frozen) {
+    surge.much = near(surge.much,swaying(),dt,1);
     tilt += (Number(looking)-tilt)*(1-Math.exp(-4*dt));
-    if (game.phase==='ready' || held) time += dt;
+    if (game.phase==='ready' || held) {
+      time += dt;
+      float();
+    }
     if (weary && swimming()) tire(weary,true,dt);
     if (game.phase==='met') part(dt);
     else if (game.phase==='countdown') {
       time += dt;
+      float();
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
       // A dive that's carried on with waits where it is, and a new one takes its first breath.

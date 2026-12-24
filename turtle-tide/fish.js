@@ -4,6 +4,7 @@ import { reach } from './catching.js';
 import { center, chance, randomSource } from './outcrops.js';
 import { trailOf, wrecksNear } from './reef-places.js';
 import { between } from './sand.js';
+import { flow, furthest } from './surge.js';
 import { openWater, smooth } from './swim.js';
 
 // A trail belongs to its chart position. Only its small neighbourhood lives
@@ -131,8 +132,8 @@ export class Shoal {
     this.locate(swim);
     for (let i=this.nearby.length-1; i>=0; i--) {
       const f = this.nearby[i];
-      // A startled fish can be up to .75 m from its place.
-      if (Math.abs(f.x-swim.x)>reach+.75 || Math.abs(f.z-swim.z)>reach+.75) continue;
+      // A startled fish can be up to .75 m from its place, and the water moves it too.
+      if (Math.abs(f.x-swim.x)>reach+.75+furthest || Math.abs(f.z-swim.z)>reach+.75+furthest) continue;
       const {x,y,z} = position(f,time);
       if (Math.hypot(x-swim.x,y+swim.depth,z-swim.z)>reach) continue;
       this.collected.add(f.id);
@@ -150,7 +151,7 @@ export function position(f,time) {
   const phase = f.phase+time*1.7;
   const age = time-f.startled;
   const scatter = smooth(0,.17,age)*smooth(.75,.17,age);
-  const drift = .2+.55*scatter;
-  return {x:f.x+drift*Math.sin(phase), y:-f.depth+.13*Math.sin(phase*1.4)+.18*scatter,
-    z:f.z+drift*Math.cos(phase), yaw:1.35+.56*Math.cos(phase)+scatter+(Math.sin(f.phase)<0 ? Math.PI : 0)};
+  const drift = .2+.55*scatter, water = flow(f.x,f.z,f.depth,time);
+  return {x:f.x+water.x+drift*Math.sin(phase), y:-f.depth+.13*Math.sin(phase*1.4)+.18*scatter,
+    z:f.z+water.z+drift*Math.cos(phase), yaw:1.35+.56*Math.cos(phase)+scatter+(Math.sin(f.phase)<0 ? Math.PI : 0)};
 }

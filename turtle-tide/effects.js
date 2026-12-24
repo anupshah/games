@@ -4,6 +4,7 @@ import { position } from './fish.js';
 import { eachBubble } from './streams.js';
 import { ball } from './race.js';
 import { send, surface } from './sculpt.js';
+import { flow } from './surge.js';
 import { smooth, step, swell } from './swim.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
@@ -249,6 +250,7 @@ export function effects(scene,solid) {
         2.6*s+side*5*c,.55+Math.random()*.3,-2.6*c+side*5*s,false);
     }
     breath -= step;
+    const water = flow(swim.x,swim.z,swim.depth,time); // Near enough for bubbles that only last a second or two.
     for (const p of pool) {
       if (p.life<=0) continue;
       p.life -= step;
@@ -263,9 +265,9 @@ export function effects(scene,solid) {
       }
       const drift = p.star ? 0 : .17;
       const along = p.follow*swim.speed;
-      p.x += (p.vx+drift*Math.sin(p.life*9)+along*Math.sin(swim.heading))*step;
+      p.x += (p.vx+water.vx+drift*Math.sin(p.life*9)+along*Math.sin(swim.heading))*step;
       p.y += (p.vy+drift*3)*step;
-      p.z += (p.vz-drift-along*Math.cos(swim.heading))*step;
+      p.z += (p.vz+water.vz-drift-along*Math.cos(swim.heading))*step;
       p.vx *= .97;
       p.vy *= .97;
       p.vz *= .97;

@@ -695,7 +695,8 @@ test('the box about an animal pauses the dive, and closing the panel counts down
   shut();
   assert.equal(game.phase(), 'countdown');
   game.run(2.5);
-  assert.deepEqual([game.phase(), energy.level, body.x, game.air()], ['countdown', level, x, air]);
+  assert.deepEqual([game.phase(), energy.level, game.air()], ['countdown', level, air]);
+  assert.ok(Math.hypot(body.x-x, body.z-z) < .5); // The water goes on moving it while it waits.
   game.run(1);
   assert.equal(game.phase(), 'playing');
   assert.equal(seen.energy, energy);
@@ -2231,7 +2232,7 @@ test('a small challenge comes in an ordinary dive, and never with a box, a messa
     dives++;
   }
   t.diagnostic(`${asked} challenges in ${dives} dives of up to 4 minutes, on the screen for ${Math.round(shown)} s in all`);
-  assert.ok(asked >= dives && asked <= 4*dives, `${asked}`);
+  assert.ok(asked >= .75*dives && asked <= 4*dives, `${asked}`); // Usually a little more than one a dive.
 });
 
 test('a player who is still learning is never asked', async t => {

@@ -44,11 +44,12 @@ export function noise(seed) {
 
 export function fan(random, add, x,y,z, size, hex, yaw = 0) {
   // Separate the forks and lighten just the ends against shaded rock.
+  const foot = y; // Where its root is, so that the whole fan bends from there.
   function grow(x,y,z, angle, length, n) {
     const span = -Math.sin(angle)*length;
     const dx = span*Math.cos(yaw), dy = Math.cos(angle)*length, dz = -span*Math.sin(yaw);
     const r = .043*size*(1+n*.33);
-    add('branch',hex,x+dx*.5,y+dy*.5,z+dz*.5,r,length*.63,r,angle,0,n === 0,yaw);
+    add('branch',hex,x+dx*.5,y+dy*.5,z+dz*.5,r,length*.63,r,angle,0,n === 0,yaw,foot);
     if (n > 0) {
       for (const s of [-1,1]) {
         grow(x+dx,y+dy,z+dz+random()*.036*size,angle*.71+s*(.40+random()*.51),length*.80,n-1);
@@ -73,11 +74,11 @@ export function outcrops(opening, emit, {seed=514, side:open=1, wide=0, lower=0}
   const ledges = [];
   const gardens = [];
   const colours = [0xff785e,0xff416a,0xb881ff,0xef59bc,0x4cf5bf];
-  function add(kind, hex, x,y,z, w,h,l, angle = 0, tilt = 0, tip = false) {
+  function add(kind, hex, x,y,z, w,h,l, angle = 0, tilt = 0, tip = false, _, foot) {
     x += shift;
     // Consume the original yaw sample even on the collision-only pass.
     const yaw = random()*.3;
-    emit?.({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:kind==='branch' ? 0 : yaw, angle});
+    emit?.({kind, hex, tip, x, y, z, w, h, l, tilt, yaw:kind==='branch' ? 0 : yaw, angle, foot});
     const radius = pieceRadius(kind,w,h,l);
     pillar.radius = Math.max(pillar.radius, Math.hypot(x-pillar.x,z-pillar.z)+radius);
   }

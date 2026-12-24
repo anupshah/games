@@ -1,5 +1,6 @@
 import { guiding, reach } from './catching.js';
 import { position } from './fish.js';
+import { afloat } from './surge.js';
 import { clamp, clearLine, deepest, from, openWater, place, roomFor, smooth, turnRate } from './swim.js';
 
 // Three ways to teach a new player in the first minute: turn, dive, catch a fish and come up for a breath. They're for
@@ -84,7 +85,7 @@ export class Lesson {
       // The turtle may stay at the surface, so a breath ends the last step at once.
       if (this.step==='rise' && this.#did.rise) this.#next(body,on);
       else if (!clear || entering) this.#hush();
-      else this.#teach(body,across,down,dt,on);
+      else this.#teach(body,across,down,time,dt,on);
     }
     this.#feed(body,time,on);
     if (this.way==='follow') this.#lead(body,clear,dt);
@@ -118,10 +119,10 @@ export class Lesson {
     this.ring = null;
   }
 
-  #teach(body,across,down,dt,on) {
+  #teach(body,across,down,time,dt,on) {
     const {step} = this;
     this.#age += dt;
-    if (this.way==='rings') this.#hoop(body,on);
+    if (this.way==='rings') this.#hoop(body,time,on);
     // Let the player swim through a ring that's still ahead.
     const nearly = this.ring && step!=='rise';
     if (this.#did[step] && !nearly || this.#age>teaching.enough) return this.#next(body,on);
@@ -166,10 +167,10 @@ export class Lesson {
     }
   }
 
-  #hoop(body,on) {
+  #hoop(body,time,on) {
     const {step,ring} = this;
     if (ring) {
-      const {ahead,side,down} = from(body,ring);
+      const {ahead,side,down} = from(body,afloat(ring,time));
       if (ahead>.3) return;
       this.ring = null;
       if (Math.hypot(side,down)<teaching.ring) {

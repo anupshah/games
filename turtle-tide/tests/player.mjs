@@ -150,6 +150,7 @@ export function play(game,seed,{seconds=150,touch=false,level,steer,hand:moved,s
       body.agile = treat.agility;
     }
     const before = body.depth;
+    game.carry?.(body,time);
     advance(body,horizontal,game.ease ? game.ease(body,vertical,air.warning,step) : vertical,step);
     seen.path += Math.abs(body.depth-before);
     air.advance(body.depth ? -body.depth : .062);

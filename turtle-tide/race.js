@@ -3,6 +3,7 @@ import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { guideBy, narrowing, routeFor } from './routes.js';
 import { between, turned } from './sand.js';
+import { flow } from './surge.js';
 import { clamp, clearLine, deepest, from, near, roomFor, sandDepth, smooth, step, turnRate } from './swim.js';
 
 // Every value that sets when a rainbow fish comes and what its race is like is
@@ -130,8 +131,8 @@ function school(id,size,point,random) {
       const come = 1-smooth(0,groups.arriving,s.age), go = s.leaving/groups.leaving, wave = time*1.9+s.phase;
       const yaw = Math.PI-s.facing+.12*Math.sin(wave+i*.5), sin = Math.sin(s.facing), cos = Math.cos(s.facing);
       // They swim in from behind their place, and off the way they face.
-      const swum = -4*come+9*go*go, a = along+swum;
-      return {x:s.x+a*sin+across*cos, z:s.z-a*cos+across*sin,
+      const swum = -4*come+9*go*go, a = along+swum, water = flow(s.x,s.z,s.depth,time);
+      return {x:s.x+water.x+a*sin+across*cos, z:s.z+water.z-a*cos+across*sin,
         y:-s.depth+up+.06*Math.sin(wave+i*.9), yaw,
         size:(1-come)*smooth(1,.55,go)};
     };
@@ -153,8 +154,8 @@ function tower(id,tall,point,body,random) {
       const a = start+time*rate, wave = Math.sin(time*.8+phase), go = s.leaving/groups.leaving;
       const out = r*(1+.10*wave+2.2*go*go), y = level*tall/2;
       // The whole tower leans one way and then the other.
-      const bend = .7*Math.sin(time*.55+y*.35);
-      return {x:s.x+out*Math.cos(a)+bend, z:s.z+out*Math.sin(a)+.6*bend, y:-s.depth+y+.35*wave,
+      const bend = .7*Math.sin(time*.55+y*.35), water = flow(s.x,s.z,s.depth,time);
+      return {x:s.x+water.x+out*Math.cos(a)+bend, z:s.z+water.z+out*Math.sin(a)+.6*bend, y:-s.depth+y+.35*wave,
         yaw:-a-way*Math.PI/2+Math.PI/2, size:smooth(0,.8,s.age)*smooth(1,.4,go)};
     };
     f.at = time=>{
@@ -319,8 +320,9 @@ export class Race {
     p.age += step;
     const a = p.age*.62+p.phase, sin = Math.sin(p.across), cos = Math.cos(p.across), go = p.leaving/coming.leaving;
     const along = 1.5*Math.sin(a), over = .5*Math.sin(2*a)-7*go*go;
-    p.x = p.home.x+sin*along+cos*over;
-    p.z = p.home.z-cos*along+sin*over;
+    const water = flow(p.home.x,p.home.z,p.depth,time);
+    p.x = p.home.x+water.x+sin*along+cos*over;
+    p.z = p.home.z+water.z-cos*along+sin*over;
     if (p.age>step) p.yaw += turned(bearing(was,p)-p.yaw)*(1-Math.exp(-6*step));
     // One that's leaving can be too late for a whole race before the warning.
     if (away<=coming.reach && air>=coming.low-1) {
