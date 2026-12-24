@@ -3,7 +3,7 @@ import { starting } from './energy.js';
 
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
+    phase:'ready', score:0, best:0, beat:null, air:capacity, energy:starting, race:0, racing:'', warning:'', breathing:false,
     seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, asking:false, sound:true, music:true,
     tilt:false, steering:'keys'
   };
@@ -18,6 +18,8 @@ export class GameState {
   get cue() { return this.#values.cue; }
   get score() { return this.#values.score; }
   get best() { return this.#values.best; }
+  // The best score before a dive that's being carried on with, or null for a new one.
+  get beat() { return this.#values.beat; }
   get reason() { return this.#values.reason; }
   get place() { return this.#values.place; }
   get practice() { return this.#values.practice; }

@@ -23,20 +23,60 @@
 
 ## Phase 3j tasks
 
-- [ ] Save and restore the dive, with everything about saving in one module.
-- [ ] Check that the restored view matches a picture taken before closing the page, near the start, by a reef and far out.
-- [ ] Add the welcome back choice, for touch, keyboard and screen readers.
-- [ ] Decide how the ten minute session works after a long gap. Today its timer is lost when the tab closes.
-- [ ] Carry on in the same dive after the one minute break, with the same place, score and energy. The player asked for this on 2026-12-23. Today the break ends the dive and the next one starts by the beach. Save the score once, when the dive really ends.
-- [ ] Test pause, a sudden close, two tabs, private browsing, full storage, a damaged save and an old version.
+- [x] Save and restore the dive, with everything about saving in one module.
+- [x] Check that the restored view matches a picture taken before closing the page, near the start, by a reef and far out.
+- [x] Add the welcome back choice, for touch, keyboard and screen readers.
+- [x] Decide how the ten minute session works after a long gap. Today its timer is lost when the tab closes.
+- [x] Carry on in the same dive after the one minute break, with the same place, score and energy. The player asked for this on 2026-12-23. Today the break ends the dive and the next one starts by the beach. Save the score once, when the dive really ends.
+- [x] Test pause, a sudden close, two tabs, private browsing, full storage, a damaged save and an old version.
 - [ ] Player review.
 
 **Pass when** a dive closed on one day opens on another in the same place, with the same score, oxygen and energy, and carries on safely.
 
 ## Waiting for the player
 
-Fill this in at the end, with exact addresses and steps to try.
+Use the game's own address with nothing after `turtle-tide.html`, because the links for trying things don't save.
+
+- [ ] **Close and come back** - Swim to a reef, pause, close the tab, and open the game again. It should say "Welcome back!" with the same reef behind it. Tap Carry on.
+- [ ] **A sudden close on a phone** - In the middle of a dive, swipe the browser away without pausing. Open the game again. Nothing you've caught should be missing.
+- [ ] **New dive** - Close and open again, then tap New dive. Is it clear that the dive will end? Would a young child understand it?
+- [ ] **The next day** - Leave a dive paused overnight. It should still be there, with a fresh ten minutes.
+- [ ] **The break** - Play for ten minutes. After the minute's break, tap Carry on. You should be in the same place with the same score.
+- [ ] **Fresh time after a rest** - Is 10 minutes away the right length before the ten minutes start again?
+- [ ] **Best scores** - A dive can now go on after a break, so scores can get much higher than the old ones. Is that all right?
 
 ## Progress log
 
-No progress recorded yet.
+### 2026-12-24 - Built
+
+A paused dive is still there after closing the page, and the same dive carries on after the break. Everything about saving is in `saved-dive.js`, with its tests in `tests/saved-dive.test.mjs`.
+
+**What's saved** - Place, direction, depth, oxygen, energy, score, the fish already caught, how long the dive has lasted, and the number that decides what lives around the reefs. Speed follows from energy, so it isn't saved. The places on the map are still saved on their own, and now also every few seconds.
+
+**When** - On a pause, when the page is hidden, after each catch and every 5 seconds. One save took 0.01 ms with 30 fish caught, 0.03 ms with 300 and 0.16 ms with 3,000, on a computer. The slowest of 200 was 0.5 ms. It remembers 3,000 caught fish, which is 56 KB.
+
+**Coming back**
+
+- The turtle starts out of any rock, coral or wreck, with at least 30 seconds of oxygen. Reaching the top from the deepest water takes less than 10.
+- All the animals start afresh. The first dangerous one waits 45 seconds, as in a new dive. Harmless ones can come sooner.
+- After "3, 2, 1" the turtle carries on under the water, without the opening breath. The numbers are higher on the screen then, to keep off the turtle.
+- New dive asks "New dive? This dive with 12 fish will end." first. Carry on is the big button both times, and Escape goes back. A second tap within 0.7 seconds doesn't count, so a double tap can't end the dive. The old dive's fish go into the best scores.
+
+**The ten minutes and the break**
+
+- The time is now kept for the whole browser, so closing the page or opening another tab doesn't skip the break. It used to be kept for each tab.
+- After 10 minutes or more away, the next session starts with a fresh ten minutes. After a shorter time it carries on from where it was. A page that closes without warning loses 5 seconds of its time at most.
+- The break is still a minute, and it no longer ends the dive. The dive is scored once, when it really ends, so one dive can now last through several sessions and reach higher scores.
+- Damaged times, a changed clock or blocked storage start a normal session. The "Clock unavailable" screen is gone.
+
+**More than one page** - Only one page has the dive. If another one has carried on with it or ended it, the first tap in the old page shows what there is now, and nothing is counted twice.
+
+**Links for trying things** - Any address with something after the `?` never saves, brings back or ends the player's dive, and keeps its own ten minutes in its own tab. After its break the same dive carries on there too. Those links still add to the best scores, as before.
+
+**When an update moves the reefs or the fish** - Add one to `version` in `saved-dive.js`. Saved dives from before are then left out, and a best score from one still counts.
+
+**The "Swim!" that stayed on the screen** - The real game can't do that. The word goes when a short fade ends, and the hidden browser pane holds the fade back. In the real game, hiding the page or switching away stops the dive or the countdown, which removes the word at once. There was already a test for that, so nothing was changed.
+
+**Checked in a browser**, with sizes set in the pane - The view before closing and after coming back was the same near the start, by a reef and 517 m out, except for things that move, such as light, bubbles and small fish. The choice fits at 320 x 568, 390 x 844 and 844 x 390. The keyboard works, and the main button's description for a screen reader has the title and the question. A real break was closed in the middle and opened again, and the dive carried on after it. There were no errors.
+
+**Checked only in tests** - Two pages, blocked and full storage, damaged and old saves, and sudden closes. Not checked: a real phone, a real screen reader, reduced motion in a browser, or how anything sounds.

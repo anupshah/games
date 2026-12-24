@@ -6,7 +6,8 @@ import { turtle } from './turtle.js';
 import { Air, capacity } from './air.js';
 import { Energy, resting, snack, starting } from './energy.js';
 import { Effort } from './effort.js';
-import { createSession } from './session.js';
+import { createSession, thisTab } from './session.js';
+import { describe, restore, savedDive, saving } from './saved-dive.js';
 import { GameState } from './state.js';
 import { sounds } from './audio.js';
 import { diveLog } from './dives.js';
@@ -64,6 +65,8 @@ camera.layers.enable(1);
 const scene = new THREE.Scene();
 const sea = water(scene);
 const params = new URLSearchParams(location.search);
+// Only the game's own address saves a dive or brings one back. A link for trying something never touches the player's.
+const real = ![...params].length;
 // Settings to use unless the address has its own.
 function assume(values) {
   for (const [key,value] of Object.entries(values)) if (!params.has(key)) params.set(key,value);
@@ -114,7 +117,7 @@ let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
 const showFish = !study || params.get('fish')!=='0';
 const game = new GameState();
-const session = study ? null : createSession();
+const session = study ? null : createSession(real ? {} : {places:thisTab});
 const model = study ? null : tank(renderer,sea,landscape,player);
 const audio = sounds(game);
 const fx = effects(scene,sea.solid);
@@ -131,16 +134,18 @@ const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),app
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined);
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let dived = false; // Whether the player has finished a dive before.
+let world; // The seed for what lives around the reefs.
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, harmless, flyers, wall;
 // Everything that starts again with each dive.
-function renew() {
+function renew(seed) {
   air = new Air();
   energy = new Energy();
   effort = new Effort();
   shoal = new Shoal();
   encounters = company();
+  world = seed ?? encounters.seed;
   visit = new Meeting(encounters.seed,params.get('try')==='hello',game.friends);
-  encounters.divers = (place,later)=>[...diversNear(place,time+later,encounters.seed),...visit.later(later)];
+  encounters.divers = (place,later)=>[...diversNear(place,time+later,world),...visit.later(later)];
   pod = new Pod(encounters.seed,params.get('try')==='dolphins');
   flyers = new FlyingFish(encounters.seed,params.get('try')==='flyingfish');
   encounters.pod = params.get('try')!=='dolphin';
@@ -167,9 +172,12 @@ function renew() {
 renew();
 if (weary) effort = new Effort([3,3]);
 let away = [0,0,0], countdown = 0, cheer = 0, afterBreak = false, plunging = false;
+let kept = null; // A dive to carry on with, from before the page closed or before a break.
+let saveIn = 0, asked = 0; // The wait until it's saved again, and when the player was asked about ending it.
 // Trying the map leaves everything that's saved as it was.
 const trying = {map:trial,places:plenty}[params.get('try')], unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
-const {values,dives,latest,save,remember,places,keepPlaces} = study ? {} : preferences(trying ? ()=>unsaved : undefined);
+const keeper = savedDive(), open = study ? null : keeper.read();
+const {values,dives,latest,save,remember,places,keepPlaces} = study ? {} : preferences(trying ? ()=>unsaved : undefined,open?.score);
 const log = study ? null : diveLog(dives,save,latest);
 dived = !!dives?.length;
 if (values) {
@@ -232,14 +240,75 @@ function retime() {
   remainder = 0;
   intervals.length = 0;
 }
+function snapshot() {
+  return describe({swim,air,energy,collected:shoal.collected,lasted:encounters.clock,met:encounters.met,time,seed:world,dived});
+}
+function keep() {
+  saveIn = saving.every;
+  keeper.save(snapshot());
+  session.touch();
+  chart.save(places,keepPlaces);
+}
+// Put the turtle back where a dive was, with no animals near.
+function bringBack(dive) {
+  const from = restore(dive);
+  dived ||= !!dive.dived;
+  renew(dive.seed);
+  swim = from.swim;
+  air = new Air(from.air);
+  energy = new Energy(from.energy);
+  shoal = new Shoal(from.collected);
+  encounters.resume(dive.lasted,dive.met);
+  time = dive.time;
+  greeting = 0;
+  reefLife.reset(world);
+  fx.reset();
+  game.update({score:dive.score,air:from.air,energy:from.energy});
+}
+// Whether the saved dive isn't the one this page has, because another page has started, ended or carried on with one.
+function moved() {
+  if (!real) return false;
+  if (keeper.mine) return keeper.taken();
+  const now = keeper.read();
+  return now?.id!==kept?.id || now?.at!==kept?.at;
+}
+// The start screen, with the saved dive if there is one.
+function arrive() {
+  if (!keeper.mine || keeper.taken()) {
+    keeper.leave();
+    kept = real ? keeper.read() : null;
+  }
+  if (kept) bringBack(kept);
+  else {
+    swim = opening();
+    greeting = 1;
+    renew();
+    fx.reset();
+    game.update({score:0});
+  }
+  transition('ready',{reason:kept ? 'back' : ''});
+}
+
 function transition(phase,values={}) {
   // A drag or key held through the countdown should steer on the first step.
   if (phase!=='playing') clear();
   retime();
-  // Record a dive however it ends. A pause doesn't end it.
-  const place = !study && !['ready','countdown','playing','paused'].includes(phase) && log.end(game.score);
-  if (place) values = {...values,place};
-  if (!study && ['finished','over','met'].includes(phase) || phase==='break' && ['playing','paused'].includes(game.phase)) dived = true;
+  // Record a dive however it ends. A pause or a break doesn't end it.
+  const swam = ['playing','paused'].includes(game.phase);
+  if (!study && ['finished','over','met'].includes(phase)) {
+    // If another page has carried on with it, it's counted there.
+    const place = !keeper.taken() && log.end(game.score);
+    if (place) values = {...values,place};
+    dived = true;
+    kept = null;
+    if (real) keeper.clear();
+  }
+  // A break doesn't end one either, but by then it isn't the player's first any more.
+  if (phase==='break' && swam) {
+    dived = true;
+    kept = snapshot();
+  }
+  if (!study && swam && ['paused','break'].includes(phase)) real ? keep() : session.touch();
   if (game.phase==='playing' && phase!=='playing') chart.save(places,keepPlaces);
   // However the phone is held as a dive starts or carries on counts as level.
   if (game.phase==='playing') rested = leaning.resting;
@@ -252,14 +321,13 @@ function transition(phase,values={}) {
 }
 
 function clock() {
-  if (study || afterBreak || game.phase==='error') return;
+  if (study || afterBreak) return;
   const status = session.status();
-  if (!status.available) return transition('error');
   const seconds = Math.ceil((status.expired ? status.breakRemaining : status.remaining)/1000);
   if (status.expired) {
     const phase = status.breakComplete ? 'rested' : 'break';
     if (phase!==game.phase) {
-      transition(phase,{seconds,reason:'session'});
+      transition(phase,{seconds,reason:kept || ['playing','paused'].includes(game.phase) ? 'dive' : 'session'});
       return;
     }
   }
@@ -273,7 +341,12 @@ function enterPlay(values) {
     return;
   }
   afterBreak = false;
+  const again = game.phase==='paused';
+  kept = null;
   transition('playing',values);
+  if (!real || again) return;
+  keeper.begin(snapshot());
+  saveIn = saving.every;
 }
 
 let answering = false; // An iPhone is asking the player about tilting.
@@ -284,6 +357,8 @@ function start() {
   }
   clock();
   if (answering || !['ready','paused','finished','over','met','rested'].includes(game.phase)) return;
+  // The first tap shows what there is now.
+  if (moved()) return arrive();
   audio.unlock();
   if (motion.asks) {
     // Start once they've answered, whatever the answer is.
@@ -298,15 +373,21 @@ function start() {
   if (game.phase==='paused') return enterPlay();
   afterBreak = game.phase==='rested';
   if (afterBreak) audio.restartMusic();
-  swim = opening();
-  greeting = 1;
-  renew();
-  if (params.get('try')==='humpbacks' && params.has('alongside')) faraway.startBeside(swim);
-  energy.level = begins;
-  reefLife.reset(encounters.seed,params.get('try')==='friends');
-  fx.reset();
+  if (kept) {
+    // The start screen already shows it.
+    if (afterBreak) bringBack(kept);
+  } else {
+    swim = opening();
+    greeting = 1;
+    renew();
+    if (params.get('try')==='humpbacks' && params.has('alongside')) faraway.startBeside(swim);
+    energy.level = begins;
+    reefLife.reset(world,params.get('try')==='friends');
+    fx.reset();
+    game.update({score:0,air:capacity,energy:begins});
+  }
   log.begin();
-  transition('countdown',{score:0,place:0,air:capacity,energy:begins,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
+  transition('countdown',{place:0,beat:kept && log.best,race:0,racing:'',breathing:false,warning:'',reason:'',hint:'',hinting:'',asking:false,
     seconds:afterBreak ? session.duration/1000 : game.seconds,cue:'3'});
   countdown = 3;
   audio.count(3);
@@ -316,10 +397,12 @@ function pause() {
   if (study) return;
   if (game.phase==='countdown') {
     afterBreak = false;
-    greeting = 1;
     inhaling = 0;
-    swim = opening();
-    transition('ready');
+    if (!kept) {
+      greeting = 1;
+      swim = opening();
+    }
+    transition('ready',{reason:kept ? 'back' : ''});
     clock();
   } else if (game.phase==='playing') {
     // The map shows the turtle facing the way the screen and the compass do.
@@ -331,7 +414,22 @@ function pause() {
 }
 
 function finish() {
-  if (game.phase==='paused') transition('finished',{reason:'finished'});
+  if (game.phase==='paused') return moved() ? arrive() : transition('finished',{reason:'finished'});
+  if (game.phase!=='ready' || !kept) return;
+  if (moved()) return arrive();
+  if (game.reason==='back') {
+    asked = Date.now();
+    game.update({reason:'sure'});
+  } else if (Date.now()-asked>=saving.sure*1000) {
+    // The old dive ends here, so its fish count now.
+    log.begin();
+    log.end(kept.score);
+    dived = true;
+    kept = null;
+    keeper.clear();
+    game.update({reason:'',score:0});
+    start();
+  }
 }
 
 function inspect() {
@@ -345,6 +443,7 @@ if (!study) {
   model.prepare(swim,document.querySelector('#compass .turtle'),document.querySelector('#compass .beach'));
 }
 if (!ready) start();
+if (real && open) arrive();
 clock();
 look.setAttribute('aria-pressed',looking);
 look.onclick = inspect;
@@ -382,6 +481,7 @@ window.addEventListener('keydown',event=>{
     }
     if (!study && ['Escape','KeyP'].includes(event.code)) {
       if (game.phase==='paused') start();
+      else if (game.reason==='sure') game.update({reason:'back'});
       else pause();
     }
     if (!study) return;
@@ -431,13 +531,17 @@ function suspend() {
 }
 window.addEventListener('blur',suspend);
 window.addEventListener('pagehide',suspend);
-// Going back can bring this page back as it was, after the session has moved on in another.
-window.addEventListener('pageshow',({persisted}) => {
-  if (!persisted || study) return;
+// Another page may have moved the session or the dive on since this one was last used.
+function refresh() {
+  if (study || ['playing','countdown'].includes(game.phase)) return;
   session.read();
-  if (['break','rested'].includes(game.phase) && !session.status().expired) transition('ready',{reason:''});
+  const stopped = ['break','rested'].includes(game.phase);
+  if (stopped && !session.status().expired || (stopped || ['ready','paused'].includes(game.phase)) && moved()) arrive();
   clock();
-});
+}
+// Going back can bring this page back as it was.
+window.addEventListener('pageshow',({persisted}) => { if (persisted) refresh(); });
+window.addEventListener('focus',refresh);
 // A phone short of memory can take the picture away. Three puts it back later.
 canvas.addEventListener('webglcontextlost',suspend);
 canvas.addEventListener('webglcontextrestored',() => {
@@ -540,7 +644,7 @@ function draw(dt) {
   animals.crowd(wall,camera,gentle.matches);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
-  if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',
+  if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:world,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',
     quiet:game.phase==='playing' && nobody() && !race.busy && !air.warning && !air.breathing && !visit.state,
     friends:visit.people, clear:sociable(), calm:!race.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
@@ -918,14 +1022,18 @@ function frame(now) {
       time += dt;
       const previous = Math.ceil(countdown);
       countdown = Math.max(0,countdown-dt);
-      greeting = Math.min(1,countdown*1.18);
-      inhaling = ascend(swim,countdown);
+      // A dive that's carried on with waits where it is, and a new one takes its first breath.
+      const fresh = !kept;
+      if (fresh) {
+        greeting = Math.min(1,countdown*1.18);
+        inhaling = ascend(swim,countdown);
+      }
       if (!countdown) {
         inhaling = 0;
         enterPlay({cue:'Swim!'});
         cheer = 1.1;
-        audio.plunge();
-        plunging = entering = true;
+        if (fresh) audio.plunge();
+        plunging = entering = fresh;
       }
       else if (Math.ceil(countdown)!==previous) {
         game.update({cue:String(Math.ceil(countdown))});
@@ -934,13 +1042,14 @@ function frame(now) {
     } else if (swimming()) {
       greeting = Math.max(0,greeting-dt*1.18);
       if (cheer>0 && (cheer -= dt)<=0) game.update({cue:''});
-      const [horizontal,vertical] = steering();
+      const [horizontal,vertical] = steering(), before = game.score;
       remainder += dt;
       while (!held && swimming() && remainder>=step) {
         remainder -= step;
         simulate(horizontal,vertical);
       }
       if (held) remainder = 0;
+      if (real && game.phase==='playing' && ((saveIn -= dt)<=0 || game.score!==before)) keep();
     }
   }
   draw(dt);

@@ -190,6 +190,13 @@ export class Encounters {
     this.#next = this.#soon ? 3 : this.#only ? 12 : pacing.quiet;
   }
 
+  // Carry on with a dive that has lasted this long and met so many kinds, after a quiet spell.
+  resume(lasted,met) {
+    this.clock = lasted;
+    this.met = met;
+    this.#next = lasted+pacing.quiet;
+  }
+
   get progress() { return clamp((this.gentle ? 0 : pacing.begun)+(this.clock-pacing.quiet)/pacing.build,0,1); }
 
   // `on` hears about an animal coming into view and taking a breath. Returns the

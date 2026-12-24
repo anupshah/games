@@ -22,8 +22,10 @@ export function pace(level) {
 }
 
 export class Energy {
-  level = starting;
-  speed = pace(starting);
+  constructor(level=starting) {
+    this.level = level;
+    this.speed = pace(level);
+  }
 
   feed(amount=reward) { this.level = Math.min(1,this.level+amount); }
 

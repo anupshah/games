@@ -14,6 +14,8 @@ export class Air {
   #age = 0;
   #breathStart = full;
 
+  constructor(level = capacity) { this.#remaining = Math.round(level/step); }
+
   get level() { return this.#remaining * step; }
   get breathing() { return this.#age > 0; }
   get age() { return this.#age * step; }
