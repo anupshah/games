@@ -4,6 +4,7 @@ import { coral } from './coral-forms.js';
 import { kinds, noise, reefShape, species } from './coral-reef.js';
 import { reefsInSight } from './reef-places.js';
 import { clamp, smooth } from './sand.js';
+import { shipBody, shipPaint } from './wreck-bodies.js';
 
 // How the wide reefs look, and how much of them is drawn. Distances are in metres.
 export const look = {
@@ -241,15 +242,28 @@ export function coralBanks(scene,solid) {
   const beds = [...kinds.keys()].map(k=>{
     stock(k);
     const bed = ground(k,carpet);
-    return [bed,bed.clone(),bed.clone(),bed.clone()];
+    return kinds[k].form==='wreck' ? [bed] : [bed,bed.clone(),bed.clone(),bed.clone()];
   }), shown = [];
   scene.add(...beds.flat());
+  // The ship on each bank of sand that has one, as a single mesh.
+  const wood = shipPaint(solid), ships = kinds.map(kind=>{
+    if (kind.form!=='wreck') return null;
+    const m = new THREE.InstancedMesh(shipBody(kind),wood,1);
+    m.setMatrixAt(0,new THREE.Matrix4());
+    m.setColorAt(0,new THREE.Color(1,1,1));
+    m.frustumCulled = false;
+    m.renderOrder = 1;
+    m.visible = false;
+    scene.add(m);
+    return m;
+  });
   const sphere = new THREE.Sphere(), world = new THREE.Matrix4();
 
-  // Near the beach, up to four of a kind can be in sight at once.
+  // Near the beach, up to four of a kind can be in sight at once. There's only one of each wreck.
   function settle(swim) {
     shown.length = 0;
     for (const m of beds.flat()) m.visible = false;
+    for (const m of ships) if (m) m.visible = false;
     const away = place=>Math.hypot(place.x-swim.x,place.z-swim.z);
     for (const place of reefsInSight(swim).sort((a,b)=>away(a)-away(b))) {
       const m = beds[place.k].find(m=>!m.visible);
@@ -258,6 +272,13 @@ export function coralBanks(scene,solid) {
       m.rotation.y = place.yaw;
       m.updateMatrixWorld();
       m.visible = true;
+      const ship = ships[place.k];
+      if (ship) {
+        ship.position.copy(m.position);
+        ship.rotation.y = place.yaw;
+        ship.updateMatrixWorld();
+        ship.visible = true;
+      }
       shown.push({k:place.k,matrixWorld:m.matrixWorld});
     }
   }
@@ -295,5 +316,5 @@ export function coralBanks(scene,solid) {
       send(m.count,m.instanceMatrix,m.instanceColor);
     }
   }
-  return {settle,cull,shapes,stock,rough:(k,cell,copies)=>ground(k,carpet,cell,copies)};
+  return {settle,cull,shapes,stock,ships,rough:(k,cell,copies)=>ground(k,carpet,cell,copies)};
 }

@@ -1,15 +1,16 @@
 import { NurseShark } from './nurse-shark.js';
 import { randomSource } from './outcrops.js';
 import { between, sandDepth } from './sand.js';
+import { Submarine, cruising } from './submarine.js';
 import { Sunfish, drifting } from './sunfish.js';
 import { step } from './swim.js';
 import { WhaleShark, gliding } from './whale-shark.js';
 
-// The three gentle ones: a grey nurse shark, a whale shark and an ocean sunfish. Nothing here can end a
+// The gentle ones: a grey nurse shark, a whale shark, an ocean sunfish and a little submarine. Nothing here can end a
 // dive or start a warning. This decides when each can come, and their own files say how they
 // behave. Distances are in metres and times in seconds.
 export const sharing = {
-  apart:45, // The least time between a whale shark and a sunfish.
+  apart:45, // The least time between two of them over deep water.
   waits:28, // Once one is due over deep water, other animals wait this long for it,
   yields:30, // and then have this long to themselves.
   retry:.5, // The wait to look for room again.
@@ -17,7 +18,7 @@ export const sharing = {
   near:26, // Nothing else comes while the turtle is this near a grey nurse shark,
   reached:4 // and it can only touch one that's this near.
 };
-export const kinds = ['nurse','whaleshark','sunfish'];
+export const kinds = ['nurse','whaleshark','sunfish','submarine'];
 
 export class Harmless {
   #random; #clock = 0; #look = 0; #turns; #now = null; #only; #ready = false;
@@ -30,9 +31,10 @@ export class Harmless {
     this.nurse = new NurseShark(seed,only==='nurse');
     this.whale = new WhaleShark(only==='whaleshark');
     this.sunfish = new Sunfish(only==='sunfish');
-    const chances = [this.#random(),this.#random(),this.#random(),this.#random()];
-    this.#turns = this.#only ? [{animal:{whaleshark:this.whale,sunfish:this.sunfish}[only],at:.3,deep:0}].filter(t=>t.animal)
-      : [[this.whale,gliding],[this.sunfish,drifting]].map(([animal,{some,first,deep}],i)=>({animal,deep,at:chances[2*i]<some ? between(first,chances[2*i+1]) : Infinity}));
+    this.submarine = new Submarine(only==='submarine');
+    const chances = Array.from({length:6},()=>this.#random());
+    this.#turns = this.#only ? [{animal:{whaleshark:this.whale,sunfish:this.sunfish,submarine:this.submarine}[only],at:.3,deep:0}].filter(t=>t.animal)
+      : [[this.whale,gliding],[this.sunfish,drifting],[this.submarine,cruising]].map(([animal,{some,first,deep}],i)=>({animal,deep,at:chances[2*i]<some ? between(first,chances[2*i+1]) : Infinity}));
   }
 
   // Whether other animals should wait, because it's time for one of these and the water here is deep enough.
@@ -45,7 +47,7 @@ export class Harmless {
 
   // The animal itself and the parts of it, for each one that's within `far` metres.
   touching(far=sharing.reached) {
-    return [this.nurse,this.whale,this.sunfish].filter(a=>a.members[0]?.distance<far).map(a=>a.parts());
+    return [this.nurse,this.whale,this.sunfish,this.submarine].filter(a=>a.members[0]?.distance<far).map(a=>a.parts());
   }
 
   // `quiet` is true when nothing else is about, `hurry` when something that matters more has started,

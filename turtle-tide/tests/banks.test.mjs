@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { nearestPlace, onBank, placeOf } from '../areas.js';
 import { banks, bankRange, buildBank } from '../banks.js';
 import { center } from '../outcrops.js';
+import { wrecksNear } from '../reef-places.js';
 import { advance, cameraReach, cameraTrail, maxDepth, speed, step, swimmer } from '../swim.js';
 
 const reefs = banks.map(bank => ({bank, rocks:buildBank(bank)}));
@@ -14,7 +15,7 @@ function swim(body, seconds, turn = 0) {
 test('wide swims reach coral after open water at both depths', () => {
   for (const start of [33,46]) for (const angle of [-90,-45,45,90]) for (const depth of [6,maxDepth]) {
     const body = swimmer(start*speed,0,depth,angle*Math.PI/180);
-    let closest = Infinity, quiet = 0;
+    let closest = Infinity, quiet = 0, lifted = false;
     for (let i=0; i<90; i++) {
       swim(body,.5);
       let gap = Infinity;
@@ -28,7 +29,9 @@ test('wide swims reach coral after open water at both depths', () => {
       }
       if (gap>30) quiet++;
       closest = Math.min(closest,gap);
-      assert.equal(body.depth,depth);
+      // The first wreck lifts a turtle that goes over it.
+      lifted ||= wrecksNear(body,0).length>0;
+      assert.ok(body.depth===depth || lifted);
     }
     assert.ok(quiet>=10 && closest<12 && closest>1.2);
   }

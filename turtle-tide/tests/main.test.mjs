@@ -50,6 +50,7 @@ const stubs = {
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
+  './submarine-body.js': 'export const submarineBody = () => () => {};',
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, reset() {}, spot() {}, busy: false});',
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };

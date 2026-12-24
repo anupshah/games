@@ -5,6 +5,8 @@ import { Effort } from './effort.js';
 import { palmTree } from './palm.js';
 import { smooth } from './sand.js';
 import { declare, send } from './sculpt.js';
+import { shipBody } from './wreck-bodies.js';
+import { pictured } from './wrecks.js';
 
 // The map is a small model of the sea, like a fish tank seen from above and behind. Every value
 // that sets how it looks is here. It's about 20 metres wide, so that the dive's own light and
@@ -16,6 +18,7 @@ export const model = {
   tilt:46, // and looks down by this many degrees.
   murk:1.15, // How much the water colours what's under it.
   place:3.3, // How wide a reef or a bank of pillars is.
+  ship:{long:4.1, bank:50, turn:-1.05}, // How long a wreck is there, how much of its bank of sand is as wide as a reef, and which way it's turned.
   nearer:.55, // For this share of the way, things further off are made larger to make up for it.
   turtle:{size:1.95, clear:.6, tip:.5}, // The turtle is near the top of the water, at least this far above the sand and tipped towards the camera.
   palm:1.12,
@@ -189,7 +192,15 @@ export function tank(renderer,sea,landscape,player) {
       if (plants.every(({matrix:{elements:o}})=>Math.hypot(o[12]-e[12],o[14]-e[14])>few.reef.apart)) plants.push(p);
     }
     places.add(ground);
-    return {ground,plants,scale:model.place/(form==='mount' ? 62 : right-left),x:(left+right)/2,z:(back+front)/2,sunk:form==='mount' ? 17 : form==='patch' ? 6.4 : 10};
+    if (form==='wreck') {
+      const {sand,ship:{long}} = kinds[k], scale = model.place/model.ship.bank, larger = model.ship.long/long/scale;
+      const ship = inert(new THREE.InstancedMesh(shipBody(pictured(kinds[k])),reefs.ships[k].material,1));
+      ship.setColorAt(0,new THREE.Color(3.3,2.2,1.35)); // Pale enough to stand out, and redder because the water takes that out.
+      places.add(ship);
+      const beside = plants.filter(({matrix:{elements:e}})=>Math.abs(e[12])>6*larger || Math.abs(e[14])>long*larger*.55);
+      return {ground,ship,larger,plants:beside,turn:model.ship.turn,scale,x:0,z:0,sunk:sand+2,sand};
+    }
+    return {ground,plants,turn:0,scale:model.place/(form==='mount' ? 62 : right-left),x:(left+right)/2,z:(back+front)/2,sunk:form==='mount' ? 17 : form==='patch' ? 6.4 : 10};
   });
   // All the coral goes in the buffers that the dive fills again before each time it's drawn.
   const coral = reefs.shapes.map(([,far])=>{
@@ -283,7 +294,10 @@ export function tank(renderer,sea,landscape,player) {
     shapeSand();
 
     for (const {pool} of banks.values()) for (const g of pool) g.visible = false;
-    for (const {ground} of lands) ground.count = 0;
+    for (const {ground,ship} of lands) {
+      ground.count = 0;
+      if (ship) ship.visible = false;
+    }
     for (const mesh of coral) mesh.count = 0;
     for (const {look,x,y} of spots) {
       const k = kinds.findIndex(kind=>kind.name===look), lift = (k<0 ? .5 : .3)*shrunk, p = over(x,y,lift), grown = size(p);
@@ -295,13 +309,21 @@ export function tank(renderer,sea,landscape,player) {
         group.updateMatrixWorld();
         bank.plants.forEach((c,i)=>{ if (i*.618%1<share) plant(group.matrixWorld,c,fuller); });
       } else {
-        const {ground,plants,scale,x,z,sunk} = lands[k], s = scale*grown;
+        const {ground,ship,larger,plants,turn,scale,x,z,sunk,sand} = lands[k], s = scale*grown;
         if (ground.count===most) continue;
         put.position.set(p.x-x*s,p.y-lift+sunk*s,p.z-z*s);
+        put.rotation.y = turn;
         put.scale.setScalar(s);
         put.updateMatrix();
         ground.setMatrixAt(ground.count++,put.matrix);
         for (const c of plants) plant(put.matrix,c);
+        if (!ship) continue;
+        // Larger about the sand it stands on.
+        put.position.y += sand*s*(larger-1);
+        put.scale.setScalar(s*larger);
+        put.updateMatrix();
+        ship.setMatrixAt(0,put.matrix);
+        ship.instanceMatrix.needsUpdate = ship.visible = true;
       }
     }
     for (const {ground} of lands) {

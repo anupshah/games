@@ -53,6 +53,15 @@ These are checked against the sources beside them. The words are drafts until th
   - "Sometimes I lie on my side at the top, and birds pick itchy pests off my skin." ([FISHBIO](https://fishbio.com/ocean-sunbathers/)). "Itchy" is a guess, so check it or leave it out.
   - It's harmless to divers, and listed as Vulnerable (Wikipedia, same page).
 
+## Facts for the wrecks and the submarine from Phase 3i.5
+
+The words are drafts until the player approves them.
+
+- **Shipwreck** - "This was a wooden ship that sank long ago. Now sea animals live on it." ([NOAA](https://oceanexplorer.noaa.gov/wp-content/uploads/2024/08/maritime-heritage-ecology-fact-sheet.pdf))
+- **Research submarine**
+  - "This is a little submarine. Scientists ride inside to explore the sea." ([GEOMAR](https://www.geomar.de/en/st/jago/overview))
+  - "It has a big, strong window, and a robot arm to pick things up." ([GEOMAR](https://www.geomar.de/en/st/jago/specifications-logistics)). The real one has one arm and ours has two.
+
 ## Phase 3k tasks
 
 - [ ] Find and check facts for the blacktip reef shark and the octopus.

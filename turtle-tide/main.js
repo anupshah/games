@@ -42,6 +42,7 @@ import { Faraway } from './faraway.js';
 import { Pod } from './pod.js';
 import { ReefShark, reefShark as blacktip } from './reef-shark.js';
 import { Harmless } from './harmless.js';
+import { submarineBody } from './submarine-body.js';
 import { passing } from './streams.js';
 import { sensor } from './sensor.js';
 import { phone } from './phone.js';
@@ -72,7 +73,8 @@ const player = turtle(scene,sea.solid);
 // `try` brings one kind of animal, or a diver, early in a real dive. A shark is
 // `white`, `tiger` or `shark` for both in turn, and `reefshark` is the harmless one. `whale`
 // and `humpbacks` bring whales and no other big animal. `octopus` starts near one that's out. `farshark` is one that stays far off.
-// `nurse`, `whaleshark` and `sunfish` bring the harmless ones in harmless.js. `hello` brings the
+// `nurse`, `whaleshark`, `sunfish` and `submarine` bring the harmless ones in harmless.js. `wreck`
+// starts in front of the nearest sunken ship. `hello` brings the
 // two friendly divers. `dolphins` brings the pod, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
@@ -100,7 +102,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 // few places already found, and `places` starts there with many. The whales start where there's
 // room for them on every side.
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
-const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, hello:{x:-400,z:-350,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}};
+const starts = {whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, hello:{x:-400,z:-350,heading:0,yaw:0}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (starts[params.get('try')] ?? {x:80,z:-420,heading:0,yaw:0}));
 let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
@@ -113,6 +115,7 @@ const audio = sounds(game);
 const fx = effects(scene,sea.solid);
 const drawRainbow = rainbowFish(scene,sea.solid);
 const rushPast = streaks(scene);
+const drawSubmarine = submarineBody(scene,sea.solid);
 const gentle = matchMedia('(prefers-reduced-motion: reduce)');
 // A fixed seed repeats the same animals for the same swim.
 const chosen = Number(params.get('seed'));
@@ -526,6 +529,7 @@ function draw(dt) {
   animals.show('whaleshark',harmless.whale.members,time);
   animals.show('trevally',harmless.whale.fish,time);
   animals.show('sunfish',harmless.sunfish.members,time);
+  drawSubmarine(harmless.submarine.members,swim,time);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:encounters.seed,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',

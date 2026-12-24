@@ -7,6 +7,7 @@ import { kinds } from '../coral-reef.js';
 import { bubble, here, palmBy } from '../map.js';
 import { preferences } from '../preferences.js';
 import { roomFor } from '../swim.js';
+import { sites, wrecks as ships } from '../wrecks.js';
 
 const swum = (chart, points) => {
   for (const [x, z] of points) chart.look({x, z});
@@ -33,13 +34,13 @@ test('every kind of place is found on long swims, and its id finds the same plac
     groups.add(id.split('/')[0]);
     assert.deepEqual([placeAt(id).x, placeAt(id).z, placeAt(id).look], [place.x, place.z, place.look], id);
   }
-  assert.deepEqual([...groups].sort(), ['bank', 'channel', 'deep', 'lagoon', 'shelf', 'start']);
+  assert.deepEqual([...groups].sort(), ['bank', 'channel', 'deep', 'lagoon', 'shelf', 'start', 'wreck']);
   assert.ok(chart.fresh);
 });
 
 test('ids that make no sense are left out, and none of them takes long', () => {
   const bad = ['', 'start/1', 'channel', 'channel/', 'channel/-1', 'channel/1e9', 'channel/99999999', 'channel/9999', 'bank/0/0', 'bank/10/0/0', 'bank/-1/0/0',
-    'bank/0/0/1', 'shelf/0/1', 'shelf/0.5/0', 'lagoon/0/-1', 'deep/0/-1', 'deep/01/1', 'whale/0/0', '__proto__', 'constructor/0/0', 7, null, {}, []];
+    'bank/0/0/1', 'shelf/0/1', 'shelf/0.5/0', 'lagoon/0/-1', 'deep/0/-1', 'deep/01/1', 'wreck/3/0', 'wreck/-1/0', 'wreck/0/1', 'wreck/0', 'whale/0/0', '__proto__', 'constructor/0/0', 7, null, {}, []];
   const start = performance.now();
   assert.equal(new Chart(bad).found.size, 0);
   assert.ok(performance.now()-start < 500);
@@ -84,6 +85,36 @@ test('only so many places are saved, and the newest stay', () => {
   assert.equal(saved.length, charting.kept);
   assert.equal(saved.at(-1), [...chart.found.keys()].at(-1));
   assert.ok(JSON.stringify(saved).length < 6000);
+});
+
+test('a wreck is found by swimming to it, saved, and never dropped however many places come after it', () => {
+  for (const [i, {x, z}] of sites.entries()) {
+    const chart = new Chart(), id = `wreck/${i}/0`;
+    chart.look({x, z: z+90});
+    assert.ok(!chart.found.has(id), 'it was found from far away');
+    chart.look({x, z});
+    assert.equal(chart.found.get(id).look, ships[i].name);
+  }
+  const many = Array.from({length: 900}, (_, i) => `lagoon/${i%30}/${1+Math.floor(i/30)}`), wrecks = sites.map((_, i) => `wreck/${i}/0`);
+  const chart = swum(new Chart([...wrecks, ...many]), [[0, 0]]);
+  let saved;
+  chart.save(() => [], ids => { saved = ids; return true; });
+  assert.deepEqual(saved.filter(id => id.startsWith('wreck/')), wrecks);
+  assert.equal(saved.length, charting.kept+wrecks.length);
+  assert.deepEqual([...new Chart(saved).found.keys()], saved);
+});
+
+test('places saved before there were wrecks still load', () => {
+  const old = ['start', 'shelf/0/0', 'channel/0', 'bank/7/0/0', 'lagoon/1/1', 'deep/0/1'].filter(placeAt);
+  assert.ok(old.length >= 5);
+  assert.deepEqual([...new Chart(old).found.keys()], old);
+});
+
+test('the first wreck is on the map from the start, and every wreck from beside it, however many places are found', () => {
+  // The map only reaches so far out, and no picture covers another, so not every wreck fits on every time.
+  const chart = new Chart(plenty), shown = at => chart.view({...at, heading: 0}).spots.map(s => s.id);
+  assert.ok(shown({x: 0, z: 0}).includes('wreck/0/0'));
+  for (const [i, at] of sites.entries()) assert.ok(shown(at).includes(`wreck/${i}/0`), `${i}`);
 });
 
 // The smallest map, a tall one, a wide one and the largest.
