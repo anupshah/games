@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Danger } from '../danger.js';
-import { animals, shell } from '../encounters.js';
+import { animals, inView, shell } from '../encounters.js';
 import { Harmless, kinds, sharing } from '../harmless.js';
 import { nudge } from '../nudge.js';
 import { hovering } from '../nurse-shark.js';
 import { craft, cruising, waving } from '../submarine.js';
 import { basking, drifting, reach } from '../sunfish.js';
-import { advance, deepest, from, place, roomFor, step, swimmer } from '../swim.js';
+import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { beside, gliding } from '../whale-shark.js';
 
 const steps = seconds=>Math.round(seconds/step);
@@ -141,6 +141,28 @@ test('only one of the whale shark, the sunfish and the submarine comes at a time
   assert.ok(found.submarine>dives*.1 && found.submarine<dives*.45);
 });
 
+test('in an ordinary dive each comes out of the haze ahead, over deep water, and only with air to spare', () => {
+  const rules = {whaleshark:gliding,sunfish:drifting,submarine:cruising}, met = {whaleshark:0,sunfish:0,submarine:0,nurse:0};
+  for (let seed=1; seed<=40; seed++) {
+    const gentle = new Harmless(seed), last = {}, body = Object.assign(swimmer(),{x:seed*23%200-100,z:-60-seed*37%260,heading:seed,yaw:seed,depth:5});
+    for (let i=0; i<steps(200); i++) {
+      const air = i*step%60<30 ? 90 : sharing.air-1, was = {...body};
+      gentle.advance(body,{air});
+      for (const name of kinds) {
+        const m = only(gentle,name);
+        if (m && m!==last[name]) {
+          met[name]++;
+          if (name==='nurse') assert.ok(from(was,m).away>=hovering.leave[1]-1 || !clearLine(was,m),'a nurse shark came into view from nowhere');
+          else assert.ok(air>=sharing.air && sandDepth(-body.z)>=rules[name].deep && inView(was,m.x,m.depth,m.z) && from(was,m).away>rules[name].range-3,`${name}, seed ${seed}`);
+        }
+        last[name] = m;
+      }
+      advance(body,.4*Math.sin(i*step*.05+seed),0,step);
+    }
+  }
+  assert.ok(Math.min(...Object.values(met))>1,JSON.stringify(met));
+});
+
 test('they wait while something else is about, and leave the water to it after a while', () => {
   for (const name of ['whaleshark','sunfish','submarine']) {
     const gentle = new Harmless(1,name), body = turtle(name);
@@ -155,6 +177,45 @@ test('they wait while something else is about, and leave the water to it after a
   const gentle = new Harmless(3,'nurse'), body = turtle('nurse');
   for (let i=0; i<steps(5); i++) gentle.advance(body,{quiet:false});
   assert.ok(!gentle.nurse.shark && !gentle.due);
+});
+
+test('two that are due close together still leave the water to other animals in between', () => {
+  for (let seed=1; seed<=60; seed++) {
+    const gentle = new Harmless(seed), body = turtle('sunfish');
+    let due = 0, free = Infinity;
+    for (let i=0; i<steps(260); i++) {
+      gentle.advance(body,{quiet:false});
+      if (gentle.due) {
+        assert.ok(due || free>sharing.yields-1,`seed ${seed}: ${free.toFixed(1)} s to themselves`);
+        due += step;
+        free = 0;
+      } else {
+        free += step;
+        due = 0;
+      }
+      assert.ok(due<sharing.waits+2,`seed ${seed}: ${due.toFixed(1)} s`);
+    }
+  }
+});
+
+test('following one that is leaving never keeps everything else away', () => {
+  const met = new Set();
+  for (let seed=1; seed<=12; seed++) {
+    const gentle = new Harmless(seed), body = turtle('sunfish');
+    let busy = 0;
+    for (let i=0; i<steps(420); i++) {
+      const name = ['whaleshark','sunfish','submarine'].find(name=>only(gentle,name)), m = name && only(gentle,name);
+      busy = gentle.busy ? busy+step : 0;
+      assert.ok(busy<Math.max(gliding.stays,drifting.stays,cruising.stays)+1,`${name}, seed ${seed}`);
+      gentle.advance(body);
+      if (m && m.age>20) met.add(name);
+      // Circle until one comes, and then stay with it.
+      const [across,down] = m ? towards(body,m,m.depth) : [.3,0];
+      advance(body,m && from(body,m).away<5 ? .5 : across,down,step);
+      nudge(body,gentle.touching().flat(),false,step);
+    }
+  }
+  assert.equal(met.size,3);
 });
 
 test('they go when a danger or a race comes, by swimming off as the haze closes', () => {
@@ -312,5 +373,32 @@ test('nobody has to go near a submarine, and it leaves by moving away until the 
       advance(body,0,0,step);
     }
     assert.ok(time>2 && time<30,`${time.toFixed(0)} s`);
+  }
+});
+
+test('the sunfish and the submarine come no lower over a turtle that is climbing', () => {
+  for (const name of ['sunfish','submarine']) {
+    const gentle = new Harmless(3,name), body = turtle(name);
+    for (let i=0; i<steps(6); i++) gentle.advance(body);
+    const m = only(gentle,name);
+    // It's higher than it would like to be, so it's on its way down.
+    m.depth = m.cruise-2;
+    for (let i=0; i<steps(2); i++) {
+      const was = m.depth;
+      Object.assign(body,{x:m.x,z:m.z,depth:m.depth+2});
+      gentle.advance(body,{climbing:true});
+      assert.ok(m.depth<=was+1e-9,`${name} at ${(i*step).toFixed(1)} s`);
+    }
+  }
+});
+
+test('one that a danger sends off keeps fading after the danger has gone', () => {
+  for (const name of ['whaleshark','sunfish']) {
+    const gentle = new Harmless(3,name), body = turtle(name);
+    for (let i=0; i<steps(6); i++) gentle.advance(body);
+    const m = only(gentle,name);
+    gentle.advance(body,{hurry:true});
+    for (let i=0; i<steps(3.2); i++) gentle.advance(body);
+    assert.ok(!only(gentle,name) && !m.clear,name);
   }
 });

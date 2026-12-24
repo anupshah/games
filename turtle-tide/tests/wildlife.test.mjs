@@ -4,7 +4,8 @@ import test from 'node:test';
 import { placeOf } from '../areas.js';
 import { banks } from '../banks.js';
 import { ReefFish } from '../reef-fish.js';
-import { reefsNear, reefTop } from '../reef-places.js';
+import { reefAt, reefsNear, reefTop } from '../reef-places.js';
+import { sites } from '../wrecks.js';
 import { roomFor, sandDepth, sandHeight } from '../swim.js';
 
 // Only the shapes and the placing are tested here, so the drawing library does very little.
@@ -56,6 +57,30 @@ test('some banks have an octopus on the edge of the tallest crest, facing the op
       -place.bank.bend*(2*place.bank.depths.indexOf(Math.min(...place.bank.depths))/(place.bank.depths.length-1)-1)**2);
     assert.ok(side({x: den.x+Math.sin(den.yaw), z: den.z-Math.cos(den.yaw)}) > side(den)+.9);
   }
+});
+
+test('an octopus at a wreck gets away over the ship and never through it', t => {
+  let hops = 0;
+  for (const i of sites.keys()) {
+    const home = reefDen(reefAt('wreck', i, 0));
+    for (const to of home.perches) {
+      const long = Math.hypot(to.x-home.x, to.z-home.z), look = new Lookout(), only = {...home, perches: [to]};
+      if (long < hiding.hop[0] || long > hiding.hop[1]) continue;
+      // The turtle comes from the other side.
+      const near = (hiding.shy-.5)/long, swim = {x: home.x+(home.x-to.x)*near, z: home.z+(home.z-to.z)*near};
+      look.advance(only, swim, .05, () => true);
+      let went = false;
+      for (let s = 0; s < 20; s += .05) {
+        look.advance(only, swim, .05, () => false);
+        went ||= !!look.spot;
+        if (look.spot) assert.ok(look.spot.y > -reefTop(look.spot.x, look.spot.z)-.4, `wreck ${i}: ${look.spot.y.toFixed(1)}`);
+      }
+      assert.ok(went, 'it got away');
+      hops++;
+    }
+  }
+  t.diagnostic(`${hops} hops`);
+  assert.ok(hops > 0);
 });
 
 test('fins and bodies are lit from outside, whichever way they point', () => {

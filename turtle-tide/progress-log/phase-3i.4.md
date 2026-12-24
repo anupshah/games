@@ -80,7 +80,7 @@ Built by a subagent on codex/turtle-tide after 3046d86, uncommitted. The player 
 
 **Sharing the sea**
 
-- There's only ever a whale shark or a sunfish, not both. Neither comes during a danger, a race, a pod, a family of humpbacks close by or a meeting with the divers. While one is there, nothing else starts for up to 30 seconds.
+- There's only ever a whale shark or a sunfish, not both. Neither comes during a danger, a race, a pod, a family of humpbacks close by or a meeting with the divers. While one is there, no other animal or race starts until it turns to leave. If there's no room for one that's due within 12 seconds, the other animals get at least 45 seconds to themselves.
 - 80 pretend dives of 5 minutes before and after: 115 and 115 pods of dolphins, 183 and 186 families of humpbacks, 55 and 57 races, and 164 and 158 meetings with divers. Close visits from humpbacks went from 138 to 117, sharks from 150 to 122 and jellyfish from 154 to 133. Those fell because the new animals take some of the time.
 
 **Sources**
@@ -98,3 +98,24 @@ Built by a subagent on codex/turtle-tide after 3046d86, uncommitted. The player 
 - The grey nurse shark adds one draw call, and the other two add two each, on top of 38 to 115. The whale shark adds about 13,600 triangles, the sunfish 11,400 and the grey nurse shark 5,000, on top of 300,000 to 1,750,000. The middle frame time was 8.5 ms before and 9.2 ms after with the whale shark, 16.6 and 15.7 ms at the pillars, and 9.1 to 10 ms before and 9.9 to 12.6 ms after with the sunfish. The same scene varies by 2 to 3 ms from one run to the next on this computer, so a small cost for the sunfish can't be ruled out.
 
 **Not checked** - A real phone, touch and tilt. Nobody could hear the audio, and nothing new makes a sound. In the game, the sunfish on its side was only seen from far off. Up close it was seen in a test page.
+
+### 2026-12-24 · Review
+
+Reviewed by a subagent after 5248266, uncommitted.
+
+- **Following an animal kept everything else away** - A child who followed the sunfish past its time to leave had no dolphins, races or dangerous animals for as long as they followed it, which was 400 seconds in a test. The same went for the whale shark and the submarine. They now stop holding the others back when they turn to leave, after 80 to 100 seconds.
+- **The waiting time was counted wrongly** - When there was no room for one animal, the next one due started its own wait straight away. The dolphins, sharks and jellyfish could be held back several times in a row. Now they get their 45 seconds first.
+- **Sharks, jellyfish and humpbacks come more often again** - The wait for room went from 28 to 12 seconds, and the time left to the others from 30 to 45. In 240 pretend dives of 5 minutes:
+
+| | Before the new animals | With the submarine | Now |
+|---|---|---|---|
+| Sharks | 431 | 348 | 363 |
+| Jellyfish | 446 | 382 | 393 |
+| Close visits from humpbacks | 423 | 347 | 384 |
+| Sunfish | - | 93 | 72 |
+| Submarine | - | 65 | 49 |
+
+  Counts vary by about 20 by chance.
+- **The tests** - Many tests in `main.test.mjs` ran with the other animals held back, because earlier tests didn't put the game's own code back properly. Each test now starts with the real code. New tests check that each harmless animal is drawn, moves the turtle aside, holds the others back and goes when a danger comes.
+
+**Still to consider** - A grey nurse shark never leaves, so nothing else comes while the turtle stays within 26 m of it.

@@ -90,3 +90,15 @@ Built by a subagent on codex/turtle-tide after d079e72, uncommitted. The player 
 - What wrecks and research submarines look like is in [the research](research-big-animals-and-ships.md). The submarine's window, arm and propellers follow [JAGO](https://www.geomar.de/en/st/jago/specifications-logistics). No picture was saved.
 
 **Not checked** - A real phone, touch and tilt. Nobody could hear the audio, and nothing new makes a sound. A grey nurse shark or divers at a wreck were only checked by the tests, not looked at.
+
+### 2026-12-24 - Review
+
+Reviewed by a subagent after 5248266, uncommitted.
+
+- **The octopus swam through the ship** - At two of the wrecks it could jet away through the wood, up to 2.1 m below the top of the ship. It now only goes to coral that it can reach over the ship. At the largest wreck there's no coral near enough, so it only hides, as before.
+- **The submarine** no longer keeps other animals away after it turns to leave, and it comes less often. The counts are in [the review of Phase 3i.4](phase-3i.4.md#2026-12-24--review).
+- **The gold fish and the guide arrow** - Nothing needed changing. From 220 starting places, a pretend turtle that only follows the arrow catches as many fish in 90 seconds as before the wrecks, or slightly more: 40.5 and 40.1 from the start, 34.9 and 34.2 near a wreck, and 32.0 and 30.9 in open sea. The three starts that got worse were chance.
+- **Opening the game** - The work before the game is ready takes about 0.76 seconds on this computer, up from 0.51 before the wrecks. Building them later would save about 0.2 seconds, but each piece takes up to 50 ms, which would be a visible jerk while swimming. They're still built as the game opens.
+- **Less work each frame** - The list of wrecks is made once. Looking up how deep the water is had become 0.17 microseconds slower with the wrecks, and most of that is back.
+
+To consider: planting the coral of a wreck in small steps, if the game is slow to open on a phone.

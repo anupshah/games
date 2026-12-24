@@ -102,7 +102,8 @@ export function reefsNear({x,z},range) {
   found.push(...wrecksNear({x,z},range));
   return found;
 }
-export const wrecksNear = ({x,z},range)=>sites.map((_,i)=>reefAt('wreck',i,0)).filter(p=>Math.hypot(p.x-x,p.z-z)<range+p.reach+skirt);
+let allWrecks;
+export const wrecksNear = ({x,z},range)=>(allWrecks ??= sites.map((_,i)=>reefAt('wreck',i,0))).filter(p=>Math.hypot(p.x-x,p.z-z)<range+p.reach+skirt);
 export const reefsInSight = point=>reefsNear(point,sight).filter(place=>beside(place,point)<sight);
 
 // From the world to a reef's own axes. `onBank` goes the other way.

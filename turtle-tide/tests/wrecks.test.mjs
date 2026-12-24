@@ -218,6 +218,28 @@ test('gold fish lead through each wreck, a bite apart, and never in the wood', (
   }
 });
 
+test('the gold fish of a wreck are there before the turtle can see them', () => {
+  for (const place of places) for (let a=0; a<6.2; a+=.5) for (const far of [20,35,50]) {
+    const at = turtle(place.x+far*Math.sin(a),place.z+far*Math.cos(a),4,0), shoal = new Shoal();
+    shoal.locate(at);
+    const seen = trailOf(place).filter(([x,z])=>Math.hypot(x-at.x,z-at.z)<38).length;
+    assert.ok(shoal.nearby.filter(f=>f.id.startsWith(place.id)).length>=seen);
+  }
+});
+
+test('nothing gets under the deck of a ship', () => {
+  let decks = 0;
+  for (const place of places) {
+    const kind = kinds[place.k], {settle,rail,beam} = shipwreck(kind);
+    for (const piece of kind.pieces) if (piece.deck) for (let t=piece.from+.02; t<piece.to-.02; t+=.03) for (const side of [-.6,0,.6]) {
+      const [u,up,v] = settle(piece,[side*beam(t),rail(t)*piece.deck,(.5-t)*kind.ship.long]);
+      assert.ok(reefShape(place.k).limit(u,v)<kind.sand-up,`${kind.name} at ${t.toFixed(2)}`);
+      decks++;
+    }
+  }
+  assert.ok(decks>30);
+});
+
 test('a race with a rainbow fish can go over a wreck, and its fish stay out of the wood', () => {
   let near = 0;
   for (const place of places) for (let seed=1; seed<=4; seed++) {

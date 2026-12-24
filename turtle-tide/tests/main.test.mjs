@@ -49,8 +49,8 @@ const stubs = {
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
   './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, show() {}, prepare() {}});',
-  './submarine-body.js': 'export const submarineBody = () => () => {};',
+  './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, prepare() {}});',
+  './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, reset() {}, spot() {}, busy: false});',
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
@@ -63,6 +63,12 @@ registerHooks({
     return next(name, context);
   }
 });
+
+// The tests below replace methods of these to watch them or to hold something still. Each test starts
+// with the real ones, even when one before it replaced the same method twice.
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, Meeting, Pod, Race, ReefShark, Shoal]
+  .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
+test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
 let games = 0;
 async function load(search = '', saved = {}) {
@@ -1627,4 +1633,55 @@ test('beside a whale shark’s face the compass hides and nothing else comes, an
   while (!others.air.warning) others.air.advance(-1);
   game.run(.1);
   assert.ok(seen.speed > 3 && !seen.gentle.gazing);
+});
+
+test('each harmless animal is drawn, moves the turtle aside, holds everything else back and goes for a danger', async t => {
+  const seen = {}, drawn = {};
+  for (const [name, type] of [['near', Encounters], ['gentle', Harmless], ['far', Faraway]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) {
+      Object.assign(seen, {[name]: this, [name+'Told']: args.at(-1)});
+      if (name === 'gentle') [seen.body, seen.waits] = [args[0], seen.waits || !args[1].quiet];
+      return advance.apply(this, args);
+    };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  // The dolphins would hold everything back as well.
+  const due = Object.getOwnPropertyDescriptor(Pod.prototype, 'due'), wait = Object.getOwnPropertyDescriptor(Harmless.prototype, 'due');
+  Object.defineProperty(Pod.prototype, 'due', {configurable: true, get: () => false});
+  t.after(() => { Object.defineProperty(Pod.prototype, 'due', due); Object.defineProperty(Harmless.prototype, 'due', wait); });
+  globalThis.drawn = (name, [m]) => { drawn[name] = m; };
+  t.after(() => { delete globalThis.drawn; });
+  for (const [name, key] of [['nurse', 'nurse'], ['whaleshark', 'whale'], ['sunfish', 'sunfish'], ['submarine', 'submarine']]) {
+    delete seen.gentle;
+    const game = await load(`?try=${name}&seed=1`);
+    begin(game);
+    for (let i = 0; i < 400 && !(seen.gentle?.[key].members[0]?.clear > .9); i++) game.frame();
+    const [m] = seen.gentle[key].members;
+    assert.equal(drawn[name], m);
+    if (name === 'whaleshark') assert.equal(drawn.trevally, seen.gentle.whale.fish[0]);
+    // Put the turtle right against its side.
+    const beside = () => Object.assign(seen.body, {x: m.x+1.2*Math.cos(m.yaw), z: m.z+1.2*Math.sin(m.yaw), depth: m.depth, heading: m.yaw, yaw: m.yaw});
+    beside();
+    game.frame();
+    const gap = () => Math.min(...seen.gentle.touching().flat().map(p => Math.hypot(p.x-seen.body.x, p.z-seen.body.z, p.depth-seen.body.depth)-p.radius));
+    game.run(.5);
+    assert.ok(gap() > .4, `${name}: ${gap().toFixed(2)} m`);
+    assert.ok(seen.near.hold && !seen.farTold.quiet, `${name} holds the rest back`);
+    assert.equal(seen.near.friend, name === 'nurse' || name === 'whaleshark');
+    seen.waits = false;
+    // A shark comes, from water with room for one.
+    seen.near.current = seen.near.plan('shark', {...swimmer(), x: -220, z: -580, heading: 2, yaw: 2, depth: 6}, 1);
+    assert.ok(seen.near.current, name);
+    game.frame();
+    assert.ok(m.leaving && seen.waits, `${name} goes`);
+  }
+  // It holds them back while it waits for room, too.
+  const game = await load('?seed=1');
+  begin(game);
+  game.run(1);
+  assert.ok(!seen.near.hold);
+  Object.defineProperty(Harmless.prototype, 'due', {configurable: true, get: () => true});
+  game.run(.1);
+  assert.ok(seen.near.hold);
 });
