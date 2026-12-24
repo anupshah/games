@@ -18,6 +18,7 @@ export class Guide {
   words = ''; // To go with it.
   clear = false;
   target = null;
+  told = false; // Whether the lesson has already said to catch the gold fish in this dive.
   idle = 0; // Time near fish since the last catch.
   #look = 0; #wait = 0; #age = 0; #pointed = false; #read = 0;
 
@@ -40,7 +41,7 @@ export class Guide {
       this.#read = 0;
     }
     this.words = !this.way || this.#read>=guiding.words ? ''
-      : this.#pointed ? 'Follow the arrow to a fish!' : 'Swim into the gold fish!';
+      : this.#pointed ? 'Follow the arrow to a fish!' : this.told ? '' : 'Swim into the gold fish!';
     if (this.words) this.#read += dt;
   }
 

@@ -40,29 +40,37 @@
 - [x] Decide what to do about an arrow that points up while the key for it is down.
 - [x] Make two or three versions that the player can try from links, on a phone and a keyboard.
 - [x] **Stop here and ask the player which one they like.** They chose the picture, and said it may vanish too soon.
-- [ ] Build it, with keys, dragging and tilting each using their own words.
-- [ ] Add a way to skip it, and to see it again later.
-- [ ] Check it with a screen reader's text, reduced motion, and at 320 x 568.
-- [ ] Check that a first dive is still gentle and that low oxygen comes first.
+- [x] Build it, with keys, dragging and tilting each using their own words.
+- [x] Add a way to skip it, and to see it again later.
+- [x] Check it with a screen reader's text, reduced motion, and at 320 x 568.
+- [x] Check that a first dive is still gentle and that low oxygen comes first.
 - [ ] Player review, ideally with someone who hasn't played before.
 
 **Pass when** a child who has never played dives, catches a fish and comes up for air without being told how.
 
 ## Waiting for the player
 
-Which way of teaching do you like? Add one of these to the end of the game's address, such as `turtle-tide.html?try=learn1`. They work with keys, dragging and tilting, and save nothing. To start again, reload the page.
+**See it as a new player**
 
-- **`?try=learn1`, a picture by the turtle.** Do nothing for a second or two and it shows what to do. Then dive the wrong way on purpose.
-  - Does the picture make it clear that pushing forward dives?
-  - Is it in a good place, or does your thumb cover it?
-- **`?try=learn2`, a baby turtle to follow.** It goes first and says a few words. The picture only comes if you wait about six seconds or go the wrong way.
-  - Would a child follow it without being told what to press?
-  - Would you like it to come back later in the game?
-- **`?try=learn3`, rings to swim through.** There are no words unless you need help.
-  - Is it clear that you should swim through the rings?
-  - Do they feel like part of the sea?
+1. On a phone that has already played, add `?try=learn1` to the end of the game's address: `turtle-tide.html?try=learn1`.
+2. Do nothing at first. After two seconds a picture shows how to turn. Do what it shows, and follow the other three: dive, catch a fish and come up for air.
+3. Open the link again and go the wrong way when it asks you to dive. It says "Other way!".
+4. Open it again and tap "Skip", under the picture.
+5. Try the link once with tilting, on a real phone.
 
-It would help most to watch someone who hasn't played before, without telling them anything. Two of these can also be put together, such as the baby turtle with the picture coming sooner.
+The link shows the lesson each time it's opened, and saves nothing, so your own dives and scores stay as they are.
+
+**See it again in an ordinary dive**
+
+1. Open the game without the link. There should be no lesson, because you've already played.
+2. Pause, and tap "Show me how". All four pictures come again, and you keep your fish.
+
+**Questions**
+
+- Does each picture stay long enough now, or is it too long?
+- Do you like the new words on the start and pause screens? "Push forward to dive, pull back to rise" replaces "Up dives, down rises".
+
+It would help most to watch a child who hasn't played before, without telling them anything.
 
 ## Progress log
 
@@ -131,3 +139,44 @@ I looked for how Endless Ocean, ABZÛ and Ecco the Dolphin teach diving, and for
 ### 2026-12-24 - Code review
 
 Read `lesson.js` and `lesson-view.js` only for whether they can affect the ordinary game, and for serious bugs. Without one of the three links no lesson is made, nothing is drawn and the styles aren't loaded. Nothing was changed.
+
+### 2026-12-24 - Building the picture into the first dive
+
+**How long things take** (all in `lesson.js`)
+
+- The first picture comes after 2 seconds without doing the step, and the later ones after 0.4.
+- Each picture stays for its movement twice and for reading its words at two a second, whichever is longer. That's 6.2 seconds for turning, 4.4 for diving, 4.6 for the fish and 4.4 for coming up.
+- The player has to turn 40 degrees, dive 1.6 metres or climb 1 metre. A green bar fills as they do. Doing twice as much ends the picture early, but never before its shortest time.
+- Then a green border, a tick on the picture and words such as "You dived!" show for 1.8 seconds.
+- A step that isn't done is left after 15 seconds, or 10 for the fish. It gets no tick.
+- Someone who can already play does each step before its picture comes, and sees none.
+
+**What was given up** - The breath hides the picture for coming up, so in the browser that one was on the screen for 3.2 to 3.6 seconds. The rest of its time is shown with its tick, after the breath.
+
+**Decisions**
+
+- **Who gets it** - `turtleTideLearnt` saves how many of the four steps are finished. If it's missing, anyone with a saved score, dive, place, animal or count has played before, so it's saved as 4. Everyone else starts at 0.
+- **Leaving partway** - The next dive, or the same one carried on, starts at the step they had reached. They get full oxygen for it.
+- **Not saying things twice** - Other animals that need an answer, litter, ships and the guide wait. "Swim into the gold fish!" isn't said again in that dive. The ticks replace "You've got it!" at the end of the lesson.
+- **Skip** - It's under the picture, 92 x 48 pixels or more (44 high on a small phone). It ignores a press in its first 0.6 seconds. A finger that slides from it steers and doesn't skip. Skipping counts as done.
+- **Seeing it again** - "Show me how" is on the pause screen, beside the steering words. That's one tap from a dive, and the ocean book would take more.
+- **Words** - The start screen, pause screen and ocean book use the lesson's words.
+- **The arrow** - Without movement (reduced motion), a red arrow on the picture of the phone shows which way to slide. It lies flat, like the phone.
+- **The saved dive's version** stays at 3, because what's in it hasn't changed. The lesson's own fish aren't put in its list of caught fish, but they still count.
+
+**Results**
+
+- All 934 tests pass. They use the real swimming for someone who follows it, does nothing, goes the wrong way, can already play, skips, leaves partway, pauses, or runs low on oxygen.
+- A script that follows the pictures finishes in about 33 seconds. Oxygen was 64 or more when the last step began, and 90 after the breath.
+- Someone who does nothing is finished after 56 seconds, with 35 seconds of oxygen left.
+- Looked at whole lessons with dragging at 390 x 844, keys at 844 x 390, a pretend tilt sensor at 390 x 844, and dragging with reduced motion at 320 x 568. Dragging was also looked at for a step or two at 844 x 390 and 568 x 320. Nothing overlapped or went off the screen.
+- The text for screen readers says each thing once, also after a pause.
+- The picture fades in at one size, with no jump.
+- A player with a saved score had no lesson, and its styles weren't loaded.
+- The time between frames was 24.7 ms at the middle with and without the lesson, on a computer.
+
+**Not checked** - Nobody has heard it. It hasn't been tried on a real phone, with real tilting, with a real screen reader, or by someone new to the game. Low oxygen during the lesson was only tested in the tests, not looked at. Keys weren't looked at upright, and tilting wasn't at 320 x 568 or 844 x 390. The reduced motion pictures came from a copy with its style rules switched over, not from the browser's setting.
+
+**Files to cache in Phase 6** - `lesson.js`, `lesson-view.js` and `lesson.css`, as before. None were added or removed.
+
+**What's next** - The player's review.
