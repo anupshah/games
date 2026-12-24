@@ -17,6 +17,7 @@ import { Guide } from '../guide.js';
 import { Harmless } from '../harmless.js';
 import { parse, saving } from '../saved-dive.js';
 import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
+import { Leap } from '../leap.js';
 import { randomSource } from '../outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
 import { Meeting } from '../meeting.js';
@@ -61,7 +62,7 @@ const stubs = {
   './challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
-    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { this.open = false; }};
+    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
   };`,
   './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
@@ -77,7 +78,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Meeting, Pod, Race, ReefShark, Shoal]
+const real = [Air, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Meeting, Pod, Race, ReefShark, Shoal]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -2314,6 +2315,88 @@ test('the book on the game screen pauses the dive, and closing it counts down an
   game.run(3.3);
   assert.equal(game.phase(), 'playing');
   assert.ok(Math.abs(game.air()-air) <= 1);
+});
+
+test('the book opened in the first dive under the waves doesn’t leave the turtle at the surface', async t => {
+  const depths = [];
+  for (const reads of [false, true]) {
+    const seen = watch(t), game = await load('?seed=3');
+    game.get('play').onclick();
+    game.run(3.5);
+    if (reads) {
+      game.get('book').opens();
+      assert.equal(game.phase(), 'paused');
+      globalThis.shut();
+      game.run(3.1);
+    }
+    game.run(5);
+    depths.push(seen.body.depth);
+  }
+  assert.ok(depths[0] > 1 && Math.abs(depths[1]-depths[0]) < .3, depths.join());
+});
+
+test('closing the book as a race counts down shows and sounds each number once more at most', async t => {
+  const counts = [];
+  globalThis.heard = (name, number) => { if (name==='ready') counts.push(number); };
+  t.after(() => { delete globalThis.heard; });
+  const game = await load('?try=deeprace&seed=3');
+  game.get('play').onclick();
+  while (!counts.length) game.frame();
+  game.run(.3);
+  game.get('book').opens();
+  globalThis.shut();
+  while (game.phase()==='countdown') game.frame();
+  counts.length = 0;
+  game.run(3);
+  assert.deepEqual(counts, [...new Set(counts)]);
+  assert.ok(counts.length);
+});
+
+test('the book closes by itself when another page has carried on with the dive', async () => {
+  const first = await load();
+  begin(first);
+  first.run(9);
+  first.get('book').opens();
+  first.emit('blur');
+  const second = await load('', localStorage, 20_000);
+  begin(second);
+  second.run(1);
+  second.get('pause').onclick();
+  assert.ok(globalThis.shut);
+  first.emit('focus');
+  assert.equal(first.phase(), 'ready');
+  assert.equal(globalThis.shut, null);
+});
+
+test('a pause ends a challenge, and it isn’t on the screen afterwards', async t => {
+  globalThis.beside = (swim, add) => add('stingray', far, {x: swim.x+13*Math.sin(swim.heading), z: swim.z-13*Math.cos(swim.heading), depth: swim.depth});
+  const far = {}, {game, seen} = await challenged(t, '?try=challenge&seed=3', {}, 0);
+  for (let i = 0; i < 100 && !seen.now?.now; i++) game.frame();
+  assert.ok(seen.now.now);
+  game.get('pause').onclick();
+  game.get('play').onclick();
+  game.frame();
+  assert.equal(game.phase(), 'playing');
+  assert.ok(!seen.now.now && !seen.now.shown);
+});
+
+test('nothing dangerous starts while a whale leaps', async t => {
+  const {advance: move} = Encounters.prototype, holds = [];
+  let leaps = false;
+  Object.defineProperty(Leap.prototype, 'busy', {get: () => leaps, configurable: true});
+  Leap.prototype.advance = () => {};
+  Encounters.prototype.advance = function(...args) {
+    holds.push(this.hold);
+    return move.apply(this, args);
+  };
+  t.after(() => { Encounters.prototype.advance = move; });
+  const game = await load('?seed=3');
+  begin(game);
+  game.run(3);
+  assert.equal(holds.at(-1), false);
+  leaps = true;
+  game.run(.2);
+  assert.equal(holds.at(-1), true);
 });
 
 test('only the links for a lesson have one, and it holds back the guide and saves nothing', async t => {

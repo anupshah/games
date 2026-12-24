@@ -242,7 +242,6 @@ export class Pod {
     if (kind==='wave') this.#waved = m;
   }
 
-  // Where one is heading for: ahead, to the right and further down from the turtle.
   // In a race the turtle turns towards them faster than they can get out of its way, so they duck under it. Returns how
   // soon and how nearly one will be in the way, from 0 to 1.
   #crossing(m,body) {
@@ -256,6 +255,7 @@ export class Pod {
     return most;
   }
 
+  // Where one is heading for: ahead, to the right and further down from the turtle.
   #goal(m,body) {
     const {act} = m, narrow = this.#narrow, t = this.#clock, squeeze = 1-(this.state==='racing' ? .16 : .27)*narrow;
     let [ahead,side,down] = m.seat;

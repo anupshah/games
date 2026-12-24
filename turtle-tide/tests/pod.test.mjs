@@ -350,3 +350,14 @@ test('in a race a few of them come from behind on both sides, keep up with it, a
     assert.equal(pod.state, '');
   }
 });
+
+test('racing dolphins go at once when the turtle needs air, and don’t come while it does', () => {
+  const pod = new Pod(2), body = Object.assign(swimmer(), {x: -220, z: -580, depth: 12, heading: 2, yaw: 2, speed: 9});
+  const go = more => { advance(body, 0, 0, step); pod.advance(body, {quiet: false, other: true, race: true, ...more}); };
+  go({urgent: true});
+  assert.equal(pod.state, '');
+  for (let t = 0; t < 8; t += step) go();
+  assert.equal(pod.state, 'racing');
+  go({urgent: true});
+  assert.equal(pod.state, 'leaving');
+});
