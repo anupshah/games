@@ -766,6 +766,10 @@ dialog {
   }
   & > .go { flex: none; align-self: center; margin: 8px 0 14px; }
 }
+/* The coral has the most to say, so its picture is smaller. */
+#animal[data-kind=coral] {
+  @media (orientation: portrait) { & canvas, & img { aspect-ratio: 2 / 1; } }
+}
 /* A small phone held upright. */
 @media (max-height: 640px) and (orientation: portrait) {
   #animal {
@@ -796,6 +800,7 @@ dialog {
   #animal {
     width: min(94vw, 760px);
     &[open] { display: grid; grid-template-columns: 46% 1fr; }
+    &[open][data-kind=coral] { grid-template-columns: 30% 1fr; }
     & canvas, & img { height: 100%; aspect-ratio: auto; }
     & .words { align-self: center; padding: 12px 16px 14px; }
     & .says { margin: .35em 0 .4em; & p { font-size: 18px; } }

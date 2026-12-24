@@ -135,7 +135,7 @@ test('everything with a box has a name, a few short sentences with their sources
     assert.ok(!asks || asks.length === 3 && asks.every(text => text.endsWith('?')), kind);
     assert.ok(says.length >= 2 && says.length <= 3, kind);
     for (const [text, ...sources] of says) {
-      assert.ok(text.length <= 90, `${kind}: ${text}`);
+      assert.ok(text.length <= (kind === 'coral' ? 115 : 90), `${kind}: ${text}`); // The player wrote the coral's.
       assert.match(text, /[.!]$/);
       assert.doesNotMatch(text, /[–—]/);
       assert.ok(sources.length && sources.every(s => URL.canParse(s) && s.startsWith('https://')), kind);
@@ -152,7 +152,7 @@ test('the words keep to what is known to be true', () => {
   assert.match(facts.turtle.name, /Olive ridley/);
   assert.doesNotMatch(words('mauve'), /turtle/i);
   assert.match(facts.coral.asks[0], /happened/);
-  assert.match(words('coral'), /humans caused global warming, mostly by burning fossil fuels.*climate change.*less coal, oil and gas/i);
+  assert.match(words('coral'), /humans have caused global warming and climate change, mostly by burning fossil fuels.*less coal, oil and gas/i);
   assert.match(words('lionfish'), /don’t touch/);
   assert.doesNotMatch(words('boxfish'), /spin|twirl/i);
   assert.doesNotMatch(words('nurse'), /nurse shark/i);
