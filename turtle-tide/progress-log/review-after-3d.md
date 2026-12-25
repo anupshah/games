@@ -644,3 +644,22 @@ The results go in [Phase 5g](phase-5g.md). The water turned once in 29 seconds, 
 > Looks good. Could be tossed upside down a little bit more maybe. I saw one movement like that which was great
 
 The details are in [Phase 5g](phase-5g.md).
+
+## Fifteen minutes of play, and too much caution (2026-12-25)
+
+> I played that one for 15 minutes
+> - never saw a great white
+> - never saw the fast rides (with the rings)
+> - swimming with whales if you steer even slightly you don't get to go next to them and interact, I think it should automatically do that even if you are steering (as no-one will know to stop strong to see what happens). Same for alongside any other creature in the same way (can't remember if you can with anyone else)
+> - didn't see many other game features
+
+> No need for caution of first game. Children need the game to be exciting. Too gentle and they'll get bored. Gentleness and excitement in good combination and quickly succession is useful I think.
+
+The five upside-down rolls are good. This was played with `?try=current`, which starts beside the current, where other things wait.
+
+To do, before the other changes to the fast rides:
+
+- [ ] Meeting a whale, a whale shark or any other animal alongside goes on while the player steers. Only a hard turn away or a real climb ends it (`face.js`, `whale-shark.js`).
+- [ ] A great white and a fast ride come early in every dive, the first one too, with no gentler rules for a first dive.
+- [ ] Shorten the quiet waits between events, and look at which of the rules that make one thing wait for another are really needed.
+- [ ] No rainbow fish, challenge or fast ride ring starts while the turtle is close to an animal or interacting with one. The player saw this happen a couple of times: "be mindful to avoid rainbow and other challenges if close to or interacting with animals". They can follow soon after the meeting ends. Find out how it happened, because some rules for this already exist.
