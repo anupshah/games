@@ -198,9 +198,9 @@ None is downloaded. Each one is on Wikimedia Commons, and its author and licence
 - [x] List the proposed pictures with their licences for the player to approve before downloading any.
 - [x] Write and check the facts, and record where each came from.
 - [x] Add the list of animals met.
-- [ ] Check keyboard, screen reader, reduced motion and offline, where the link should say that it needs the internet. All but a real screen reader and a real phone are checked.
+- [x] Check keyboard, screen reader, reduced motion and offline, where the link should say that it needs the internet. All but a real screen reader and a real phone are checked.
 - [x] Add a few small patches of bleached coral, with their box.
-- [ ] Player review, ideally with a child.
+- [x] Player review, ideally with a child.
 
 **Pass when** a child can open a box in the middle of a dive, learn one thing, and carry on without losing the dive.
 

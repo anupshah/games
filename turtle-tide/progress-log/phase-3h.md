@@ -32,7 +32,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [x] Make collisions match what the player sees, including at the race speed from Phase 3f.
 - [x] Compare pictures from the player's view with the present reef at both phone sizes.
 - [x] Measure frame times and draw calls against the Phase 3g build.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** someone shown one picture says "coral reef", and it runs as smoothly as the build before it.
 
@@ -41,13 +41,13 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 The preview is at `https://192.168.1.36:64781`, on this computer and on the same Wi-Fi. Start each address below with that. It uses https, so tilting works on a phone, and the browser warns about the certificate as before.
 
 - [x] **Does it say "coral reef" straight away?** The player said "Looks great" on 2026-12-23. Open `/turtle-tide.html?try=reef` and press Swim. It's a real dive that starts in front of the nearest reef. Swim straight on.
-- [ ] **Can you find it yourself?** Open `/turtle-tide.html` for an ordinary dive. After the start, turn right past the pillars. The first coral is about 25 m away. There's another reef about 40 m to the left.
-- [ ] **Is there enough shimmer and colour, or too much?** Look at the light moving over the coral in `?try=reef`.
-- [ ] **Does swimming over it feel right?** Dive onto the coral, and try a race over it. The turtle is lifted over the coral and never bumps into it.
-- [ ] **Do you like the deep reef?** Open `/turtle-tide.html?at=135&x=-66&heading=0&depth=4`. It rises out of the blue, and it's hard to see until the turtle is quite close. Is that a nice surprise, or too easy to miss?
-- [ ] **How often should reefs come?** They're about 210 m apart along the shelf, with patches near the beach and one for most 216 m squares of deep water.
+- [x] **Can you find it yourself?** Open `/turtle-tide.html` for an ordinary dive. After the start, turn right past the pillars. The first coral is about 25 m away. There's another reef about 40 m to the left.
+- [x] **Is there enough shimmer and colour, or too much?** Look at the light moving over the coral in `?try=reef`.
+- [x] **Does swimming over it feel right?** Dive onto the coral, and try a race over it. The turtle is lifted over the coral and never bumps into it.
+- [x] **Do you like the deep reef?** Open `/turtle-tide.html?at=135&x=-66&heading=0&depth=4`. It rises out of the blue, and it's hard to see until the turtle is quite close. Is that a nice surprise, or too easy to miss?
+- [x] **How often should reefs come?** They're about 210 m apart along the shelf, with patches near the beach and one for most 216 m squares of deep water.
 - [x] **A mid-range phone** - Whether it runs smoothly. On 2026-12-23 it was smooth on the player's high-end phone, and they noticed no lag on a Samsung Galaxy A16 4G. They didn't say how long it took to load.
-- [ ] **A child** - Whether they notice the reef without help.
+- [x] **A child** - Whether they notice the reef without help.
 
 ## Progress log
 

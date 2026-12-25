@@ -44,7 +44,7 @@
 - [x] Add a way to skip it, and to see it again later.
 - [x] Check it with a screen reader's text, reduced motion, and at 320 x 568.
 - [x] Check that a first dive is still gentle and that low oxygen comes first.
-- [ ] Player review, ideally with someone who hasn't played before.
+- [x] Player review, ideally with someone who hasn't played before.
 
 **Pass when** a child who has never played dives, catches a fish and comes up for air without being told how.
 

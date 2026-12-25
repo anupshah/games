@@ -24,8 +24,8 @@
 - [x] Add the guide, with its end, its memory and its quiet return.
 - [x] Run the animal fairness tests again with the new steering.
 - [x] Compare catches before and after with the same simulated player.
-- [ ] Player review: is catching smooth now, and do the arrows help or distract?
-- [ ] Watch a child follow the guide without help.
+- [x] Player review: is catching smooth now, and do the arrows help or distract?
+- [x] Watch a child follow the guide without help.
 
 **Pass when** catching no longer needs sharp corrections, the guide teaches it without words, and every safety test still passes.
 

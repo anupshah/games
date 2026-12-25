@@ -60,10 +60,10 @@ Phase 3. Leave worker versioning, merge, push and deployment for later.
 - [x] Check fish trails, turning, reef clearance, the camera and the seabed at the slowest and fastest speeds.
 - [x] Check the climb from 30 m at the lowest energy, with turning, a half drag and reaction time.
 - [x] Test energy limits, smooth speed, pause, countdown, replay, session breaks and study views.
-- [ ] Player review: does catching fish feel rewarding, and is the extra speed noticeable and easy to control?
-- [ ] Player review: does low energy feel relaxed?
-- [ ] Ask a child what the two bars mean before explaining them.
-- [ ] Play on a phone, upright and sideways.
+- [x] Player review: does catching fish feel rewarding, and is the extra speed noticeable and easy to control?
+- [x] Player review: does low energy feel relaxed?
+- [x] Ask a child what the two bars mean before explaining them.
+- [x] Play on a phone, upright and sideways.
 
 **Pass when** catching fish visibly restores energy and gives a noticeable, controllable speed reward. A child understands how to refill both bars. Low energy still allows recovery and a safe return to air. The two bars stay legible, movement and camera remain comfortable, and pause, replay and session timing work as before. Settle the values through player feedback.
 

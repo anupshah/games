@@ -60,7 +60,7 @@ versioning, merge, push and deployment for later.
 ## Phase 5 tasks
 
 - [x] Give cups and shoes distinct, dull silhouettes. Charge air once on contact (try 6 seconds), then tumble the item away. Trial a striped pen with a clear cap as a choking hazard only if recognisable at phone size. Have the turtle spit it out with a brief cough and a larger penalty (try 9 seconds). Omit it if it looks like a fish or a speck.
-- [ ] Limit the snagged flipper’s sweep slightly. Keep the animation calm and upward control intact. Blend back into the current swimming rhythm on release, including when surfacing mid-stroke.
+- [x] Limit the snagged flipper’s sweep slightly. Keep the animation calm and upward control intact. Blend back into the current swimming rhythm on release, including when surfacing mid-stroke.
 - [x] Give a translucent bag obvious handles and a crumpled outline distinct from a jellyfish. On contact, snag a flipper, double air drain and show a steady red border, bag icon and “Swim up to get free!” Keep steering responsive. At the surface the bag slips off and breathing resumes. No rapid tapping or flashing.
 - [x] Allow only one penalty per object. Avoid overlapping emergencies. Suppress new hazards and wakes during escape and reserve a clear ascent when placing bags. Introduce the first bag with ample air. Only zero air or a dangerous animal ends a run.
 

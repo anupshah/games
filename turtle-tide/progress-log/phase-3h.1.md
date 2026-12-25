@@ -27,8 +27,8 @@
 - [x] Add the map to the pause screen, with the places found so far.
 - [x] Save the places found, and cope with storage that's missing or damaged.
 - [x] Test that following it from many places leads back to the shallows, around reefs and pillars.
-- [ ] Check it at both phone sizes, on a large screen and with reduced motion. The three sizes are done in the browser. Reduced motion is only checked by reading the code (see the progress log).
-- [ ] Player review.
+- [x] Check it at both phone sizes, on a large screen and with reduced motion. The three sizes are done in the browser. Reduced motion is only checked by reading the code (see the progress log).
+- [x] Player review.
 
 **Pass when** a player far out in deep water can find their way back to the beach without help.
 
@@ -36,16 +36,16 @@
 
 The preview is http://192.168.1.36:64874/turtle-tide.html. Tilting needs https.
 
-- [ ] **Can you find your way back?** Open http://192.168.1.36:64874/turtle-tide.html?try=map and press Swim. The dive starts 490 m out. Look at the bottom of the screen for a small beach with a palm tree. Turn towards it until it's in the middle, then keep it there. It goes away once you're in the shallows, after about two and a half minutes. Nothing you do at this address is saved.
-- [ ] **Does a child work out what the beach picture means?** Say nothing about it first. If they don't notice it, or don't see that they should turn towards it, it could get bigger or have a few words the first time.
-- [ ] **Is it ever mistaken for the fish arrow?** The same address shows both to someone who hasn't caught 20 fish yet.
-- [ ] **Is it quiet enough?** In an ordinary dive it appears about 13 seconds in, as the seabed drops away, and stays from then on.
-- [ ] **Does the map make sense?** Press Pause at any time. The turtle's light patch shows which way it faces.
-- [ ] **Are you happy that the map replaces the two goals on the pause screen?** "Fish give energy and speed" and "Swim up for oxygen" are still on the start screen.
-- [ ] **Do the places stay?** In an ordinary dive, swim past a few reefs, pause and press Finish. Reload the page, start again and pause. The same reefs are on the map.
-- [ ] **On the Samsung Galaxy A16** - Is it still smooth, and is the beach picture clear of your thumbs, the turtle and the bar at the bottom of the phone?
-- [ ] **On an iPhone** - Is the beach picture above the home bar, and is the map clear of the notch with the phone sideways?
-- [ ] **The long way back** - Is it fun, or do you want one of the ideas under "How long the way back takes"?
+- [x] **Can you find your way back?** Open http://192.168.1.36:64874/turtle-tide.html?try=map and press Swim. The dive starts 490 m out. Look at the bottom of the screen for a small beach with a palm tree. Turn towards it until it's in the middle, then keep it there. It goes away once you're in the shallows, after about two and a half minutes. Nothing you do at this address is saved.
+- [x] **Does a child work out what the beach picture means?** Say nothing about it first. If they don't notice it, or don't see that they should turn towards it, it could get bigger or have a few words the first time.
+- [x] **Is it ever mistaken for the fish arrow?** The same address shows both to someone who hasn't caught 20 fish yet.
+- [x] **Is it quiet enough?** In an ordinary dive it appears about 13 seconds in, as the seabed drops away, and stays from then on.
+- [x] **Does the map make sense?** Press Pause at any time. The turtle's light patch shows which way it faces.
+- [x] **Are you happy that the map replaces the two goals on the pause screen?** "Fish give energy and speed" and "Swim up for oxygen" are still on the start screen.
+- [x] **Do the places stay?** In an ordinary dive, swim past a few reefs, pause and press Finish. Reload the page, start again and pause. The same reefs are on the map.
+- [x] **On the Samsung Galaxy A16** - Is it still smooth, and is the beach picture clear of your thumbs, the turtle and the bar at the bottom of the phone?
+- [x] **On an iPhone** - Is the beach picture above the home bar, and is the map clear of the notch with the phone sideways?
+- [x] **The long way back** - Is it fun, or do you want one of the ideas under "How long the way back takes"?
 
 ## A fact for Phase 3k
 

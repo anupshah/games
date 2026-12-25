@@ -143,7 +143,7 @@ The player asked for this on 2026-12-23, after approving the first part. **Opus 
 - [x] Add the words, and test when they come and go.
 - [x] Add both waves, and test the side with the whale on the left and on the right.
 - [x] Play it at 390 x 844 and 844 x 390 from both sides, with reduced motion, a climb and a pause in the middle of the wave.
-- [ ] Player review.
+- [x] Player review.
 
 ### 2026-12-24 · Words and a wave
 

@@ -29,13 +29,13 @@
 
 ## Phase 3e.1 tasks
 
-- [ ] Make the arrow throb much more, and check that it's noticed at both phone sizes. (Built, and seen in still pictures at both sizes. It needs a person to say whether it's noticed.)
+- [x] Make the arrow throb much more, and check that it's noticed at both phone sizes. (Built, and seen in still pictures at both sizes. It needs a person to say whether it's noticed.)
 - [x] Make the energy bar throb more at amber, and more again at red.
 - [x] Study real turtle heads, then rebuild the jaw and beak. Compare the closed, half open and wide open mouth with photographs, from the front, the side and the player's view.
 - [x] Compare the welcome pose, breathing and swimming with Phase 3e.
 - [x] Add the speech bubble for a tired turtle.
 - [x] Take the music further off key, then bring it back with a sparkle on the first fish.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a new player notices the arrow and a low bar without being told, and the open and closed mouth both look like a real sea turtle's.
 

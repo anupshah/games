@@ -34,9 +34,9 @@
 - [x] Set the air to 90 seconds in one place. Check the gauge, warnings, breath, fish trails and how many fish there are on a long dive.
 - [x] Update the later phases that relied on 30 seconds.
 - [x] Save Big Blue as a sound file, with a note on how to use the tune again.
-- [ ] Player review: compare 90 and 180 seconds of air, and choose.
-- [ ] Player review: does finishing feel kind, and is the extra line friendly rather than pushy?
-- [ ] Check Finish by touch on a phone, upright and sideways.
+- [x] Player review: compare 90 and 180 seconds of air, and choose.
+- [x] Player review: does finishing feel kind, and is the extra line friendly rather than pushy?
+- [x] Check Finish by touch on a phone, upright and sideways.
 
 **Pass when** the player can stop at any point and feels good about it, their best dives are still there next time, and they've chosen how long a breath should last. The game still feels calm.
 

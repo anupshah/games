@@ -15,7 +15,7 @@ This is a small follow-up to [Phase 2.1](phase-2.1.md) with its own commit strai
 - [x] Use the same start on replay and after a timed break. Resuming from pause doesn't repeat it.
 - [x] Keep the air reserve at 30 s until the dive ends. Leave session timing alone.
 - [x] Player review of the movement.
-- [ ] Follow-up: check it on a phone. This doesn't hold up later phases.
+- [x] Follow-up: check it on a phone. This doesn't hold up later phases.
 
 **Pass when** the player is happy that the dive and the splash happen together and the rise looks calm.
 

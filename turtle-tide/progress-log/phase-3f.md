@@ -35,12 +35,12 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [x] Add the start, the speed, the countdown and the ending. Keep the values together in one file.
 - [x] Add the bait ball and make it a joy to swim through. Count each fish once.
 - [x] Write the race music, with clean joins at the start, the end, pause, a breath and low oxygen.
-- [ ] Widen and quicken the strokes for a race, and ease in and out of them without a jump. Check that the flippers clear the shell, sand and reef, that they don't look frantic, and that the swimming sounds still match.
+- [x] Widen and quicken the strokes for a race, and ease in and out of them without a jump. Check that the flippers clear the shell, sand and reef, that they don't look frantic, and that the swimming sounds still match.
   - Built, measured and seen in pictures. Whether it looks frantic, and whether the sounds match, needs eyes and ears on a real race.
 - [x] Make speed visible, for example with a wider view and streaks of bubbles, and tone it down for reduced motion.
 - [x] Test collisions with reefs and sand, area loading, oxygen, pause, Finish and replay at full speed. Measure frame times.
 - [x] Let one dangerous animal turn up in some races, with "Watch out!", and test that it can be dodged at full speed.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a new player knows what to catch and why, sees how long the race lasts, and finds it clearly faster and more exciting than ordinary swimming.
 

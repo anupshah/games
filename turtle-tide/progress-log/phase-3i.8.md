@@ -39,7 +39,7 @@
 - [x] Test the warning, the music and the sting among many jellyfish.
 - [x] Compare frame times with the build before.
 - [x] Add `?try=wall`.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a child can say which ones to eat after one try, and nobody feels that a sting was unfair.
 

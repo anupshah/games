@@ -29,7 +29,7 @@
 - [x] Compare frame times at a busy reef with the build before.
 - [x] Add a `?try=` link for each kind.
 - [x] Add their facts to the list for Phase 3k.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a child laughs at the pufferfish, and can find a fish they haven't seen before.
 

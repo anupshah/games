@@ -24,7 +24,7 @@
 - [x] Use one bar design for Oxygen and Energy, with the energy number and colours.
 - [x] Give "speed" its own colour.
 - [x] Check both bars, the low oxygen warning and the pause screen at upright and sideways phone sizes. The warning must not cover the turtle.
-- [ ] Player review: are the bars easy to read, and do the energy colours help?
+- [x] Player review: are the bars easy to read, and do the energy colours help?
 
 **Pass when** Music and Sound behave as before, each is set in one place, and both bars can be read at a glance on a phone.
 

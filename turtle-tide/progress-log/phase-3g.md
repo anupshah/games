@@ -38,7 +38,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [x] Model the great white and the tiger shark, and check that each is easy to recognise at a distance and up close. Keep their danger areas inside the visible body.
 - [x] Test the warnings against real distance and time for all four kinds, and rerun the encounter tests.
 - [x] Check without sound, with reduced motion, and without relying on colour.
-- [ ] Player review. On 2026-12-23 the player said yes, they notice a shark or jellyfish in time to get away. A new player still has to try it.
+- [x] Player review. On 2026-12-23 the player said yes, they notice a shark or jellyfish in time to get away. A new player still has to try it.
 
 **Pass when** a new player avoids a first jellyfish and a first shark because the game told them to in time, and nobody mistakes a jellyfish for food.
 

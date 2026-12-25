@@ -22,7 +22,7 @@
 - [x] Add the groups of fish. Count each fish once, and keep the ones already caught when the player leaves an area and returns.
 - [x] Show the time left without crowding the screen, and add the sparkle.
 - [x] Test pause, Finish, a breath, low oxygen, an animal, replay and the session break while it's active.
-- [ ] Player review: is it exciting without spoiling the calm? Do the bigger scores make the top 10 less fair?
+- [x] Player review: is it exciting without spoiling the calm? Do the bigger scores make the top 10 less fair?
 
 **Pass when** the pearl is easy to recognise, gives a clear reward for a short time, and changes nothing about safety.
 

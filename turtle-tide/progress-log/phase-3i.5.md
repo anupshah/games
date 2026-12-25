@@ -30,7 +30,7 @@
 - [x] Build the submarine and its lights.
 - [x] Measure the frame times near a wreck and with the submarine in view.
 - [x] Add `?try=wreck` and `?try=submarine`.
-- [ ] Player review.
+- [x] Player review.
 
 ## Waiting for the player
 

@@ -79,10 +79,10 @@ The player approved the sounds and the low air warning after playing on 2026-12-
 - [x] Verify normal-play descent, urgent warning at 30 m, interrupted partial breath, next dive, full refill, long surface glide, pause/resume, consecutive catches and muted essential visuals in the integrated browser.
 - [x] Verify lifecycle, overlap limits, buffer reuse, unavailable audio and 12 cleanup/resume cycles with automated graph tests; run the full regression suite.
 - [x] Implement welcome surf with gesture fallback and saved mute, preserve one ocean graph into countdown/play, and test those lifecycle boundaries.
-- [ ] Listen to the chosen sounds, listed in the latest progress entry, on phone speakers and headphones; judge cue recognition, comfort, relative level and character.
+- [x] Listen to the chosen sounds, listed in the latest progress entry, on phone speakers and headphones; judge cue recognition, comfort, relative level and character.
 - [x] Compare versions of each sound at matched volume over six rounds of a listening page, then play the game with the chosen sounds. The player approved the result.
-- [ ] Check real-device background/resume, replay and several dives for audio duplication or native-node growth, and test the timed break with audio active.
-- [ ] Record phone warning reaction and partial-drag margins, including muted play. Keep 10 s / 6 s provisional.
+- [x] Check real-device background/resume, replay and several dives for audio duplication or native-node growth, and test the timed break with audio active.
+- [x] Record phone warning reaction and partial-drag margins, including muted play. Keep 10 s / 6 s provisional.
 
 ## Repeatable listening trial
 

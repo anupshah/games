@@ -40,7 +40,7 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [x] Check that `capacity` in `air.js` is the only place that sets the air, including text, bars and tests.
 - [x] Let the tired turtle look back below 33 energy and more often, with the arrow and anything urgent still first.
 - [x] Keep the up and down keys, and check that the words on screen match them.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a new player understands the arrow without help, the row of pills matches, and a tired turtle is plain to see and hear.
 

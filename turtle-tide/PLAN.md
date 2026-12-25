@@ -6,7 +6,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 
 ## Phase checklist
 
-- [ ] [1. Prototype the water, swimming route and turtle](progress-log/phase-1.md#phase-1-prototype-the-water-swimming-route-and-turtle)
+- [x] [1. Prototype the water, swimming route and turtle](progress-log/phase-1.md#phase-1-prototype-the-water-swimming-route-and-turtle)
 - [x] [1.1. Make the reef easier to see](progress-log/phase-1.1.md#phase-11-make-the-reef-easier-to-see)
 - [x] [1.2. Explore both sides of a pinnacle](progress-log/phase-1.2.md#phase-12-explore-both-sides-of-a-pinnacle)
 - [x] [1.2a. Swim freely in any direction](progress-log/phase-1.2a.md#phase-12a-swim-freely-in-any-direction)
@@ -19,59 +19,59 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [2. Make one complete dive playable](progress-log/phase-2.md#phase-2-make-one-complete-dive-playable)
 - [x] [2.1. Underwater sound design](progress-log/phase-2.1.md#phase-21-underwater-sound-design)
 - [x] [2.1a. Take a breath before the dive](progress-log/phase-2.1a.md#phase-21a-take-a-breath-before-the-dive)
-- [ ] [2.2. Original music](progress-log/phase-2.2.md#phase-22-original-music)
-- [ ] [2.2a. Music that changes with depth](progress-log/phase-2.2a.md#phase-22a-music-that-changes-with-depth)
-- [ ] [2.3. Gameplay presentation](progress-log/phase-2.3.md#phase-23-gameplay-presentation)
-- [ ] [2.3a. Finish a dive](progress-log/phase-2.3a.md#phase-23a-finish-a-dive)
-- [ ] [2.4. Fish, energy and swimming speed](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed)
-- [ ] [3. Add the four animal encounters](progress-log/phase-3.md#phase-3-add-the-four-animal-encounters)
-- [ ] [3a. Settings and matching bars](progress-log/phase-3a.md#phase-3a-settings-and-matching-bars)
-- [ ] [3b. Easier fish and a first guide](progress-log/phase-3b.md#phase-3b-easier-fish-and-a-first-guide)
-- [ ] [3c. Music, flippers and a tired turtle](progress-log/phase-3c.md#phase-3c-music-flippers-and-a-tired-turtle)
-- [ ] [3d. A glowing pearl](progress-log/phase-3d.md#phase-3d-a-glowing-pearl)
-- [ ] [3e. Clearer bars, hints and a tired turtle](progress-log/phase-3e.md#phase-3e-clearer-bars-hints-and-a-tired-turtle)
-- [ ] [3f. A race for fish](progress-log/phase-3f.md#phase-3f-a-race-for-fish)
-- [ ] [3e.1. Stronger signals and a real beak](progress-log/phase-3e.1.md#phase-3e1-stronger-signals-and-a-real-beak), after 3f
-- [ ] [3f.1. Words by the turtle and a bigger race](progress-log/phase-3f.1.md#phase-3f1-words-by-the-turtle-and-a-bigger-race), after 3e.1
-- [ ] [3f.2. Easier steering on a phone](progress-log/phase-3f.2.md#phase-3f2-easier-steering-on-a-phone)
-- [ ] [3f.3. Drag and tilt together, and easier racing on a phone](progress-log/phase-3f.3.md#phase-3f3-drag-and-tilt-together-and-easier-racing-on-a-phone)
-- [ ] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
-- [ ] [3g.1. Danger music](progress-log/phase-3g.1.md#phase-3g1-danger-music)
+- [x] [2.2. Original music](progress-log/phase-2.2.md#phase-22-original-music)
+- [x] [2.2a. Music that changes with depth](progress-log/phase-2.2a.md#phase-22a-music-that-changes-with-depth)
+- [x] [2.3. Gameplay presentation](progress-log/phase-2.3.md#phase-23-gameplay-presentation)
+- [x] [2.3a. Finish a dive](progress-log/phase-2.3a.md#phase-23a-finish-a-dive)
+- [x] [2.4. Fish, energy and swimming speed](progress-log/phase-2.4.md#phase-24-fish-energy-and-swimming-speed)
+- [x] [3. Add the four animal encounters](progress-log/phase-3.md#phase-3-add-the-four-animal-encounters)
+- [x] [3a. Settings and matching bars](progress-log/phase-3a.md#phase-3a-settings-and-matching-bars)
+- [x] [3b. Easier fish and a first guide](progress-log/phase-3b.md#phase-3b-easier-fish-and-a-first-guide)
+- [x] [3c. Music, flippers and a tired turtle](progress-log/phase-3c.md#phase-3c-music-flippers-and-a-tired-turtle)
+- [x] [3d. A glowing pearl](progress-log/phase-3d.md#phase-3d-a-glowing-pearl)
+- [x] [3e. Clearer bars, hints and a tired turtle](progress-log/phase-3e.md#phase-3e-clearer-bars-hints-and-a-tired-turtle)
+- [x] [3f. A race for fish](progress-log/phase-3f.md#phase-3f-a-race-for-fish)
+- [x] [3e.1. Stronger signals and a real beak](progress-log/phase-3e.1.md#phase-3e1-stronger-signals-and-a-real-beak), after 3f
+- [x] [3f.1. Words by the turtle and a bigger race](progress-log/phase-3f.1.md#phase-3f1-words-by-the-turtle-and-a-bigger-race), after 3e.1
+- [x] [3f.2. Easier steering on a phone](progress-log/phase-3f.2.md#phase-3f2-easier-steering-on-a-phone)
+- [x] [3f.3. Drag and tilt together, and easier racing on a phone](progress-log/phase-3f.3.md#phase-3f3-drag-and-tilt-together-and-easier-racing-on-a-phone)
+- [x] [3g. Danger you can read](progress-log/phase-3g.md#phase-3g-danger-you-can-read)
+- [x] [3g.1. Danger music](progress-log/phase-3g.1.md#phase-3g1-danger-music)
 - [x] [3g.2. Review and tidy the code so far](progress-log/phase-3g.2.md#phase-3g2-review-and-tidy-the-code-so-far)
-- [ ] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
-- [ ] [3h.1. Finding the way](progress-log/phase-3h.1.md#phase-3h1-finding-the-way)
-- [ ] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
-- [ ] [3i.1. Whales, divers and a busier sea](progress-log/phase-3i.1.md#phase-3i1-whales-divers-and-a-busier-sea)
-- [ ] [3h.2. A more detailed map](progress-log/phase-3h.2.md#phase-3h2-a-more-detailed-map)
-- [ ] [3i.2. Friendly divers](progress-log/phase-3i.2.md#phase-3i2-friendly-divers)
-- [ ] [3h.3. A 3D map](progress-log/phase-3h.3.md#phase-3h3-a-3d-map)
+- [x] [3h. A proper reef](progress-log/phase-3h.md#phase-3h-a-proper-reef)
+- [x] [3h.1. Finding the way](progress-log/phase-3h.1.md#phase-3h1-finding-the-way)
+- [x] [3i. A living reef](progress-log/phase-3i.md#phase-3i-a-living-reef)
+- [x] [3i.1. Whales, divers and a busier sea](progress-log/phase-3i.1.md#phase-3i1-whales-divers-and-a-busier-sea)
+- [x] [3h.2. A more detailed map](progress-log/phase-3h.2.md#phase-3h2-a-more-detailed-map)
+- [x] [3i.2. Friendly divers](progress-log/phase-3i.2.md#phase-3i2-friendly-divers)
+- [x] [3h.3. A 3D map](progress-log/phase-3h.3.md#phase-3h3-a-3d-map)
 - [x] [3h.4. A round compass](progress-log/phase-3h.4.md#phase-3h4-a-round-compass)
-- [ ] [3h.5. A sense of distance on the map](progress-log/phase-3h.5.md#phase-3h5-a-sense-of-distance-on-the-map)
+- [x] [3h.5. A sense of distance on the map](progress-log/phase-3h.5.md#phase-3h5-a-sense-of-distance-on-the-map)
 - [x] [3i.3. A pod of dolphins](progress-log/phase-3i.3.md#phase-3i3-a-pod-of-dolphins)
-- [ ] [3i.4. Big gentle animals](progress-log/phase-3i.4.md#phase-3i4-big-gentle-animals)
-- [ ] [3i.5. A shipwreck and a submarine](progress-log/phase-3i.5.md#phase-3i5-a-shipwreck-and-a-submarine)
-- [ ] [3i.6. Face to face with a humpback](progress-log/phase-3i.6.md#phase-3i6-face-to-face-with-a-humpback)
-- [ ] [3i.7. More kinds of fish](progress-log/phase-3i.7.md#phase-3i7-more-kinds-of-fish)
-- [ ] [3i.8. A wall of jellyfish](progress-log/phase-3i.8.md#phase-3i8-a-wall-of-jellyfish)
-- [ ] [3j. Come back to a dive](progress-log/phase-3j.md#phase-3j-come-back-to-a-dive)
-- [ ] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
-- [ ] [3l. Things to find](progress-log/phase-3l.md#phase-3l-things-to-find)
-- [ ] [3n. Learning to play](progress-log/phase-3n.md#phase-3n-learning-to-play)
-- [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows)
-- [ ] [4c. A kelp forest](progress-log/phase-4c.md#phase-4c-a-kelp-forest)
-- [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency)
-- [ ] [5a. People in the shallows](progress-log/phase-5a.md#phase-5a-people-in-the-shallows)
-- [ ] [5c. Fishing nets and ships](progress-log/phase-5c.md#phase-5c-fishing-nets-and-ships)
-- [ ] [5d. Fast courses](progress-log/phase-5d.md#phase-5d-fast-courses)
-- [ ] [5e. Ship and people seen through the surface](progress-log/phase-5e.md)
-- [ ] [5f. Harder courses, rope nets and Try again](progress-log/phase-5f.md)
-- [ ] [5g. The great current](progress-log/phase-5g.md)
-- [ ] [5h. Swimming with other turtles](progress-log/phase-5h.md)
-- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride)
-- [ ] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders)
-- [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate)
+- [x] [3i.4. Big gentle animals](progress-log/phase-3i.4.md#phase-3i4-big-gentle-animals)
+- [x] [3i.5. A shipwreck and a submarine](progress-log/phase-3i.5.md#phase-3i5-a-shipwreck-and-a-submarine)
+- [x] [3i.6. Face to face with a humpback](progress-log/phase-3i.6.md#phase-3i6-face-to-face-with-a-humpback)
+- [x] [3i.7. More kinds of fish](progress-log/phase-3i.7.md#phase-3i7-more-kinds-of-fish)
+- [x] [3i.8. A wall of jellyfish](progress-log/phase-3i.8.md#phase-3i8-a-wall-of-jellyfish)
+- [x] [3j. Come back to a dive](progress-log/phase-3j.md#phase-3j-come-back-to-a-dive)
+- [x] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
+- [x] [3l. Things to find](progress-log/phase-3l.md#phase-3l-things-to-find)
+- [x] [3n. Learning to play](progress-log/phase-3n.md#phase-3n-learning-to-play)
+- [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows) - built, waiting for the player's review or checks
+- [ ] [4c. A kelp forest](progress-log/phase-4c.md#phase-4c-a-kelp-forest) - built, waiting for the player's review or checks
+- [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency) - built, waiting for the player's review or checks
+- [x] [5a. People in the shallows](progress-log/phase-5a.md#phase-5a-people-in-the-shallows)
+- [ ] [5c. Fishing nets and ships](progress-log/phase-5c.md#phase-5c-fishing-nets-and-ships) - built, waiting for the player's review or checks
+- [ ] [5d. Fast courses](progress-log/phase-5d.md#phase-5d-fast-courses) - built, waiting for the player's review or checks
+- [ ] [5e. Ship and people seen through the surface](progress-log/phase-5e.md) - built, waiting for the player's review or checks
+- [ ] [5f. Harder courses, rope nets and Try again](progress-log/phase-5f.md) - built, with the player's changes to make next
+- [ ] [5g. The great current](progress-log/phase-5g.md) - built, waiting for the player's review or checks
+- [x] [5h. Swimming with other turtles](progress-log/phase-5h.md)
+- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride) - not started
+- [ ] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders) - not started
+- [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate) - not started
 
-By default, start with the first unchecked phase unless the refinement order below specifies the next session. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
+For what to do next, follow the [handover](progress-log/handover.md#what-to-do-in-order), not the first unticked phase. Most unticked phases are built, and are waiting for the player's review or a check on a phone. The orders below are the ones the phases were built in. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. On 2026-12-25 the player said the reviews and checks for all of Phases 1, 2 and 3 can be taken as done, since any problems would have come up in later comments. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
@@ -149,7 +149,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: the list in [the handover](progress-log/handover.md), then 4b and 5b. Everything up to 5h has been reviewed, most recently [5f, 5g and 5h](progress-log/review-5f-5h-5g.md). 3h.5, the second part of 3i.6, 3i.4, 3i.5, 3i.7, 3i.8, 3j, 3k, 3l, 3n, 4a, 4c, 5, 5a, 5c, 5d, 5e, 5f, 5g and 5h are built and waiting for the player. The player chose the picture (`learn1`) for 3n, and it's now in a new player's first dive. 3k keeps the pictures drawn by the game, and the player may think about photographs later. [3m, choosing where to go](progress-log/phase-3m.md), and [3o, help and settings](progress-log/phase-3o.md), are only ideas for later. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md). [Phase 3e.1](progress-log/phase-3e.1.md), [Phase 3f.1](progress-log/phase-3f.1.md), [Phase 3f.2](progress-log/phase-3f.2.md), [Phase 3f.3](progress-log/phase-3f.3.md), [Phase 3g](progress-log/phase-3g.md), [Phase 3g.1](progress-log/phase-3g.1.md), [Phase 3h](progress-log/phase-3h.md), [Phase 3h.1](progress-log/phase-3h.1.md), [Phase 3i](progress-log/phase-3i.md) and [Phase 3i.1](progress-log/phase-3i.1.md) are built and wait for the player's review.
+Next: the list in [the handover](progress-log/handover.md), then 4b and 5b. Everything up to 5h has been reviewed, most recently [5f, 5g and 5h](progress-log/review-5f-5h-5g.md). 4a, 4c, 5, 5c, 5d, 5e, 5f and 5g are built and waiting for the player. The player chose the picture (`learn1`) for 3n, and it's now in a new player's first dive. 3k keeps the pictures drawn by the game, and the player may think about photographs later. [3m, choosing where to go](progress-log/phase-3m.md), and [3o, help and settings](progress-log/phase-3o.md), are only ideas for later. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md).
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 

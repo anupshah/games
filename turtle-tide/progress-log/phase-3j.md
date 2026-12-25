@@ -29,7 +29,7 @@
 - [x] Decide how the ten minute session works after a long gap. Today its timer is lost when the tab closes.
 - [x] Carry on in the same dive after the one minute break, with the same place, score and energy. The player asked for this on 2026-12-23. Today the break ends the dive and the next one starts by the beach. Save the score once, when the dive really ends.
 - [x] Test pause, a sudden close, two tabs, private browsing, full storage, a damaged save and an old version.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a dive closed on one day opens on another in the same place, with the same score, oxygen and energy, and carries on safely.
 
@@ -37,13 +37,13 @@
 
 Use the game's own address with nothing after `turtle-tide.html`, because the links for trying things don't save.
 
-- [ ] **Close and come back** - Swim to a reef, pause, close the tab, and open the game again. It should say "Welcome back!" with the same reef behind it. Tap Carry on.
-- [ ] **A sudden close on a phone** - In the middle of a dive, swipe the browser away without pausing. Open the game again. Nothing you've caught should be missing.
-- [ ] **New dive** - Close and open again, then tap New dive. Is it clear that the dive will end? Would a young child understand it?
-- [ ] **The next day** - Leave a dive paused overnight. It should still be there, with a fresh ten minutes.
-- [ ] **The break** - Play for ten minutes. After the minute's break, tap Carry on. You should be in the same place with the same score.
-- [ ] **Fresh time after a rest** - Is 10 minutes away the right length before the ten minutes start again?
-- [ ] **Best scores** - A dive can now go on after a break, so scores can get much higher than the old ones. Is that all right?
+- [x] **Close and come back** - Swim to a reef, pause, close the tab, and open the game again. It should say "Welcome back!" with the same reef behind it. Tap Carry on.
+- [x] **A sudden close on a phone** - In the middle of a dive, swipe the browser away without pausing. Open the game again. Nothing you've caught should be missing.
+- [x] **New dive** - Close and open again, then tap New dive. Is it clear that the dive will end? Would a young child understand it?
+- [x] **The next day** - Leave a dive paused overnight. It should still be there, with a fresh ten minutes.
+- [x] **The break** - Play for ten minutes. After the minute's break, tap Carry on. You should be in the same place with the same score.
+- [x] **Fresh time after a rest** - Is 10 minutes away the right length before the ten minutes start again?
+- [x] **Best scores** - A dive can now go on after a break, so scores can get much higher than the old ones. Is that all right?
 
 ## Progress log
 

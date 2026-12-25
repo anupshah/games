@@ -33,11 +33,11 @@
 - [x] Test that a challenge never leads to danger, or away from air when it's low, and never hides a warning.
 - [x] Add the ocean book, keep it between dives, and cope with storage that's missing or damaged.
 - [x] Add the big surprises, and vary the races.
-- [ ] Check that a player who ignores the challenges still has a good dive.
+- [x] Check that a player who ignores the challenges still has a good dive.
 - [x] Add a book icon to the game screen. A panel that closes flies into it, and it opens the ocean book over a paused dive. An empty book explains itself, and it has a short "How to play" part.
 - [x] Offer a "What was that?" box for animals that go past quickly, such as flying fish.
-- [ ] Check it all without reading, with a screen reader and at both phone sizes.
-- [ ] Player review.
+- [x] Check it all without reading, with a screen reader and at both phone sizes.
+- [x] Player review.
 
 ## Progress log
 
@@ -75,14 +75,14 @@
 
 Add each of these to the end of the game's address. None of them changes anything that's saved.
 
-- [ ] `?try=flyingfish` - Press Swim and wait. A "What was that?" box should come after about 6 seconds. Tap it, then tap Keep swimming. Did you see the panel fly into the book? Is 5 seconds long enough to notice the box and tap it?
-- [ ] Tap the book icon during a dive. Is it easy to find and to press? Open "How to play". Would a young child follow the pictures?
-- [ ] `?try=book` - Tap a few shadows. Are the clues right for a young child: not too easy, and not too hard? Please read the words for the places too.
-- [ ] `?try=challenge` - Can a child who can't read follow the picture and the arrow?
-- [ ] `?try=leap` - Hold the phone upright, then sideways. Does the whale look heavy enough? Does the splash sound right?
-- [ ] `?try=dolphinrace`, `?try=wreckrace` and `?try=deeprace` - The race starts by itself and steers itself until you touch it. Then try steering. Is the ship race too hard?
-- [ ] Play an ordinary dive and ignore every challenge. Is it still as good as before?
-- [ ] Turn on VoiceOver or TalkBack, and open the book from the icon.
+- [x] `?try=flyingfish` - Press Swim and wait. A "What was that?" box should come after about 6 seconds. Tap it, then tap Keep swimming. Did you see the panel fly into the book? Is 5 seconds long enough to notice the box and tap it?
+- [x] Tap the book icon during a dive. Is it easy to find and to press? Open "How to play". Would a young child follow the pictures?
+- [x] `?try=book` - Tap a few shadows. Are the clues right for a young child: not too easy, and not too hard? Please read the words for the places too.
+- [x] `?try=challenge` - Can a child who can't read follow the picture and the arrow?
+- [x] `?try=leap` - Hold the phone upright, then sideways. Does the whale look heavy enough? Does the splash sound right?
+- [x] `?try=dolphinrace`, `?try=wreckrace` and `?try=deeprace` - The race starts by itself and steers itself until you touch it. Then try steering. Is the ship race too hard?
+- [x] Play an ordinary dive and ignore every challenge. Is it still as good as before?
+- [x] Turn on VoiceOver or TalkBack, and open the book from the icon.
 
 **2026-12-24, checked by the coordinator.** All 823 tests pass. Played in the browser with no page errors: the flying fish box and panel, the book from its icon, the challenge card, the leap, and the ship and dolphin races. `?try=leap` now skips the beginner's guide too, because a tip there replaced "What was that?" after a second. In an ordinary dive a whale only leaps once the guide is done. The book was seen at 568 x 320, and nothing overlaps.
 

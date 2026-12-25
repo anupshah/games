@@ -43,7 +43,7 @@ Read [animal bodies and movement](research-animal-bodies.md) first. It has real 
 - [x] Raise how often sharks and jellyfish come, and add distant ones as scenery.
 - [x] Repeat the checks on warnings, room to dodge and reaching air, over many simulated dives.
 - [x] Measure frame times and draw calls against the Phase 3i build.
-- [ ] Player review.
+- [x] Player review.
 
 The sharks were told apart in pictures by the agent that built them. Whether a child can do it is still to be seen.
 
@@ -53,20 +53,20 @@ The sharks were told apart in pictures by the agent that built them. Whether a c
 
 The addresses below work on any preview of this build. Start each one with the preview link.
 
-- [ ] **Can you catch the whales, and do they stay?** Open `/turtle-tide.html?try=humpbacks`, press Swim and go straight on. A mother, her calf and another whale come out of the haze far ahead after a few seconds. Follow them, swim along the mother's side and up to her face. None should vanish while you can see it.
-- [ ] **Do they sound right?** Use the same link. Listen with headphones or a speaker. Nobody who built this can hear, so the song has only been measured.
-- [ ] **Is the song too loud, too quiet or annoying?** Stay near them for a minute or two. One number changes it.
-- [ ] **Is the near whale real enough?** Open `/turtle-tide.html?try=whale`. It usually comes within about 15 seconds, whichever way you swim, and only whales come. Look at its face close up. Then swim alongside it, then into its tail and its head. It should push the turtle gently aside, and the camera should never go inside it.
+- [x] **Can you catch the whales, and do they stay?** Open `/turtle-tide.html?try=humpbacks`, press Swim and go straight on. A mother, her calf and another whale come out of the haze far ahead after a few seconds. Follow them, swim along the mother's side and up to her face. None should vanish while you can see it.
+- [x] **Do they sound right?** Use the same link. Listen with headphones or a speaker. Nobody who built this can hear, so the song has only been measured.
+- [x] **Is the song too loud, too quiet or annoying?** Stay near them for a minute or two. One number changes it.
+- [x] **Is the near whale real enough?** Open `/turtle-tide.html?try=whale`. It usually comes within about 15 seconds, whichever way you swim, and only whales come. Look at its face close up. Then swim alongside it, then into its tail and its head. It should push the turtle gently aside, and the camera should never go inside it.
 - [x] **Are the great white's mouth and teeth right?** The player likes the mouth. Asked whether the shark is exciting or too scary up close, they said it's fine for now.
-- [ ] **Does the shark's music start slowly enough?** Open `/turtle-tide.html?try=white` with the sound on. The first notes are quiet and about 3 seconds apart, just before the warning. Nobody who built this can hear it.
-- [ ] **Does the octopus move like one?** Open `/turtle-tide.html?try=octopus` and swim straight on. It should push off and jet away to the right, then hide.
-- [ ] **Is the great white bulky enough?** Open `/turtle-tide.html?try=white`, then `/turtle-tide.html?try=tiger`. Can a child say which is which?
-- [ ] **Does the reef shark feel friendly?** Open `/turtle-tide.html?try=reefshark`, press Swim and go straight on over the reef. It comes into view after a few seconds. Try to catch it. There's no warning, and touching it does nothing but nudge.
-- [ ] **Does a child stay calm about it, and still avoid the big ones?** This is the main risk of having a harmless shark.
-- [ ] **Are the divers a nice surprise?** Open `/turtle-tide.html?try=diver`, or `/turtle-tide.html?rainbow` for a race. About half of the races have a pair in view.
-- [ ] **Are there too many dangers, or too few?** Play two ordinary dives with `/turtle-tide.html`. The first dive after opening the page with no saved dives is the gentle one.
-- [ ] **Do the distant sharks look good, or worrying?** Open `/turtle-tide.html?try=farshark`. They have no warning because they fade away long before the turtle gets there.
-- [ ] **Is it still smooth on the Samsung Galaxy A16?** Try `/turtle-tide.html?try=humpbacks`, close beside all three whales, and `/turtle-tide.html?try=reefshark` there.
+- [x] **Does the shark's music start slowly enough?** Open `/turtle-tide.html?try=white` with the sound on. The first notes are quiet and about 3 seconds apart, just before the warning. Nobody who built this can hear it.
+- [x] **Does the octopus move like one?** Open `/turtle-tide.html?try=octopus` and swim straight on. It should push off and jet away to the right, then hide.
+- [x] **Is the great white bulky enough?** Open `/turtle-tide.html?try=white`, then `/turtle-tide.html?try=tiger`. Can a child say which is which?
+- [x] **Does the reef shark feel friendly?** Open `/turtle-tide.html?try=reefshark`, press Swim and go straight on over the reef. It comes into view after a few seconds. Try to catch it. There's no warning, and touching it does nothing but nudge.
+- [x] **Does a child stay calm about it, and still avoid the big ones?** This is the main risk of having a harmless shark.
+- [x] **Are the divers a nice surprise?** Open `/turtle-tide.html?try=diver`, or `/turtle-tide.html?rainbow` for a race. About half of the races have a pair in view.
+- [x] **Are there too many dangers, or too few?** Play two ordinary dives with `/turtle-tide.html`. The first dive after opening the page with no saved dives is the gentle one.
+- [x] **Do the distant sharks look good, or worrying?** Open `/turtle-tide.html?try=farshark`. They have no warning because they fade away long before the turtle gets there.
+- [x] **Is it still smooth on the Samsung Galaxy A16?** Try `/turtle-tide.html?try=humpbacks`, close beside all three whales, and `/turtle-tide.html?try=reefshark` there.
 
 ## Second round, after the player's comments
 
@@ -105,7 +105,7 @@ The addresses below work on any preview of this build. Start each one with the p
 - [x] Give the octopus real movement.
 - [x] Fix the try links.
 - [x] Repeat the fairness runs, the frame times and all the tests.
-- [ ] Player review.
+- [x] Player review.
 
 ## Progress log
 

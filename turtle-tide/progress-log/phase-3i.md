@@ -50,9 +50,9 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 - [x] Add one or two crabs on the sand and rock, and bring the harmless reef animals in more often.
 - [x] Add some loose gold fish straight ahead after the first channel, and measure the gaps before and after.
 - [x] Decide on the reef shark.
-- [ ] Check that a new player still picks out the gold fish, the rainbow fish and any danger at a glance.
+- [x] Check that a new player still picks out the gold fish, the rainbow fish and any danger at a glance.
 - [x] Measure frame times and draw calls against the Phase 3h build.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** the reef looks alive from every side, and nobody wastes time chasing fish that can't be caught.
 
@@ -60,14 +60,14 @@ Read the player's own words in [the review](review-after-3d.md) first. They win 
 
 The addresses below work on any preview of this build. Start each one with the preview link.
 
-- [ ] **Does the reef feel alive?** Open `/turtle-tide.html?try=life` and press Swim. It's a real dive that starts in front of the busiest reef. Look for a moment before you swim, then go straight on over it. Is it full enough, or too much?
-- [ ] **Does anyone chase the small fish?** None of them can be caught. If a child keeps trying, the small fish may need to look less like the gold ones.
-- [ ] **Can you still pick out the gold fish, the rainbow fish and any danger straight away?** Open `/turtle-tide.html` for an ordinary dive, and `/turtle-tide.html?rainbow=shark` for a race with a shark in it.
-- [ ] **Do you like the fish that swim along, and the schools ahead?** Open `/turtle-tide.html?try=friends`, press Swim and go straight on. A few small blue fish come up beside the turtle after about 3 seconds. A few seconds after they leave, there's a school ahead. In an ordinary dive they come much less often.
-- [ ] **Is there enough to follow after the first channel?** In an ordinary dive, swim straight on past the pillars and the channel. There's now a short trail of gold fish about every 43 m.
-- [ ] **Did you see a crab?** There's one on the sand on the left as an ordinary dive starts, and more by the wide reefs.
-- [ ] **Is it still smooth on the Samsung Galaxy A16?** Try `?try=life` there. If it isn't, `?try=life&quality=low` shows about half as many fish.
-- [ ] **A child** - Whether they notice the fish going about their lives.
+- [x] **Does the reef feel alive?** Open `/turtle-tide.html?try=life` and press Swim. It's a real dive that starts in front of the busiest reef. Look for a moment before you swim, then go straight on over it. Is it full enough, or too much?
+- [x] **Does anyone chase the small fish?** None of them can be caught. If a child keeps trying, the small fish may need to look less like the gold ones.
+- [x] **Can you still pick out the gold fish, the rainbow fish and any danger straight away?** Open `/turtle-tide.html` for an ordinary dive, and `/turtle-tide.html?rainbow=shark` for a race with a shark in it.
+- [x] **Do you like the fish that swim along, and the schools ahead?** Open `/turtle-tide.html?try=friends`, press Swim and go straight on. A few small blue fish come up beside the turtle after about 3 seconds. A few seconds after they leave, there's a school ahead. In an ordinary dive they come much less often.
+- [x] **Is there enough to follow after the first channel?** In an ordinary dive, swim straight on past the pillars and the channel. There's now a short trail of gold fish about every 43 m.
+- [x] **Did you see a crab?** There's one on the sand on the left as an ordinary dive starts, and more by the wide reefs.
+- [x] **Is it still smooth on the Samsung Galaxy A16?** Try `?try=life` there. If it isn't, `?try=life&quality=low` shows about half as many fish.
+- [x] **A child** - Whether they notice the fish going about their lives.
 
 ## Progress log
 

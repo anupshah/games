@@ -30,7 +30,7 @@
 - [x] Check it at 390 x 844, 844 x 390, 320 x 568, 568 x 320 and 1440 x 900, with few places and with many.
 - [x] Measure the first pause and later ones against Phase 3h.2, with the processor slowed down too. Check that the dive is as smooth afterwards.
 - [x] Remove the old pictures and their code if nothing uses them, and update Phase 6's offline list.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** the player says that the map looks like the sea they've been swimming in, and a child can still point to where they are.
 

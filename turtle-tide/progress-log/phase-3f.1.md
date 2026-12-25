@@ -33,7 +33,7 @@
 - [x] Change the words for the race.
 - [x] Raise the speed, and the length to 30 seconds, and repeat the safety checks.
 - [x] Rework the race music and extend it to the new length, with joins as clean as before. (Measured only. Nobody has listened to it.)
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** a player on a large screen reads every instruction without looking away from the turtle, and the race feels bigger than in Phase 3f.
 

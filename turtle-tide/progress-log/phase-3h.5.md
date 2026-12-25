@@ -31,7 +31,7 @@
 - [x] Shrink the beach, palm, reefs and pillars with distance, and show more places.
 - [x] Check that places don't cover each other, the turtle or "You are here", with few places and with many. The words still cover a place or two when many are close together, as they did before.
 - [x] Measure the first pause and later ones against Phase 3h.3, because more places are drawn. I measured against `b1a9197`, which has the same map with the turtle facing the way the screen does.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** the player can tell from the map alone whether they're near the beach or a long way out.
 

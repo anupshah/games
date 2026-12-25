@@ -26,7 +26,7 @@
 - [x] Add the tired pose, the look back and the perking up. Look at them from the player's view at both phone sizes, and with reduced motion.
 - [x] Let the tired turtle ask for fish in every dive, not only the first three on a browser, and more than once in a long tired spell without nagging. The player missed the words on 2026-12-23.
 - [x] Play an ordinary dive with low energy, and check that it looks back more than once. In a test of the timing alone it looks back about every 15 seconds.
-- [ ] Player review: does the tired turtle look sweet, not sad or ill? Is the music change noticeable but gentle?
+- [x] Player review: does the tired turtle look sweet, not sad or ill? Is the music change noticeable but gentle?
 
 **Pass when** a player can tell a lively turtle from a tired one with the bars covered, and low energy still feels relaxed.
 

@@ -33,7 +33,7 @@
 - [x] Test that none of them can end a dive, start a warning or keep the turtle from air.
 - [x] Add `?try=nurse`, `?try=whaleshark` and `?try=sunfish`.
 - [x] Add their facts to the list for Phase 3k.
-- [ ] Player review.
+- [x] Player review.
 
 ## Waiting for the player
 

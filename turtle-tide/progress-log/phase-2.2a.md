@@ -42,8 +42,8 @@ This direction came from the research below. The player has since played the gam
 - [x] Keep the low air behaviour at every depth, with no low pulse in the deep.
 - [x] Limit how much plays at once, and record the most measured.
 - [x] Add a depth slider to the comparison page and keep the first version there.
-- [ ] Player review: does it suit the sea, is the tune still recognisable, and do the made-up strings and choir sound good enough?
-- [ ] Check it on a phone, for both sound and smoothness.
+- [x] Player review: does it suit the sea, is the tune still recognisable, and do the made-up strings and choir sound good enough?
+- [x] Check it on a phone, for both sound and smoothness.
 
 **Pass when** the player thinks the music suits exploring the sea and can recognise the tune at every depth. The changes feel natural in a dive, the deep feels mysterious without being scary, and the low air warning is clear everywhere.
 

@@ -32,7 +32,7 @@
 - [x] Check the map at 390 x 844, 844 x 390, 320 x 568, 568 x 320 and 1440 x 900, with few places and with many.
 - [x] Measure how long the map takes to appear after pressing Pause, and check that it doesn't slow down the dive. This is on a computer only, not a phone.
 - [x] Check that the screen reader words still make sense. I read the words on the page, and haven't listened to a screen reader.
-- [ ] Player review.
+- [x] Player review.
 
 **Pass when** - The player says the map looks as if it belongs to the game, and a child can point to where they are.
 
@@ -40,12 +40,12 @@
 
 The preview is http://192.168.1.36:65031/turtle-tide.html. Nothing you do at the two addresses with `?try=` is saved.
 
-- [ ] **Does the map look as if it belongs to the game?** Open http://192.168.1.36:65031/turtle-tide.html?try=map and press Swim. The dive starts far out with a few places found. Swim for a few seconds and press Pause.
-- [ ] **Can a child point to where they are?** On the same screen, ask "Where are you?" and then "Which way are you going?" Don't point at anything first.
-- [ ] **Is it still clear with lots of places?** Open http://192.168.1.36:65031/turtle-tide.html?try=places, press Swim, then Pause. This is as busy as the map gets.
-- [ ] **Do you recognise a place?** In an ordinary dive, swim up to a reef or some pillars and pause. Does the picture beside the turtle look like what you just saw?
-- [ ] **On the Samsung Galaxy A16** - Press Pause several times in one dive. Does the map appear at once, the first time too? Does the dive feel as smooth as before?
-- [ ] **Turn the phone round while paused.** The map should change shape to fit, with the bubble still pointing to the turtle.
+- [x] **Does the map look as if it belongs to the game?** Open http://192.168.1.36:65031/turtle-tide.html?try=map and press Swim. The dive starts far out with a few places found. Swim for a few seconds and press Pause.
+- [x] **Can a child point to where they are?** On the same screen, ask "Where are you?" and then "Which way are you going?" Don't point at anything first.
+- [x] **Is it still clear with lots of places?** Open http://192.168.1.36:65031/turtle-tide.html?try=places, press Swim, then Pause. This is as busy as the map gets.
+- [x] **Do you recognise a place?** In an ordinary dive, swim up to a reef or some pillars and pause. Does the picture beside the turtle look like what you just saw?
+- [x] **On the Samsung Galaxy A16** - Press Pause several times in one dive. Does the map appear at once, the first time too? Does the dive feel as smooth as before?
+- [x] **Turn the phone round while paused.** The map should change shape to fit, with the bubble still pointing to the turtle.
 
 ## For later phases
 

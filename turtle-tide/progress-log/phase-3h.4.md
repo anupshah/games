@@ -42,16 +42,16 @@
 
 The preview is http://192.168.1.36:65136/turtle-tide.html. Tilting needs https.
 
-- [ ] **Can you tell which way the beach is?** Open http://192.168.1.36:65136/turtle-tide.html?try=map and press Swim. The dive starts far out, with the beach behind you, so the palm tree is at the bottom of the dial. Turn until it's at the top, then swim. It takes about two and a half minutes to get back.
-- [ ] **Can you tell how far you've turned?** At the same address, hold a turn one way. The palm tree goes a quarter of the way round for a quarter turn, and comes back to where it was after a full one.
-- [ ] **Does a child work it out?** Say nothing first, then ask "Which way is the beach?" and "Which way are you facing?"
-- [ ] **Is it the right size?** It's about 120 pixels wide upright, and 104 with the phone sideways.
-- [ ] **Is it in the right place?** Upright it's below the turtle. Sideways it's at the top right, under Pause. Try both, and see whether a thumb ever covers it or it gets in the way of anything you're looking at.
-- [ ] **Does it agree with the map?** Press Pause at any time. The way from the turtle's beam round to the beach is the same on both.
-- [ ] **Do you mind it in the shallows?** In an ordinary dive it's there from just after "Swim!".
-- [ ] **Does it get in the way of "Follow the arrow"?** Add `?guide` to the first address to have the lessons again. The dial waits while the words are showing, then both can be there.
-- [ ] **On the Samsung Galaxy A16** - Is it still smooth, and is the dial clear of the bar at the bottom?
-- [ ] **On an iPhone** - Is the dial above the home bar, and clear of the notch with the phone sideways?
+- [x] **Can you tell which way the beach is?** Open http://192.168.1.36:65136/turtle-tide.html?try=map and press Swim. The dive starts far out, with the beach behind you, so the palm tree is at the bottom of the dial. Turn until it's at the top, then swim. It takes about two and a half minutes to get back.
+- [x] **Can you tell how far you've turned?** At the same address, hold a turn one way. The palm tree goes a quarter of the way round for a quarter turn, and comes back to where it was after a full one.
+- [x] **Does a child work it out?** Say nothing first, then ask "Which way is the beach?" and "Which way are you facing?"
+- [x] **Is it the right size?** It's about 120 pixels wide upright, and 104 with the phone sideways.
+- [x] **Is it in the right place?** Upright it's below the turtle. Sideways it's at the top right, under Pause. Try both, and see whether a thumb ever covers it or it gets in the way of anything you're looking at.
+- [x] **Does it agree with the map?** Press Pause at any time. The way from the turtle's beam round to the beach is the same on both.
+- [x] **Do you mind it in the shallows?** In an ordinary dive it's there from just after "Swim!".
+- [x] **Does it get in the way of "Follow the arrow"?** Add `?guide` to the first address to have the lessons again. The dial waits while the words are showing, then both can be there.
+- [x] **On the Samsung Galaxy A16** - Is it still smooth, and is the dial clear of the bar at the bottom?
+- [x] **On an iPhone** - Is the dial above the home bar, and clear of the notch with the phone sideways?
 
 ## Progress log
 

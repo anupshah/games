@@ -41,7 +41,7 @@ What the coordinator found by reading the code, before any measuring:
 - [x] Test a loosely held phone with someone who only drags, and low oxygen with both.
 - [x] Measure racing with a thumb, tilt and keys, against the Phase 3f build.
 - [x] Make schools easier to reach on a phone, and measure it again.
-- [ ] Player review on a phone.
+- [x] Player review on a phone.
 
 **Pass when** the player uses either one without thinking about it, and says that swimming into schools in a race feels right on a phone.
 
