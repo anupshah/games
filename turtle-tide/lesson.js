@@ -3,9 +3,12 @@ import { position } from './fish.js';
 import { clamp, clearLine, deepest, from, openWater, place, turnRate } from './swim.js';
 
 // A new player's first dive teaches turning, diving, catching a fish and coming up for a breath, with a picture by the
-// turtle for each. Someone who already does them sees no pictures. Every value is here. Distances are in metres and times in seconds.
+// turtle for each. Someone who already does them sees no pictures. A phone that tilts teaches tilting first, and then
+// dragging, never both at once. Every value is here. Distances are in metres and times in seconds.
 export const links = ['learn1','learn2','learn3']; // For trying it with `try`. They're all the same.
-export const steps = ['turn','dive','fish','rise'];
+export const steps = ['turn','dive','fish','rise']; // What's saved as learnt.
+// The order they're taught in. The second turn and dive are by dragging, after the fish has given time to try tilting.
+const order = [['turn'],['dive'],['fish'],['turn',true],['dive',true],['rise']];
 export const teaching = {
   // Turning, going down and going up this much without a picture means that the player already can.
   turn:40*Math.PI/180,
@@ -27,7 +30,8 @@ export const teaching = {
   other:3, // and says so for this long.
   praise:1.8, // How long the tick and what the player did show for.
   rest:.4, // Between one step and the next.
-  most:{turn:15,dive:15,fish:10,rise:15}, // It goes on after this long, whatever happens. All four fit in before oxygen is low.
+  most:{turn:15,dive:15,fish:10,rise:15}, // It goes on after this long, whatever happens.
+  again:8, // By dragging, after tilting, each goes on after this long. Everything still fits in before oxygen is low.
   fish:3,
   away:11, // How far ahead the fish are,
   off:2, // and how far to the side.
@@ -51,6 +55,8 @@ export const least = (step,how)=>teaching.notice+Math.max(teaching.times*teachin
 
 export class Lesson {
   step = ''; // One of `steps`, or '' once it's over.
+  drag = false; // Whether it's teaching dragging to someone who has been shown tilting.
+  way = 'drag'; // Whose picture and words to show: 'keys', 'drag' or 'tilt'.
   help = false; // Whether the picture shows,
   wrong = false; // and also says "Other way!".
   done = false; // Whether it shows that the player has done it.
@@ -58,11 +64,13 @@ export class Lesson {
   steered = false; // Whether the player has touched the controls.
   treats = []; // Gold fish that it brought.
   #done = {}; #seen = {}; #turned = 0; #dived = 0; #climbed = 0; #pressed = 0; #fed = false; #all; #high = false;
+  #at = 0; #how = 'drag'; #tilts = false; #tilted = false; #dragged = {turn:0,dive:0};
   #age = 0; #shown = 0; #doing = 0; #deep = 0; #cheer = 0; #wrong = 0; #told = 0; #tries = 0; #count = 0; #was;
 
   // `from` is how many steps the player finished in an earlier dive. With `all`, every picture shows, even to someone who can play.
   constructor({from=0,all=false}={}) {
     this.#all = all;
+    this.#at = from<steps.length ? order.findIndex(([s])=>s===steps[from]) : order.length;
     this.step = steps[from] ?? '';
     this.#age = -(from ? teaching.rest : 0);
   }
@@ -70,7 +78,7 @@ export class Lesson {
   get on() { return !!this.step; }
   // How far the player has got with this step, from 0 to 1.
   get progress() {
-    if (this.#done[this.step]) return 1;
+    if (this.#done[this.#key]) return 1;
     if (this.step==='rise') return this.#deep ? clamp(1-this.#was/this.#deep,0,1) : 0;
     return Math.min(1,this.#doing/teaching.does);
   }
@@ -80,17 +88,22 @@ export class Lesson {
   // way they steer. `on` hears about 'catch', 'step', 'done' and 'end'.
   advance(body,{across=0,down=0,entering=false,caught=0,breathing=false,clear=true,time=0,how='drag'},dt,on=()=>{}) {
     if (this.on) {
+      this.#how = how;
+      this.#tilts ||= how==='tilt';
+      // Turning and diving are taught by tilting first, even if a thumb brushes the screen. The rest goes with the steering.
+      const first = this.step==='turn' || this.step==='dive';
+      this.way = this.drag ? 'drag' : first && how!=='keys' && this.#tilts ? 'tilt' : how;
       this.#notice(body,across,down,entering,caught,breathing,dt);
       if (!clear || entering) this.#hush();
       else if (this.#cheer>0) this.#praise(body,dt,on);
-      else this.#teach(body,across,down,how,dt,on);
+      else this.#teach(body,across,down,dt,on);
     }
     this.#feed(body,time,on);
   }
 
   // The player pressed Skip.
   skip() {
-    this.#start('');
+    this.#start(order.length);
     this.treats = [];
   }
 
@@ -111,17 +124,25 @@ export class Lesson {
     // Going up before the first dive may be a mistake.
     if (down<0 && !this.#seen.rise && (this.#sank || this.#done.dive)) this.#climbed += Math.max(0,-sank);
     this.#fed ||= caught>0 && this.#turned>=teaching.turn && this.#sank; // The first ones are straight ahead of someone who does nothing.
-    // And what they do with one.
-    if (!this.help) return;
+    if (this.#how==='drag') {
+      this.#dragged.turn += Math.abs(across)*turnRate*dt;
+      if (!entering && down>0) this.#dragged.dive += Math.max(0,sank);
+    }
+    // And what they do with one. Tilting doesn't count for a picture of dragging.
+    if (!this.help || !this.#counts) return;
     if (step==='turn' && Math.abs(across)>=teaching.firm || step==='dive' && down>0 && pressed) this.#doing += dt;
-    if (this.#doing>=teaching.does || step==='fish' && caught>0 || step==='rise' && breathing) this.#done[step] = true;
+    if (this.#doing>=teaching.does || step==='fish' && caught>0 || step==='rise' && breathing) this.#done[this.#key] = true;
   }
 
+  get #key() { return this.drag ? this.step+' drag' : this.step; }
+  get #counts() { return !this.drag || this.#how==='drag'; }
   get #sank() { return this.#dived>=teaching.dive || this.#pressed>=teaching.floor; }
   // Whether they've gone up by themselves before any picture showed. One then comes later.
   get #able() { return !this.helped && !this.#all && this.#climbed>=teaching.climb; }
 
-  #knows(step) {
+  #knows(step,drag) {
+    // Only after a picture of tilting, and not to someone who has found dragging for themselves.
+    if (drag) return !this.#tilted || this.#how==='keys' || !this.#all && this.#dragged[step]>=teaching[step];
     if (step==='rise' && this.#high) return true; // They're there already.
     if (this.#all) return false;
     if (this.helped) return this.#dived>=teaching.sure*teaching.dive && this.#climbed>=teaching.sure*teaching.climb;
@@ -132,30 +153,31 @@ export class Lesson {
   #hush() {
     this.help = this.wrong = this.done = false;
     this.#told = this.#wrong = 0;
-    if (!this.#done[this.step]) this.#shown = this.#doing = 0;
+    if (!this.#done[this.#key]) this.#shown = this.#doing = 0;
   }
 
-  #teach(body,across,down,how,dt,on) {
-    const {step} = this, enough = least(step,how);
+  #teach(body,across,down,dt,on) {
+    const {step,way} = this, enough = least(step,way), key = this.#key, most = this.drag ? teaching.again : teaching.most[step];
     this.#age += dt;
     if (this.#age<0) return;
-    const done = this.#done[step];
+    const done = this.#done[key];
     if (done && (!this.help || this.#shown>=enough)) {
       this.#cheer = Math.max(teaching.praise,enough-this.#shown);
       on('done');
       return this.#praise(body,0,on);
     }
-    if (!this.#seen[step] && this.#knows(step)) return this.#next(on);
-    if (this.#age>teaching.most[step] && !done && (!this.help || this.#shown>=enough) && !(step==='rise' && down<0)) return this.#next(on);
+    if (!this.#seen[key] && this.#knows(step,this.drag)) return this.#next(on);
+    if (this.#age>most && !done && (!this.help || this.#shown>=enough) && !(step==='rise' && down<0)) return this.#next(on);
     if (step==='fish' && !done) this.#bait(body);
-    const away = !done && (step==='dive' ? down<0 : step==='rise' && down>0);
+    const away = !done && this.#counts && (step==='dive' ? down<0 : step==='rise' && down>0);
     this.#wrong = away ? this.#wrong+dt : 0;
     if (this.#wrong>teaching.wrong) this.#told = teaching.other;
     this.#told = done ? 0 : Math.max(0,this.#told-dt);
     this.wrong = this.#told>0;
     const wait = this.helped || this.#all ? teaching.next : step==='rise' && this.#able ? teaching.able : step==='fish' ? teaching.find : teaching.wait;
     if (!this.help && (this.wrong || this.#age>=wait)) {
-      this.help = this.helped = this.#seen[step] = true;
+      this.help = this.helped = this.#seen[key] = true;
+      this.#tilted ||= way==='tilt';
       this.#deep = body.depth;
     }
     if (this.help) this.#shown += dt;
@@ -168,17 +190,19 @@ export class Lesson {
     if ((this.#cheer -= dt)<=0) this.#next(on);
   }
 
-  #start(step) {
-    this.step = step;
+  #start(at) {
+    this.#at = at;
+    [this.step = '',this.drag = false] = order[at] ?? [];
     this.help = this.wrong = this.done = false;
     this.#wrong = this.#told = this.#tries = this.#pressed = this.#shown = this.#doing = this.#deep = this.#cheer = 0;
     this.#age = -teaching.rest;
   }
 
   #next(on) {
-    const step = steps.slice(steps.indexOf(this.step)+1).find(s=>!this.#knows(s)) ?? '';
-    this.#start(step);
-    on(step ? 'step' : 'end');
+    let at = this.#at+1;
+    while (at<order.length && this.#knows(...order[at])) at++;
+    this.#start(at);
+    on(this.on ? 'step' : 'end');
   }
 
   // A few gold fish just ahead, so that there's always one to catch. They're nearer to straight ahead after each miss.

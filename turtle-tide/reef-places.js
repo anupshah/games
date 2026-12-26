@@ -1,4 +1,4 @@
-import { channelsNear, middle, onBank, placesNear } from './areas.js';
+import { channelsNear, middle, onBank, placesNear, vacated } from './areas.js';
 import { banks } from './banks.js';
 import { kinds, reefShape, skirt } from './coral-reef.js';
 import { forest, inKelp } from './kelp.js';
@@ -33,6 +33,7 @@ function open(x,z,room) {
   for (const k of banks.keys()) for (const place of placesNear(k,{x,z},room+20)) {
     if (Math.hypot(place.x-x,place.z-z)<place.radius+room) return false;
   }
+  if (vacated().some(place=>Math.hypot(place.x-x,place.z-z)<place.radius+room)) return false;
   return channelsNear(-z,60+room).every(({origin})=>Math.hypot(x-center(middle),z+origin+middle)>room+26);
 }
 

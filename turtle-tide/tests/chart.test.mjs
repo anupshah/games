@@ -186,7 +186,8 @@ test('the palm tree stays on the beach, and never touches the turtle', () => {
 });
 
 test('the further out the turtle is, the smaller the beach, the palm tree and the places are', () => {
-  const chart = new Chart(plenty), maps = z => sizes.map(([width, height]) => {
+  // Without the kelp, which the map zooms out a little to show.
+  const chart = new Chart(plenty.filter(id => !id.startsWith('kelp/'))), maps = z => sizes.map(([width, height]) => {
     const view = chart.view({x: 0, z, heading: 0}, {width, height});
     return {...view, palm: palmBy(view)};
   });
@@ -215,6 +216,30 @@ test('it points the way the turtle faces, with the beach along the bottom', () =
   assert.deepEqual([out.turtle.turn, right.turtle.turn, chart.view({x: 0, z: -400, heading: 7*Math.PI}).turtle.turn], [0, 90, 180]);
   assert.ok(chart.view({x: 0, z: -100, heading: 0}).turtle.y > out.turtle.y);
   assert.ok(chart.view({x: 90, z: -400, heading: 0}).turtle.x > out.turtle.x);
+});
+
+test('once found, the kelp forest is on the map from the start of a dive, and little has to shrink for it', () => {
+  const chart = new Chart(['start', 'shelf/-1/0', 'kelp/0/0']);
+  for (const [width, height] of sizes) for (const at of [{x: 0, z: 0}, {x: 0, z: -60}, {x: -100, z: -60}]) {
+    const {spots, size, turtle} = chart.view({...at, heading: 0}, {width, height}), tag = [width, height, at.x, at.z].join(' ');
+    assert.ok(spots.some(s => s.id === 'kelp/0/0'), tag);
+    assert.ok(size > (at.x ? .75 : .9), tag+' '+size);
+    assert.ok(turtle.x >= 2*charting.side, tag);
+    // Sliding over mustn't push the places on the other side off the map.
+    if (!at.x) for (const {id} of new Chart(['start', 'shelf/-1/0']).view({...at, heading: 0}, {width, height}).spots) assert.ok(spots.some(s => s.id === id), tag+' '+id);
+  }
+  // From too far the other way it's left off, and the map is as it would be without it.
+  const without = new Chart(['start', 'shelf/-1/0']), far = {x: -600, z: -60, heading: 0};
+  const [a, b] = [chart.view(far), without.view(far)];
+  assert.deepEqual([a.size, a.turtle, a.spots], [b.size, b.turtle, b.spots]);
+});
+
+test('a saved map with one of the pillars that stood beside the kelp still opens', () => {
+  const gone = ['bank/0/1/0', 'bank/2/1/0'];
+  assert.deepEqual(gone.map(placeAt), [null, null]);
+  assert.deepEqual([...new Chart(['start', ...gone, 'kelp/0/0']).found.keys()], ['start', 'kelp/0/0']);
+  for (const [x, z] of [[283, -77], [168, -105]]) assert.ok(!placesBy({x, z}).some(p => gone.includes(p.id)));
+  assert.ok(placeAt('bank/4/1/0') && placeAt('bank/3/1/0'), 'the others are still there');
 });
 
 test('the words say how far the shallows are, which way, and how many places are found', () => {

@@ -11,6 +11,9 @@ const between = 17; // Clear water between two banks.
 const course = 34; // Keep this far from the suggested route.
 const deepest = 3.5; // The most a bank is lowered.
 const seed = 7;
+// The kelp forest has no coral pillars beside it, because the two don't grow together. These two are the only ones that
+// are left out: the rest must stay where players know them.
+const cleared = new Set(['0/1/0','2/1/0']);
 
 // The reef from the opening returns along the route at uneven intervals. The
 // second kind has a wider channel, lower walls and its pillar on the left.
@@ -78,8 +81,10 @@ function propose(k,i,j) {
     return {...place,rank};
   });
 }
+// Where those two would be. The reefs were placed round them, and mustn't move into the room they left.
+export const vacated = ()=>[...cleared].map(key=>propose(...key.split('/').map(Number)));
 export function placeOf(k,i,j) {
-  if (j>0) return null;
+  if (j>0 || cleared.has(k+'/'+i+'/'+j)) return null;
   return remember(places,k+'/'+i+'/'+j,()=>{
     const place = propose(k,i,j);
     if (!place || place.rank===2) return place;

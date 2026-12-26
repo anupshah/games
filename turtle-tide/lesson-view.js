@@ -76,20 +76,21 @@ export function lessonView(camera,hand,onSkip) {
     all.style.translate = clamp(left,margin,innerWidth-width-margin).toFixed(1)+'px '+clamp(top,ceiling,innerHeight-height-margin).toFixed(1)+'px';
   }
 
-  function draw(lesson,swim,body,playing,how,dt) {
+  // The lesson says whose picture to show, which isn't always how the turtle is being steered just then.
+  function draw(lesson,swim,body,playing,_,dt) {
     if (!view.ready) return;
     const shows = playing && !!lesson && (lesson.help || lesson.done);
     if (shows) {
-      const {step,done,wrong} = lesson, ask = words[step][how];
+      const {step,done,wrong,way:how} = lesson, ask = words[step][how], key = lesson.drag ? step+'-drag' : step;
       all.dataset.step = step;
       all.dataset.how = how;
       all.dataset.done = done;
       all.style.setProperty('--time',teaching.cycle[step]+'s');
       bar.style.scale = lesson.progress.toFixed(3)+' 1';
       write(done ? did[step] : (wrong ? '<b>'+other+'</b> ' : '')+ask);
-      if (done) say(step,'done',did[step]);
-      else if (wrong) say(step,'wrong',other+' '+ask);
-      else say(step,'ask',ask);
+      if (done) say(key,'done',did[step]);
+      else if (wrong) say(key,'wrong',other+' '+ask);
+      else say(key,'ask',ask);
     }
     alpha = playing ? clamp(alpha+(shows ? dt : -dt)/.2,0,1) : 0;
     there = shows ? there+dt : 0;

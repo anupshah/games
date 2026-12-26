@@ -18,7 +18,7 @@ function dive(player,{seconds=100,start=[],low,given,how='drag',each}={}) {
     const [across,down] = player({lesson,body,air,time}), entry = entering ? plunge(body,down) : undefined;
     entering = entry!==undefined;
     advance(body,across,entry ?? ease(body,down,air.warning,step),step);
-    const was = air.breathing;
+    const was = air.breathing, by = typeof how==='function' ? how({lesson,across,down}) : how;
     if (!entering) air.advance(body.depth ? -body.depth : .062);
     if (air.breathing && !was) breaths++;
     lowest = Math.min(lowest,air.level);
@@ -26,7 +26,7 @@ function dive(player,{seconds=100,start=[],low,given,how='drag',each}={}) {
     caught = 0;
     shoal.advance(body,time,()=>{ caught++; });
     const before = lesson.step;
-    lesson.advance(body,{across,down,entering,caught:fish,breathing:air.breathing,time,how,clear:!air.warning && !(air.breathing && air.age<1)},step,event=>{
+    lesson.advance(body,{across,down,entering,caught:fish,breathing:air.breathing,time,how:by,clear:!air.warning && !(air.breathing && air.age<1)},step,event=>{
       if (event==='catch') caught++;
       if (event==='end') [over,left] = [time,air.level];
       seen.push(event);
@@ -196,5 +196,80 @@ test('each way to steer has its own words, none are long, and the start screen a
   for (const s of steps) assert.ok(did[s].split(' ').length<=4);
   const html = readFileSync(new URL('../../turtle-tide.html',import.meta.url),'utf8').match(/<p id="way".*?<\/p>/s)[0];
   for (const text of [html,steers.drag[1]]) for (const said of [words.turn.drag,words.dive.drag,'pull back to rise']) assert.ok(text.includes(said),said);
-  assert.ok(teaching.wait+Object.values(teaching.most).reduce((a,b)=>a+b)+4*(teaching.rest+teaching.praise)<capacity-lowAir);
+  // Coming up is asked for in time, even if every step before it ran out.
+  const {wait,most,again,rest}=teaching;
+  assert.ok(wait+Object.values(most).reduce((a,b)=>a+b)+2*again+order.length*rest<capacity-lowAir);
+});
+
+// A phone that tilts is steered by tilting, unless a finger is doing what a picture of dragging asks.
+const tilts = ({lesson,across,down})=>lesson.drag && (across || down) ? 'drag' : 'tilt';
+const order = ['turn tilt','dive tilt','fish tilt','turn drag','dive drag','rise'];
+const pictured = (options={},player=learner()) => {
+  const found = [];
+  const result = dive(player,{how:tilts,...options,each:state=>{
+    const {lesson} = state, now = lesson.step==='rise' ? 'rise' : lesson.step+' '+lesson.way;
+    if (lesson.help && found.at(-1)!==now) found.push(now);
+    options.each?.(state);
+  }});
+  return {...result,found};
+};
+
+test('a phone that tilts is taught tilting, then dragging, and comes up for air well before oxygen is low', () => {
+  for (const slow of [.2,.9,3,5,8]) {
+    const {found,seen,over,breaths,lowest} = pictured({},learner(slow));
+    assert.deepEqual(found,order,'slow '+slow);
+    // Someone very slow to start dragging gets no tick for it, because coming up can't wait.
+    assert.equal(seen.filter(s=>s==='done').length,slow<8 ? 6 : 4,'slow '+slow);
+    assert.ok(breaths>0 && lowest>lowAir && over<75,slow+' took '+over);
+  }
+});
+
+test('only one of tilting and dragging is shown at a time, whatever the finger is doing', () => {
+  // A thumb that brushes the screen while tilting is taught doesn't change the picture.
+  const ways = {false:new Set(),true:new Set()};
+  dive(learner(),{how:({lesson})=>lesson.step==='turn' && lesson.help!==lesson.drag ? 'drag' : 'tilt',each:({lesson})=>{
+    if (lesson.help && lesson.step!=='rise') ways[lesson.drag].add(lesson.way);
+  }});
+  assert.deepEqual([[...ways.false],[...ways.true]],[['tilt'],['drag']]);
+});
+
+test('tilting doesn’t count while dragging is taught, and it goes on in good time without it', () => {
+  const {found,seen,over,left} = pictured({how:'tilt'});
+  assert.deepEqual(found,order);
+  assert.equal(seen.filter(s=>s==='done').length,4);
+  assert.ok(over<75 && left>lowAir,'took '+over);
+});
+
+test('someone who tilts nothing still sees every picture, and is asked to come up with oxygen to spare', () => {
+  let asked;
+  const {found,lowest} = pictured({seconds:120,each:({lesson,time})=>{ if (lesson.step==='rise' && lesson.help) asked ??= time; }},()=>[0,0]);
+  assert.deepEqual(found.filter(s=>!s.startsWith('fish')),order.filter(s=>!s.startsWith('fish')));
+  assert.ok(asked<capacity-lowAir-12 && lowest>lowAir,'asked at '+asked);
+});
+
+test('without tilting there’s no second lesson, and none for someone who has found dragging or can already play', () => {
+  for (const how of ['drag','keys']) dive(learner(),{how,each:({lesson})=>assert.ok(!lesson.drag && (!lesson.help || lesson.way===how))});
+  // Turns and dives with a finger first, and tilts for the rest.
+  const dragger = pictured({how:({lesson})=>lesson.step==='fish' || lesson.step==='rise' ? 'tilt' : lesson.help ? 'drag' : 'tilt'});
+  assert.ok(!dragger.found.some(s=>s.endsWith('drag') && !s.startsWith('turn tilt')),String(dragger.found));
+  assert.equal(pictured({seconds:40},able).found.length,0);
+});
+
+test('seeing it again on a phone that tilts shows all six', () => {
+  const {found} = pictured({given:{all:true}},state=>state.lesson.help ? learnerNow(state) : [0,0]);
+  assert.deepEqual(found,order);
+});
+
+test('skip ends it at any step of either way, and someone who left while dragging sees it after the fish', () => {
+  for (const [n] of order.entries()) {
+    let count = 0, was = '';
+    const {lesson} = pictured({seconds:80,each:({lesson})=>{
+      const now = lesson.step+lesson.drag;
+      if (lesson.help && now!==was) { was = now; if (count++===n) lesson.skip(); }
+    }});
+    assert.ok(count===n+1 && !lesson.on && !lesson.drag && !lesson.treats.length,'step '+n);
+  }
+  // Two steps are saved as done all the while dragging is taught.
+  assert.deepEqual(pictured({given:{from:2}}).found,order.slice(2));
+  assert.deepEqual(pictured({given:{from:3}}).found,['rise']);
 });

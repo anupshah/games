@@ -19,6 +19,8 @@ test('the reefs around the start are where they have always been', () => {
   for (const [k, bank] of banks.entries()) for (const i of [-1,0,1]) for (const j of [0,-1]) {
     const x = bank.x+i*reefPeriod, z = bank.z+j*reefPeriod;
     if (Math.abs(x) > 190 || z < -300) continue;
+    // The two beside the kelp forest are left out.
+    if (i === 1 && !j && (k === 0 || k === 2)) { assert.equal(placeOf(k,i,j), null); continue; }
     const place = placeOf(k,i,j);
     assert.deepEqual([place.x, place.z, place.yaw, place.lower], [x, z, 0, 0]);
   }

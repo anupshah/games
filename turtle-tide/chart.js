@@ -21,6 +21,10 @@ export const charting = {
   sand:50, // How tall the beach along the bottom is when the turtle is near it.
   least:270, // The map always goes at least this far out,
   ahead:1.3, // or this many times as far as the turtle, so there's sea in front of it.
+  // Once the kelp forest is found, the map slides to show it, and goes further out if it has to. `behind` is the sea it
+  // keeps on the turtle's other side. Where it would have to go further than `stretched`, everything would be too small,
+  // and the forest is left off.
+  behind:70, stretched:450, inset:36, // The forest's picture is wide, so it stays this far inside the edge.
   // Further out the map shows more of the sea, so everything but the turtle is smaller. The beach
   // and its palm tree shrink as much as the sea does, which makes the distance plain. Places shrink
   // less than that, or they'd be specks.
@@ -114,11 +118,23 @@ export class Chart {
   // the places are next to how they look near the beach.
   view({x,z,heading},{width,height} = charting) {
     const {top,side,least,ahead} = charting;
-    const shore = Math.max(25,z+20), tall = Math.max(least,ahead*(shore-z)), shrunk = Math.max(charting.tiniest,least/tall);
-    const sand = charting.sand*shrunk, size = shrunk**charting.places, apart = charting.apart.map(v=>v*shrunk**charting.gaps), clear = charting.clear[0]+charting.clear[1]*size;
+    const shore = Math.max(25,z+20), shrink = tall=>Math.max(charting.tiniest,least/tall);
+    let tall = Math.max(least,ahead*(shore-z)), reach;
+    const kelp = this.found.get('kelp/0/0');
+    if (kelp) {
+      // The most units a metre can be, with both the turtle and the forest on the map.
+      const across = width-side-charting.inset, off = Math.abs(kelp.x-x), fits = Math.min(across/(off+charting.behind),(across-side)/off);
+      // The beach shrinks as the map goes further out, which leaves a little more room for the sea.
+      let far = tall;
+      for (let i=0; i<8; i++) far = Math.max(tall,(height-charting.sand*shrink(far)-top)/fits);
+      if (far<=Math.max(tall,charting.stretched)) [tall,reach] = [far,kelp.x];
+    }
+    const shrunk = shrink(tall), sand = charting.sand*shrunk, size = shrunk**charting.places, apart = charting.apart.map(v=>v*shrunk**charting.gaps), clear = charting.clear[0]+charting.clear[1]*size;
     const lowest = height-.88*sand, scale = (height-sand-top)/tall;
     // The way out from the start stays in the middle until the turtle would be too near an edge.
-    const most = (width/2-2.5*side)/scale, middle = clamp(0,x-most,x+most);
+    const most = (width/2-2.5*side)/scale, half = (width/2-charting.inset)/scale;
+    let middle = clamp(0,x-most,x+most);
+    if (reach!==undefined) middle = clamp(middle,reach-half,reach+half);
     const at = p=>({x:width/2+(p.x-middle)*scale,y:height-sand-(shore-p.z)*scale});
     const turtle = {...at({x,z}),turn:Math.round(turned(heading)*180/Math.PI)};
     const spots = [], from = p=>Math.hypot(p.x-x,p.z-z);
