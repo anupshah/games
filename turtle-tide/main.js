@@ -483,7 +483,7 @@ function start() {
   // The first tap shows what there is now.
   if (moved()) return arrive();
   audio.unlock();
-  if (!game.welcomed && !kept && game.phase!=='paused') return greet(()=>{
+  if (learning() && !game.welcomed && !kept && game.phase!=='paused') return greet(()=>{
     game.update({welcomed:1});
     start();
   });

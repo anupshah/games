@@ -2678,6 +2678,15 @@ test('after how to swim there are gold fish to catch, and one reminder to come u
   assert.ok(reminders[0].air > 20 && reminders[0].air <= teaching.air);
 });
 
+test('a link for trying something goes straight to it, even for someone who has never played', async t => {
+  const welcomes = greeting(t);
+  for (const link of ['?try=ship', '?rainbow']) {
+    const game = await load(link, nobodyYet);
+    begin(game);
+    assert.deepEqual([welcomes.length, game.phase()], [0, 'playing'], link);
+  }
+});
+
 test('Show me how has the welcome and then how to swim again in the same dive, with nothing else about', async t => {
   const seen = taught(t), welcomes = greeting(t), near = company(t, 'shark', 30), game = await load('', {turtleTideDives: '[9]', turtleTidePractice: '20'});
   begin(game);
