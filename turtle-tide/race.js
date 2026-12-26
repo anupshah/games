@@ -47,7 +47,12 @@ export const coming = {
   stays:16, // Then it swims off.
   behind:12, // It leaves sooner once it's this far behind.
   leaving:2, // How long that takes.
-  reach:2.1 // It's a big fish, so it's easier to catch.
+  reach:3, // It's a big fish, so it's easier to catch,
+  hand:.6, // and is caught from this much further away with a finger or by tilting.
+  close:16, // Once it's this near, it swims into the way of a turtle that would only just miss it,
+  miss:8, // if a straight swim would pass within this of it,
+  drift:2.6, // this fast, in metres a second,
+  most:5 // and never further than this from where it was.
 };
 export const groups = {
   sizes:[[3,.45],[5,.35],[8,.2]], // How many fish, and how likely.
@@ -321,6 +326,7 @@ export class Race {
   #float(body,air,time,on) {
     const p = this.floating, {ahead,away} = from(body,p), was = {x:p.x,z:p.z};
     p.age += step;
+    if (!p.leaving) this.#meetTurtle(body,p);
     const a = p.age*.62+p.phase, sin = Math.sin(p.across), cos = Math.cos(p.across), go = p.leaving/coming.leaving;
     const along = 1.5*Math.sin(a), over = .5*Math.sin(2*a)-7*go*go;
     const water = flow(p.home.x,p.home.z,p.depth,time);
@@ -328,7 +334,7 @@ export class Race {
     p.z = p.home.z+water.z-cos*along+sin*over;
     if (p.age>step) p.yaw += turned(bearing(was,p)-p.yaw)*(1-Math.exp(-6*step));
     // One that's leaving can be too late for a whole race before the warning.
-    if (away<=coming.reach && air>=coming.low-1) {
+    if (away<=coming.reach+(this.#hand ? coming.hand : 0) && air>=coming.low-1) {
       this.floating = null;
       this.#catch(body,air,p,on);
     } else if (p.leaving || p.age>coming.stays || ahead<-coming.behind || air<coming.low) {
@@ -337,6 +343,18 @@ export class Race {
       this.floating = null;
       this.#rest(coming.missed);
     }
+  }
+
+  // Bring it nearer to where a straight swim would pass it.
+  #meetTurtle(body,p) {
+    const {ahead,side,down,away} = from(body,p), miss = Math.hypot(side,down);
+    if (ahead<1 || away>coming.close || miss<.5 || miss>coming.miss) return;
+    p.first ??= {x:p.home.x,z:p.home.z,depth:p.depth};
+    const by = -coming.drift*step/miss, cos = Math.cos(body.heading), sin = Math.sin(body.heading);
+    const home = {x:p.home.x+by*side*cos,z:p.home.z+by*side*sin}, depth = p.depth+by*down;
+    if (Math.hypot(home.x-p.first.x,home.z-p.first.z,depth-p.first.depth)>coming.most) return;
+    if (depth<coming.depth[0] || depth>deepest(home)-.6 || !roomFor(home,coming.room,depth)) return;
+    Object.assign(p,{home,depth});
   }
 
   #catch(body,air,p,on) {

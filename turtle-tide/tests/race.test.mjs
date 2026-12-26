@@ -141,6 +141,29 @@ test('a missed rainbow fish swims off, starts nothing, and another comes later',
   assert.ok(offers[1]-gone[0]>=coming.missed[0]-.1);
 });
 
+test('a rainbow fish swims into the way of a turtle that would only just miss it, and not of one that turns away', () => {
+  // Aim to one side of where it first was, then steer no more.
+  const pass = (seed,off)=>{
+    const race = new Race(seed,true), body = turtle();
+    swim(race,body,20,{watch:()=>race.floating});
+    const p = {...race.floating}, way = Math.atan2(p.x-body.x,body.z-p.z);
+    Object.assign(body,{heading:way,yaw:way,x:body.x+off*Math.cos(way),z:body.z+off*Math.sin(way),depth:p.depth});
+    let was, moved = 0;
+    const seen = swim(race,body,12,{watch:()=>{
+      const f = race.floating;
+      if (was && f) moved = Math.max(moved,Math.hypot(f.x-was.x,f.z-was.z,f.depth-was.depth)/step);
+      was = f && {...f};
+      return !f || f.leaving;
+    }});
+    assert.ok(moved<coming.drift+3,'never a jump: '+moved);
+    return seen.found;
+  };
+  for (let seed=1; seed<=12; seed++) {
+    for (const off of [-5,-3,0,3,5]) assert.equal(pass(seed,off),1,seed+' from '+off+' m aside');
+    for (const off of [-13,13]) assert.equal(pass(seed,off),0,seed+' from '+off+' m aside');
+  }
+});
+
 test('none comes when air is short or an animal is about', () => {
   for (const change of [{air:coming.air-1},{alone:false},{calm:false}]) {
     const race = new Race(1);
