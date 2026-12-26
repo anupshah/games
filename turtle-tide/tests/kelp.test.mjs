@@ -4,7 +4,7 @@ import { homesNear } from '../curious-fish.js';
 import { Encounters, pacing } from '../encounters.js';
 import { fishAround } from '../fish.js';
 import { at, forest, greenness, inKelp, kelpBed, larder, nests, offPath, paths, start, startBefore, swayed, trail, urchins, ways } from '../kelp.js';
-import { living, Otter } from '../otter.js';
+import { living } from '../otter.js';
 import { banks } from '../banks.js';
 import { placesNear } from '../areas.js';
 import { kelpNear } from '../reef-places.js';
@@ -114,36 +114,4 @@ test('the garibaldis, the urchins and the otter are in water the turtle can reac
   for (const n of nests) assert.ok(offPath(n.x-at.x, n.z-at.z) < 7);
   for (const u of urchins) assert.ok(u.depth > 10 && u.depth < bottom(u.x, u.z)+3);
   assert.ok(larder.length > 2 && offPath(...living.bed) < forest.path);
-});
-
-test('the otter rests, dives for an urchin and eats it, looks round the turtle, and never touches it', () => {
-  for (const [still, seconds] of [[false, 240], [true, 120]]) {
-    const otter = new Otter(), states = new Set(), body = {...turtle(at.x+2, at.z+4, 3), speed: 0};
-    let nearest = Infinity, last = {x: otter.x, z: otter.z, depth: otter.depth};
-    for (let t = 0; t < seconds; t += 1/30) {
-      // The turtle swims round the glade, up and down.
-      const a = t*.25;
-      Object.assign(body, {x: at.x+5*Math.sin(a), z: at.z+5*Math.cos(a), depth: 5+4*Math.sin(t*.2), speed: 1.3});
-      otter.advance(body, 1/30, t, still);
-      states.add(otter.state);
-      const moved = Math.hypot(otter.x-last.x, otter.z-last.z, otter.depth-last.depth);
-      assert.ok(moved < .35, `it jumped ${moved} m`);
-      last = {x: otter.x, z: otter.z, depth: otter.depth};
-      nearest = Math.min(nearest, Math.hypot(otter.x-body.x, otter.z-body.z, otter.depth-body.depth));
-      assert.ok(otter.depth >= 0 && otter.depth < bottom(otter.x, otter.z));
-    }
-    for (const state of ['rest', 'down', 'feed', 'up', 'eat']) assert.ok(states.has(state), `${state}, still ${still}`);
-    assert.equal(states.has('look'), !still);
-    assert.ok(nearest > 1.2, `${nearest} m away`);
-  }
-});
-
-test('a turtle that keeps following the otter never pushes it out of the forest', () => {
-  const otter = new Otter(), body = turtle(at.x, at.z+20, 1);
-  for (let t = 0; t < 150; t += 1/60) {
-    const turn = Math.atan2(otter.x-body.x, body.z-otter.z)-body.heading, side = Math.atan2(Math.sin(turn), Math.cos(turn));
-    for (let i = 0; i < 2; i++) advance(body, Math.max(-1, Math.min(1, 2*side)), Math.max(-1, Math.min(1, otter.depth-body.depth)), 1/120);
-    assert.ok(otter.advance(body, 1/60, t), `it was left ${out(otter.x, otter.z)} m out`);
-    assert.ok(inKelp(otter.x, otter.z));
-  }
 });

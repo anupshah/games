@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { kinds } from './curious-fish.js';
 import { flyer, flying } from './flying-fish.js';
 import { living } from './otter.js';
+import { otterBody } from './otter-body.js';
 import { declare, mix, pool, sculpt, through } from './sculpt.js';
 import { surge } from './surge.js';
 
@@ -313,48 +314,6 @@ function garibaldi() {
   return s.geometry();
 }
 
-// A sea otter, stretched out to swim. The fifth number says which part moves: 1 is a front paw, 2 a back foot, 3 its head and 4 the
-// urchin it's holding. Fur is left at 0 so that the shader can paint it.
-function otter() {
-  const s = sculpt(), fur = part=>[.40,.215,.115,0,part], pale = part=>[.66,.52,.39,0,part], skin = part=>[.17,.12,.11,1,part];
-  s.body([[-.300,.010,.062,.060],[-.26,.006,.077,.073],[-.18,-.002,.098,.090],[-.08,.002,.108,.097],[.04,.012,.123,.111],[.15,.016,.133,.117],[.24,.010,.108,.093],[.31,.008,.066,.056],[.36,.010,.034,.026]],18,(p,v)=>{ const t = Math.max(0,Math.min(1,(-.14-p[2])/.14)); return [...mix([.40,.215,.115],[.62,.46,.32],t*.6),0,0]; });
-  // A short flat tail.
-  s.body([[.34,.010,.030,.020],[.42,.012,.034,.015],[.50,.014,.030,.012],[.565,.014,.012,.006]],8,()=>fur(0));
-  // A round pale head, with a wide muzzle, a dark nose and whiskers.
-  s.body([[-.300,.012,.056,.055],[-.335,.018,.074,.068],[-.375,.022,.080,.074],[-.415,.020,.072,.066],[-.445,.012,.056,.050],[-.468,.004,.040,.034],[-.482,.000,.018,.016]].reverse(),16,(p,v)=>[...mix([.68,.54,.41],[.52,.38,.27],Math.max(0,v)*.8),0,3]);
-  for (const side of [-1,1]) {
-    s.ball([side*.021,-.006,-.468],[.025,.021,.020],pale(3),9,6);
-    s.ball([side*.066,.062,-.355],[.013,.013,.010],[.40,.28,.19,0,3],7,5);
-    s.ball([side*.040,.038,-.440],[.0125,.0125,.0125],[.03,.025,.03,1,3],10,7);
-    s.ball([side*.043,.043,-.450],[.0036,.0036,.0036],[1.1,1.1,1.1,1,3],6,4);
-    for (let i=0; i<6; i++) {
-      const a = -.7+.28*i, way = unit([side*1,.35*Math.sin(a)-.15,-.25+.16*i]), root = [side*.036,-.010+.004*(i%3),-.476+.004*i], end = add(root,times(way,.085-.006*Math.abs(i-2)));
-      s.tube([[root,[0,.0012,0],[0,0,.0012]],[add(times(add(root,end),.5),[0,.004,0]),[0,.001,0],[0,0,.001]],[end,[0,.0004,0],[0,0,.0004]]],3,[.95,.90,.82,1,3]);
-    }
-    // Small round front paws, held on its chest.
-    s.tube([[-.205,-.052,.066],[-.215,-.092,.052],[-.250,-.112,.034],[-.275,-.112,.026]].map(([z,y,x],i)=>[[side*x,y,z],[[.026,.024,.022,.013][i],0,0],[0,[.024,.022,.018,.010][i]*.7,.012]]),9,(p,v,t)=>t>.6 ? [.20,.13,.10,0,1] : fur(1));
-    // Large webbed back feet.
-    s.tube([[.24,-.010,.055],[.31,-.020,.082],[.36,-.024,.100]].map(([z,y,x],i)=>[[side*x,y,z],[[.040,.032,.028][i],0,0],[0,[.036,.026,.018][i],0]]),9,()=>fur(0));
-    const toes = 5, root = [side*.100,-.024,.350], points = [root], colours = [skin(2)], joins = [];
-    for (let i=0; i<=toes*2; i++) {
-      const t = i/(toes*2), a = -.50+1.0*t, long = (i%2 ? .150 : .172)*(.80+.30*t);
-      points.push(add(root,[side*long*Math.sin(a+.12),-.004,long*Math.cos(a)]));
-      colours.push(i%2 ? [.24,.17,.15,1,2] : skin(2));
-      if (i) joins.push(0,i,i+1);
-    }
-    s.patch(points,colours,joins);
-  }
-  s.ball([0,.012,-.489],[.0155,.0115,.010],[.06,.045,.05,1,3],9,6);
-  // An urchin, which only shows when it has one.
-  const at = [0,-.128,-.262];
-  s.ball(at,[.026,.022,.026],[.40,.18,.55,1,4],8,5);
-  for (let i=0; i<46; i++) {
-    const y = 1-2*(i+.5)/46, a = i*2.4, r = Math.sqrt(1-y*y), out = [r*Math.cos(a),y,r*Math.sin(a)], side = times(unit(cross(out,[.3,1,.2])),.0035);
-    s.patch([add(add(at,times(out,.02)),side),add(add(at,times(out,.02)),times(side,-1)),add(at,times(out,.052))],[[.34,.14,.48,1,4],[.34,.14,.48,1,4],[.62,.36,.78,1,4]],[0,1,2]);
-  }
-  return s.geometry();
-}
-
 // One geometry that turns into another as `effort` goes from 0 to 1.
 function growing(from,to) {
   from.setAttribute('grown',to.getAttribute('position'));
@@ -462,32 +421,6 @@ const looks = {
         skin = mix(skin,skin*vec3(.80,.62,.60),smoothstep(.030,.012,abs(length(local.zy-vec2(-.42,.0))-.17+.05*local.y))*.7*step(-.42,local.z)*step(abs(local.y),.13));
       } else if (part.x<.75) skin *= .90+.16*sin(atan(local.y,local.z-.05)*44.);
       colour = mix(lit(skin),skin,part.x>.75 ? .55 : .5);`
-  },
-  otter:{
-    make:otter, most:1,
-    normal:'spun(normal,aim.x*step(2.5,marks.y)*(1.-step(3.5,marks.y)))',
-    vertex:'vec3 spun(vec3 v,float a) { float c = cos(a), s = sin(a); return vec3(c*v.x-s*v.z,v.y,s*v.x+c*v.z); }',
-    sway:`
-      float part2 = marks.y, z = position.z;
-      if (part2>3.5) p = mix(vec3(0.,-.09,-.26),p,aim.y);
-      if (part2>2.5 && part2<3.5) p = vec3(0.,0.,-.30)+spun(p-vec3(0.,0.,-.30),aim.x);
-      // Its whole body bends up and down as it swims, most of all its back feet.
-      float along = smoothstep(-.35,.55,z), wave = sin(beat-3.2*z);
-      p.y += effort*(.075*along*along*wave+.010*sin(beat));
-      if (part2>1.5 && part2<2.5) p.y += effort*.35*(z-.34)*cos(beat-1.2)+(1.-effort)*(.55*(z-.34)*-1.+.10*(z-.34)*sin(beat*.7+position.x*9.));
-      // Lying down, it rubs its paws together.
-      if (part2>.5 && part2<1.5) p += (1.-effort)*vec3(.012*sin(beat*3.),-.010*abs(sin(beat*3.)),.012*cos(beat*3.)*sign(position.x));`,
-    paint:`
-      vec3 skin = tint;
-      if (part.x<.25) {
-        // Wet fur in locks that run back along it, with silver air held in it under the water.
-        vec2 q = vec2(atan(local.y,local.x)*1.9+.35*sin(local.z*9.),local.z*3.2);
-        float locks = texture2D(ripple,q*vec2(1.1,.8)).b, fine = texture2D(ripple,q*vec2(4.6,2.2)).b, near = smoothstep(9.,2.,distance(world,cameraPosition));
-        skin *= .78+.28*locks+.45*near*(fine-.3);
-        vec3 n = normalize(norm);
-        float edge = pow(1.-abs(dot(n,normalize(cameraPosition-world))),2.5);
-        colour = lit(skin)*1.05+skin*.30+vec3(.10,.13,.13)*edge*(.35+.65*fine);
-      } else colour = mix(lit(skin),skin,.4);`
   },
   seahorse:{
     make:seahorse,
@@ -598,17 +531,20 @@ export function curiousBodies(scene,solid) {
     p.mesh.renderOrder = after ? 5 : 1;
     return [kind,{...p,aim}];
   }));
+  pools.otter = otterBody(scene,solid);
   return {
     clear() { for (const p of Object.values(pools)) p.clear(); },
-    add({kind,x,depth,z,yaw,pitch,roll,beat,effort,aim=[0,0]},size) {
+    add(m,size) {
+      if (m.kind==='otter') return pools.otter.add(m,living.long*size);
+      const {kind,x,depth,z,yaw,pitch,roll,beat,effort,aim=[0,0]} = m;
       const p = pools[kind];
       p.aim.setXY(p.mesh.count,...aim);
-      p.add({x,y:-depth,z,yaw,pitch,roll,phase:beat,effort,scale:(kinds[kind] ?? (kind==='otter' ? living : flyer)).long*size});
+      p.add({x,y:-depth,z,yaw,pitch,roll,phase:beat,effort,scale:(kinds[kind] ?? flyer).long*size});
     },
     done() {
       for (const p of Object.values(pools)) {
         p.done();
-        if (p.mesh.count) p.aim.needsUpdate = true;
+        if (p.mesh.count && p.aim) p.aim.needsUpdate = true;
       }
     }
   };

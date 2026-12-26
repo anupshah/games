@@ -61,11 +61,12 @@ export function portraits(renderer,sea,landscape,player) {
   });
   const one = name=>kind=>beast(kind,({one},m)=>one(name,[m],time));
   const group = values=>kind=>beast(kind,({draw},m)=>draw({...values,members:[m]},time,true));
+  // Only the otter can `look`, and it looks at the camera.
   const curious = ()=>stage('curious',scene=>{
     const bodies = curiousBodies(scene,solid);
     return (m,kind)=>{
       bodies.clear();
-      bodies.add({...m,kind,effort:{puffer:.8,boxfish:0,seahorse:0,otter:.5}[kind] ?? 1},1);
+      bodies.add({...m,kind,look:[-.45,.1],effort:{puffer:.8,boxfish:0,seahorse:0,otter:.5}[kind] ?? 1},1);
       bodies.done();
     };
   });

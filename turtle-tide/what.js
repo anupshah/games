@@ -30,8 +30,8 @@ export const offering = {
   wall:9 // or one in a wall of jellyfish is nearer than this.
 };
 // Which animals come first, how big the ring round each one is, and how near it has to be. A `reef` kind counts
-// towards the few at each visit. `least` is how near one that can hurt may be. The white coral is rare, so from `holds`
-// away, while the turtle is swimming towards it, nothing less important has a box first.
+// towards the few at each visit. `least` is how near one that can hurt may be. The white coral and the otter are easy
+// to miss, so from `holds` away, while the turtle is swimming towards one, nothing less important has a box first.
 export const subjects = {
   humpback:{first:0, size:1.7, near:38},
   whaleshark:{first:0, size:1.2, near:26},
@@ -45,7 +45,7 @@ export const subjects = {
   dolphin:{first:2, size:.5, near:16},
   ridley:{first:2, size:.65, near:14},
   wreck:{first:3, size:1.6, near:30},
-  otter:{first:1, size:.8, near:14},
+  otter:{first:1, size:.8, near:14, holds:34},
   kelp:{first:4, size:1.1, near:15},
   garibaldi:{first:2, size:.4, near:11},
   urchin:{first:5, size:.25, near:8},

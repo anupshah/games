@@ -141,7 +141,7 @@ const weary = params.has('tired') ? clamp(Number(params.get('tired')) || 100*res
 if (weary) assume({at:75,x:0,heading:0,depth:8});
 const animals = creatures(scene,sea.solid);
 const reefLife = wildlife(scene,sea.solid,sea.uniforms,(x,y,z,large)=>fx.bubble(x,y,z,large),
-  (way,p,far)=>audio.scuba(way,clamp(from(swim,p).side/4,-1,1),far));
+  (way,p,far)=>audio.scuba(way,clamp(from(swim,p).side/4,-1,1),far),present);
 const spot = life && reefLife.spot(life);
 if (spot) assume(spot);
 
@@ -1037,6 +1037,13 @@ function astonish() {
     fx[event==='breath' ? 'blow' : 'splash'](m,'whale');
     audio[event==='breath' ? 'blow' : 'splash']('whale',side,m.distance);
   });
+}
+
+// The otter's shell has reached the turtle.
+function present({x,depth,z}) {
+  fx.burst({x,y:-depth,z});
+  audio.sparkle();
+  effort.cheer();
 }
 
 // The wall of jellyfish, which comes when nothing else is about. A pale one is food, but it isn't a fish, so it doesn't count towards the score or the lesson. Returns true

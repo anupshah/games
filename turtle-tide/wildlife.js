@@ -148,8 +148,9 @@ export function reefDen(place) {
   return place.den = den;
 }
 
-// `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are.
-export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
+// `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are. `present` hears where the otter's shell has
+// just reached the turtle.
+export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},present=()=>{}) {
   const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape), odd = new CuriousFish(), oddities = curiousBodies(scene,solid);
   const rays = pool(scene,solid,stingray(),5,speckled,flapping);
   const den = pool(scene,solid,octopus(),1,disguise,curl);
@@ -230,13 +231,19 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
       oddities.clear();
       odd.advance(swim,dt,still,oddities.add,time);
       for (const f of flyers) oddities.add(f,1);
-      seen = otter.advance(swim,dt,time,still);
+      seen = otter.advance(swim,dt,time,still,clear);
       if (seen) {
         oddities.add(otter,1);
-        // Air comes out of its thick fur as it dives.
-        if (dt && otter.state!=='feed' && otter.swims && Math.random()<dt*9) {
-          const t = Math.random()-.5;
-          bubble(otter.x+t*Math.sin(otter.yaw),-otter.depth+.1,otter.z-t*Math.cos(otter.yaw),.8);
+        // Air comes out of its thick fur as it swims, and more of it when it's quick.
+        if (dt && otter.state!=='feed' && otter.swims && Math.random()<dt*(5+38*otter.trail)) {
+          const t = 1.3*(Math.random()-.5), wide = .3*(Math.random()-.5);
+          bubble(otter.x+t*Math.sin(otter.yaw)+wide,-otter.depth+.3*(Math.random()-.5),otter.z-t*Math.cos(otter.yaw)+wide,.8+.6*otter.trail*Math.random());
+        }
+        if (otter.given) {
+          const {x,z,depth} = otter.given;
+          for (let i=0; i<18; i++) bubble(x+.8*(Math.random()-.5),.1+.5*Math.random()-depth,z+.8*(Math.random()-.5),1+Math.random());
+          present(otter.given);
+          otter.given = null;
         }
       }
       oddities.done();
