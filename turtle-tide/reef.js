@@ -10,13 +10,11 @@ import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
 import { paddled, waderShadow } from './water.js';
 
+const step = 12, cell = .5, cells = step/cell, across = 10, side = across*cells+1;
+
 function beach(scene, solid) {
-  // Slide the sample window by whole grid cells, keeping every dune
-  // and triangle fixed in world space on long sideways or return swims.
-  const side = 241, cell = .5; // Corners along each side, and how far apart they are.
-  const sand = new THREE.PlaneGeometry(120,120,side-1,side-1);
+  const sand = new THREE.PlaneGeometry(across*step,across*step,side-1,side-1);
   sand.rotateX(-Math.PI/2);
-  const heights = new Float32Array((side+2)**2); // With one more all round, for the slope at the edges.
   const bottom = new THREE.Mesh(sand,solid(`
     float grain = texture2D(ripple,world.xz*.58).b;
     float drift = texture2D(ripple,world.xz*.055).b;
@@ -39,28 +37,76 @@ function beach(scene, solid) {
   bottom.renderOrder = 2;
   bottom.frustumCulled = false; // It's nearly always in view, so don't measure it each time it moves.
   scene.add(bottom);
-  let lastX, lastZ;
+  return moveSand(bottom);
+}
+
+// Keep one extra 12 m patch on every side, including the corners. The mesh
+// stays whole. Only the sampled heights and normals are kept in patches.
+export function moveSand(bottom, height = sandHeight) {
+  const {position,normal} = bottom.geometry.attributes;
+  const span = across+2, wide = cells+3; // Both endpoints plus one neighbour at each end.
+  const heights = new Float32Array(wide*wide);
+  const patches = Array.from({length:span*span},()=>({data:new Float32Array((cells+1)**2*4)}));
+  const slot = n => (n%span+span)%span;
+  function patch(x,z) {
+    // Coordinates are in patches. Only patches a whole window apart share a slot.
+    const p = patches[slot(z)*span+slot(x)];
+    if (p.x===x && p.z===z) return p.data;
+    p.x = x;
+    p.z = z;
+    for (let j=0,k=0; j<wide; j++) for (let i=0; i<wide; i++,k++) {
+      heights[k] = height(x*step+(i-1)*cell,z*step+(j-1)*cell);
+    }
+    for (let j=0,n=0; j<=cells; j++) for (let i=0; i<=cells; i++) {
+      const k = (j+1)*wide+i+1, dx = heights[k-1]-heights[k+1], dz = heights[k-wide]-heights[k+wide];
+      const size = Math.hypot(dx,2*cell,dz);
+      p.data[n++] = heights[k];
+      p.data[n++] = dx/size;
+      p.data[n++] = 2*cell/size;
+      p.data[n++] = dz/size;
+    }
+    return p.data;
+  }
+
+  const border = [];
+  for (let i=-1; i<=across; i++) border.push([i,-1],[i,across]);
+  for (let j=0; j<across; j++) border.push([-1,j],[across,j]);
+  let lastX, lastZ, next;
   return ({x,z}) => {
     bottom.visible = z > -115;
     if (!bottom.visible) return;
     // Keep the deep end of the grid well below the deepest return view.
-    const cx = 12*Math.round(x/12), cz = Math.max(-24,12*Math.round(z/12));
-    if (cx === lastX && cz === lastZ) return;
+    const cx = Math.round(x/step), cz = Math.max(-24/step,Math.round(z/step));
+    const left = cx-across/2, back = cz-across/2;
+    if (cx===lastX && cz===lastZ) {
+      // Four patches per frame cover the 44 neighbours in 11 frames,
+      // before a 5 m/s swim from the centre reaches an edge even at 10 fps.
+      for (let n=0; n<4 && next<border.length; n++) {
+        const [i,j] = border[next++];
+        patch(left+i,back+j);
+      }
+      return;
+    }
+
+    // A new dive or a jump can arrive before preparation finishes. Fill
+    // any missing patches now, then publish the entire grid together.
+    for (let j=0; j<across; j++) for (let i=0; i<across; i++) {
+      const data = patch(left+i,back+j);
+      for (let row=0,k=0; row<=cells; row++) {
+        let n = ((j*cells+row)*side+i*cells)*3;
+        for (let col=0; col<=cells; col++,n+=3) {
+          position.array[n+1] = data[k++];
+          normal.array[n] = data[k++];
+          normal.array[n+1] = data[k++];
+          normal.array[n+2] = data[k++];
+        }
+      }
+    }
+    bottom.position.set(cx*step,0,cz*step);
+    position.needsUpdate = normal.needsUpdate = true;
     lastX = cx;
     lastZ = cz;
-    bottom.position.set(cx,0,cz);
-    // This happens in the middle of a swim, so take the light from the slope between
-    // neighbours. Working it out from every triangle takes several times as long.
-    const wide = side+2, {position,normal} = sand.attributes;
-    for (let j=0,k=0; j<wide; j++) for (let i=0; i<wide; i++,k++) heights[k] = sandHeight(cx-60+(i-1)*cell,cz-60+(j-1)*cell);
-    for (let j=0,n=0; j<side; j++) for (let i=0; i<side; i++,n+=3) {
-      const k = (j+1)*wide+i+1, x = heights[k-1]-heights[k+1], z = heights[k-wide]-heights[k+wide], size = Math.hypot(x,2*cell,z);
-      position.array[n+1] = heights[k];
-      normal.array[n] = x/size;
-      normal.array[n+1] = 2*cell/size;
-      normal.array[n+2] = z/size;
-    }
-    position.needsUpdate = normal.needsUpdate = true;
+    next = 0;
   };
 }
 
