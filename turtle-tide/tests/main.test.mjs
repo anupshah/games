@@ -27,6 +27,7 @@ import { Paddlers } from '../paddlers.js';
 import { Pod } from '../pod.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
+import { longest, teaching, titles, words as steering } from '../lesson.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
@@ -56,6 +57,7 @@ const stubs = {
   './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
   './lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {ready: true, failed: false, draw(...args) { globalThis.lessoned?.(...args); }}; };',
+  './welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
   './effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rainbow.js': 'export const rainbowFish = () => () => [];',
   './streaks.js': 'export const streaks = () => () => {};',
@@ -2588,31 +2590,96 @@ test('skipping counts as done, and the ordinary dive carries on', async t => {
   assert.ok(!seen.now.on && !seen.now.help && game.phase() === 'playing' && guided.clear.some(Boolean));
 });
 
-test('leaving partway carries on from there another day, with full oxygen', async t => {
-  const seen = taught(t), game = await load('', nobodyYet), keep = {};
-  begin(game);
-  game.press('ArrowRight');
-  while (seen.now.step === 'turn') game.frame();
-  assert.equal(learnt(), '1');
-  game.run(4);
-  game.emit('pagehide');
-  for (const key of ['turtleTideLearnt', 'turtleTideDive']) keep[key] = localStorage.getItem(key);
-  seen.steps.length = 0;
-  const later = await load('', keep, 3_600_000);
-  assert.equal(later.phase(), 'ready');
-  assert.equal(later.air(), capacity);
-  begin(later);
-  later.run(3);
-  assert.deepEqual(seen.steps, ['dive']);
-  // A pause and the ocean book both leave it where it was.
-  later.get('pause').onclick();
-  begin(later);
-  later.run(1);
-  assert.ok(seen.now.step === 'dive' && seen.now.help);
+test('someone partway through the older, longer lesson gets the new one without the welcome, and keeps their dive', async t => {
+  const seen = taught(t), welcomes = greeting(t), first = await load('', {turtleTideDives: '[9]'}), keep = {};
+  begin(first);
+  first.run(12);
+  first.emit('pagehide');
+  const score = Number(first.get('score').value);
+  assert.ok(score > 0);
+  for (const step of ['1','2','3']) {
+    for (const key of ['turtleTideDives', 'turtleTideDive', 'turtleTidePractice']) keep[key] = localStorage.getItem(key);
+    const later = await load('', {...keep, turtleTideLearnt: step}, 3_600_000);
+    assert.deepEqual([later.phase(), later.air(), learnt()], ['ready', capacity, step]);
+    begin(later);
+    later.run(2);
+    assert.ok(seen.now.help && !welcomes.length && Number(later.get('score').value) >= score);
+    later.press('ArrowRight');
+    while (seen.now.on) later.frame();
+    assert.equal(learnt(), '4');
+  }
 });
 
-test('Show me how has every picture again in the same dive, with nothing else about', async t => {
-  const seen = taught(t), near = company(t, 'shark', 30), game = await load('', {turtleTideDives: '[9]', turtleTidePractice: '20'});
+// Holds the welcome open. Each one that shows is a function that closes it.
+function greeting(t) {
+  const shown = [];
+  globalThis.greeted = go => shown.push(go);
+  t.after(() => { delete globalThis.greeted; });
+  return shown;
+}
+
+test('a new player has the welcome once, before the countdown, and then hears how to swim within two seconds', async t => {
+  const seen = taught(t), welcomes = greeting(t), game = await load('', nobodyYet), saved = () => localStorage.getItem('turtleTideWelcomed');
+  game.get('play').onclick();
+  game.run(3);
+  assert.deepEqual([welcomes.length, game.phase(), saved()], [1, 'ready', null]);
+  welcomes[0]();
+  assert.deepEqual([game.phase(), saved()], ['countdown', '1']);
+  while (game.phase() === 'countdown') game.frame();
+  game.run(2);
+  assert.ok(seen.now.help && seen.now.title === titles.first);
+  game.run(longest(1));
+  assert.ok(!seen.now.on);
+  // Leaving in the countdown, or another day, doesn't bring it back.
+  game.get('pause').onclick();
+  game.get('finish').onclick();
+  begin(game);
+  const again = await load('', {turtleTideLearnt: '0', turtleTideWelcomed: '1'});
+  begin(again);
+  again.run(2);
+  assert.ok(welcomes.length === 1 && seen.now.help);
+});
+
+test('a new player who never closed the welcome gets it again, and nobody who has played sees it', async t => {
+  const welcomes = greeting(t), game = await load('', nobodyYet);
+  game.press('ArrowUp');
+  assert.equal(welcomes.length, 1);
+  await load('', {turtleTideLearnt: localStorage.getItem('turtleTideLearnt')});
+  globalThis.document.getElementById('play').onclick();
+  assert.equal(welcomes.length, 2);
+  for (const saved of [{}, {...nobodyYet, turtleTideBest: '3'}, {turtleTideLearnt: '0', turtleTidePractice: '1'}]) {
+    const old = await load('', saved);
+    begin(old);
+    assert.equal(old.phase(), 'playing');
+  }
+  assert.equal(welcomes.length, 2);
+});
+
+test('after how to swim there are gold fish to catch, and one reminder to come up for air', async t => {
+  // Nothing dangerous comes in this one, because that has its own words.
+  const move = Encounters.prototype.advance;
+  Encounters.prototype.advance = function(...args) { this.wait = 99; return move.apply(this, args); };
+  t.after(() => { Encounters.prototype.advance = move; });
+  const seen = taught(t), said = [], game = await load('', nobodyYet);
+  let treats = 0;
+  begin(game);
+  for (let i = 0; i < 20*70 && game.phase() === 'playing'; i++) {
+    game.frame();
+    const {textContent: text} = game.get('hint');
+    if (text && text !== said.at(-1)?.text) said.push({text, air: game.air(), frames: 0});
+    if (text) said.at(-1).frames++;
+    treats = Math.max(treats, seen.now.treats.length);
+    if (seen.now.on) assert.ok(!text);
+  }
+  // Something more important can end it early, and then it comes again.
+  const reminders = said.filter(s => Object.values(steering.rise).includes(s.text) && s.frames > 20*reading(s.text));
+  assert.equal(treats, teaching.fish);
+  assert.equal(reminders.length, 1, JSON.stringify(said));
+  assert.ok(reminders[0].air > 20 && reminders[0].air <= teaching.air);
+});
+
+test('Show me how has the welcome and then how to swim again in the same dive, with nothing else about', async t => {
+  const seen = taught(t), welcomes = greeting(t), near = company(t, 'shark', 30), game = await load('', {turtleTideDives: '[9]', turtleTidePractice: '20'});
   begin(game);
   game.run(6);
   assert.ok(!seen.now && near.live.current);
@@ -2621,6 +2688,8 @@ test('Show me how has every picture again in the same dive, with nothing else ab
   game.get('pause').onclick();
   assert.ok(!game.get('again').hidden);
   game.get('again').onclick();
+  assert.ok(game.phase() === 'paused' && welcomes.length === 1);
+  welcomes[0]();
   assert.equal(game.phase(), 'countdown');
   while (game.phase() === 'countdown') game.frame();
   game.run(2);
@@ -2628,16 +2697,19 @@ test('Show me how has every picture again in the same dive, with nothing else ab
   assert.ok(Number(game.get('score').value) >= score && game.air() > 85);
   while (seen.now.on && game.phase() === 'playing') game.frame();
   assert.equal(game.phase(), 'playing');
-  assert.deepEqual([seen.steps.slice(0, 2), learnt()], [['turn', 'dive'], '4']);
+  assert.deepEqual([seen.steps.slice(0, 3), learnt()], [['turn', 'dive', 'rise'], '4']);
 });
 
-test('the links for the lesson show it to anyone, all in the same way, and save nothing', async t => {
-  const seen = taught(t);
+test('the links for the lesson show it and the welcome to anyone, all in the same way, and save nothing', async t => {
+  const seen = taught(t), welcomes = greeting(t);
   for (const way of ['learn1','learn2','learn3']) {
     const saved = [], old = {turtleTideDives: '[30]', turtleTidePractice: '20', turtleTideLearnt: '4'};
     const game = await load('?try='+way+'&seed=3', {getItem: key => old[key] ?? null, setItem: (...pair) => saved.push(pair), removeItem() {}});
-    begin(game);
-    game.run(8);
+    game.get('play').onclick();
+    assert.equal(game.phase(), 'ready');
+    welcomes.pop()();
+    while (game.phase() === 'countdown') game.frame();
+    game.run(2);
     assert.ok(seen.now.on && seen.now.help && seen.now.step === 'turn', way);
     while (seen.now.on && game.phase()==='playing') game.frame();
     assert.equal(game.phase(), 'playing');
@@ -3073,7 +3145,11 @@ test('a dive closed, stopped for a break or started again in a ride goes on with
   again.run(1);
   assert.ok(!seen.rides.busy && again.get('ride').hidden);
   assert.ok(Number(again.get('score').value) >= caught);
-  // The end of the player's ten minutes.
+  // The end of the player's ten minutes. A ring goes while a shark is coming, so wait for it to pass, or dive again if it bites.
+  for (let i = 0; i < 1800 && !seen.options.calm; i++) {
+    if (again.phase() === 'met') again.press('Enter');
+    again.frame();
+  }
   offer(seen);
   for (let i = 0; i < 240 && !seen.rides.on; i++) {
     const down = seen.rides.ring ? seen.rides.ring.depth-seen.turtle.depth : 0;
@@ -3299,7 +3375,7 @@ test('a first game has no ring in the lesson, even when one is due', async t => 
   begin(game);
   game.run(1);
   seen.rides.wait = 0;
-  for (let i = 0; i < 40 && game.phase() === 'playing'; i++) {
+  for (let i = 0; i < 6; i++) {
     game.run(1);
     assert.equal(seen.options.ready, false);
     assert.ok(!seen.rides.busy);

@@ -37,8 +37,9 @@ import { reading, timing } from './reading.js';
 import { speech } from './speech.js';
 import { message } from './message.js';
 import { Hints } from './hints.js';
-import { Lesson, links, steps } from './lesson.js';
+import { finished, Lesson, links } from './lesson.js';
 import { lessonView } from './lesson-view.js';
+import { welcome } from './welcome.js';
 import { bindHUD } from './hud.js';
 import { position, Shoal } from './fish.js';
 import { coming, danger, groups, Race, view } from './race.js';
@@ -126,7 +127,7 @@ const drawTurtles = turtleBodies(scene,sea.solid,player);
 // `otter` and `urchin` start inside it. `hello` brings the
 // two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
-// `learn1` has the first dive of a new player, with the lesson in lesson.js. `learn2` and `learn3` are the same.
+// `learn1` has the first dive of a new player, with the welcome and then the lesson in lesson.js. `learn2` and `learn3` are the same.
 // `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, `turtles` a few other turtles, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
@@ -184,7 +185,7 @@ surge.much = swaying();
 const chosen = Number(params.get('seed'));
 const teaches = !study && links.includes(params.get('try'));
 // Whether this dive has the lesson: a new player's, until they've finished or skipped it.
-const learning = ()=>replaying || teaches || real && game.learnt<steps.length;
+const learning = ()=>replaying || teaches || real && game.learnt<finished;
 let replaying = false; // Whether the player has asked to see it again.
 const whales = ['whale','humpbacks'].includes(params.get('try'));
 const company = ()=>new Encounters(chosen || 1+Math.floor(Math.random()*1e9),approach || (whales ? 'whales' : teaches ? undefined : params.get('try')));
@@ -196,7 +197,7 @@ const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined,ra
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let showLesson; // Draws the lesson, once there has been one.
-let had = 0; // How many fish there were when the lesson last looked.
+let hello; // Shows the welcome, once there has been one.
 let world; // The seed for what lives around the reefs.
 let strength = 0; // How many rings make the turtle stronger, out of the best try of each fast ride.
 const fullAir = ()=>capacity+extraAir(strength);
@@ -241,9 +242,8 @@ function renew(seed) {
   wonder?.begin();
   challenge = new Challenges(encounters.seed,params.get('try')==='challenge');
   hints = new Hints();
-  lesson = learning() ? new Lesson({from:replaying || teaches ? 0 : game.learnt,all:replaying}) : null;
+  lesson = learning() ? new Lesson() : null;
   if (lesson) showLesson ??= picture();
-  had = 0;
   praise = false;
   threat = new Danger();
   taught = null;
@@ -268,6 +268,7 @@ if (values) {
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
+  if (teaches) game.update({welcomed:0});
   if (rides.trying || ['litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 // The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
@@ -367,7 +368,6 @@ function bringBack(dive) {
   air = freshAir(from.air);
   energy = new Energy(from.energy,lasting(strength));
   shoal = new Shoal(from.collected);
-  had = shoal.collected.size;
   if (lesson) air = freshAir(); // The low oxygen warning mustn't come in the middle of it.
   encounters.resume(dive.lasted,false);
   waitOn(dive.waits ?? {});
@@ -411,6 +411,7 @@ function transition(phase,values={}) {
     challenge.drop();
   }
   if (phase!=='paused') panel?.hide();
+  hello?.hide();
   retime();
   // Record a dive however it ends. A pause or a break doesn't end it.
   const swam = ['playing','paused'].includes(game.phase);
@@ -482,6 +483,10 @@ function start() {
   // The first tap shows what there is now.
   if (moved()) return arrive();
   audio.unlock();
+  if (!game.welcomed && !kept && game.phase!=='paused') return greet(()=>{
+    game.update({welcomed:1});
+    start();
+  });
   if (motion.asks) {
     // Start once they've answered, whatever the answer is.
     answering = true;
@@ -545,8 +550,20 @@ function browse() {
   audio.mute();
   panel.choose({dive:true,then:carryOn,how:manner()});
 }
-// Have the lesson again in the same dive. Everything else starts afresh, as after closing the page, so nothing gets in its way.
+// The welcome for a new player. Its map is one from many dives, because theirs has nothing on it yet. The turtle is where the thumb doesn't hide it.
+function greet(then) {
+  const x = -160, z = -330, heading = .9, example = new Chart(plenty);
+  hello ??= welcome(drawings,{view:size=>example.view({x,z,heading},size),draw:(...where)=>model.draw(...where,{...swim,x,z,heading,yaw:heading},time)});
+  hello.show(then);
+}
+// Have the welcome and then the lesson again in the same dive. Everything else starts afresh, as after closing the page, so nothing gets in its way.
 function relearn() {
+  clock();
+  if (game.phase!=='paused') return;
+  if (moved()) return arrive();
+  greet(restart);
+}
+function restart() {
   clock();
   if (game.phase!=='paused') return;
   if (moved()) return arrive();
@@ -645,7 +662,7 @@ for (const name of ['pointerdown','pointerup','keydown']) window.addEventListene
 if (!study) for (const name of ['pointerup','click','keydown']) window.addEventListener(name,()=>audio.wake());
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
-  if (panel?.open) return; // It has its own buttons, and Escape closes it.
+  if (panel?.open || hello?.open) return; // They have their own buttons, and Escape closes them.
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();
@@ -1278,21 +1295,16 @@ function picture() { return lessonView(camera,{press,slide,lift},skip); }
 function skip() {
   if (!lesson?.on) return;
   lesson.skip();
-  game.update({learnt:steps.length});
+  game.update({learnt:finished});
 }
 function instruct(across,down) {
   if (showLesson.failed) return lesson.skip(); // There's no picture to show.
-  const caught = shoal.collected.size-had;
-  had = shoal.collected.size;
-  lesson.advance(swim,{across,down,entering,caught,breathing:air.breathing,time,how:game.steering,
+  lesson.advance(swim,{across,down,breathing:air.breathing,air:air.level,time,how:game.steering,
     clear:!air.warning && !(air.breathing && air.age<1) && !menaced() && showLesson.ready},step,(event,p)=>{
     if (event==='catch') return catchFish(p.f,p.x,p.y,p.z);
-    if (event==='done') {
-      guide.told ||= lesson.step==='fish';
-      return audio.sparkle();
-    }
+    if (event==='done') return audio.sparkle();
     // Someone who hasn't touched anything may not be there, so they get it again.
-    if (lesson.steered) game.update({learnt:Math.max(game.learnt,event==='end' ? steps.length : steps.indexOf(lesson.step))});
+    if (lesson.steered) game.update({learnt:finished});
   });
 }
 
@@ -1311,10 +1323,11 @@ function teach() {
   // The words that lead to a whale, until the player has had the whole look a few times.
   const calling = game.faces<inviting.enough ? faraway.friend.words : '';
   const {targets} = race;
-  guide.advance(stilled(swim),targets ? {nearby:targets} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
+  guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited(),step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
+  hints.say('air',!lesson || pressing() || menaced() || race.busy || rides.busy || current.on ? '' : lesson.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
   hints.say('treat',race.words);
@@ -1326,6 +1339,7 @@ function teach() {
   hints.say('ship',ships.words);
   beware();
   hints.advance(step,vital() || lesson?.on && !menaced() || effort.asks || cheer>0 && !race.on && !rides.on);
+  if (hints.from==='air' && hints.age>=timing.arrive+reading(hints.text)) lesson.reminded = true;
   game.update({hint:hints.text,hinting:hints.from});
 }
 
@@ -1584,7 +1598,7 @@ function frame(now) {
   if (!study) mark(other ? {target,kind:ships.target ? 'ship' : 'litter',near:0} : threat,
     other ? [{...target.at,radius:littering.radius[target.kind] ?? 1}] : threat.target ? parts(threat.kind,threat.target) : [],
     player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
-  showLesson?.draw(lesson,swim,player.body.position,game.phase==='playing',game.steering,dt);
+  showLesson?.draw(lesson,player.body.position,game.phase==='playing',dt);
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);

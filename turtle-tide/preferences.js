@@ -4,12 +4,12 @@ import { add } from './dives.js';
 import { warning } from './danger.js';
 import { inviting } from './face.js';
 import { crowding } from './jelly-wall.js';
-import { steps } from './lesson.js';
+import { finished } from './lesson.js';
 import { rides as ways } from './rides.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
-  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt'};
+  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed'};
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -20,7 +20,7 @@ function list(text) {
 // Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
 // hasn't ended yet, if there is one. It joins the list when it ends.
 export function preferences(storage = () => localStorage, open) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:0, sound:true, music:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:0, welcomed:0, sound:true, music:true};
   let dives = [];
   function save(key,value) {
     try {
@@ -81,8 +81,10 @@ export function preferences(storage = () => localStorage, open) {
     // their first dive isn't taken for one of those.
     if (storage().getItem(keys.learnt)===null) {
       const played = open!==undefined || dives.length || Object.keys(values).some(name=>typeof values[name]==='number' && count(name,Infinity)) || places().length || Object.keys(animals()).length;
-      save(keys.learnt,values.learnt = played ? steps.length : 0);
-    } else values.learnt = count('learnt',steps.length);
+      save(keys.learnt,values.learnt = played ? finished : 0);
+    } else values.learnt = count('learnt',finished);
+    // Someone who has started learning to swim doesn't need the welcome.
+    values.welcomed = values.learnt || values.practice || values.best || open!==undefined ? 1 : count('welcomed',1);
     values.sound = storage().getItem(keys.sound)!=='false';
     const music = storage().getItem(keys.music);
     // A player who muted the game before it had music starts with music off.

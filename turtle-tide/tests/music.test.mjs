@@ -585,7 +585,7 @@ test('music waits through the countdown and stays silent once the window loses f
       audio.update(1.6, 0, .02, false);
       context.advance(.02);
     }
-    return context.nodes.length - before;
+    return context.nodes.slice(before).filter(n => n.source).length; // Only what can be heard.
   };
   assert.ok(play(2) > 0);
   game.phase = 'countdown';
@@ -604,12 +604,12 @@ function store(entries = {}) {
   return {data, getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, value)};
 }
 test('music starts on, or off for a player who had already muted the game', () => {
-  assert.deepEqual(preferences(() => store()).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, sound: true, music: true});
+  assert.deepEqual(preferences(() => store()).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, welcomed: 0, sound: true, music: true});
   const muted = store({turtleTideSound: 'false', turtleTideBest: '12'}), first = preferences(() => muted);
-  assert.deepEqual(first.values, {best: 12, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 4, sound: false, music: false});
+  assert.deepEqual(first.values, {best: 12, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 4, welcomed: 1, sound: false, music: false});
   // Turning Sound back on must not bring Music with it on the next visit.
   first.save('turtleTideSound', true);
-  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 4, sound: true, music: false});
+  assert.deepEqual(preferences(() => muted).values, {best: 12, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 4, welcomed: 1, sound: true, music: false});
 });
 
 test('both settings, on or off, survive a reload', () => {
@@ -617,16 +617,16 @@ test('both settings, on or off, survive a reload', () => {
     const storage = store(), {save} = preferences(() => storage);
     save('turtleTideSound', sound);
     save('turtleTideMusic', music);
-    assert.deepEqual(preferences(() => storage).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, sound, music});
+    assert.deepEqual(preferences(() => storage).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, welcomed: 0, sound, music});
   }
 });
 
 test('blocked or full storage leaves both settings usable', () => {
   const blocked = preferences(() => { throw Error('denied'); });
-  assert.deepEqual(blocked.values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, sound: true, music: true});
+  assert.deepEqual(blocked.values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, welcomed: 0, sound: true, music: true});
   blocked.save('turtleTideMusic', false);
   const full = {...store({turtleTideSound: 'false'}), setItem() { throw Error('full'); }};
-  assert.deepEqual(preferences(() => full).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, sound: false, music: false});
+  assert.deepEqual(preferences(() => full).values, {best: 0, practice: 0, jellyfish: 0, shark: 0, friends: 0, faces: 0, walls: 0, bags: 0, learnt: 0, welcomed: 0, sound: false, music: false});
 });
 
 test('the game never loads the comparison page', () => {

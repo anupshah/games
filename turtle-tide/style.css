@@ -878,14 +878,14 @@ main[data-phase=paused] {
     border-radius: 24px;
   }
   & > canvas { box-shadow: 0 0 0 3px #c2faffb3, 0 6px 20px #00274080; }
-  /* It looks like the turtle's own speech bubble. */
-  & .here {
-    fill: #fffdf0;
-    stroke: #14455a;
-    stroke-width: 2;
-    & .inside { stroke: none; }
-    & text { fill: #14384a; stroke: none; text-anchor: middle; font-weight: 850; text-shadow: none; }
-  }
+}
+/* It looks like the turtle's own speech bubble. */
+.here {
+  fill: #fffdf0;
+  stroke: #14455a;
+  stroke-width: 2;
+  & .inside { stroke: none; }
+  & text { fill: #14384a; stroke: none; text-anchor: middle; font-weight: 850; text-shadow: none; }
 }
 /* The end of a meeting fades in over the two of them drifting apart. */
 main[data-phase=met] {
@@ -1013,6 +1013,64 @@ dialog {
   }
   & > .go { flex: none; align-self: center; margin: 8px 0 14px; }
 }
+/* The welcome before a first dive. */
+#hello {
+  --button: 58px; /* The buttons in the picture are a little bigger than the real ones. */
+  width: min(94vw, 440px);
+  & .show { position: relative; aspect-ratio: 3 / 2; overflow: hidden; background: radial-gradient(circle at 40% 0, #6fe6ee, #1a9cc4 45%, #06618f); & > div:not(.bar) { position: absolute; inset: 0; } }
+  &:not([data-page=explore]) .explore, &:not([data-page=map]) .map, &:not([data-page=book]) .book { visibility: hidden; }
+  &[data-page=explore] .bar { display: none; }
+  & canvas { opacity: 0; transition: opacity .25s; &[data-drawn=true] { opacity: 1; } }
+  & .explore canvas {
+    position: absolute;
+    width: 50%;
+    &[data-kind=humpback] { width: 84%; left: 19%; top: -13%; }
+    &[data-kind=dolphin] { left: -3%; top: 6%; }
+    &[data-kind=clown] { width: 30%; right: 0; bottom: 30%; }
+    &[data-kind=octopus] { width: 38%; left: -4%; bottom: -2%; }
+    &[data-kind=turtle] { width: 72%; left: 19%; bottom: -9%; }
+  }
+  & .show > div.map { top: 74px; display: grid; place-items: center; & canvas, & svg { grid-area: 1 / 1; opacity: 1; } }
+  & .book {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    align-content: end;
+    padding: 8px;
+    & span { overflow: hidden; border-radius: 12px; background: #0b6f8f; }
+    & canvas { display: block; width: 100%; background: linear-gradient(#5fdbe6, #0f7fae); }
+    /* Still to find. */
+    & [data-met=false] { background: linear-gradient(#3f93b0, #1b5b7a); box-shadow: inset 0 0 0 2px #7fd4ee59; & canvas { background: none; filter: brightness(0) opacity(.72); } }
+  }
+  /* The real buttons, in the order they're in. A thumb presses the one it's about. */
+  & .bar {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 8px;
+    & .pill { display: grid; place-items: center; width: var(--button); height: var(--button); background: #002e49; }
+    & svg { width: 32px; stroke-width: 4; }
+    & [data-for=book] svg { width: 38px; stroke-width: 2.2; }
+    & .thumb { position: absolute; top: 34px; right: 14px; width: 30px; height: 78px; border: 3px solid #14384a; border-radius: 15px; background: #ffe0a3; rotate: -14deg; &::after { content: ''; position: absolute; inset: 3px 5px auto; height: 17px; border-radius: 8px 8px 6px 6px; background: #fff6df; } }
+  }
+  &[data-page=map] .bar .thumb { right: calc(var(--button) + 22px); }
+  &[data-page=map] [data-for=map], &[data-page=book] [data-for=book] { background: #ffbd36; color: #124455; border: 3px solid white; box-shadow: 0 0 0 4px #ffd34f, 0 0 20px 8px #ffd34fb3; }
+  & .words { padding: 12px 16px 16px; & > :first-child { display: grid; align-content: center; min-height: 160px; } } /* So the buttons stay where they are. */
+  & h2 { color: #ffe77a; text-wrap: balance; }
+  & .says { margin: .3em 0 0; font-size: clamp(18px, 2.7dvh, 23px); font-weight: 750; line-height: 1.25; text-wrap: balance; }
+  & .also { display: flex; flex-wrap: wrap; justify-content: center; gap: .4em 1.1em; margin: .6em 0 0; padding: 0; list-style: none; font-size: clamp(17px, 2.5dvh, 21px); font-weight: 850; & li { display: flex; align-items: center; gap: .4em; } & svg { flex: none; width: 1.5em; } & svg:not(.fish) { color: #a5fff2; } }
+  & .dots { display: flex; justify-content: center; gap: 9px; margin: 12px 0; & i { width: 11px; height: 11px; border-radius: 50%; background: #ffffff4d; } & [data-on=true] { background: #ffe77a; } }
+  & .choices { flex-wrap: nowrap; justify-content: space-between; }
+  & .skip { min-width: 96px; min-height: 50px; font-size: clamp(18px, 2.6dvh, 22px); font-weight: 850; &:focus-visible { outline-offset: 3px; } }
+  & .go { flex: 1; gap: .5em; }
+  @media (prefers-reduced-motion: no-preference) {
+    & .thumb { animation: tap 1.5s ease-in-out infinite; }
+    & .explore canvas { animation: drift 5s ease-in-out infinite alternate; &[data-kind=dolphin] { --far: 14px -8px; } &[data-kind=humpback] { --far: -12px 5px; } &[data-kind=turtle] { --far: 5px -7px; } }
+  }
+}
+@keyframes tap { 0%, 60%, 100% { translate: 5px 16px; } 25%, 40% { translate: 0 0; } }
+@keyframes drift { to { translate: var(--far, 0 -6px); } }
 /* The coral has the most to say, so its picture is smaller. */
 #animal[data-kind=coral] {
   @media (orientation: portrait) { & canvas, & img { aspect-ratio: 2 / 1; } }
@@ -1058,6 +1116,13 @@ dialog {
     & .more { margin-bottom: .6em; font-size: 16px; }
     & h2 { font-size: 25px; }
     & .go { min-height: 46px; }
+  }
+  #hello {
+    width: min(94vw, 760px);
+    &[open] { display: grid; grid-template-columns: 1fr 1fr; }
+    & .show { aspect-ratio: auto; min-height: 280px; }
+    & .words { align-self: center; }
+    & .also { flex-direction: column; align-items: center; }
   }
   #steering { flex-basis: auto; }
   main { --top: max(env(safe-area-inset-top), 3dvh); --bottom: max(env(safe-area-inset-bottom), 4dvh); }

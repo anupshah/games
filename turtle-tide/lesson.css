@@ -1,19 +1,19 @@
-/* The picture and words of the first lesson. lesson-view.js adds this file, and moves them. */
+/* The picture and words of "Here's how to swim". lesson-view.js adds this file, and moves them. */
 .said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #lesson {
   position: absolute;
   top: 0;
   left: 0;
-  display: grid;
-  justify-items: end;
-  gap: 8px;
   width: max-content;
   max-width: calc(100vw - 20px);
   /* It's plain and small, because it isn't what to do next. */
   & button {
-    gap: .3em;
-    min-width: 92px;
-    min-height: 48px;
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    gap: .2em;
+    min-width: 84px;
+    min-height: 44px;
     border: 2px solid #dffcff;
     background: #06455fe6;
     font-size: 18px;
@@ -26,27 +26,30 @@
   &[data-done=true] button { visibility: hidden; }
 }
 #lesson .card {
-  position: relative;
-  display: flex;
+  display: grid;
+  grid-template-columns: auto auto;
   align-items: center;
-  gap: .6em;
-  overflow: hidden;
-  padding: 6px .9em 10px 6px;
+  gap: 5px .6em;
+  padding: 6px 8px 8px;
   border: 2px solid #ffe77a;
   border-radius: 20px;
   background: #06587ae6;
   box-shadow: 0 3px 10px #00274080;
-  font-size: clamp(19px, 2.7dvh, 25px);
-  font-weight: 900;
-  line-height: 1.15;
+  font-size: clamp(16px, 2dvh, 20px);
+  font-weight: 850;
+  line-height: 1.12;
   text-align: left;
-  & p { margin: 0; max-width: 8.5em; font: inherit; text-wrap: balance; }
-  & p b { display: block; color: #ffe77a; font-weight: 1000; }
-  & p kbd { margin: 0; min-width: 1.4em; text-align: center; }
-  /* It fills up while the player does it. */
-  & .bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 6px; background: #8dff9a; transform-origin: 0 0; }
-  [data-done=true] & { border-color: #8dff9a; }
-  @media (orientation: landscape) { flex-direction: column; padding: 6px 10px 12px; & p { text-align: center; } }
+  & > b { grid-column: 1 / -1; display: grid; align-content: center; min-height: 44px; padding: 0 92px 0 6px; color: #ffe77a; font-size: 1.3em; font-weight: 1000; }
+  & ul { display: grid; gap: .3em; margin: 0; padding: 0; list-style: none; }
+  & li { display: flex; align-items: center; gap: .4em; padding: .14em .4em .14em .2em; border-radius: 10px; }
+  & li span { max-width: 8.8em; text-wrap: balance; }
+  & li kbd { margin: 0; min-width: 1.4em; text-align: center; }
+  /* The one that the picture is showing. */
+  & [data-now=true] { background: #ffffff2e; }
+  & .tick { flex: none; width: 1.35em; stroke: none; & circle { fill: #002e4980; stroke: #c2faff80; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; opacity: 0; } }
+  & [data-did=true] .tick { & circle { fill: #1f9d55; stroke: white; } & path { opacity: 1; } }
+  [data-done=true] & { border-color: #8dff9a; & > b { color: #b9ff7a; } }
+  @media (orientation: landscape) { grid-template-columns: auto; justify-items: center; & li span { max-width: none; white-space: nowrap; } }
 }
 #lesson .scene {
   position: relative;
@@ -91,9 +94,6 @@
   & .top { top: 12px; right: 7px; display: none; }
   & .skin { fill: #8fd07a; stroke: #14384a; stroke-width: 2; }
   & .shell { fill: #74853b; stroke: #14384a; stroke-width: 2.5; }
-  & .fish { right: 8px; top: 18px; width: 50px; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; display: none; & circle { fill: #193d4d; stroke: none; } }
-  /* A badge on the picture of what the player did. On its own it could be a button. */
-  & .tick { right: 4px; bottom: 4px; width: 34px; opacity: 0; & circle { fill: #1f9d55; stroke: white; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; } }
 }
 #lesson[data-step=turn] { & .side { display: none; } & .top { display: block; } & .path { width: 46px; height: 8px; margin: -4px -23px; } }
 #lesson[data-step=rise] .path { margin-top: 0; }
@@ -106,8 +106,6 @@
   & .side, & .top { right: 5px; width: 54px; }
 }
 #lesson[data-how=tilt] .scene { & .path, & .thumb { display: none; } & .flat { top: 6px; width: 50px; height: 74px; left: 18px; background: linear-gradient(#aeeeff, #2fa9cc); } }
-#lesson[data-step=fish] .scene { & .flat { display: none; } & .side { right: 86px; top: 22px; width: 62px; } & .fish { display: block; } }
-#lesson[data-done=true] .tick { opacity: 1; }
 
 /* With reduced motion, each picture holds still at the end of the movement. */
 #lesson {
@@ -137,14 +135,11 @@
     &[data-step=dive] .up, &[data-step=rise] .down { animation: lesson-press var(--time) ease-in-out infinite; }
     &[data-step=turn] .right { animation: lesson-press-right var(--time) ease-in-out infinite; }
     &[data-step=turn] .left { animation: lesson-press-left var(--time) ease-in-out infinite; }
-    &[data-step=fish] { & .side { animation-name: lesson-swim; } & .fish { animation: lesson-eaten var(--time) ease-in-out infinite; } }
-    &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+    & [data-did=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
   }
 }
 @keyframes lesson-slide { 0%, 15%, 100% { translate: 0 0; } 50%, 80% { translate: var(--x) var(--y); } }
 @keyframes lesson-tip { 0%, 15%, 100% { rotate: 0deg; translate: 0 0; } 50%, 80% { rotate: var(--tip); translate: 0 var(--go); } }
-@keyframes lesson-swim { 0%, 10% { translate: 0 0; } 60%, 90% { translate: 58px 0; } 100% { translate: 58px 0; opacity: 0; } }
-@keyframes lesson-eaten { 0%, 45% { scale: 1; } 58%, 99% { scale: 0; } 100% { scale: 1; } }
 @keyframes lesson-lean { 0%, 15%, 100% { transform: perspective(150px) rotateX(40deg); } 50%, 80% { transform: perspective(150px) rotateX(var(--lean)); } }
 @keyframes lesson-sway { 0%, 50%, 100% { translate: 0 0; } 20%, 35% { translate: var(--x) 0; } 70%, 85% { translate: calc(-1*var(--x)) 0; } }
 @keyframes lesson-swing { 0%, 50%, 100% { rotate: 0deg; } 20%, 35% { rotate: var(--tip); } 70%, 85% { rotate: calc(-1*var(--tip)); } }
@@ -158,5 +153,5 @@
 @keyframes lesson-press-left { 0%, 55%, 95% { background: #fffdf0; } 68%, 88% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
 /* On a small phone held upright, smaller ones leave the turtle in view. */
 @media (max-height: 640px) and (orientation: portrait) {
-  #lesson { gap: 5px; & button { min-height: 44px; } & .scene { zoom: .8; } & .card { font-size: 18px; } }
+  #lesson { & .scene { zoom: .74; } & .card { font-size: 15px; } }
 }

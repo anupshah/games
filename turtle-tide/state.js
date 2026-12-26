@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, welcomed:1, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
     tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -40,8 +40,10 @@ export class GameState {
   get walls() { return this.#values.walls; }
   // Whether the player has met a plastic bag before.
   get bags() { return this.#values.bags; }
-  // How many steps of the first lesson are done.
+  // 4 once "Here's how to swim" is over. An older, longer lesson saved each of its steps.
   get learnt() { return this.#values.learnt; }
+  // Whether the player has had the welcome.
+  get welcomed() { return this.#values.welcomed; }
   // The animal in the "What is this?" panel, while a dive is paused for it.
   get learning() { return this.#values.learning; }
   get asking() { return this.#values.asking; }

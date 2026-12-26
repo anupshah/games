@@ -38,7 +38,7 @@
       <p id="loops" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="142" value="0"></progress></label>
+        <label id="loading">Loading <progress max="145" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly loops map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -146,6 +146,25 @@ Push forward to dive, pull back to rise.</p>
       <div class="found"></div>
     </div>
     <button class="go">Back</button>
+  </dialog>
+  <dialog id="hello" aria-labelledby="hello-title" aria-describedby="hello-says">
+    <div class="show" aria-hidden="true">
+      <div class="explore"></div><div class="map"></div><div class="book"></div>
+      <div class="bar"><span class="pill" data-for="map"><svg viewBox="0 0 24 24"><path d="M8 5v14M16 5v14"/></svg></span><span class="pill" data-for="book"><svg viewBox="0 0 24 24"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg></span><i class="thumb"></i></div>
+    </div>
+    <div class="words">
+      <div aria-live="polite" aria-atomic="true">
+        <span class="said"></span><h2 id="hello-title"></h2>
+        <div id="hello-says"><p class="says"></p>
+          <ul class="also">
+            <li><svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg> Eat fish for energy</li>
+            <li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/></svg> Come up for air</li>
+          </ul>
+        </div>
+      </div>
+      <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="choices"><button class="skip pill">Skip</button><button class="go">Next <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
+    </div>
   </dialog>
   <script type="module">
     // One step for each script that arrives, which is a little under the full bar. Drawing the sea comes after that.
