@@ -302,7 +302,7 @@ export function createMusic(context, output, theme = tune) {
       front.gain.setTargetAtTime(share, context.currentTime, .15);
     }
     if (!near && !coming) return threat?.stop(.1);
-    threat ??= createDangerMusic(context, output, impulse);
+    threat ??= createDangerMusic(context, output, impulse); // It's already there, unless the music was off for the countdown.
     if (since < 0) return threat.play(kind, near, coming, biting);
     return (...beat) => threat.join(kind, near, ...beat);
   }
@@ -357,9 +357,12 @@ export function createMusic(context, output, theme = tune) {
       for (const source of sources.keys()) source.stop(context.currentTime + .07);
       step = Math.ceil(step / metre) * metre % end;
     },
-    // A new dive starts a new section, unless this one had barely begun.
+    // A new dive starts a new section, unless this one had barely begun. The countdown calls this on every frame, and
+    // what a dangerous animal's music needs is made then, so it doesn't hold up a frame when the first one comes.
     newDive() {
       this.stop();
+      if (threat) threat.prepare();
+      else threat = createDangerMusic(context, output, impulse);
       if (heard > metre) enter();
       else step = opened;
       renew();

@@ -10,7 +10,7 @@ export const warning = {
   above:28, // An animal above a turtle on its way up counts from as far off as this, because the turtle gets there so soon.
   passed:1.5, // It ends once the animal is this far behind the turtle.
   grace:.6, // It carries on this long after the animal goes out of view.
-  lead:20, // The music for a shark starts this far before the warning would, very quietly, so it has time to build.
+  heard:54, // The music for a shark starts from this far off, quietly, so it has time to build. That's as soon as one comes, before it's in view.
   touching:1.1, // `near` is 1 from here in.
   rise:.25, // How quickly `near` follows a danger that's coming closer,
   fall:.7, // and how quickly it clears.
@@ -59,7 +59,7 @@ export class Danger {
     }
     // Only for one that's swimming closer and hasn't been warned about, so it never starts again behind the turtle.
     const next = risky && group.kind==='shark' && !group.racing && !this.#said ? group.members.filter(m=>m.closing && from(body,m).ahead>0) : [];
-    const early = target ? (this.coming>0 ? 1 : 0) : clamp(1-(Math.min(...next.map(m=>m.distance))-reach)/warning.lead,0,1);
+    const early = target ? (this.coming>0 ? 1 : 0) : clamp((warning.heard-Math.min(...next.map(m=>m.distance)))/(warning.heard-reach),0,1);
     this.coming = near(this.coming,early,step,early>this.coming ? warning.rise : warning.fall);
     if (!early && this.coming<.01) this.coming = 0;
     if (target) this.kind = group.kind;

@@ -48,7 +48,7 @@ export const animals = {
     body:[[0,0,.72],[0,-.95,.38],[0,-1.75,.32],[0,-2.45,.26],[0,-3,.2]]},
   dolphin:{below:.4, speed:2.7, angle:52, lead:1.7, depth:[1.4,22], group:3, space:3.4, room:4, sight:34, body:bottlenose},
   shark:{danger:true, below:.8, speed:1.8, angle:62, lead:1, depth:[3.5,25], group:1, space:0, room:4.5, sight:44,
-    body:[[1.9,-.07,.27],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
+    body:[[1.9,-.07,.29],[1.45,-.03,.42],[.8,-.04,.53],[.1,-.03,.52],[-.55,0,.35],[-1,.04,.14]]},
   whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:length/2, body:humpback}
 };
 // Both sharks cross the turtle's way in the same way. A great white then goes for it, as hunting.js says. The body above is

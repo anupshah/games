@@ -78,7 +78,7 @@ const looks = {
   white:[whiteShark,skin+`
     // White below a sharp line, which wanders along the side.
     float line = -.13+.045*sin(local.z*2.6+.6)+.022*sin(local.z*7.3)+.012*sin(local.z*17.)+.10*smoothstep(-1.5,-2.2,local.z);
-    float trunk = step(abs(local.x),.535)*step(local.z,1.75);
+    float trunk = step(abs(local.x),.615)*step(local.z,1.75);
     hide = mix(hide,vec3(.98,.99,.97),smoothstep(line+.012,line-.012,local.y)*trunk);
     // A black patch behind the root of the front fin.
     hide *= 1.-.85*smoothstep(1.,.75,length(vec2((local.z+.62)/.12,(local.y+.26)/.075)))*step(.3,abs(local.x))*trunk;

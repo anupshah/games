@@ -14,8 +14,8 @@ const dark = [.035,.05,.07], shine = [1.5,1.5,1.5];
 // The body as [z, top, bottom, half width]. The head is broad and flat, and the back is highest in
 // front of the first fin.
 const shape = through([
-  [-5,.10,-.17,.66],[-4.85,.20,-.29,.74],[-4.6,.28,-.40,.81],[-4.2,.38,-.53,.88],[-3.6,.50,-.67,.94],[-3,.63,-.78,.97],[-2.3,.76,-.86,.97],[-1.5,.86,-.88,.91],
-  [-.6,.89,-.81,.80],[.3,.83,-.67,.65],[1.2,.72,-.50,.48],[2,.61,-.33,.34],[2.7,.52,-.17,.235],[3.3,.45,-.04,.165],[3.75,.41,.05,.10],[4.05,.36,.12,.05]
+  [-5,.10,-.17,.80],[-4.85,.20,-.29,.90],[-4.6,.28,-.40,.99],[-4.2,.38,-.53,1.08],[-3.6,.50,-.67,1.15],[-3,.63,-.78,1.18],[-2.3,.76,-.86,1.16],[-1.5,.86,-.88,1.07],
+  [-.6,.89,-.81,.92],[.3,.83,-.67,.73],[1.2,.72,-.50,.53],[2,.61,-.33,.36],[2.7,.52,-.17,.235],[3.3,.45,-.04,.165],[3.75,.41,.05,.10],[4.05,.36,.12,.05]
 ]);
 // Its mouth is a wide slot right across the front of its head, at this height.
 const slot = -.02;
@@ -67,16 +67,16 @@ export function whaleShark() {
   fin([0,.26,3.86],[0,2.18,4.92],.98,.20,.10,.10,16);
   fin([0,.20,3.86],[0,-1.05,4.52],.90,.18,.09,.14,14);
   for (const side of [-1,1]) {
-    fin([side*.80,-.52,-2.1],[side*2.12,-1.12,-.98],1.18,.32,.15,.34,16,side>0 ? 1.25 : 1.5);
-    fin([side*.36,-.42,1.02],[side*.72,-.72,1.45],.52,.16,.06,.08,8,side>0 ? 1.25 : 1.5);
+    fin([side*.97,-.52,-2.1],[side*2.30,-1.12,-.98],1.18,.32,.15,.34,16,side>0 ? 1.25 : 1.5);
+    fin([side*.40,-.42,1.02],[side*.76,-.72,1.45],.52,.16,.06,.08,8,side>0 ? 1.25 : 1.5);
     // Its eye is very small for something so big, right at the corner of its mouth.
-    const [x,y,z] = [side*.865,-.055,-4.32];
+    const [x,y,z] = [side*1.058,-.055,-4.32];
     s.ball([x,y,z],[.055,.085,.10],[.30,.36,.38,0,4],12,8);
     s.ball([x+side*.035,y,z-.01],[.032,.050,.055],[...dark,0,4],10,7);
     s.ball([x+side*.062,y+.018,z-.026],[.008,.013,.013],[...shine,0,4],6,4);
   }
   // Suckerfish riding along under its belly and behind its fin.
-  for (const [x,y,z,long] of [[.34,-.93,-1.35,.62],[-.12,-.93,-.72,.50],[-.60,-.60,-.25,.44]]) {
+  for (const [x,y,z,long] of [[.34,-.95,-1.35,.62],[-.12,-.93,-.72,.50],[-.60,-.68,-.25,.44]]) {
     s.tube([[-.5,.012,.008],[-.44,.05,.022],[-.28,.064,.045],[-.02,.055,.05],[.24,.032,.034],[.40,.012,.016],[.44,.008,.045],[.5,.004,.055]]
       .map(([t,w,h])=>[[x,y,z+t*long],[w*long*1.6,0,0],[0,h*long*1.6,0]]),10,(p,v)=>[...mix([.20,.24,.27],[.72,.76,.76],smooth(.5,.1,Math.abs(v))*.7),0,4]);
   }
@@ -115,7 +115,7 @@ export const spotted = `
   slate *= .86+.28*texture2D(ripple,vec2(z,way*2.7)*.13).b;
   vec3 hide = tint;
   if (part<.5) {
-    float side = step(0.,local.x)*5.3, girth = way*2.75;
+    float side = step(0.,local.x)*5.3, girth = way*3.05;
     // Small crowded spots on the head, and rows of bigger ones between pale bars on the body.
     float head = smoothstep(-1.75,-2.75,z);
     float small = dotted(vec2(z*6.1+side,girth*6.1+.5*mod(floor(z*6.1+side),2.)),.25,.40);

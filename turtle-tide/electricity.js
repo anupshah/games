@@ -205,7 +205,7 @@ export function createElectricity(context, output, room) {
   const buffers = {}, sources = new Set(), charge = {snap: 0, arc: 0};
   let making, loops = {}, busy = [], side = 0, mood = 1, changes = 0, pause = first(), idle = false;
 
-  // Called on every frame until they're all made. The snaps and the fizz are first, because they're heard first.
+  // Called on every frame until they're all made, which starts in the countdown. The snaps and the fizz are first, because they're heard first.
   function prepare() {
     const until = performance.now() + slice;
     while (performance.now() < until) {
@@ -318,6 +318,7 @@ export function createElectricity(context, output, room) {
     }
   }
   return {
+    prepare,
     // The electricity between two times, for a jellyfish this near.
     play(near, from, to) {
       idle = false;
