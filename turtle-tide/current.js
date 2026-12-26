@@ -41,12 +41,12 @@ export const carrying = {
   most:.95, // The turtle can face this far across it, in radians, which is enough to swim out.
   agile:1.3, // How much more sharply it turns.
   // The turtle hangs this far below the middle, and further from it in a corkscrew. It swings up the outer side of a bend, by `banks` for each
-  // radian in a metre, and at most this far round. It goes back to its place in about `settles` seconds. Steering calms all of it, so the way
-  // out is always straight, and none of it pushes a climbing turtle down.
+  // radian in a metre, and at most this far round. It goes back to its place in about `settles` seconds. Steering calms all of that, so the way
+  // out is always straight, and none of it pushes a climbing turtle down. The shell goes on rolling.
   hangs:1.8, swings:3.3, banks:24, over:.9, settles:1.1, steered:.8,
   lightly:[.25,.55], // Steering less than the first of these doesn't calm it, because a tilted phone is hardly ever quite level.
   lifts:.2, // Nor does pointing up by less than this, unless oxygen is low. Any more is a climb for air.
-  catches:4, // The most the shell turns in radians a second as it catches up after steering.
+  catches:4, // The most the shell turns in radians a second as it catches up, such as after a breath.
   leans:.18, // About how long the turtle takes to roll with it.
   tips:.5, // How much of a drop or a climb the view and the turtle tip with.
   gentler:.4, // How much of each dip is left with reduced motion. There are no corkscrews then.
@@ -238,13 +238,11 @@ export class Current {
     const goes = calm ? 0 : (1-steers)*(1-Math.exp(-step/c.settles))*smooth(0,1.2,this.#age), hangs = between([c.hangs,c.swings],screw);
     const swing = x*Math.cos(turn)-y*Math.sin(turn), rises = x*Math.sin(turn)+y*Math.cos(turn);
     const dx = swing+(-hangs*Math.sin(round)-swing)*goes, sinks = rises+(hangs*Math.cos(round)-rises)*goes, dy = climbs ? Math.min(y,sinks) : sinks;
-    // Scale each turn before wrapping. Steering draws the shell upright, and letting go lets it catch up smoothly.
-    if (calm || climbs) this.#angle = 0;
+    // The shell rolls however the player steers, because only its path has to be straight. It's upright when oxygen is low.
+    if (calm) this.#angle = 0;
     else {
-      this.#angle ??= steers ? this.lean : -turned(from);
-      const angle = this.#angle-(round-from)*(1-steers);
-      const target = steers ? turned(angle)*Math.exp(-steers*step/c.leans) : -turned(round);
-      const change = turned(target-this.#angle), limit = c.catches*step;
+      this.#angle ??= this.lean;
+      const target = -turned(round), change = turned(target-this.#angle), limit = c.catches*step;
       this.#angle = Math.abs(change)<=limit ? target : turned(this.#angle+Math.sign(change)*limit);
     }
     this.#roll(this.#angle);

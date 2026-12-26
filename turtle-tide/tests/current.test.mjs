@@ -139,6 +139,25 @@ test('the shell rolls five times hands off and turns smoothly with partial steer
   }
 });
 
+test('the shell rolls over just the same while the player steers, and is upright when oxygen is low', () => {
+  const rolls = (steer, warned = false) => {
+    const {body, current} = riding(97), leans = new Map();
+    swim(body, current, 6, {steer: () => steer, warned, until: (_, c) => !c.on || c.s > 164, watch(b, was, c, event) {
+      if (!event && c.on) leans.set(Math.round(c.s), c.lean);
+    }});
+    return leans;
+  };
+  const free = rolls([0, 0]);
+  for (const steer of [[1, 0], [-1, 0], [.4, .4], [0, .6], [0, -.6]]) {
+    const leans = [...rolls(steer)].filter(([s]) => free.has(s));
+    assert.ok(leans.length > 10, `${steer}: ${leans.length}`);
+    for (const [s, lean] of leans) assert.ok(Math.abs(turned(lean - free.get(s))) < .3, `${steer} at ${s}: ${lean}, not ${free.get(s)}`);
+  }
+  assert.ok([...free.values()].some(lean => Math.cos(lean) < -.95));
+  // It was on its way over before the oxygen ran low.
+  assert.ok([...rolls([0, 0], true)].every(([s, lean]) => s < 110 || Math.abs(lean) < .05));
+});
+
 test('changing reduced motion at the deepest drop keeps the rider aboard, including on resume', () => {
   for (const still of [false, true]) for (const resume of [false, true]) {
     const body = Object.assign(swimmer(), startBeside()), current = new Current();

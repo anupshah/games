@@ -1,10 +1,9 @@
-import { capacity } from './air.js';
 import { asking } from './effort.js';
 import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
 import { drawMap } from './map.js';
 import { lasts } from './race.js';
-import { stronger, words } from './rides.js';
+import { words } from './rides.js';
 
 const element = id=>document.getElementById(id);
 const glows = 5000; // Milliseconds that a bar shows what it has won.
@@ -164,12 +163,11 @@ export function bindHUD(game,study) {
     element('air').value = Math.ceil(value)+'s';
     filled();
   });
-  // Both bars have room at the end for all that the rings can give. A second is as long on the oxygen bar whatever the turtle's full breath is.
+  // A full bar always fills its pill. When the rings make the turtle stronger, what it has won shows in gold at the end.
   let full = game.full;
   game.watch('full',now=>{
-    const most = capacity+stronger.oxygen, grown = now-full;
+    const grown = now-full;
     full = now;
-    hud.style.setProperty('--full',(now/most).toFixed(4));
     filled();
     if (grown<=0 || game.phase!=='playing') return;
     hud.style.setProperty('--grown',Math.max(.05,grown/now).toFixed(4));

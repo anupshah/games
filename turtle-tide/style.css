@@ -332,8 +332,7 @@ aside {
 #drain { transition: transform 1s linear; }
 .reading { width: 100%; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
 #depth { color: white; font-size: .82em; }
-/* The end of a bar stays empty until the rings have made the turtle that much stronger. */
-.bar .gauge { position: relative; align-self: flex-start; width: calc(100% * var(--full, 1)); @media (prefers-reduced-motion: no-preference) { transition: width .9s cubic-bezier(.3,1.5,.5,1); } }
+.bar .gauge { position: relative; }
 .bar[data-won]:not([data-won='']) {
   border-color: #ffe04f;
   outline: 3px solid #ffe04f;

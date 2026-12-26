@@ -460,7 +460,7 @@ test('the loading bar is nearly full once every script has arrived', () => {
   assert.ok(all <= most && all > most*.9, `${all} of ${most}`);
 });
 
-test('the oxygen bar gets longer with the rings, and the start screen shows them only after a ride', () => {
+test('a whole breath fills the oxygen bar however long the rings have made it, and the start screen shows them only after a ride', () => {
   const {game, get} = page();
   game.update({phase: 'ready', reason: ''});
   assert.ok(get('loops').hidden);
