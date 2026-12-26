@@ -9,13 +9,12 @@ import { bend, body as humpback, length, raised, rate } from './whale.js';
 // Every value that sets when the animals appear and how they behave is here.
 // Distances are in metres and times in seconds.
 export const pacing = {
-  quiet:45, // A new dive has this long without animals.
-  gap:[9,5], // Open water after one has gone, at the start and later in a dive.
+  quiet:12, // A new dive has this long without animals. A great white is the first, so it's in view soon after.
+  gap:[6,4], // Open water after one has gone, at the start and later in a dive.
   missed:2, // The wait is only this long after one that the player never saw.
-  gentle:[18,10], // The same in a player's first dive, which has fewer to deal with.
   build:360, // How long the gap and the groups take to reach their later values.
-  begun:.6, // After a player's first dive, they start this far on.
-  order:['jellyfish','dolphin','shark','whale'], // A first dive meets one kind at a time.
+  begun:.6, // They start this far on.
+  kinds:['jellyfish','dolphin','shark','whale'],
   risky:.5, // How much sooner than chance a dangerous one is picked over a friendly one.
   air:28, // Start nothing with less air than this.
   range:54, // How far away the front of an animal starts, which is out of sight.
@@ -61,6 +60,9 @@ const kindOf = name=>breeds.includes(name) ? 'shark' : name==='whales' ? 'whale'
 // For more chance of room in a race, it can also cross this many degrees to either
 // side of the turtle's way, and come in on these bearings.
 const crossing = {turn:[0,8,-8], angle:[62,50,75]};
+// There are rocks all round where a dive starts, so the first great white has more ways to come. Where it meets the turtle's way it
+// needs this much room, and its own way is only checked for this far past there. By then it's out of sight.
+const arriving = {turn:[0,8,-8,18,-18,30,-30], angle:[62,50,75,35,90], room:5.5, cross:56};
 export const shell = .38; // The turtle's own radius.
 // Hazards stay beyond the drop, and whales over much deeper water.
 const sea = {whale:300, other:36};
@@ -167,11 +169,11 @@ export function swept(old,now) {
 
 export class Encounters {
   current = null;
-  met = 0;
   clock = 0;
+  white = false; // Whether a great white has been in view in this dive. Until then it's what comes.
+
   hold = false; // Set while something else needs the player's attention.
   tilt = 0; // 1 while the player is looking up.
-  gentle = false; // True in a player's first dive.
   divers = ()=>[]; // Set to where the divers near a place will be in so many seconds, so that a dangerous animal keeps away from them.
   whales = false; // Set while other whales are about, because there's only ever one group of them.
   pod = false; // Set when a whole pod of dolphins has its own visits, so that two or three never cross as well.
@@ -191,14 +193,21 @@ export class Encounters {
     this.#next = this.#soon ? 3 : this.#only ? 12 : pacing.quiet;
   }
 
-  // Carry on with a dive that has lasted this long and met so many kinds, after a quiet spell.
-  resume(lasted,met) {
+  // Carry on with a dive that has lasted this long.
+  resume(lasted,white) {
+    this.#next += lasted-this.clock;
     this.clock = lasted;
-    this.met = met;
-    this.#next = lasted+pacing.quiet;
+    this.white = white;
   }
 
-  get progress() { return clamp((this.gentle ? 0 : pacing.begun)+(this.clock-pacing.quiet)/pacing.build,0,1); }
+  get progress() { return clamp(pacing.begun+(this.clock-pacing.quiet)/pacing.build,0,1); }
+  // Whether it's time for one, and how long until it is.
+  get due() { return !this.current && this.clock>=this.#next; }
+  get wait() { return this.current ? 0 : Math.max(0,this.#next-this.clock); }
+  set wait(seconds) { this.#next = this.clock+seconds; }
+  get trying() { return !!this.#only || this.#soon; }
+  // Whether the great white that every dive starts with is still to come.
+  get early() { return !this.white && !this.#only && !this.#soon; }
 
   // `on` hears about an animal coming into view and taking a breath. Returns the
   // kind of dangerous animal the turtle has touched, or undefined.
@@ -207,7 +216,7 @@ export class Encounters {
     if (this.#soon) this.#follow(body);
     const group = this.current;
     if (!group) {
-      if (this.clock>=this.#next && this.clock>=this.#retry && !this.begin(body,air,fish)) this.#retry = this.clock+.5;
+      if (this.due && !this.hold && this.clock>=this.#retry && !this.begin(body,air,fish)) this.#retry = this.clock+.4;
       return;
     }
     // Well inside the kelp the leaves hide them. None comes near it, so the turtle has time to see one again on its way out.
@@ -239,6 +248,7 @@ export class Encounters {
       near = Math.min(near,distance);
       if (visible && !group.seen) {
         group.seen = true;
+        this.white ||= group.breed==='white';
         on('seen',m,kind);
       }
       const {top,length} = group.path;
@@ -253,8 +263,7 @@ export class Encounters {
     const hidden = gone && done && !group.members.some(m=>m.visible);
     if (near>pacing.leave || hidden) {
       this.current = null;
-      const wait = lerp(...(this.gentle ? pacing.gentle : pacing.gap),this.progress);
-      this.#next = this.clock+(group.seen || this.gentle ? wait : pacing.missed);
+      this.#next = this.clock+(group.seen ? lerp(...pacing.gap,this.progress) : pacing.missed);
     }
     return touched;
   }
@@ -288,21 +297,20 @@ export class Encounters {
   }
 
   // Start one if there is room. Try each side, then the other kinds, and leave the water open
-  // if nothing fits. A first dive only has the kinds the player has already met and the next one.
+  // if nothing fits. Nothing else crosses before the first great white.
   begin(body,air,fish=[]) {
     if (this.hold || !this.#settled(body,air)) return false;
-    const order = this.pod ? pacing.order.filter(kind=>kind!=='dolphin') : pacing.order, fresh = this.gentle ? order[this.met] : undefined, random = this.#random;
-    const known = (this.gentle ? order.slice(0,this.met) : order).filter(kind=>kind!==this.#last)
+    const random = this.#random, {early} = this;
+    const known = pacing.kinds.filter(kind=>kind!==this.#last && !(this.pod && kind==='dolphin'))
       .map(kind=>[random()-(animals[kind].danger ? pacing.risky : 0),kind]).sort(([a],[b])=>a-b).map(([,kind])=>kind);
-    const kinds = (this.#only ? [this.#only] : [fresh,...known]).filter(kind=>kind && !(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
+    const kinds = (this.#only ? [this.#only] : early ? ['shark'] : known).filter(kind=>!(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
     const side = random()<.5 ? -1 : 1, {east,south} = this.#drift ?? {};
     const mover = this.#soon ? {...body,heading:Math.atan2(east,-south),speed:Math.hypot(east,south)} : body;
-    for (const kind of kinds) for (const angle of this.#soon ? trying.angle : [animals[kind].angle]) for (const way of [side,-side]) {
-      const group = this.plan(kind,mover,way,fish,angle);
+    for (const kind of kinds) for (const turn of early ? arriving.turn : [0]) for (const angle of this.#soon ? trying.angle : early ? arriving.angle : [animals[kind].angle]) for (const way of [side,-side]) {
+      const group = this.plan(kind,turn ? {...mover,heading:mover.heading+turn*Math.PI/180} : mover,way,fish,angle);
       if (!group) continue;
       this.#bring(group);
       this.#last = kind;
-      if (kind===fresh) this.met++;
       return true;
     }
     return false;
@@ -326,7 +334,7 @@ export class Encounters {
 
   #bring(group) {
     if (group.kind==='shark') {
-      group.breed = this.#breed || turnOf(this.#sharks++);
+      group.breed = this.#breed || (this.early ? 'white' : turnOf(this.#sharks++));
       for (const m of group.members) m.breed = group.breed;
     }
     this.current = group;
@@ -370,12 +378,12 @@ export class Encounters {
     const from = kind==='whale' ? sea.whale : sea.other;
     const open = (x,z,space,depth)=>sandDepth(-z)>=from && roomFor({x,z},space,Math.min(depth,deep)+below)
       && Math.hypot(x-opening.x,z-opening.z)>opening.radius;
-    if (!open(group.x,group.z,Math.max(9,room),group.path.at(0))) return false;
+    if (!open(group.x,group.z,Math.max(this.early ? arriving.room : 9,room),group.path.at(0))) return false;
     for (let t=0; t<1; t+=.08) {
       if (!roomFor({x:lerp(body.x,group.x,t),z:lerp(body.z,group.z,t)},4.5,body.depth)) return false;
     }
     for (const m of group.members) {
-      const start = m.travel, end = speed>.5 ? pacing.cross : start;
+      const start = m.travel, end = speed>.5 ? this.early ? arriving.cross : pacing.cross : start;
       for (let u=start; u<=end; u+=3.5) {
         const p = locate(group,{...m,travel:u});
         if (!open(p.x,p.z,room,p.depth)) return false;

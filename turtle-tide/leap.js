@@ -7,8 +7,8 @@ import { clamp, from, place, roomFor, sandDepth, smooth, step } from './swim.js'
 // with a splash and swims off the same way as the turtle but faster, so it's never near it or over it. The whale itself is the one
 // in humpback.js. Every value is here. Distances are in metres and times in seconds.
 export const leaping = {
-  first:[130,240], // How far into a dive the first one is,
-  again:[380,560], // and how long until another.
+  first:[80,150], // How far into a dive the first one is,
+  again:[160,260], // and how long until another.
   soon:2.6, // The same when trying it.
   retry:.5,
   air:45, // The least oxygen the turtle has.
@@ -48,15 +48,19 @@ export class Leap {
   }
 
   get busy() { return !!this.members.length; }
+  // Whether it's time for one, and how long until it is.
+  get due() { return !this.busy && this.#clock>=this.#due; }
+  get wait() { return this.busy ? leaping.again[0] : Math.max(0,this.#due-this.#clock); }
+  set wait(seconds) { this.#due = this.#clock+seconds; }
 
-  // `quiet` is true when nothing else is going on, `narrow` is how narrow the screen is and `calm` is for reduced motion.
+  // `quiet` is true when nothing else is going on, `turn` when it can look for room, `narrow` is how narrow the screen is and `calm` is for reduced motion.
   // `on` hears of its 'breath' as it comes out and its 'splash'. Call this on every step of a dive.
-  advance(body,{quiet,air=90,narrow=0,calm=false},on=()=>{}) {
+  advance(body,{quiet,turn=true,air=90,narrow=0,calm=false},on=()=>{}) {
     this.#clock += step;
     if (!this.busy) {
-      if (this.#clock<this.#due || (this.#look -= step)>0) return;
-      this.#look = leaping.retry;
-      if (quiet && air>=leaping.air && body.depth<between([leaping.deepest[1],leaping.deepest[0]],narrow)) this.#begin(body,narrow,calm);
+      if (!this.due || !turn || !quiet || this.#clock<this.#look) return;
+      this.#look = this.#clock+leaping.retry;
+      if (air>=leaping.air && body.depth<between([leaping.deepest[1],leaping.deepest[0]],narrow)) this.#begin(body,narrow,calm);
       return;
     }
     const [m] = this.members, {rises,weight,dives,goes} = leaping, {high,steep,rolls} = m.style, t = this.#age += step;
@@ -103,7 +107,7 @@ export class Leap {
 
   // Somewhere ahead that's open and deep all the way along, going across the view.
   #begin(body,narrow,calm) {
-    if (Math.abs(body.turn)>.3) return;
+    if (Math.abs(body.turn)>.5) return;
     const style = calm ? gently : {...leaping,high:between([low.high,leaping.high],narrow),steep:between([low.steep,leaping.steep],narrow)};
     const {rises,meets,across} = leaping, lasts = rises+2*Math.sqrt(2*(style.high+back)/leaping.weight);
     const first = this.#random()<.5 ? -1 : 1, here = {...body,yaw:body.heading};

@@ -56,7 +56,7 @@ test('it moves smoothly, with no jump from one step to the next', () => {
   });
 });
 
-test('it is rare, and waits for quiet, air, open sea and a turtle near the surface', () => {
+test('it comes a few times at most, and waits for quiet, air, open sea and a turtle near the surface', () => {
   let first = Infinity, count = 0;
   for (let seed = 1; seed <= 4; seed++) {
     const leap = new Leap(seed), body = start();
@@ -68,8 +68,8 @@ test('it is rare, and waits for quiet, air, open sea and a turtle near the surfa
     first = Math.min(first, since);
     count += leap.leaps;
   }
-  assert.ok(first >= leaping.first[0] && count <= 8, `${first} ${count}`);
-  for (const [values, place] of [[{quiet: false}], [{air: 40}], [{}, {depth: 12}], [{}, {x: 0, z: -20, depth: 1.5, heading: 0, yaw: 0}]]) {
+  assert.ok(first >= leaping.first[0] && count <= 16, `${first} ${count}`);
+  for (const [values, place] of [[{quiet: false}], [{turn: false}], [{air: 40}], [{}, {depth: 12}], [{}, {x: 0, z: -20, depth: 1.5, heading: 0, yaw: 0}]]) {
     const leap = new Leap(3, true), body = start(place);
     for (let t = 0; t < 20; t += step) leap.advance(body, {quiet: true, air: 80, narrow: 1, ...values});
     assert.equal(leap.leaps, 0);

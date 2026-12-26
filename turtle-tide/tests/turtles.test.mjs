@@ -221,30 +221,18 @@ test('they only set out when nothing else is happening, there’s plenty of oxyg
   assert.equal(visit({now:()=>({few:true})}).log[0].many,3);
 });
 
-test('they keep well away from a visit by the dolphins, and only hold others up for a moment', ()=>{
-  for (const seed of seeds) {
+test('they wait for their turn and a quiet moment, and then come at once', ()=>{
+  for (const seed of seeds) for (const busy of [{quiet:false},{turn:false}]) {
     const p = new Turtles(seed), b = Object.assign(swimmer(),open);
-    let pod = {state:'playing',wait:0}, clock = 0;
-    const run = seconds=>{ for (let t=0; t<seconds && !p.state; t+=step) { p.advance(b,{...free,pod}); clock += step; assert.ok(!p.due || !pod.state && pod.wait>gathering.before); } };
-    run(140);
-    assert.equal(p.state,'');
-    pod = {state:'',wait:150};
-    run(gathering.after-1);
-    assert.equal(p.state,'');
-    pod.wait = gathering.before-1;
-    run(20);
-    assert.equal(p.state,'');
-    pod.wait = 90;
-    run(20);
-    assert.equal(p.state,'coming');
-    const late = new Turtles(seed);
-    let due = 0, longest = 0;
+    let first;
     for (let t=0; t<gathering.first[1]+20; t+=step) {
-      late.advance(b,{...free,quiet:false});
-      due = late.due ? due+step : 0;
-      longest = Math.max(longest,due);
+      p.advance(b,{...free,...busy});
+      if (p.due) first ??= t;
+      assert.equal(p.state,'');
     }
-    assert.ok(longest>1 && longest<gathering.waits+gathering.retry+.1);
+    assert.ok(p.due && !p.wait && first>=gathering.first[0]-1 && first<=gathering.first[1]+1);
+    for (let t=0; t<1; t+=step) p.advance(b,free);
+    assert.equal(p.state,'coming');
   }
 });
 
@@ -255,4 +243,20 @@ test('one goes up for a breath when the turtle is near the top', ()=>{
     assert.ok(heard[0].depth<.45);
     assert.equal(visit({seed,at:{...open,depth:14}}).heard.length,0);
   }
+});
+
+test('ordinary steering, a phone held off level and bumping into one never end a visit, and turning right round does', ()=>{
+  const ways = {
+    'left and right in turn':(p,b,t)=>[Math.sin(t*1.7)>.4 ? 1 : Math.sin(t*1.7)<-.4 ? -1 : 0,0],
+    'a phone held off level':(p,b,t)=>[.2,-.3],
+    'a tap on each key':(p,b,t)=>[t%3<.4 ? 1 : 0,t%3>1 && t%3<1.5 ? -1 : 0],
+    'towards one of them':(p,b)=>{ const r = p.members[0] && from(b,p.members[0]); return [!r || Math.abs(r.side)<.3 ? 0 : Math.sign(r.side)*.5,0]; }
+  };
+  const usual = visit({seed:3}).lasted('together');
+  for (const [name,steer] of Object.entries(ways)) for (const seed of [1,2,3]) {
+    const seen = visit({seed,steer,time:90,at:{...open,depth:6}});
+    assert.equal(seen.states,'coming together leaving',name);
+    assert.ok(seen.lasted('together')>.8*usual,`${name}, seed ${seed}: ${seen.lasted('together').toFixed(1)} s`);
+  }
+  assert.ok(visit({seed:3,steer:p=>[p.state==='together' && p.age>2 ? 1 : 0,0]}).lasted('together')<8);
 });

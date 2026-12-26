@@ -9,7 +9,7 @@ import { danger, pace } from '../race.js';
 import { reading, timing } from '../reading.js';
 import { advance, step } from '../swim.js';
 
-const kinds = pacing.order, full = {level:capacity, breathing:false}, fresh = {jellyfish:0, shark:0};
+const kinds = pacing.kinds, full = {level:capacity, breathing:false}, fresh = {jellyfish:0, shark:0};
 const steps = seconds => Math.round(seconds/step);
 function random(seed) {
   const next = randomSource(seed*7919+13);

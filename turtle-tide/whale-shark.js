@@ -1,3 +1,4 @@
+import { climbs, drawn, Staying } from './alongside.js';
 import { near, smooth, turned } from './sand.js';
 import { clamp, from, place } from './swim.js';
 import { arrival, gap, outline, roam, seen } from './visitor.js';
@@ -6,8 +7,8 @@ import { arrival, gap, outline, roam, seen } from './visitor.js';
 // its tail to its face, and then keeps level with its face for a few seconds. Every value that sets how
 // it behaves is here. Distances are in metres and times in seconds.
 export const gliding = {
-  some:.3, // The share of dives that have one,
-  first:[75,190], // and how far into the dive it comes.
+  some:.5, // The share of dives that have one,
+  first:[60,170], // and how far into the dive it comes.
   range:46, // It comes out of the haze this far off,
   angle:[6,14], // this many degrees to the side of straight ahead.
   lower:1.5, // This much deeper than the turtle,
@@ -29,9 +30,11 @@ export const swimming = {swing:.62, from:-1.5, to:5, lag:.46, nod:.05};
 export const feeding = {hinge:-3.4, drop:.34, lift:.06, every:13, lasts:6.5};
 // Swimming beside it. The turtle slows from the tail on, and then keeps level with its face.
 export const beside = {
-  tail:-6.5, front:4.9, // Along the shark, from here to here,
-  out:4.6, tall:3.6, // and no further than this to the side, or above and below.
-  same:.8, // The turtle has to be going nearly the same way: the cosine of the angle.
+  tail:-8, front:5.5, // Along the shark, from here to here,
+  out:7.5, tall:5.5, // and no further than this to the side, or above and below. Then it's drawn in,
+  keeps:[2.3,3.2], // to this far to the side,
+  far:12, // and let go if something pushes it this far away.
+  same:.35, // The turtle has to be going roughly the same way: the cosine of the angle.
   pass:1.2, // How much faster than the shark it goes until it reaches the face.
   face:2.9, // Where it keeps level,
   looks:8, // for this long.
@@ -53,7 +56,7 @@ const shoal = [[5.5,-.5,.3],[5.9,-.15,-.4],[5.3,-.8,-.55],[5.0,-1.05,.5],[4.2,-1
 export class WhaleShark {
   shark = null;
   fish = []; // The striped ones round its head.
-  #soon; #look = null; #done = false; #share = 0; #swung = 0; #bank = 1;
+  #soon; #look = null; #done = false; #with = false; #staying = new Staying(); #share = 0; #swung = 0; #bank = 1;
 
   constructor(soon=false) { this.#soon = soon; }
 
@@ -80,7 +83,7 @@ export class WhaleShark {
     if (gone) {
       this.shark = this.#look = null;
       this.fish = [];
-      this.#done = false;
+      this.#done = this.#with = false;
       this.#share = 0;
       return true;
     }
@@ -104,30 +107,48 @@ export class WhaleShark {
     });
   }
 
-  // The turtle's speed. `blocked` is true when it's climbing or something else matters more, and then
-  // it has its full speed straight away.
-  pace(turtle,speed,blocked,dt) {
+  // What to steer to stay beside it, or undefined.
+  steer(turtle,across,down) {
+    const m = this.shark;
+    if (!m || !this.#with) return;
+    const {side} = from(m,turtle,m.yaw);
+    return drawn(turtle,{yaw:m.yaw,aside:this.#bank*clamp(Math.abs(side),...beside.keeps)-side,lower:m.depth-turtle.depth},across,down);
+  }
+
+  // The turtle's speed. `blocked` is true when something else matters more, and `across` and `down` are what the player steers. A
+  // turtle that climbs away or is needed elsewhere has its full speed straight away.
+  pace(turtle,speed,blocked,dt,across=0,down=0) {
     const m = this.shark;
     if (!m) return speed;
-    const {ahead,side,down,away} = from(m,turtle,m.yaw), same = Math.cos(turtle.heading-m.yaw);
+    const {ahead,side,down:deeper,away} = from(m,turtle,m.yaw), same = Math.cos(turtle.heading-m.yaw);
     if (this.#done && away>beside.again) this.#done = false;
-    // Turning away from it ends it too.
-    const on = !blocked && !m.leaving && m.clear>.5 && !this.#done && same>beside.same && ahead>beside.tail && ahead<beside.front
-      && Math.abs(side)<beside.out && Math.abs(down)<beside.tall && side*Math.sin(turtle.heading-m.yaw)<.9;
-    if (!on) {
-      this.#share = blocked ? 0 : Math.max(0,this.#share-dt/beside.eases[1]);
+    const can = !blocked && !m.leaving && m.clear>.5;
+    if (!this.#with && can && !this.#done && !climbs(down) && same>beside.same && ahead>beside.tail && ahead<beside.front
+      && Math.abs(side)<beside.out && Math.abs(deeper)<beside.tall) {
+      this.#with = true;
+      this.#bank = Math.sign(side) || 1;
+      this.#staying.begin();
+    }
+    const goes = this.#with && this.#staying.leaves(across,down,Math.sign(side) || this.#bank) || away>beside.far;
+    if (this.#with && (!can || goes)) {
+      this.#with = false;
+      this.#done = goes; // After a breath it can go on.
+    }
+    if (!this.#with) {
+      this.#share = blocked || climbs(down) ? 0 : Math.max(0,this.#share-dt/beside.eases[1]);
       this.#look = null;
     } else {
-      if (!this.#look && ahead>beside.face-.8) this.#look = {age:0,side:Math.sign(side) || 1};
+      if (!this.#look && ahead>beside.face-.8 && Math.abs(side)<4.6) this.#look = {age:0,side:Math.sign(side) || 1};
       if (this.#look) this.#look.age += dt;
       const over = this.#look?.age>beside.looks;
       this.#share = clamp(this.#share+(over ? -dt/beside.eases[1] : dt/beside.eases[0]),0,1);
       if (over && !this.#share) {
         this.#done = true;
+        this.#with = false;
         this.#look = null;
       }
     }
-    if (!this.#share) return speed;
+    if (!this.#share || climbs(down)) return speed;
     const drift = clamp(1.4*(beside.face-ahead),-.5,beside.pass);
     return speed+(Math.min(speed,(m.speed ?? gliding.speed)+drift)-speed)*smooth(0,1,this.#share);
   }
@@ -145,6 +166,6 @@ export class WhaleShark {
     const blend = smooth(0,1,this.#swung);
     return {yaw:turtle.yaw+blend*(turned(m.yaw-turtle.yaw)-this.#bank*(still ? 1.5 : 1.9)),reach:3.6+2.6*narrow,blend,m:{...m,scale:.72},bye:0,arm:this.#bank};
   }
-  // Whether the turtle is level with its face.
-  get gazing() { return !!this.#look; }
+  // Whether the turtle is swimming beside it.
+  get gazing() { return this.#with; }
 }

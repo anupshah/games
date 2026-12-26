@@ -6,8 +6,8 @@ import { arrival, gap, outline, roam, seen } from './visitor.js';
 // lies on its side in the sun. The turtle can swim round it. Every value that sets how it behaves is
 // here. Distances are in metres and times in seconds.
 export const drifting = {
-  some:.45, // The share of dives that have one,
-  first:[60,170], // and how far into the dive it comes.
+  some:.6, // The share of dives that have one,
+  first:[50,150], // and how far into the dive it comes.
   range:38, angle:[4,15], lower:.5, depth:[3,9],
   across:[1.1,1.9], // It goes across the turtle's way, so its whole outline shows.
   way:40, deep:24, room:6, ahead:[4,8,14,22], turn:.22,

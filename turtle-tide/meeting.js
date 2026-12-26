@@ -1,4 +1,5 @@
 import { hand } from './divers.js';
+import { drawn, Staying } from './alongside.js';
 import { inView } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { between, turned } from './sand.js';
@@ -12,7 +13,7 @@ export const meeting = {
   first:[40,65], // The first chance is this far into a dive, picked at random.
   soon:3, // The same when trying it.
   retry:.5, // The wait to look again when something else is going on, or there's no room.
-  missed:6, // The wait after a pair that the turtle turned away from before they noticed it.
+  missed:4, // The wait after a pair that the turtle turned away from before they noticed it.
   lost:.5, // They're off any screen once this share of the way to them, or less, is straight ahead.
   air:[46,36], // The least oxygen for them to set out, and to notice the turtle. A whole meeting takes about 20.
   away:47, // They come out of the haze from this far ahead,
@@ -31,16 +32,17 @@ export const meeting = {
   waits:18, // They wait this long for the turtle to make up its mind.
   gone:1.4, // It has said no once it has been going away for this long.
   touch:.95, // The turtle nuzzles the hand once its nose is this close,
-  leaves:1.75, // and stops once it's this far away.
+  leaves:2.6, // and stops once it's this far away.
   nuzzle:4.8,
   together:6.2,
   goodbye:3.6,
   range:46 // Out of sight.
 };
 // How the turtle slows down for them. It only happens while it's facing the hand, and turning
-// away gives it all its speed back. Nothing here changes the steering or how fast it climbs.
+// away gives it all its speed back. Nothing here changes how fast it climbs.
 export const slowing = {
   from:7, // This far from the hand it starts,
+  draws:4, // and from here the turtle is drawn in to it.
   pace:1.7, // and comes down to this many metres a second.
   facing:.75, // Radians to either side of the hand that count as facing it.
   close:1.5, // For each metre left between its nose and the hand, the most metres a second.
@@ -92,7 +94,7 @@ export class Meeting {
   flipper = 1; // which one, the same way,
   gaze = 0; // and which way its head turns to whoever it's waving to, in radians to the right.
   close = 0; // How far the camera moves in for a better look, from 0 to 1.
-  #random; #clock = 0; #next; #done = false; #cap = Infinity; #least = Infinity; #apart = 0; #course = 0; #urgent = false; #swam = false; #turn = 0; #friend = null;
+  #random; #clock = 0; #next; #again = 0; #staying = new Staying(); #done = false; #cap = Infinity; #least = Infinity; #apart = 0; #course = 0; #urgent = false; #swam = false; #turn = 0; #friend = null;
 
   // `soon` brings them early, for trying it. `turn` picks the question.
   constructor(seed=1,soon=false,turn=0) {
@@ -130,18 +132,30 @@ export class Meeting {
     }
   }
 
-  // `quiet` is true when nothing else is going on, `urgent` when the turtle needs air or is
-  // breathing, and `air` is how much it has. Call this on every step of a dive.
-  advance(body,{quiet,urgent,air}) {
+  // Whether it's time for them, and how long until it is, or null once they've been.
+  get due() { return !this.state && !this.#done && this.#clock>=this.#next; }
+  get wait() { return this.#done ? null : Math.max(0,this.#next-this.#clock); }
+  set wait(seconds) {
+    this.#done = seconds===null;
+    this.#next = this.#clock+(seconds ?? 0);
+  }
+
+  // `quiet` is true when nothing else is going on, `turn` when they can look for room, `urgent` when the turtle needs air or is
+  // breathing, `air` is how much it has, and `across` and `down` are what the player steers. Call this on every step of a dive.
+  advance(body,{quiet,turn=true,urgent,air,across=0,down=0}) {
     this.#clock += step;
     this.age += step;
     this.#urgent = urgent;
     if (urgent && this.busy) this.#go('leaving');
     if (!this.state) {
-      if (this.#done || this.#clock<this.#next) return this.#settle(body);
-      if (!quiet || urgent || air<meeting.air[0] || !this.#begin(body)) this.#next = this.#clock+meeting.retry;
+      if (this.due && turn && quiet && !urgent && air>=meeting.air[0] && this.#clock>=this.#again) {
+        this.#again = this.#clock+meeting.retry;
+        this.#begin(body);
+      }
       return this.#settle(body);
     }
+    // Steering on beside them is fine. A hard turn or a climb means that the player would rather go.
+    if (this.#joined(body) && this.#staying.leaves(across,down)) this.#go('goodbye');
     if (this.state==='coming') this.#coming(body,quiet && air>=meeting.air[1]);
     else if (this.state==='greeting') this.#greeting(body);
     else if (this.state==='nuzzling') this.#nuzzling(body);
@@ -161,11 +175,12 @@ export class Meeting {
     this.#least = Infinity;
     this.#apart = 0;
     if (state!=='greeting') this.words = '';
+    this.#staying.begin();
   }
 
   // Two divers swimming across the way ahead, where there's room for all of it.
   #begin(body) {
-    if (Math.abs(body.turn)>.06 || body.avoid) return false;
+    if (Math.abs(body.turn)>.3 || body.avoid) return false;
     const {heading} = body, depth = clamp(body.depth,...meeting.depth), first = this.#random()<.5 ? -1 : 1;
     const ahead = (far,side=0)=>place({...body,yaw:heading},far,side);
     const spot = ahead(meeting.away-6);
@@ -212,6 +227,21 @@ export class Meeting {
     this.words = questions[this.#turn%questions.length];
     this.#done = true;
     this.#go('greeting');
+  }
+
+  // Whether the turtle is with them, so that it's drawn along: at the hand, or as good as there and facing it, or swimming beside them.
+  #joined(body) {
+    if (this.state==='greeting') {
+      const {far,off} = this.#reach(body);
+      return far<slowing.draws && Math.abs(off)<slowing.facing;
+    }
+    return this.state==='nuzzling' || this.state==='together';
+  }
+  // What to steer to stay with them, or undefined.
+  steer(body,across,down) {
+    if (this.#urgent || !this.#joined(body)) return;
+    if (this.state==='together') return drawn(body,{yaw:this.#course},across,down);
+    return drawn(body,{yaw:body.heading+this.#reach(body).off,lower:this.hand.depth-body.depth},across,down);
   }
 
   // How far its nose is from the hand: east, up and south, and in all.

@@ -1,5 +1,5 @@
 import { reach } from './catching.js';
-import { spheres } from './encounters.js';
+import { inView, spheres } from './encounters.js';
 import { cycle, rise } from './jellyfish.js';
 import { randomSource } from './outcrops.js';
 import { between, near, sandDepth, smooth, turned } from './sand.js';
@@ -11,27 +11,29 @@ import { apart, level, twist, Way } from './way.js';
 // rock, under ships and through an old wreck. Every value about them is here. Distances are in metres and times in seconds.
 export const riding = {
   // When a ring comes.
-  breaths:3, // How many times a player comes up for air in their very first game before a ring can come. With 0, one can come once the lesson is over.
-  first:[30,80], // How far into any later game the first one is due,
-  again:[150,220], // the wait after a ride,
-  missed:[80,130], // and after a ring that the turtle swam past.
+  first:[22,28], // How far into a dive the first one is due, which is just after the great white,
+  again:[90,130], // the wait after a ride,
+  missed:[20,32], // after a ring that the turtle swam past,
+  unseen:[3,6], // and after one that was never in view.
   soon:5, // The same when trying one.
-  waits:14, yields:26, // Once one is due, other animals wait this long for it, and then this long goes by before they wait again.
-  retry:.5, // The wait to look for room again.
-  air:48, // The least oxygen for a ring to come.
+  retry:1, // The wait to look for room again, which leaves time for something else to come.
+  air:40, // The least oxygen for a ring to come.
   low:30, // It goes when there's less than this. Oxygen doesn't fall on a ride, so there's this much at the end too.
   time:110, leaves:75, // The least of the player's ten minutes for a ring to come, and to stay. No ride is cut off by the end of them.
   // Where the ring is: this far ahead and this far to one side, so it's never in the way of a turtle that swims straight on.
   ahead:36, aside:6.5, trying:26,
   easy:3.2, // When trying one, its ring is this deep, so it reaches from the top of the water to well below a turtle that swims straight on.
   nearest:20, // It isn't put any closer than this.
+  turned:[0,.35,-.35,.7,-.7], // If there's no room straight on, its way can start turned this much, in radians.
   ring:3.1, depth:[5.5,11], // How big it is, and how deep.
+  sight:48, // It can be seen from this far off.
   stays:26, // How long it waits,
   behind:14, // or until it's this far behind.
   fades:1, // How long it takes to come and go.
   // The room it needs, all along its way: this much to each side and this deep, this far from the beach.
   room:12, deep:19, beach:75,
-  current:24, // It keeps this far from the middle of the great current.
+  current:24, // It keeps this far from the middle of the great current,
+  whales:24, // and the start of it this far from any whales.
   apart:34, // Two parts of one stream are never nearer than this.
   bends:[0,.005,-.005,.01,-.01,.0125,-.0125], // How sharply it can bend, in radians for each metre.
   looks:6, most:900, // How many places it looks at in each step, and before it gives up.
@@ -277,30 +279,30 @@ export class Rides {
   jellies = []; // The jellyfish in it, as in jelly-wall.js.
   counted = rides.map(()=>0); // How many of the player's fish in this dive are from each ride. Only its best try counts.
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
-  #random; #clock = 0; #at; #look = 0; #since = -Infinity; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0;
+  seen = false; // Whether a ring has been in view in this dive.
+  #random; #clock = 0; #at; #look = 0; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0;
 
-  breaths = 0; // In this game.
-  #first;
-  // `trying` is 1, 2 or 3 to try one of them. `first` is for a player's very first game.
-  constructor(seed=1,trying=0,first=false) {
+  // `trying` is 1, 2 or 3 to try one of them.
+  constructor(seed=1,trying=0) {
     this.#random = randomSource(1+Math.abs(Math.round(seed)*39373%2147483646));
     for (let i=0; i<5; i++) this.#random();
     this.#trying = trying;
-    this.#first = first;
-    // In a first game the breaths are the wait.
-    this.#at = trying || first ? 0 : between(riding.first,this.#random());
+    this.#at = trying ? 0 : between(riding.first,this.#random());
   }
 
   get trying() { return !!this.#trying; }
-  // Whether the player has been in the sea for long enough.
-  get open() { return !this.#first || this.breaths>=riding.breaths; }
   // Whether the turtle is in the stream.
   get on() { return !!this.ride && !this.ride.over; }
   // While this is true, nothing else starts.
   get busy() { return !!this.ring || !!this.ride || this.#over>0 || !!this.#offer; }
   // Whether the player can try the last ride again.
   get offering() { return !!this.#offer && !this.#offer.taken; }
+  // Whether it's time for a ring and there's enough sea and time for one, and how long until it is.
   get due() { return !this.busy && this.#ready; }
+  get wait() { return this.busy ? riding.again[0] : Math.max(0,this.#at-this.#clock); }
+  set wait(seconds) { this.#at = this.#clock+seconds; }
+  // While it's looking for room, which takes a second or so.
+  get looking() { return !!this.#laying; }
   // Seconds since it began, for the music, or -1. `number` is which one it is, from 1.
   get since() { return this.on ? this.ride.age : -1; }
   get number() { return (this.ride ?? this.ring)?.n+1 || 0; }
@@ -329,14 +331,14 @@ export class Rides {
   // The dive has just carried on after a pause, so the stream builds up again.
   again() { if (this.on) this.ride.resumed = 0; }
 
-  // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `calm` is false when the ring has to go,
+  // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `turn` when a ring can start to look for room, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score and stars of
-  // each ride. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'end' or 'left', and 'again' once the
+  // each ride, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'end' or 'left', and 'again' once the
   // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
-  advance(turtle,{quiet=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],time=0},on=()=>{}) {
+  advance(turtle,{quiet=true,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],keep=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#over = Math.max(0,this.#over-step);
-    if (ready && this.open) this.#come(turtle,quiet,air,left,bests);
+    if (ready) this.#come(turtle,quiet,turn,air,left,bests,keep);
     if (this.ring) this.#wait(turtle,calm && air>=riding.low && left>=riding.leaves,bests,on);
     if (this.ride) this.#carry(turtle,across,hand,time,on);
     if (this.#offer || this.#veil) this.#revisit(turtle,calm && left>=riding.spare,on);
@@ -349,42 +351,40 @@ export class Rides {
 
   #rest(wait) { this.#at = this.#clock+(this.#trying ? riding.soon : between(wait,this.#random())); }
 
-  #come(turtle,quiet,air,left,bests) {
+  #come(turtle,quiet,turn,air,left,bests,keep) {
     if (this.busy) return;
-    const turn = this.#clock>=this.#at && -turtle.z>=riding.beach && left>=riding.time;
-    if (!turn) {
-      this.#ready = false;
-      this.#laying = null;
-      return;
-    }
-    // It looks for its chance all the time, but others only wait for it now and then.
-    const waited = this.#clock-this.#since;
-    if (!this.#ready && waited>riding.waits+riding.yields) this.#since = this.#clock;
-    this.#ready = this.#clock-this.#since<=riding.waits;
-    if (!quiet || air<riding.air) return void (this.#laying = null);
-    if (this.#laying) this.#seek(turtle,bests);
-    else if ((this.#look -= step)<=0) {
-      this.#look = riding.retry;
-      if (Math.abs(turtle.turn)<=.5) this.#seek(turtle,bests);
-    }
+    this.#ready = this.#clock>=this.#at && -turtle.z>=riding.beach && left>=riding.time;
+    if (!this.#ready || !quiet || air<riding.air) return void (this.#laying = null);
+    if (this.#laying) this.#seek(turtle,bests,keep);
+    else if (turn && this.#clock>=this.#look && Math.abs(turtle.turn)<=.8) this.#seek(turtle,bests,keep);
   }
 
   // Look for room for a ring and its whole ride. Returns true while there's more to look at.
-  #seek(turtle,bests) {
+  #seek(turtle,bests,keep=[]) {
     if (!this.#laying) {
-      const random = this.#random, trying = this.#trying, n = trying ? trying-1 : choose(bests,random), way = random()<.5 ? -1 : 1;
-      const at = place({...turtle,yaw:turtle.heading},trying ? riding.trying : riding.ahead,trying ? 0 : way*riding.aside*(1+.25*random()));
-      const heading = trying ? turtle.heading : turtle.heading+.7*Math.atan2(way*riding.aside,riding.ahead);
-      const depth = trying ? riding.easy : clamp(turtle.depth,...riding.depth);
-      this.#laying = {n,x:at.x,z:at.z,depth,heading,steps:lay({x:at.x,z:at.z,heading},rides[n].long,random,rides[n].twists)};
+      const random = this.#random, trying = this.#trying, n = trying ? trying-1 : choose(bests,random), first = random()<.5 ? -1 : 1;
+      this.#laying = {n,left:trying ? [[0,0]] : riding.turned.flatMap(turn=>[[first,turn],[-first,turn]])};
     }
-    const {n,x,z,depth,heading,steps} = this.#laying, {done,value} = steps.next();
+    const now = this.#laying, {n} = now;
+    if (!now.steps) {
+      const random = this.#random, trying = this.#trying, [way,turn] = now.left.shift();
+      const {x,z} = place({...turtle,yaw:turtle.heading},trying ? riding.trying : riding.ahead,way && way*riding.aside*(1+.25*random()));
+      now.heading = turtle.heading+.7*Math.atan2(way*riding.aside,riding.ahead)+turn;
+      now.p = {x,z,depth:trying ? riding.easy : clamp(turtle.depth,...riding.depth)};
+      now.steps = lay({x,z,heading:now.heading},rides[n].long,random,rides[n].twists);
+    }
+    const {done,value} = now.steps.next(), {p,heading} = now;
     if (!done) return true;
+    const way = value && from(turtle,p).ahead>=riding.nearest && clearLine(turtle,p) && new Way(value,rides[n].twists);
+    if (way && !keep.some(k=>[0,20,40,60,80,100,120,140].some(s=>{ const at = way.point(s,0,0); return Math.hypot(at.x-k.x,at.z-k.z)<riding.whales; }))) {
+      this.ring = {n,...p,yaw:heading,age:0,leaving:0,was:null,seen:false,way};
+      this.#ready = false;
+    } else if (now.left.length) {
+      now.steps = null;
+      return true;
+    }
     this.#laying = null;
-    const p = {x,z,depth};
-    if (!value || from(turtle,p).ahead<riding.nearest || !clearLine(turtle,p)) return false;
-    this.ring = {n,...p,yaw:heading,age:0,leaving:0,was:null,way:new Way(value,rides[n].twists)};
-    this.#ready = false;
+    this.#look = this.#clock+riding.retry;
     return false;
   }
 
@@ -392,6 +392,7 @@ export class Rides {
   #wait(turtle,calm,bests,on) {
     const {ring} = this, {ahead,side,down} = from(turtle,ring,ring.yaw), was = ring.was;
     ring.age += step;
+    if (!ring.seen && !ring.leaving && ring.age>1 && inView(turtle,ring.x,ring.depth,ring.z,riding.sight)) ring.seen = this.seen = true;
     ring.was = ahead;
     // It counts only from the front, and with the turtle facing it.
     if (!ring.leaving && was>0 && ahead<=0 && Math.hypot(side,down)<=riding.ring+prize.near && Math.cos(turned(turtle.heading-ring.yaw))>.3) return this.#begin(turtle,ring,on);
@@ -399,7 +400,7 @@ export class Rides {
     if (gone || ring.leaving) ring.leaving += step;
     if (ring.leaving<riding.fades) return;
     this.ring = null;
-    this.#rest(riding.missed);
+    this.#rest(ring.seen ? riding.missed : riding.unseen);
   }
 
   #begin(turtle,ring,on) {

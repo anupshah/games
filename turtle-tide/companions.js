@@ -24,8 +24,8 @@ export const escort = {
   wider:.3, // Further out for each metre ahead, which still fits on an upright phone.
   high:.6,
   hurry:3.2, // The most they gain on the turtle.
-  sharp:.72, // They leave if it turns harder than this, from 0 to 1,
-  patience:.35, // for this long.
+  sharp:.8, // They leave if it turns harder than this, from 0 to 1,
+  patience:1.4, // for this long.
   room:7 // They need this much open water ahead.
 };
 export const ahead = {

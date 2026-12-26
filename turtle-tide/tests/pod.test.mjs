@@ -251,19 +251,18 @@ test('they only set out when nothing else is happening, there’s plenty of oxyg
   assert.ok(!comes({},{x:0,z:-30,depth:2}),'they came where the water is shallow');
 });
 
-test('a pod waits its turn, then others get theirs, and it comes back later', ()=>{
-  for (const seed of seeds) {
+test('a pod waits for its turn and a quiet moment, comes at once, and comes back later', ()=>{
+  for (const seed of seeds) for (const busy of [{quiet:false},{turn:false}]) {
     const p = new Pod(seed), b = Object.assign(swimmer(),open);
-    let due = 0, longest = 0, first, clock = 0, back;
-    for (; clock<podding.first[1]+podding.waits+1; clock+=step) {
-      p.advance(b,{...free,quiet:false});
-      due = p.due ? due+step : 0;
-      longest = Math.max(longest,due);
+    let first, back;
+    for (let clock=0; clock<podding.first[1]+20; clock+=step) {
+      p.advance(b,{...free,...busy});
+      assert.equal(p.state,'');
       if (p.due) first ??= clock;
     }
-    assert.ok(first>=podding.first[0]-1 && first<=podding.first[1]+1);
-    assert.ok(longest<=podding.waits+podding.retry+.1,`${longest}`);
-    while (!p.state) p.advance(b,free);
+    assert.ok(p.due && first>=podding.first[0]-1 && first<=podding.first[1]+1);
+    for (let t=0; t<1; t+=step) p.advance(b,free);
+    assert.equal(p.state,'coming');
     while (p.state) p.advance(b,free);
     for (back=0; !p.state && back<300; back+=step) p.advance(b,free);
     assert.ok(back>podding.again[0]-15 && back<podding.again[1]+5,`${back}`);
@@ -379,4 +378,20 @@ test('they take turns to leap', ()=>{
   }
   assert.ok(leaps>10,`${leaps}`);
   assert.equal(again,0);
+});
+
+test('ordinary steering, a phone held off level and bumping into one never end a visit, and turning right round does', ()=>{
+  const ways = {
+    'left and right in turn':(p,b,t)=>[Math.sin(t*1.7)>.4 ? 1 : Math.sin(t*1.7)<-.4 ? -1 : 0,0],
+    'a phone held off level':(p,b,t)=>[.2,-.3],
+    'a tap on each key':(p,b,t)=>[t%3<.4 ? 1 : 0,t%3>1 && t%3<1.5 ? -1 : 0],
+    'towards one of them':(p,b)=>{ const r = p.members[0] && from(b,p.members[0]); return [!r || Math.abs(r.side)<.3 ? 0 : Math.sign(r.side)*.5,0]; }
+  };
+  const usual = visit({seed:3}).lasted('playing');
+  for (const [name,steer] of Object.entries(ways)) for (const seed of [1,2,3]) {
+    const seen = visit({seed,steer,time:90,at:{...open,depth:6}});
+    assert.equal(seen.states,'coming playing leaving',name);
+    assert.ok(seen.lasted('playing')>.8*usual,`${name}, seed ${seed}: ${seen.lasted('playing').toFixed(1)} s`);
+  }
+  assert.ok(visit({seed:3,steer:p=>[p.state==='playing' && p.age>2 ? 1 : 0,0]}).lasted('playing')<8);
 });

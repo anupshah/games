@@ -60,7 +60,7 @@ test('the ones beside stay in view, clear of the face and out of reach, then lea
 test('they follow a gentle turn and leave at a sharp one', () => {
   for (const [turn, stays] of [[.4, true], [1, false]]) {
     let left = 0;
-    swim(3, 9, {steer: (time, life) => time > 6 && life.group ? turn : 0, each: (g, body, time) => { if (time > 6 && time < 7.6 && g?.left) left++; }});
+    swim(3, 9, {steer: (time, life) => time > 6 && life.group ? turn : 0, each: (g, body, time) => { if (time > 6 && time < 8.4 && g?.left) left++; }});
     assert.equal(left === 0, stays, `${left} at a turn of ${turn}`);
   }
 });

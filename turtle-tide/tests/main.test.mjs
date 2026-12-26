@@ -501,7 +501,7 @@ test('a pod comes to play, holds everything else back, and goes at once when the
     game.frame();
     if (!live) continue;
     if (live.state !== pods.at(-1)) pods.push(live.state);
-    if (live.busy) assert.ok(!seen.live.current);
+    if (live.busy) assert.ok(!seen.live.current && seen.live.hold);
     // No race starts beside them, and a rainbow fish keeps clear of them.
     if (live.state && live.age > .1) assert.ok(!told.alone && live.members.every(m => told.animals.includes(m)) && wakes.has(live.members));
   }
@@ -515,12 +515,7 @@ test('a pod comes to play, holds everything else back, and goes at once when the
   t.after(() => { Air.prototype.advance = breathe; });
   begin(again);
   again.run(1);
-  assert.ok(!live.state && !seen.live.hold);
-  // Everything else waits once it's their turn, even before they set out.
-  Object.defineProperty(live, 'due', {configurable: true, value: true});
-  again.frame();
-  assert.ok(seen.live.hold);
-  delete live.due;
+  assert.ok(!live.state);
   while (live?.state !== 'playing' || live.age < 5) again.frame();
   const {members} = live, {clock} = seen.live;
   again.get('pause').onclick();
@@ -612,9 +607,9 @@ test('a far-off shark is never about with another animal, and there is only one 
   };
   t.after(() => { ReefShark.prototype.advance = cruise; });
   // In a real dive the two are seldom wanted at once, so here the usual animals are due all the time.
-  const {gap, gentle, missed, quiet} = pacing;
-  Object.assign(pacing, {gap: [1, 1], gentle: [1, 1], missed: 1, quiet: 5});
-  t.after(() => Object.assign(pacing, {gap, gentle, missed, quiet}));
+  const {gap, missed, quiet} = pacing;
+  Object.assign(pacing, {gap: [1, 1], missed: 1, quiet: 5});
+  t.after(() => Object.assign(pacing, {gap, missed, quiet}));
   for (const link of ['?guide=1&seed=2', '?guide=1&seed=5', '?try=whale&guide=1&seed=3', '?try=humpbacks&guide=1&seed=4', ...[1, 2, 3, 4, 5, 6, 7, 8].map(seed => `?try=farshark&guide=1&seed=${seed}`)]) {
     const game = await load(link);
     begin(game);
@@ -638,40 +633,79 @@ test('a far-off shark is never about with another animal, and there is only one 
   assert.ok(families > 1000 && sharks > 1000 && others > 1000 && turns > 8);
 });
 
-test('a first dive is gentle, and the ones after it are not', async t => {
-  const {advance} = Encounters.prototype;
-  let live;
-  Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
-  t.after(() => { Encounters.prototype.advance = advance; });
-  const game = await load('?guide=1&seed=1');
+// A player who steers round what's dangerous and goes up for air. Being touched ends nothing here, so that every dive goes on.
+async function swims(t, seconds, saved, visit = () => {}) {
+  const seen = {};
+  for (const [name, type] of [['near', Encounters], ['rides', Rides], ['air', Air], ['wall', JellyWall]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) {
+      seen[name] = this;
+      if (name === 'near') seen.body = args[0];
+      const out = advance.apply(this, args);
+      return name === 'near' || name === 'wall' ? undefined : out;
+    };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  const game = await load('', saved);
   begin(game);
-  game.run(1);
-  assert.equal(live.gentle, true);
-  game.press('Escape');
-  game.get('finish').onclick();
-  game.run(1);
-  begin(game);
-  game.run(1);
-  assert.equal(live.gentle, false);
+  let up = false, held = '';
+  const hold = key => {
+    if (key === held) return;
+    if (held) game.emit('keyup', {key: held});
+    if (key) game.press(key);
+    held = key;
+  };
+  for (let time = 0; time < seconds && game.phase() === 'playing'; time += .05) {
+    game.frame();
+    if (!seen.air) continue;
+    if (seen.air.level < 25) up = true; else if (seen.air.level > 85) up = false;
+    hold(up ? 'ArrowDown' : seen.body.depth < 3 ? 'ArrowUp' : '');
+    if (visit(seen, time, game) === false) break;
+  }
+  return {seen, game};
+}
+
+test('a great white is in view early in a first dive and in a later one, and a ring soon after it', async t => {
+  const {random: usual} = Math;
+  t.after(() => { Math.random = usual; });
+  for (const saved of [{turtleTideLearnt: '99'}, {turtleTideDives: '[12]', turtleTidePractice: '9', turtleTideLearnt: '99'}]) {
+    const whites = [], rings = [];
+    for (let seed = 1; seed <= 6; seed++) {
+      Math.random = randomSource(seed*9973);
+      let white, ring, out = false;
+      await swims(t, 150, {...saved}, (seen, time) => {
+        // Out to sea, where there's room for a ring.
+        if (!out && time > 15) { out = true; Object.assign(seen.body, {x: -220, z: -580, heading: 2, yaw: 2}); }
+        if (!white && seen.near.current?.breed === 'white' && seen.near.current.members.some(m => m.visible)) white = time;
+        if (seen.rides.seen) ring ??= time;
+        return !(white && ring);
+      });
+      whites.push(white ?? Infinity);
+      rings.push(ring ?? Infinity);
+    }
+    t.diagnostic(`great white ${whites.map(n => n.toFixed(0))} and ring ${rings.map(n => n.toFixed(0))}`);
+    assert.ok(whites.filter(n => n >= 10 && n <= 60).length >= 5, `${whites}`);
+    assert.ok(rings.filter(n => n <= 120).length >= 5, `${rings}`);
+  }
 });
 
-test('after a break it isn’t the player’s first dive any more', async t => {
-  let live;
-  const {advance} = Encounters.prototype;
-  Encounters.prototype.advance = function(...args) { live = this; return advance.apply(this, args); };
-  t.after(() => { Encounters.prototype.advance = advance; });
-  const game = await load();
-  begin(game);
-  game.run(3);
-  assert.equal(live.gentle, true);
+test('a dive that goes on after the break doesn’t start its waits again', async t => {
+  const {seen, game} = await swims(t, 20, {}), then = seen.near.wait, lasted = seen.near.clock;
+  assert.ok(then < pacing.quiet || seen.near.current);
+  seen.near.white = true;
+  seen.near.wait = 7;
+  seen.rides.wait = 9;
+  seen.rides.seen = true;
   game.skip(600_000);
   game.frame();
   assert.equal(game.phase(), 'break');
   game.skip(60_000);
   game.frame();
   begin(game);
-  game.run(3);
-  assert.equal(live.gentle, false);
+  game.run(1);
+  assert.equal(game.phase(), 'playing');
+  assert.ok(Math.abs(seen.near.clock-lasted-1) < .3 && Math.abs(seen.near.wait-6) < .3 && Math.abs(seen.rides.wait-8) < .3, `${seen.near.wait} ${seen.rides.wait}`);
+  assert.ok(seen.near.white && seen.rides.seen);
 });
 
 test('the link for trying a reef starts a real dive that soon passes over it', async t => {
@@ -1699,7 +1733,7 @@ test('low oxygen clears the words about a whale’s face in one frame, and a loo
   assert.deepEqual([seen.live.friend.wave, seen.live.members[0].face], [wave, face]);
   begin(again);
   again.press('ArrowDown');
-  again.run(1.2);
+  again.run(2);
   assert.ok(!seen.live.members[0].face && seen.live.friend.wave < .01 && seen.body.speed > 3);
   assert.equal(localStorage.getItem('turtleTideFaces'), null);
 });
@@ -1712,7 +1746,7 @@ test('no rainbow fish or dolphins come while a humpback looks at the turtle and 
   const game = await load('?rainbow&try=humpbacks&seed=1&alongside=1');
   begin(game);
   game.run(3);
-  assert.ok(race.told.alone && !pods.other && !race.live.busy);
+  assert.ok(!race.live.busy);
   seen.beside(1);
   game.frame();
   const [m] = seen.live.members;
@@ -1743,15 +1777,14 @@ test('beside a whale shark’s face the compass hides and nothing else comes, an
   const game = await load('?try=whaleshark&seed=1&rainbow');
   begin(game);
   let looked = 0;
-  for (let i = 0; i < 600 && looked < 40; i++) {
+  for (let i = 0; i < 900 && (looked < 40 || seen.speed > 1.9); i++) {
     game.frame();
     if (!seen.gentle?.gazing) continue;
     looked++;
     assert.ok(looked < 3 || !homed.shown);
     assert.ok(!others.group && !others.race.busy);
   }
-  assert.equal(looked, 40);
-  assert.ok(seen.speed < 2);
+  assert.ok(looked >= 40 && seen.speed < 2, `${looked} ${seen.speed}`);
   while (!others.air.warning) others.air.advance(-1);
   game.run(.1);
   assert.ok(seen.speed > 3 && !seen.gentle.gazing);
@@ -1768,10 +1801,6 @@ test('each harmless animal is drawn, moves the turtle aside, holds everything el
     };
     t.after(() => { type.prototype.advance = advance; });
   }
-  // The dolphins would hold everything back as well.
-  const due = Object.getOwnPropertyDescriptor(Pod.prototype, 'due'), wait = Object.getOwnPropertyDescriptor(Harmless.prototype, 'due');
-  Object.defineProperty(Pod.prototype, 'due', {configurable: true, get: () => false});
-  t.after(() => { Object.defineProperty(Pod.prototype, 'due', due); Object.defineProperty(Harmless.prototype, 'due', wait); });
   globalThis.drawn = (name, [m]) => { drawn[name] = m; };
   t.after(() => { delete globalThis.drawn; });
   for (const [name, key] of [['nurse', 'nurse'], ['whaleshark', 'whale'], ['sunfish', 'sunfish'], ['submarine', 'submarine']]) {
@@ -1789,7 +1818,10 @@ test('each harmless animal is drawn, moves the turtle aside, holds everything el
     const gap = () => Math.min(...seen.gentle.touching().flat().map(p => Math.hypot(p.x-seen.body.x, p.z-seen.body.z, p.depth-seen.body.depth)-p.radius));
     game.run(.5);
     assert.ok(gap() > .4, `${name}: ${gap().toFixed(2)} m`);
-    assert.ok(seen.near.hold && !seen.farTold.quiet, `${name} holds the rest back`);
+    for (let i = 0; i < 20; i++) { game.frame(); assert.ok(seen.near.hold, `${name} holds the rest back`); }
+    assert.equal(!!seen.farTold.sharks, name === 'sunfish' || name === 'submarine');
+    seen.near.white = true;
+    game.frame();
     assert.equal(seen.near.friend, name === 'nurse' || name === 'whaleshark');
     seen.waits = false;
     // A shark comes, from water with room for one.
@@ -1798,14 +1830,6 @@ test('each harmless animal is drawn, moves the turtle aside, holds everything el
     game.frame();
     assert.ok(m.leaving && seen.waits, `${name} goes`);
   }
-  // It holds them back while it waits for room, too.
-  const game = await load('?seed=1');
-  begin(game);
-  game.run(1);
-  assert.ok(!seen.near.hold);
-  Object.defineProperty(Harmless.prototype, 'due', {configurable: true, get: () => true});
-  game.run(.1);
-  assert.ok(seen.near.hold);
 });
 
 // Follow the wall of jellyfish. `seen.at` is told about the turtle before each step.
@@ -1950,12 +1974,8 @@ test('its words are counted once for each wall, over any number of dives, and st
   assert.deepEqual(await visit(crowding.lessons), {said: 0, count: crowding.lessons});
 });
 
-test('a player’s first dive never has a wall, and a low oxygen warning clears its words', async t => {
-  const seen = crowds(t), first = await load('?seed=3', {});
-  begin(first);
-  first.run(1);
-  assert.ok(seen.given.first);
-  const game = await load('?try=wall&seed=2');
+test('a low oxygen warning clears the words about a wall', async t => {
+  const seen = crowds(t), game = await load('?try=wall&seed=2');
   begin(game);
   seen.find(game);
   game.run(.2);
@@ -2432,11 +2452,13 @@ test('nothing dangerous starts while a whale leaps', async t => {
   t.after(() => { Encounters.prototype.advance = move; });
   const game = await load('?seed=3');
   begin(game);
-  game.run(3);
-  assert.equal(holds.at(-1), false);
+  // It has its turn every so often, and gets none of them during a leap.
+  game.run(20);
+  assert.ok(holds.includes(false));
   leaps = true;
-  game.run(.2);
-  assert.equal(holds.at(-1), true);
+  holds.length = 0;
+  game.run(20);
+  assert.ok(holds.length > 2000 && !holds.includes(false));
 });
 
 // Watch the lesson that the game draws. Its last frame is `now`.
@@ -2803,16 +2825,6 @@ test('the net and ship links save nothing', async t => {
   assert.equal(JSON.stringify(localStorage), before);
 });
 
-test('a player’s first dive has no ship or net', async t => {
-  const {game, seen} = await sailing(t, '', {});
-  begin(game);
-  for (let i = 0; i < 240; i++) {
-    game.run(1);
-    if (seen.air.level < 40) game.press('ArrowDown'); else if (seen.air.level > 85) game.emit('keyup', {key: 'ArrowDown'});
-    assert.equal(seen.ships.busy || seen.ships.due, false);
-  }
-});
-
 test('a bag that’s steered past is followed by another within ten seconds', async t => {
   const {game, seen, until} = await tried(t, 'bag', 3, {});
   until(6, () => seen.litter?.pieces.length);
@@ -3148,93 +3160,26 @@ test('the best score and stars are saved, and the links never change them', asyn
   }
 });
 
-// Goes up for a whole breath and down again.
-function breath(game, seen, hold) {
-  const {breaths} = seen.rides;
-  hold('ArrowDown');
-  for (let i = 0; i < 400 && !(seen.options.air > 89.9 && seen.turtle.depth < .5); i++) game.frame();
-  game.run(1);
-  hold('ArrowUp');
-  for (let i = 0; i < 200 && seen.turtle.depth < 5; i++) game.frame();
-  hold('');
-  assert.equal(seen.rides.breaths, breaths+1);
-}
-// The number of breaths is only in rides.js, so changing it there is enough.
-test('in a first game the easiest ride comes soon after enough breaths, however few fish were caught, and not before', async t => {
-  // Nothing dangerous comes here, because this player only swims straight on.
-  for (const type of [Encounters, JellyWall]) {
-    const {advance} = type.prototype;
-    type.prototype.advance = () => 0;
-    t.after(() => { type.prototype.advance = advance; });
-  }
-  // Every sea is made from a random number, so these six are the same each time. All of them swim along the beach or away from it,
-  // because nobody steers here and there's no room for a ring in the shallows.
-  const {random: usual} = Math;
-  t.after(() => { Math.random = usual; });
-  let came = 0;
-  for (const [i, [depth, heading]] of [4, 6].flatMap(depth => [0, 1, 5].map(heading => [depth, heading])).entries()) {
-    Math.random = randomSource((i+1)*9973);
-    const {game, seen, hold} = await riders(t, '', {turtleTideLearnt: '99'});
-    begin(game);
-    while (!seen.rides) game.frame();
-    // The breath before the dive isn't one of them.
-    assert.equal(seen.rides.breaths, 0);
-    const start = seen.rides.breaths = riding.breaths-2;
-    game.run(4);
-    assert.equal(seen.rides.breaths, start);
-    Object.assign(seen.turtle, {x: -220, z: -580, heading, yaw: heading, depth});
-    breath(game, seen, hold);
-    for (let i = 0; i < 30 && game.phase() === 'playing'; i++) { game.run(1); assert.ok(!seen.rides.busy && !seen.rides.due); }
-    breath(game, seen, hold);
-    assert.ok(seen.rides.open);
-    let up = false;
-    for (let time = 0; time < 240 && !seen.rides.ring && game.phase() === 'playing'; time += .05) {
-      if (seen.options.air < 35) up = true; else if (seen.options.air > 85) up = false;
-      hold(up ? 'ArrowDown' : seen.turtle.depth < 4 ? 'ArrowUp' : '');
-      game.frame();
-    }
-    if (!seen.rides.ring) continue;
-    came++;
-    assert.equal(seen.rides.ring.n, 0);
-  }
-  assert.ok(came >= 5, `${came} of 6`);
-  t.diagnostic(`${came} of 6`);
-});
-
-test('a first game has no ring in the lesson, however many breaths there were', async t => {
+test('a first game has no ring in the lesson, even when one is due', async t => {
   const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined});
   begin(game);
   game.run(1);
-  seen.rides.breaths = riding.breaths+1;
+  seen.rides.wait = 0;
   for (let i = 0; i < 40 && game.phase() === 'playing'; i++) {
     game.run(1);
     assert.equal(seen.options.ready, false);
-    assert.ok(!seen.rides.busy && !seen.rides.due);
+    assert.ok(!seen.rides.busy);
   }
 });
 
-test('a first game carried on later keeps its breaths, and one saved before they were counted has had enough', async t => {
-  const {game, seen, hold} = await riders(t, '', {turtleTideLearnt: '99'});
-  begin(game);
-  game.run(6);
-  breath(game, seen, hold);
-  game.emit('pagehide');
-  const saved = JSON.parse(localStorage.getItem(saving.key));
-  assert.equal(saved.breaths, 1);
-  const again = await load('', localStorage, 60_000);
-  begin(again);
-  again.run(.2);
-  assert.equal(seen.rides.breaths, 1);
-  delete saved.breaths;
-  localStorage.setItem(saving.key, JSON.stringify(saved));
-  const older = await load('', localStorage, 60_000);
-  begin(older);
-  older.run(.2);
-  assert.ok(seen.rides.open);
-});
-
 test('the easiest ride comes in a second game with hardly any fish caught, and the guide waits for it', async t => {
-  let came = 0, lost = 0, pointed = 0, after = 0;
+  // This player swims straight on, so here nothing that touches the turtle ends the dive.
+  for (const type of [Encounters, JellyWall]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { advance.apply(this, args); };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  let came = 0, pointed = 0, after = 0;
   for (let seed = 1; seed <= 8; seed++) {
     const random = randomSource(seed*9973), {random: usual} = Math;
     Math.random = random;
@@ -3262,15 +3207,13 @@ test('the easiest ride comes in a second game with hardly any fish caught, and t
       }
       if (seen.rides.on) { rode = true; assert.ok(!guided()); }
     }
-    // This player swims straight on, sometimes into a shark or jellyfish.
-    if (game.phase() !== 'playing') lost++;
-    else if (rode) {
+    if (rode) {
       came++;
       for (let i = 0; i < 600 && game.phase() === 'playing'; i++) { game.frame(); if (guided()) { after++; break; } }
     }
   }
-  assert.ok(came >= 4 && came+lost === 8, `${came} and ${lost} of 8`);
-  t.diagnostic(`a ride in ${came} of 8 second games within 4 minutes, ${lost} met something dangerous, the guide spoke for ${Math.round(pointed/20)} s before them, and again after ${after}`);
+  assert.ok(came >= 7, `${came} of 8`);
+  t.diagnostic(`a ride in ${came} of 8 second games within 4 minutes, the guide spoke for ${Math.round(pointed/20)} s before them, and again after ${after}`);
 });
 
 test('the guide waits for a ring, and carries on once the turtle has swum past it', async t => {

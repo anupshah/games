@@ -236,19 +236,17 @@ test('the links bring one into the way of a turtle that doesn’t steer, over ma
   }
 });
 
-test('it’s rare, never in a first dive, and never without plenty of oxygen and deep, open water', t => {
+test('one comes in most dives, and never without plenty of oxygen and deep, open water', t => {
   let some = 0, nets = 0;
   for (let seed=1; seed<=300; seed++) {
-    const first = new Trawler(seed,undefined,true), ships = new Trawler(seed), air = new Air();
+    const ships = new Trawler(seed), air = new Air();
     const body = {...swimmer(),...open,depth:8};
     let came = 0;
     for (let i=0; i<steps(210); i++) {
-      first.advance(body,{air});
       ships.advance(body,{air});
       if (ships.busy && !came) came = ships.crafts[0];
       if (came) break;
     }
-    assert.equal(first.busy,false);
     some += Number(!!came);
     nets += Number(!!came?.net);
   }

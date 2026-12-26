@@ -311,3 +311,47 @@ test('nothing about the turtle jumps as it goes from the nuzzle to the wave, eve
     }});
   }
 });
+
+// What a child does with keys or a phone that isn't meant as "go away".
+const wobbles = {
+  'left and right in turn':t=>[Math.sin(t*1.7)>.4 ? 1 : Math.sin(t*1.7)<-.4 ? -1 : 0,0],
+  'a phone held off level':()=>[.35,-.3],
+  'a phone held off level the other way':()=>[-.5,.3],
+  'a tap on each key':t=>[t%3<.4 ? 1 : 0,t%3>1 && t%3<1.15 ? -1 : 0]
+};
+// As main.js does it: the turtle is steered by the meeting, and the meeting is told what the player steers.
+function steered(seed,drive) {
+  const m = new Meeting(seed,true), b = Object.assign(swimmer(),open), states = [];
+  let since;
+  for (let time=0; time<80 && !(m.state==='leaving' && m.age>3); time+=step) {
+    if (m.state==='nuzzling' || m.state==='together') since ??= time;
+    const [across,down] = drive(m,b,time,since===undefined ? 0 : time-since);
+    b.speed = m.pace(3.8);
+    advance(b,...m.steer(b,across,down) ?? [across,down],step);
+    nudge(b,m.people.filter(p=>Math.hypot(p.x-b.x,p.z-b.z)<4).flatMap(p=>parts('person',p,person)),false,step);
+    m.advance(b,{...calm,across,down});
+    if (states.at(-1)!==m.state) states.push(m.state);
+  }
+  return {m,b,states:states.join(' ').trim()};
+}
+
+test('once the turtle is with the divers, ordinary steering and a light upward tilt never end it', () => {
+  for (const [name,way] of Object.entries(wobbles)) for (let seed=1; seed<6; seed++) {
+    const {m,states} = steered(seed,(m,b,time)=>['nuzzling','together'].includes(m.state) || m.steer(b,0,0) ? way(time) : toHand(m,b));
+    assert.equal(states,whole,`${name}, seed ${seed}`);
+    assert.ok(m.met);
+  }
+});
+
+test('a hard turn or a climb that’s held ends it with a goodbye, and a climb rises at once', () => {
+  for (const keys of [[1,0],[-1,0],[0,-1]]) {
+    let deep;
+    const {states} = steered(2,(m,b,time,since)=>{
+      if (since<2) return m.state==='greeting' ? toHand(m,b) : [0,0];
+      if (keys[1] && since>=2.5) deep ??= b.depth;
+      return keys;
+    });
+    assert.ok(/nuzzling goodbye leaving$/.test(states),states);
+    if (keys[1]) assert.ok(deep<open.depth-.6,`${deep}`);
+  }
+});

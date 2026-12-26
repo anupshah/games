@@ -10,18 +10,16 @@ import { WhaleShark, gliding } from './whale-shark.js';
 // dive or start a warning. This decides when each can come, and their own files say how they
 // behave. Distances are in metres and times in seconds.
 export const sharing = {
-  apart:45, // The least time between two of them over deep water.
-  waits:12, // Once one is due over deep water, other animals wait this long for it,
-  yields:45, // and then have this long to themselves.
+  apart:15, // The least time between two of them over deep water.
   retry:.5, // The wait to look for room again.
   air:34, // The least oxygen for one to come.
-  near:26, // Nothing else comes while the turtle is this near a grey nurse shark,
+  near:13, // Nothing else comes while the turtle is this near one,
   reached:4 // and it can only touch one that's this near.
 };
 export const kinds = ['nurse','whaleshark','sunfish','submarine'];
 
 export class Harmless {
-  #random; #clock = 0; #look = 0; #turns; #since = 0; #now = null; #only; #ready = false;
+  #random; #clock = 0; #look = 0; #turns; #now = null; #only; #ready = false;
 
   // `only` brings just one kind, soon, for trying it.
   constructor(seed=1,only) {
@@ -37,11 +35,14 @@ export class Harmless {
       : [[this.whale,gliding],[this.sunfish,drifting],[this.submarine,cruising]].map(([animal,{some,first,deep}],i)=>({animal,deep,at:chances[2*i]<some ? between(first,chances[2*i+1]) : Infinity}));
   }
 
-  // Whether other animals should wait, because it's time for one of these and the water here is deep enough.
+  // Whether it's time for one of these and the water here is deep enough.
   get due() { return !this.#now && this.#ready; }
+  // How long until each one is due, and null for one that has been or never comes.
+  get waits() { return this.#turns.map(t=>t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
+  set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
   // child who followed it would have the sea to themselves for the whole dive.
-  get busy() { return this.#now?.members[0]?.leaving===false || this.nurse.members.some(m=>m.distance<sharing.near); }
+  get busy() { return this.gazing || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }
   // Whether a harmless shark is about.
   get sharks() { return !!this.nurse.shark || !!this.whale.shark; }
   get gazing() { return this.whale.gazing; }
@@ -51,9 +52,9 @@ export class Harmless {
     return [this.nurse,this.whale,this.sunfish,this.submarine].filter(a=>a.members[0]?.distance<far).map(a=>a.parts());
   }
 
-  // `quiet` is true when nothing else is about, `hurry` when something that matters more has started,
+  // `quiet` is true when nothing else is about, `turn` when one of these can look for room, `hurry` when something that matters more has started,
   // `urgent` when the turtle needs air, and `climbing` when it's on its way up.
-  advance(turtle,{quiet=true,hurry=false,urgent=false,climbing=false,air=90}={}) {
+  advance(turtle,{quiet=true,turn=true,hurry=false,urgent=false,climbing=false,air=90}={}) {
     if (!this.#only || this.#only==='nurse') this.nurse.advance(turtle,step,{quiet:quiet && !this.#now,hurry});
     this.#clock += step;
     const now = this.#now;
@@ -65,27 +66,23 @@ export class Harmless {
       }
       return;
     }
-    if ((this.#look -= step)>0) return;
-    this.#look = sharing.retry;
     // Over shallow sand it waits until the turtle is back in deep water.
-    const turn = this.#turns.find(t=>this.#clock>=t.at && sandDepth(-turtle.z)>=t.deep);
-    if (!this.#ready) this.#since = this.#clock;
-    this.#ready = !!turn;
-    if (!turn) return;
-    if (this.#clock>this.#since+sharing.waits) {
-      this.#rest(sharing.yields);
-      this.#ready = false;
-    } else if (quiet && !urgent && !hurry && air>=sharing.air && turn.animal.begin(turtle,this.#random)) {
-      this.#now = turn.animal;
-      this.#ready = false;
-      turn.at = Infinity;
-    }
+    const can = this.#turns.filter(t=>this.#clock>=t.at && sandDepth(-turtle.z)>=t.deep);
+    this.#ready = can.length>0;
+    if (!can.length || !turn || !quiet || urgent || hurry || air<sharing.air || this.#clock<this.#look) return;
+    this.#look = this.#clock+sharing.retry;
+    const next = can.find(t=>t.animal.begin(turtle,this.#random));
+    if (!next) return;
+    this.#now = next.animal;
+    this.#ready = false;
+    next.at = Infinity;
   }
 
   // None of them comes for this long.
   #rest(time) { for (const t of this.#turns) t.at = Math.max(t.at,this.#clock+time); }
 
-  // How fast the turtle goes beside a whale shark.
-  pace(turtle,speed,blocked) { return this.whale.pace(turtle,speed,blocked,step); }
+  // How fast the turtle goes beside a whale shark, and what to steer to stay there.
+  pace(turtle,speed,blocked,across,down) { return this.whale.pace(turtle,speed,blocked,step,across,down); }
+  steer(turtle,across,down) { return this.whale.steer(turtle,across,down); }
   view(turtle,narrow,still,dt) { return this.whale.view(turtle,narrow,still,dt); }
 }

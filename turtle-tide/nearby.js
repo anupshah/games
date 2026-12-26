@@ -98,6 +98,25 @@ function whites(patch,swim) {
   });
 }
 
+// How near the turtle is to an animal when the two are together, by the names in animal-facts.js. Reef animals react from about this
+// far. Fish to eat, the small ones that live on a reef, and animals that keep away or only leap past aren't here.
+export const together = {
+  whale:9, // From a whale's skin, at any part of it.
+  silver:6, dolphin:9, ridley:9, whaleshark:9, sunfish:8, submarine:8, nurse:7, blacktip:6, otter:7, diver:9,
+  octopus:8, puffer:7, lionfish:7, boxfish:7, seahorse:7, moray:6, garibaldi:7, stingray:5
+};
+// The animal that the turtle is close to or doing something with, or ''. No rainbow fish, challenge or ring starts then.
+export function companion(sea,life,swim,time) {
+  const {encounters:{current:group},faraway,harmless,pod,mates} = sea;
+  if (faraway.near<together.whale || faraway.friend.with || group?.kind==='whale' && group.members.some(m=>m.distance<together.whale)) return 'whale';
+  if (harmless.gazing) return 'whaleshark';
+  if (pod.busy) return 'dolphin';
+  if (mates.busy) return 'ridley';
+  const by = animalsNear({...sea,shoal:nothing},life,swim,time,'').filter(a=>from(swim,a).away<(together[a.kind] ?? 0)).map(a=>a.kind);
+  return by.find(kind=>kind!=='silver') ?? by[0] ?? ''; // The silver ones can be asked to leave.
+}
+const nothing = {nearby:[]};
+
 // Whether there's no box because a dangerous animal is too near.
 export function risky({encounters:{current:group},wall},swim) {
   const within = (m,far)=>Math.hypot(m.x-swim.x,m.z-swim.z,m.depth-swim.depth)<far;

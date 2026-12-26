@@ -11,8 +11,8 @@ import { clearing, rate } from './whale.js';
 // fades into the blue long before the turtle could reach it, so it needs no warning. Every value
 // that sets how they behave is here. Distances are in metres and times in seconds.
 export const horizon = {
-  first:26, // A dive has this long without any,
-  rest:[14,30], // and there's this long between them.
+  first:85, // A dive has this long without any,
+  rest:[10,20], // and there's this long between them.
   range:{humpbacks:72,shark:51}, // How far off they start,
   angle:[7,19], // and how many degrees to the side of straight ahead.
   keep:[36,43], // A shark has gone by the first of these and shows fully from the second.
@@ -52,6 +52,9 @@ export class Faraway {
   // What the turtle does as it waves to a whale, for `motion.js`, and the words that lead to one's face.
   get friend() { return this.#face; }
 
+  // What to steer to stay beside a whale, or undefined.
+  steer(body,across,down) { return this.#face.steer(body,across,down); }
+
   view(body,narrow,still) { return this.#face.view(body,narrow,still); }
 
   pace(body,speed,conditions) {
@@ -79,16 +82,18 @@ export class Faraway {
     for (const m of this.members) m.clear = 1;
   }
 
-  // `quiet` is true when a new one can come, and `danger` while a dangerous animal is about.
-  advance(body,dt,{quiet=true,danger=false,sharks=true}={}) {
+  // Whether it's time for one, and how long until it is.
+  get due() { return !this.#group && this.#wait<=0; }
+  get wait() { return this.#group ? horizon.rest[0] : Math.max(0,this.#wait); }
+  set wait(seconds) { this.#wait = seconds; }
+
+  // `quiet` is true when a new one can come, `turn` when it can look for room, and `danger` while a dangerous animal is about.
+  advance(body,dt,{quiet=true,turn=true,danger=false,sharks=true}={}) {
     const g = this.#group;
     this.#wait -= dt;
     this.#sing(body,dt);
     if (!g) {
-      if (this.#wait<=0 && quiet && !danger) {
-        this.#wait = 1;
-        this.#arrive(body,sharks);
-      }
+      if (this.due && turn && quiet && !danger) this.#arrive(body,sharks);
       return;
     }
     g.age += dt;

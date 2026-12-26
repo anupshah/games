@@ -6,7 +6,8 @@ import { swimmer } from './swim.js';
 
 // A dive that's still there after closing the page. Every value about saving is here, and times are in seconds.
 // The sea is always built in the same way, so where the turtle is and which fish it has caught are enough to
-// bring back the same view. The animals start afresh, so nothing dangerous is ever near.
+// bring back the same view. No animal is near then, but each one's wait goes on from where it was, so nothing starts from the
+// beginning again.
 export const saving = {
   key:'turtleTideDive',
   version:3, // Add one when an update moves the reefs or the fish, or changes what's saved. Older dives are then left out.
@@ -23,19 +24,19 @@ const count = value=>Number.isSafeInteger(value) && value>=0;
 // What's in the storage, or null if it's missing, damaged or from another version.
 export function parse(text) {
   try {
-    const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,met,breaths=0,rides=[]} = d;
+    const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,rides=[],waits={}} = d;
     const good = d.version===saving.version && typeof d.id==='string' && count(d.at)
       && number(x,-farthest,farthest) && number(z,-farthest,farthest) && number(depth,0,100) && number(heading,-longest,longest)
       && number(air,0,capacity+1) && number(energy,0,1) && count(score) && score<=longest && number(lasted,0,longest) && number(time,0,longest)
-      && Number.isSafeInteger(seed) && count(met) && count(breaths) && Array.isArray(rides) && rides.every(count) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
+      && Number.isSafeInteger(seed) && !!waits && typeof waits==='object' && Object.values(waits).flat().every(w=>w===null || typeof w==='boolean' || number(w,-longest,longest)) && Array.isArray(rides) && rides.every(count) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
     return good ? d : null;
   } catch { return null; }
 }
 
 // What to save. A race's fish, and the ones for doing a challenge or from the first lesson, aren't in the sea, so they only count towards the score.
-export function describe({swim:{x,z,depth,heading},air,energy,collected,lasted,time,seed,met,dived,breaths,rides}) {
+export function describe({swim:{x,z,depth,heading},air,energy,collected,lasted,time,seed,waits,rides}) {
   const caught = [...collected].filter(id=>!/^(ball|shoal|gift|lesson|saved)\//.test(id)).slice(-saving.fish);
-  return {x,z,depth,heading,air:air.level,energy:energy.level,score:collected.size,caught,lasted,time,seed,met,dived,breaths,rides};
+  return {x,z,depth,heading,air:air.level,energy:energy.level,score:collected.size,caught,lasted,time,seed,waits,rides};
 }
 
 // The turtle, out of any rock or coral and facing the same way, and the fish it has caught.

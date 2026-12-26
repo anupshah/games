@@ -27,7 +27,7 @@ export const scenery = {
   some:.78, // and the share of them that have one.
   seen:38, // It's in sight from this close.
   octopus:.7, // The share of banks and wide reefs with an octopus. octopus.js has how it behaves.
-  divers:[200,240], // Seconds before the first divers in open water, and at least this long between sightings. divers.js has the ones who keep to the reefs.
+  divers:[120,160], // Seconds before the first divers in open water, and at least this long between sightings. divers.js has the ones who keep to the reefs.
   clear:14 // How far to the side of the turtle's way they swim.
 };
 
@@ -195,6 +195,12 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{}) {
     },
     // True while divers are near, so no animal arrives at the same time.
     get busy() { return !!sighting; },
+    // Where the divers that are passing will be in so many seconds, so that a dangerous animal keeps away.
+    later(seconds) {
+      if (!sighting || sighting.force) return [];
+      const {x,z,yaw,depth} = sighting;
+      return [{x:x+Math.sin(yaw)*.75*seconds,z:z-Math.cos(yaw)*.75*seconds,depth}];
+    },
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
     // Tells `add` about each animal close enough to ask about, as its kind, the animal, and where it is.

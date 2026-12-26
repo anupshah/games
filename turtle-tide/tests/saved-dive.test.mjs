@@ -16,7 +16,7 @@ function store(entries = {}) {
 }
 const fail = () => { throw Error('blocked'); };
 const about = (swim, more = {}) => describe({swim, air: new Air(50), energy: new Energy(.7), collected: new Set(), lasted: 90, time: 120,
-  seed: 5, met: 1, dived: true, ...more});
+  seed: 5, ...more});
 const good = {version: saving.version, id: 'a', at: 5, ...about(swimmer(60))};
 
 test('a dive comes back in the same place, facing the same way, with everything it had', () => {
@@ -78,12 +78,14 @@ test('a damaged, old or missing save is left out', () => {
   assert.ok(parse(JSON.stringify(good)));
   for (const text of [null, '', '{', 'null', '7', '[]', '{}']) assert.equal(parse(text), null);
   const wrong = {version: 0, id: 5, at: -1, x: 'a', z: 1e9, depth: -1, heading: null, air: 200, energy: 2, score: 1.5, caught: 'shelf/1',
-    lasted: null, time: -5, seed: .5, met: -1};
+    lasted: null, time: -5, seed: .5};
   for (const [name, value] of Object.entries(wrong)) {
     assert.equal(parse(JSON.stringify({...good, [name]: value})), null, name);
     const {[name]: gone, ...rest} = good;
     assert.equal(parse(JSON.stringify(rest)), null, 'without '+name);
   }
+  for (const waits of [null, 5, {ring: 'soon'}, {ring: 1e9}, {harmless: [1, {}]}]) assert.equal(parse(JSON.stringify({...good, waits})), null, JSON.stringify(waits));
+  assert.ok(parse(JSON.stringify({...good, waits: {ring: 4.5, wall: null, harmless: [null, 3], white: true}})));
   assert.equal(parse(JSON.stringify({...good, score: 1, caught: ['a', 'b']})), null);
   assert.equal(parse(JSON.stringify({...good, score: 1, caught: [3]})), null);
 });

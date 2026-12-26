@@ -66,7 +66,7 @@ function careful(late=.3,miss=2.1) {
 }
 const steering = (...args)=>{ const see = careful(...args); return (body,wall)=>see(body)(wall); };
 
-test('one comes in some dives, never in the first, and only over deep, open water with nothing else about', () => {
+test('one comes in some dives, and only over deep, open water with nothing else about', () => {
   let some = 0;
   for (let seed=1; seed<=300; seed++) {
     const wall = new JellyWall(seed), body = Object.assign(swimmer(),{x:-220,z:-900,heading:seed,depth:6,speed:4,turn:0});
@@ -89,27 +89,24 @@ test('one comes in some dives, never in the first, and only over deep, open wate
     assert.ok(!wall.busy);
     return wall;
   };
-  never({first:true});
+  never({turn:false});
   never({quiet:false});
   never({urgent:true});
   never({air:crowding.air-1});
-  never({hope:false,quiet:false});
   never({body:{z:-60}});
 });
 
-test('it asks the others to wait only for a short time', () => {
-  const wall = new JellyWall(1), body = Object.assign(swimmer(),{x:-220,z:-900,heading:2,depth:6,speed:4,turn:0});
-  let waited = 0, longest = 0, total = 0;
-  const busy = new JellyWall(1,true);
-  for (let i=0; i<200/step; i++) {
-    busy.advance(body,{quiet:false});
-    waited = busy.due ? waited+step : 0;
-    longest = Math.max(longest,waited);
-    total += busy.due ? step : 0;
+test('a wall that finds no room stays due, and a dive that carries on doesn’t wait for it again', () => {
+  const wall = new JellyWall(1,true), body = Object.assign(swimmer(),{x:-220,z:-900,heading:2,depth:6,speed:4,turn:0});
+  for (let i=0; i<60/step; i++) wall.advance(body,{quiet:false});
+  assert.ok(wall.due && !wall.wait);
+  const again = new JellyWall(2);
+  for (const wait of [30,null]) {
+    again.wait = wait;
+    assert.equal(again.wait,wait);
   }
-  assert.ok(total>0 && longest<=crowding.waits+1,`${longest}`);
-  for (let i=0; i<200/step; i++) wall.advance(body,{quiet:false,hope:false});
-  assert.ok(!wall.due);
+  for (let i=0; i<300/step; i++) again.advance(body,{quiet:false});
+  assert.ok(!again.due);
 });
 
 test('it is a huge crowd that starts in the haze, with every pale one well away from the stinging ones', () => {

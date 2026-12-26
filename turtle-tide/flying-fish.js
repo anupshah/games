@@ -6,7 +6,7 @@ import { from, place, roomFor, sandDepth, step } from './swim.js';
 // of the water, glide on their wide fins and dip back in. They do nothing else, and never come close.
 export const flying = {
   many:16, few:10, long:1.5,
-  first:[45,85], again:[95,160], soon:.6, // Seconds into a dive, and between shoals.
+  first:[45,85], again:[60,110], soon:.6, // Seconds into a dive, and between shoals.
   retry:.5, sand:15, deepest:[8,5], // The turtle has to be higher than this to see them, upright and sideways.
   air:35, // Seconds of air it needs, so the way up isn't what it should be looking at.
   speed:6.4, across:.55, // How fast they swim, and how far their course is from the turtle's, in radians.
@@ -51,14 +51,19 @@ export class FlyingFish {
     this.#due = soon ? flying.soon : between(flying.first,this.#random());
   }
 
-  // `quiet` is true when nothing else is going on. `few` is for a slower phone, and `narrow` is how narrow the
+  // Whether it's time for a shoal, and how long until it is.
+  get due() { return !this.members.length && this.#clock>=this.#due; }
+  get wait() { return this.members.length ? flying.again[0] : Math.max(0,this.#due-this.#clock); }
+  set wait(seconds) { this.#due = this.#clock+seconds; }
+
+  // `quiet` is true when nothing else is going on, and `turn` when they can look for room. `few` is for a slower phone, and `narrow` is how narrow the
   // screen is. `on` hears of each fish that goes through the surface. Call this on every step of a dive.
-  advance(body,{quiet,air=90,few=false,narrow=0},on=()=>{}) {
+  advance(body,{quiet,turn=true,air=90,few=false,narrow=0},on=()=>{}) {
     this.#clock += step;
     if (!this.members.length) {
-      if (this.#clock<this.#due || (this.#look -= step)>0) return;
-      this.#look = flying.retry;
-      if (quiet && air>=flying.air && body.depth<between([flying.deepest[1],flying.deepest[0]],narrow)) this.#begin(body,few);
+      if (!this.due || !turn || !quiet || this.#clock<this.#look) return;
+      this.#look = this.#clock+flying.retry;
+      if (air>=flying.air && body.depth<between([flying.deepest[1],flying.deepest[0]],narrow)) this.#begin(body,few);
       return;
     }
     this.#age += step;
@@ -75,7 +80,7 @@ export class FlyingFish {
   }
 
   #begin(body,few) {
-    if (Math.abs(body.turn)>.3) return;
+    if (Math.abs(body.turn)>.5) return;
     const random = this.#random, here = {x:body.x,z:body.z,depth:0,yaw:body.heading}, {speed,across,from:aside,meets,begins} = flying;
     const first = random()<.5 ? -1 : 1, slide = speed*Math.sin(across), gain = speed*Math.cos(across)-body.speed;
     for (const side of [first,-first]) {

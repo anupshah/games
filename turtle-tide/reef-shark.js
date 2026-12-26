@@ -9,7 +9,7 @@ import { clearance, deepest, from, roomFor } from './swim.js';
 // Every value that sets how it behaves is here. Distances are in metres and times in seconds.
 export const cruising = {
   first:20, // A dive has this long without one,
-  rest:[45,80], // and there's this long between visits.
+  rest:[25,45], // and there's this long between visits.
   stays:[34,48], // How long a visit is.
   some:.8, // The share of wide reefs that have one in a dive.
   starts:[15,40], // It fades in this far from the turtle,

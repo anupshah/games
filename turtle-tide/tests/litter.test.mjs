@@ -250,11 +250,9 @@ test('the links bring what they say soon', () => {
   }
 });
 
-test('a bag that’s waiting for more oxygen holds nothing else back, and comes once there’s enough', () => {
+test('a bag waits for more oxygen, and comes once there’s enough', () => {
   const d = dive({soon:'bag',air:29});
-  d.run(littering.soon+.5);
-  assert.equal(d.litter.due,false);
-  d.run(littering.waits+2);
+  d.run(littering.soon+14);
   assert.equal(d.litter.pieces.length,0);
   d.air = new Air(capacity);
   d.run(littering.retry+.1);

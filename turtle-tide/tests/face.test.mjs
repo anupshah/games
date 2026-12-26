@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { frameFace, inviting, waving } from '../face.js';
+import { staying } from '../alongside.js';
 import { Faraway, horizon } from '../faraway.js';
 import { advance, from, step, swimmer } from '../swim.js';
 import { motion } from '../motion.js';
@@ -60,11 +61,11 @@ test('both adults turn toward the turtle, blink then part their lips during seve
   }
 });
 
-test('no calf, distant shark, hidden whale, tail, deep pass, crossing or backward approach',()=>{
+test('no calf, distant shark, hidden whale, far off, deep pass, crossing or backward approach',()=>{
   for (const change of [
     ({whale})=>whale.scale=.42, ({far})=>far.kind='white', ({whale})=>whale.clear=0,
-    ({body})=>body.z+=7, ({body})=>body.z-=4, ({body})=>body.depth+=6,
-    ({body})=>body.heading=1.5, ({body})=>body.heading=Math.PI, ({body})=>body.heading=.4
+    ({body})=>body.z+=12, ({body})=>body.z-=4, ({body})=>body.depth+=6, ({body})=>body.x+=7,
+    ({body})=>body.heading=1.5, ({body})=>body.heading=Math.PI
   ]) {
     const trial = beside();
     change(trial);
@@ -74,21 +75,21 @@ test('no calf, distant shark, hidden whale, tail, deep pass, crossing or backwar
 });
 
 test('each interruption prevents a start and releases speed on that step without starting again',()=>{
-  for (const stop of [{vertical:-.01},{air:19.9},{urgent:true},{race:true},{divers:true},{danger:true}]) {
+  for (const stop of [{vertical:-1},{air:19.9},{urgent:true},{race:true},{divers:true},{danger:true}]) {
     const {whale,pace} = beside();
     assert.equal(pace(1,stop),5);
     assert.equal(whale.face,undefined);
     assert.equal(pace(5.95),cruise);
     assert.equal(pace(step,stop),5);
     assert.ok(whale.face.gape>.9);
+    assert.equal(pace(stop.vertical ? staying.lasts : step,stop),5);
     assert.equal(pace(2),5);
     assert.equal(whale.face,undefined);
   }
 });
 
-test('turning out, heading back, drifting away and losing the family all release immediately',()=>{
-  for (const change of [({body})=>body.heading=.4, ({body})=>body.heading=-1,
-    ({body})=>body.depth+=7, ({far})=>far.members=[], ({whale})=>whale.clear=0]) {
+test('being pushed far away and losing the family release immediately',()=>{
+  for (const change of [({body})=>body.depth+=11, ({far})=>far.members=[], ({whale})=>whale.clear=0]) {
     const trial = beside();
     assert.equal(trial.pace(1),cruise);
     change(trial);
@@ -147,14 +148,15 @@ test('the view eases out on the near side, frames the shell, eye and lip, then r
   }
 });
 
-test('leaving for air or turning through the opposite bearing never flips the camera',()=>{
+test('leaving for air or turning right round never flips the camera',()=>{
   for (const vertical of [-1,0]) {
     const {far,body,pace} = beside();
     pace(3);
     let last = far.view(body,0,false).yaw;
-    for (let i=0;i<1/step;i++) {
-      if (!vertical) body.yaw = body.heading = .6+i*step;
-      assert.equal(pace(step,{vertical}),5);
+    for (let i=0;i<4/step;i++) {
+      if (!vertical) body.yaw = body.heading = i*step;
+      pace(step,{vertical,across:vertical ? 0 : 1});
+      if (vertical || i>staying.holds/step) assert.equal(body.speed,5);
       const yaw = far.view(body,0,false)?.yaw ?? body.yaw;
       assert.ok(Math.abs(yaw-last)<8*step);
       last = yaw;
@@ -171,7 +173,7 @@ test('the alongside preview reaches the face on a straight dive to eight metres'
   for (let i=0; i<22/step; i++) {
     const vertical = body.depth<7.95 ? 1 : 0;
     body.speed = far.pace(body,3.8,{vertical,air:60});
-    advance(body,0,vertical,step);
+    advance(body,...far.steer(body,0,vertical) ?? [0,vertical],step);
     far.advance(body,step);
     nudge(body,far.members.flatMap(m=>parts('whale',m)),false,step);
     if (body.speed<cruise+.05) matched += step;
@@ -182,21 +184,22 @@ test('the alongside preview reaches the face on a straight dive to eight metres'
     }
   }
   // Together for the look, then again beside the eye for the goodbye.
-  assert.ok(matched>8.5 && matched<12,`${matched}`);
+  assert.ok(matched>7 && matched<13,`${matched}`);
   assert.equal(blink,1);
   assert.equal(gape,1);
 });
 
 // Swims alongside for the whole look and the goodbye, calling `each` after every step.
-function alongside(side,{scale=1,still=false,speed=5,depth=12.3,conditions=()=>({}),each=()=>{}}={}) {
+function alongside(side,{scale=1,still=false,speed=5,depth=12.3,ahead=1,seconds=16,start={},conditions=()=>({}),each=()=>{}}={}) {
   const trial = beside(side,scale), {body,far,whale} = trial;
-  body.z = whale.z-1;
+  body.z = whale.z-ahead;
   body.depth = depth;
+  Object.assign(body,start);
   let age = 0;
-  for (let time=0; time<16; time+=step) {
-    const now = conditions(age) ?? {}, was = body.speed;
-    trial.pace(step,{still,...now},speed);
-    advance(body,now.turn ?? 0,now.vertical ?? 0,step);
+  for (let time=0; time<seconds; time+=step) {
+    const now = conditions(age,time) ?? {}, was = body.speed, steered = [now.turn ?? 0,now.vertical ?? 0];
+    trial.pace(step,{still,across:steered[0],...now},speed);
+    advance(body,...far.steer(body,...steered) ?? steered,step);
     whale.z -= cruise*step;
     whale.beat += step;
     nudge(body,parts('whale',whale),false,step);
@@ -274,15 +277,15 @@ test('with reduced motion both waves are smaller, and still there',()=>{
   most(true).forEach((n,i)=>assert.ok(n>.4*usual[i] && n<.75*usual[i]));
 });
 
-test('climbing, turning away or anything urgent ends the wave at once, and never holds the turtle back',()=>{
+test('climbing or anything urgent ends the wave at once, a hard turn away soon after, and none of them holds the turtle back',()=>{
   for (const stop of [{vertical:-1},{turn:1},{air:19},{urgent:true},{race:true},{divers:true},{danger:true}]) {
     let since = 0, stopped = false;
     const {far,body} = alongside(1,{conditions(age) { stopped ||= age>10; return stopped ? stop : {}; },each({body,whale,friend}) {
       if (!stopped) return;
       since += step;
-      const free = since>(stop.turn ? .8 : 0);
+      const free = since>(stop.turn ? staying.holds+step : 0);
       if (free) assert.equal(body.speed,5);
-      if (since>(stop.turn ? 1.8 : 1)) assert.ok(!whale.face && friend.wave<.01,JSON.stringify(stop));
+      if (since>(stop.turn ? staying.holds+1 : stop.vertical ? staying.lasts+1 : 1)) assert.ok(!whale.face && friend.wave<.01,JSON.stringify(stop));
     }});
     assert.ok(since>3);
     assert.equal(far.friend.looks,0);
@@ -322,8 +325,8 @@ function approach({back=18,side=1,heading=0,scale=1}={}) {
   body.heading = body.yaw = heading;
   return {...trial,friend:far.friend,swim(seconds,{turn=0,...conditions}={}) {
     for (let i=0; i<Math.round(seconds/step); i++) {
-      trial.pace(step,conditions);
-      advance(body,turn,0,step);
+      trial.pace(step,{across:turn,...conditions});
+      advance(body,...far.steer(body,turn,0) ?? [turn,0],step);
       whale.z -= cruise*step;
     }
     return far.friend.words;
@@ -359,12 +362,12 @@ test('there are no words for a calf, a whale going the other way or one that’s
 test('the words go once the turtle has gone past, and give way at once to anything that matters more',()=>{
   const trial = approach({side:1});
   assert.ok(trial.swim(.5));
-  trial.body.x += 9; // Wide of the face, so there's no look.
+  trial.body.x += 12; // Wide of the face, so there's no look.
   let time = 0;
   while (trial.swim(.1) && time<20) time += .1;
   assert.ok(from(trial.body,{x:trial.whale.x,z:trial.whale.z-2.8,depth:12}).ahead<.5 && !trial.whale.face);
   for (const stop of [{air:19},{urgent:true},{race:true},{divers:true},{danger:true}]) {
-    const {swim} = approach();
+    const {swim} = approach({back:20});
     assert.ok(swim(.5));
     assert.equal(swim(step,stop),'');
     assert.equal(swim(1),'');
@@ -382,4 +385,47 @@ test('the words don’t stay for ever behind a whale, and come back later',()=>{
   }
   assert.ok(Math.abs(seen[1]-inviting.says)<.1 && Math.abs(seen[2]-seen[1]-inviting.rests)<.1);
   assert.equal(whale.face,undefined);
+});
+
+// Everything a child does with a phone or keys that isn't meant as "go away".
+const wobbles = {
+  'left and right in turn':t=>({turn:Math.sin(t*1.7)>.4 ? 1 : Math.sin(t*1.7)<-.4 ? -1 : 0}),
+  'a phone held off level':()=>({turn:.35,vertical:-.3}),
+  'a phone held off level the other way':()=>({turn:-.5,vertical:.3}),
+  'a tap on each key':t=>({turn:t%3<.4 ? 1 : 0,vertical:t%3>1 && t%3<1.5 ? -1 : 0}),
+  'towards the whale':()=>({turn:'in'})
+};
+test('from its tail to its face, on either side, ordinary steering never ends a meeting, and the turtle is drawn into place for all of it',t=>{
+  for (const [name,steer] of Object.entries(wobbles)) for (const side of [-1,1]) for (const ahead of [-7,-3,1,4.5]) for (const heading of [-.7,0,.7]) {
+    let most = 0;
+    const {far,body,whale} = alongside(side,{ahead,seconds:26,start:{x:-220+side*5,heading,yaw:heading,depth:15},conditions:(age,time)=>{
+      const now = steer(time);
+      return {...now,turn:now.turn==='in' ? -side : now.turn,air:60};
+    },each({body,whale,age}) {
+      if (age>3 && age<7) most = Math.max(most,Math.abs(Math.abs(from(whale,body,0).side)-3));
+      for (const p of parts('whale',whale)) if (!p.waving) assert.ok(from(body,p).away>p.radius,'it’s in the whale');
+    }});
+    assert.equal(far.friend.looks,1,`${name}, side ${side}, from ${ahead}, heading ${heading}`);
+    assert.ok(most<1.3,`${name}: ${most.toFixed(2)} m out of place`);
+    assert.ok(body && whale);
+  }
+});
+
+test('a hard turn away has to be held to end a meeting, and a hard turn towards the whale doesn’t',()=>{
+  for (const side of [-1,1]) for (const [turn,held,ends] of [[side,staying.holds-.2,false],[side,staying.holds+.1,true],[side*.6,6,false],[-side,6,false]]) {
+    let ended = false;
+    const {far} = alongside(side,{seconds:9,conditions:(age,time)=>({air:60,turn:time>2 && time<2+held ? turn : 0}),each({friend}) { ended ||= !friend.with; }});
+    assert.equal(ended,ends,`side ${side}, ${turn} for ${held} s`);
+    assert.ok(far);
+  }
+});
+
+test('a climb for air in a meeting is as quick as one in open water',()=>{
+  const up = met=>{
+    let time = 0;
+    alongside(1,{seconds:14,start:met ? {} : {x:-120},conditions:(age,time)=>({air:60,vertical:time>3 ? -1 : 0}),each({body}) { if (body.depth) time += step; }});
+    return time;
+  };
+  const open = up(false), met = up(true);
+  assert.ok(Math.abs(open-met)<.1,`${met.toFixed(2)} s, and ${open.toFixed(2)} s in open water`);
 });

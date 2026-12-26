@@ -289,33 +289,37 @@ test('a ring comes only after a while, in open water in front of the turtle, and
   }
 });
 
-test('a first game counts breaths instead of time, with any number of them', t => {
-  const {breaths} = riding;
-  t.after(() => { riding.breaths = breaths; });
-  for (const many of [breaths, 0, 1, 7]) {
-    riding.breaths = many;
-    const body = Object.assign(swimmer(), roomy), r = new Rides(3, 0, true);
-    for (let had = 0; had < many; had++) {
-      for (let i = 0; i < 40/step; i++) r.advance(body, {});
-      assert.ok(!r.busy && !r.due && !r.open);
-      r.breaths++;
+test('the first ring is due soon after a great white, waits for its turn, and another comes soon after one that nobody saw', () => {
+  for (let seed = 1; seed <= 8; seed++) {
+    const r = new Rides(seed), body = Object.assign(swimmer(), roomy);
+    let due, time = 0;
+    for (; time < 60; time += step) {
+      r.advance(body, {turn: false});
+      if (r.due) due ??= time;
     }
-    r.advance(body, {});
-    assert.ok(r.open && (r.busy || r.due), `${many}`);
-    let time = 0;
-    for (; time < 40 && !r.ring; time += step) { advance(body, 0, 0, step); r.advance(body, {}); }
-    assert.equal(r.ring?.n, 0, `${many}`);
+    assert.ok(due >= riding.first[0] - 1 && due <= riding.first[1] + 1 && r.due && !r.seen && !r.busy, `${due}`);
+    for (time = 0; !r.ring && time < 10; time += step) r.advance(body, {});
+    assert.ok(r.ring && r.ring.n === 0, `seed ${seed}`);
+    // It's behind the turtle before it has been in view.
+    Object.assign(body, {heading: body.heading+Math.PI, yaw: body.yaw+Math.PI});
+    while (r.ring) r.advance(body, {});
+    assert.ok(!r.seen && r.wait <= riding.unseen[1], `${r.wait}`);
+    Object.assign(body, {heading: body.heading+Math.PI, yaw: body.yaw+Math.PI});
+    for (time = 0; !r.seen && time < 40; time += step) { advance(body, 0, 0, step); r.advance(body, {}); }
+    assert.ok(r.seen && time < 40, `seed ${seed}`);
   }
 });
 
-test('others wait for a ring only for a while', () => {
-  const body = Object.assign(swimmer(), roomy), r = new Rides(2);
-  let waited = 0, time = 0;
-  for (; time < 300; time += step) {
-    r.advance(body, {quiet: false});
-    if (r.due) waited += step;
+test('no ring comes where its way would go close by a whale', () => {
+  let near = 0, some = 0;
+  for (let seed = 1; seed <= 12; seed++) for (const keep of [[], [{x: roomy.x, z: roomy.z-60}]]) {
+    const r = new Rides(seed), body = Object.assign(swimmer(), roomy);
+    r.wait = 0;
+    for (let time = 0; time < 12 && !r.ring; time += step) r.advance(body, {keep});
+    if (!keep.length) { some += !!r.ring; continue; }
+    if (r.ring) for (let s = 0; s <= 140; s += 5) near += Math.hypot(r.ring.way.point(s, 0, 0).x-keep[0].x, r.ring.way.point(s, 0, 0).z-keep[0].z) < riding.whales-10;
   }
-  assert.ok(waited > 0 && waited / time < .4, `${waited}`);
+  assert.ok(some > 8 && !near, `${some} ${near}`);
 });
 
 test('the next ride opens once the one before it is finished, and unfinished ones come more often', () => {

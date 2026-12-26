@@ -60,8 +60,8 @@ test('the values make sense together', () => {
   // One caught at the last moment still leaves air for the whole race.
   assert.ok(windup+lasts+10<coming.low);
   assert.equal(60/(pace.stroke.sweep+pace.stroke.glide),60);
-  // The first one comes while there's still air for it, without a breath first.
-  assert.ok(capacity-coming.first[1]>=coming.air);
+  // It stays long enough to be caught before there's too little air for a race.
+  assert.ok(coming.air-coming.low>=8);
   // The warning comes in time for an animal to leave before the race ends.
   assert.ok(danger.between[0]>pace.finish && danger.between[1]<lasts-pace.start);
 });
@@ -89,7 +89,7 @@ for (const [seed,trial] of [[1],[2],[3],[4],[5],[6],[7,danger.kind],[8,danger.ki
         assert.ok(!known.has(p.id));
         known.add(p.id);
         assert.ok(!air.warning && !air.breathing && air.level>=coming.air-.1);
-        assert.ok(time-animal>=coming.apart-2*step);
+        assert.ok(time>animal);
         assert.ok(roomFor(p,coming.room-.1) && clearLine(body,p) && p.depth<=depthLimit(-p.z) && sandDepth(-p.z)>=coming.sand-.1);
         const angle = Math.atan2(p.x-body.x,body.z-p.z)-body.heading;
         assert.ok(Math.abs(Math.atan2(Math.sin(angle),Math.cos(angle)))<=(coming.wide+1)*Math.PI/180);
@@ -101,7 +101,7 @@ for (const [seed,trial] of [[1],[2],[3],[4],[5],[6],[7,danger.kind],[8,danger.ki
       was = p;
     }},seed,{seconds:240});
     assert.ok(offered>=1 && races>=1, `${offered} offered, ${races} caught`);
-    assert.ok(trial!==undefined || offered<=4 && first<90);
+    assert.ok(trial!==undefined || offered<=5 && first<110);
     assert.ok(speed>pace.speed-.01 && speed<=pace.speed);
     assert.ok(racing.every(n=>n>=20), `caught ${racing}`);
     assert.ok(caught>racing.reduce((a,b)=>a+b,0));

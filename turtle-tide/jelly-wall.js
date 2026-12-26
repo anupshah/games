@@ -10,11 +10,9 @@ import { clamp, clearLine, roomFor, sandDepth, step } from './swim.js';
 // value that sets when a crowd comes and how it's laid out is here. Distances are in metres and times
 // in seconds.
 export const crowding = {
-  some:.45, // The share of dives that have one, after a player's first dive,
+  some:.6, // The share of dives that have one,
   first:[50,150], // and how far into the dive it comes.
   soon:.3, again:4, // The same when trying it, and how long after one the next comes.
-  waits:7, // Once it's due, other animals wait this long for it,
-  yields:45, // and then have this long to themselves.
   retry:.5, // The wait to look for room again.
   air:45, // The least oxygen for it to come. The turtle is through it about 25 seconds later.
   range:56, // It starts this far ahead, which the haze hides.
@@ -69,7 +67,7 @@ export class JellyWall {
   age = 0;
   leaving = false;
   taught = false; // Set once its words have been read.
-  #random; #at; #soon; #clock = 0; #look = 0; #since = 0; #ready = false; #tick = 0;
+  #random; #at; #soon; #clock = 0; #look = 0; #ready = false; #tick = 0;
   #drift = [0,0]; #way = [0,-1]; #front = 0; #seen = false; #unseen = 0; #was; #climb = 0;
 
   // `soon` brings one straight away, and another after it, for trying it.
@@ -82,29 +80,25 @@ export class JellyWall {
   }
 
   get busy() { return !!this.group; }
-  // Whether other animals should wait, because it's time for one and the water here is deep enough.
+  // Whether it's time for one and the water here is deep enough.
   get due() { return !this.busy && this.#ready; }
+  // How long until it is, or null for never.
+  get wait() { return this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
+  set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
-  // `quiet` is true when nothing else is about. `hope` is false while something is that could stay for a long time, so
-  // it's no use asking the others to wait. `first` is true in a player's first dive, `few` on a slower
+  // `quiet` is true when nothing else is about, `turn` when it can look for room, `few` on a slower
   // phone, `urgent` when the turtle needs air, `climbing` when the player steers up, and `tilt` is 1 while the player looks up. `fish` are
   // the golden ones nearby. `learnt` is how many crowds have been explained before. `on` hears about each one
   // that's eaten. Returns true when a stinging one has been touched.
-  advance(turtle,{quiet=true,hope=true,first=false,few=false,urgent=false,climbing=false,air=90,tilt=0,fish=[],learnt=0}={},on=()=>{}) {
+  advance(turtle,{quiet=true,turn=true,few=false,urgent=false,climbing=false,air=90,tilt=0,fish=[],learnt=0}={},on=()=>{}) {
     this.#clock += step;
     this.#climb = near(this.#climb,((this.#was ?? turtle.depth)-turtle.depth)/step,step,.15);
     this.#was = turtle.depth;
     if (this.busy) return this.#swim(turtle,urgent,climbing,tilt,learnt,on);
-    if ((this.#look -= step)>0) return false;
-    this.#look = crowding.retry;
-    const turn = !first && hope && this.#clock>=this.#at && sandDepth(-turtle.z)>=crowding.deep;
-    if (!this.#ready) this.#since = this.#clock;
-    this.#ready = turn;
-    if (!turn) return false;
-    if (this.#clock>this.#since+crowding.waits) {
-      this.#at = this.#clock+(this.#soon ? 1 : crowding.yields);
-      this.#ready = false;
-    } else if (quiet && !urgent && air>=crowding.air && Math.abs(turtle.turn)<=.7 && this.begin(turtle,few,fish)) {
+    this.#ready = this.#clock>=this.#at && sandDepth(-turtle.z)>=crowding.deep;
+    if (!this.#ready || !turn || !quiet || urgent || this.#clock<this.#look) return false;
+    this.#look = this.#clock+crowding.retry;
+    if (air>=crowding.air && Math.abs(turtle.turn)<=.7 && this.begin(turtle,few,fish)) {
       this.#ready = false;
       this.#at = Infinity;
     }

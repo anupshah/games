@@ -6,13 +6,11 @@ import { clamp, clearLine, clearOfRock, from, place, roomFor, step } from './swi
 // A fishing ship, and the net that it pulls along beside it from a long pole. The net has a hatch for turtles, as some real
 // ones do. A ship or a net never ends a dive. Every value about them is here. Distances are in metres and times in seconds.
 export const trawling = {
-  // How often. They're rare: a dive has one at most, and a player's first dive never does.
-  some:.8, // The share of dives where one is due. Other things often leave no room for it,
+  // How often. A dive has one at most.
+  some:.8, // The share of dives where one is due,
   nets:.6, // and the chance that it's pulling a net.
   first:[40,150], // How far into the dive it comes,
   soon:4, // and how long after one the next comes when trying it.
-  waits:10, // Once one is due, other animals wait this long for it,
-  yields:40, // and then this long goes by before they wait again. It can still come if there's room.
   retry:.5, // The wait to look for room again.
   air:50, // The least oxygen for one to come. The turtle is past it about 25 seconds later.
   // Where it starts: how far ahead of the turtle the front of the net, or the middle of a ship without one, is. The first is for
@@ -124,28 +122,30 @@ export class Trawler {
   words = '';
   target = null; // What to point the sign at: `at`, and its `kind`.
   near = 0; side = 0; // How loud the engine is, from 0 to 1, and which side it's on.
-  #random; #clock = 0; #look = 0; #at; #kind; #since = -Infinity; #ready = false; #soon; #warned = 0; #slips = null;
+  #random; #clock = 0; #look = 0; #at; #kind; #ready = false; #soon; #warned = 0; #slips = null;
 
-  // `soon` is 'net' or 'ship' to try one. `first` is true in a player's first dive.
-  constructor(seed=1,soon,first=false) {
+  // `soon` is 'net' or 'ship' to try one.
+  constructor(seed=1,soon) {
     this.#random = randomSource(1+Math.abs(Math.round(seed)*61681%2147483646));
     for (let i=0; i<5; i++) this.#random();
     this.#soon = ['net','ship'].includes(soon) ? soon : '';
     const some = this.#random(), which = this.#random(), at = between(trawling.first,this.#random());
     this.#kind = this.#soon || (which<trawling.nets ? 'net' : 'ship');
-    this.#at = this.#soon ? 0 : first || some>=trawling.some ? Infinity : at;
+    this.#at = this.#soon ? 0 : some>=trawling.some ? Infinity : at;
   }
 
   // Whether a link is trying it. It then comes whatever else is about, straight at a turtle that isn't steering.
   get trying() { return !!this.#soon; }
   get busy() { return this.crafts.length>0; }
-  // Whether other animals should wait, because it's time for one.
+  // Whether it's time for one, and how long until it is, or null for never.
   get due() { return !this.busy && this.#ready; }
+  get wait() { return this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
+  set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
-  // `quiet` is true when nothing else is about. `up` is true while the player holds up. `reef` finds the reef at a place, if there is one. `on` hears about 'snag' and 'free'.
-  advance(turtle,{quiet=true,air,up=false,reef=()=>null},on=()=>{}) {
+  // `quiet` is true when nothing else is about, and `turn` when it can look for room. `up` is true while the player holds up. `reef` finds the reef at a place, if there is one. `on` hears about 'snag' and 'free'.
+  advance(turtle,{quiet=true,turn=true,air,up=false,reef=()=>null},on=()=>{}) {
     this.#clock += step;
-    this.#come(turtle,quiet,air,reef);
+    this.#come(turtle,quiet && turn,air,reef);
     const low = air.level<trawling.short;
     for (const c of this.crafts) this.#sail(c,turtle,low);
     this.crafts = this.crafts.filter(c=>!c.gone);
@@ -180,15 +180,10 @@ export class Trawler {
   settle(turtle) { if (this.#soon && !this.busy) this.begin(turtle,this.#soon); }
 
   #come(turtle,quiet,air,reef) {
-    if (this.busy || (this.#look -= step)>0) return;
-    this.#look = trawling.retry;
-    const turn = this.#clock>=this.#at && sandDepth(-turtle.z)>=trawling.deep;
-    if (!turn) return void (this.#ready = false);
-    // It looks for its chance all the time, but others only wait for it now and then.
-    const waited = this.#clock-this.#since;
-    if (!this.#ready && waited>trawling.waits+trawling.yields) this.#since = this.#clock;
-    this.#ready = this.#clock-this.#since<=trawling.waits;
-    if (quiet && !air.breathing && air.level>=trawling.air && Math.abs(turtle.turn)<=.5 && this.begin(turtle,this.#kind,reef)) {
+    this.#ready = !this.busy && this.#clock>=this.#at && sandDepth(-turtle.z)>=trawling.deep;
+    if (!this.#ready || !quiet || this.#clock<this.#look) return;
+    this.#look = this.#clock+trawling.retry;
+    if (!air.breathing && air.level>=trawling.air && Math.abs(turtle.turn)<=.5 && this.begin(turtle,this.#kind,reef)) {
       this.#ready = false;
       this.#at = Infinity;
     }

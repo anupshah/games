@@ -1,3 +1,4 @@
+import { staying } from './alongside.js';
 import { fastest } from './energy.js';
 import { gazeAt } from './meeting.js';
 import { strokeSeconds } from './motion.js';
@@ -10,15 +11,10 @@ import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smoo
 // Every value that sets when they come and what they do is here. Distances are in metres and times in seconds.
 export const gathering = {
   first:[60,90], // The first visit is this far into a dive, picked at random,
-  again:[110,160], // and the next is this long after one has gone,
-  turned:[60,90], // or this long when the turtle turned away from them or something else came first.
+  again:[80,120], // and the next is this long after one has gone,
+  turned:[30,50], // or this long when the turtle turned away from them or something else came first.
   soon:4, // The same when trying it.
   retry:.5, // The wait to look again when something else is going on, or there's no room.
-  waits:10, // Once they're due, other animals wait this long for them,
-  yields:10, // and then have this long to themselves.
-  // They keep this far from a visit by the dolphins: the one that has just gone, and the next one. When something has been in the
-  // way of the dolphins they can come first, if they haven't had more visits, and then the dolphins wait for `after`.
-  after:30, before:45,
   air:52, // The least oxygen for them to set out. A whole visit takes about 32.
   many:[3,5], few:3, // How many there are, and how many for a slower phone.
   start:[30,31], // They start this far ahead of the turtle and to one side, out of sight.
@@ -30,7 +26,8 @@ export const gathering = {
   waving:2.5, // How long a wave takes.
   swims:9, // They swim along for this long in between.
   face:.5, // How far one turns towards the turtle as it waves, in radians.
-  away:[1.9,1.1], // The turtle has turned away once it's this many radians from the way it was going, for this long.
+  away:[1.9,1.1], // The turtle has turned away once it's this many radians from the way it was going and still turns hard, for this long.
+  steady:.6, // They set out while it's turning less than this, from 0 to 1.
   breathes:7, // One of them goes up for a breath if the turtle is no deeper than this.
   room:6, // Open water round the turtle for them to set out,
   onward:[10,20,30], // and this far on.
@@ -78,7 +75,7 @@ export class Turtles {
   flipper = 1;
   gaze = 0;
   #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #friend = null; #urgent = false; #narrow = 0;
-  #since = Infinity; #free = false; #bye = Infinity; #breather = null;
+  #bye = Infinity; #breather = null;
 
   // `soon` brings them early, for trying it.
   constructor(seed=1,soon=false) {
@@ -90,24 +87,23 @@ export class Turtles {
 
   // While this is true, no other animal should come and no race should start.
   get busy() { return this.state==='coming' || this.state==='together'; }
-  // Whether other animals should wait, because it's these turtles' turn.
-  get due() { return !this.state && this.#free && this.#clock>=this.#due; }
+  // Whether it's time for a visit, and how long until it is.
+  get due() { return !this.state && this.#clock>=this.#due; }
+  get wait() { return this.busy ? gathering.again[0] : Math.max(0,this.#due-this.#clock); }
+  set wait(seconds) { this.#due = this.#clock+seconds; }
 
-  // `quiet`, `urgent`, `other`, `air`, `few` and `narrow` are as they are for the Pod. `pod` is that Pod. `on` hears about
+  // `quiet`, `turn`, `urgent`, `other`, `air`, `few` and `narrow` are as they are for the Pod. `on` hears about
   // breaths. Call this on every step of a dive.
-  advance(turtle,{quiet,urgent=false,other=false,air=90,few=false,narrow=0,pod},on=()=>{}) {
+  advance(turtle,{quiet,turn=true,urgent=false,other=false,air=90,few=false,narrow=0},on=()=>{}) {
     this.#clock += step;
     this.age += step;
     this.#urgent = urgent;
     this.#narrow = narrow;
-    this.#since = pod?.state ? 0 : this.#since+step;
-    this.#free = this.#soon || !pod || this.#since>gathering.after && !pod.due && (pod.wait>gathering.before || pod.late && this.met<=pod.met);
     if (this.busy && (urgent || other)) this.#leave(turtle);
     if (!this.state) {
-      if (this.due && (this.#look -= step)<=0) {
-        this.#look = gathering.retry;
-        if (this.#clock>this.#due+gathering.waits) this.#due = this.#clock+gathering.yields;
-        else if (quiet && !urgent && !other && air>=gathering.air) this.#begin(turtle,few);
+      if (this.due && turn && quiet && !urgent && !other && air>=gathering.air && this.#clock>=this.#look) {
+        this.#look = this.#clock+gathering.retry;
+        this.#begin(turtle,few);
       }
       return this.#settle(turtle);
     }
@@ -140,7 +136,7 @@ export class Turtles {
   // Set out from one side, out of sight, where there's room for all of it.
   #begin(turtle,few) {
     const random = this.#random;
-    if (Math.abs(turtle.turn)>.3 || turtle.avoid) return;
+    if (Math.abs(turtle.turn)>gathering.steady || turtle.avoid) return;
     const here = {...turtle,yaw:turtle.heading}, open = (p,room)=>sandDepth(-p.z)>=Math.max(gathering.sand,p.depth+gathering.under) && roomFor(p,room,p.depth+1);
     if (!open(here,gathering.room) || !gathering.onward.every(far=>open(place(here,far,0),3.5))) return;
     const first = random()<.5 ? -1 : 1, [ahead,side] = gathering.start;
@@ -187,7 +183,7 @@ export class Turtles {
   #swim(turtle) {
     // Turning after a fish is fine. Turning right round means that the turtle would rather go.
     this.#course = near(this.#course,turtle.heading,step,6);
-    this.#apart = Math.abs(turtle.heading-this.#course)>gathering.away[0] ? this.#apart+step : 0;
+    this.#apart = Math.abs(turtle.heading-this.#course)>gathering.away[0] ? this.#apart+step*(Math.abs(turtle.turn)>staying.hard) : 0;
     if (this.#apart>gathering.away[1]) return this.#leave(turtle);
     if (this.age-step<this.#bye && this.age>=this.#bye) this.members.forEach((m,i)=>{ m.waves = this.age+i*gathering.bye; });
     if (this.age>=this.#bye+(this.members.length-1)*gathering.bye+gathering.waving) return this.#leave(turtle);

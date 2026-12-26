@@ -31,13 +31,13 @@ export const words = {
   over:3.5 // How long the last one stays.
 };
 export const coming = {
-  first:[22,32], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.
+  first:[50,64], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.
   fish:6, // And only after this many fish.
-  again:[70,105], // The wait for another once a race is over.
-  missed:[40,60], // The wait for another after a miss.
+  again:[40,65], // The wait for another once a race is over.
+  missed:[20,35], // The wait for another after a miss.
   air:55, // None comes with less air than this.
   low:44, // One that's still about leaves with less than this, so a whole race fits in before the warning.
-  apart:4, // Open water between an animal and a rainbow fish, and the other way round.
+  apart:1, // How long nothing else comes after one.
   away:[21,26], // How far ahead it is.
   wide:12, // At most this many degrees to either side.
   high:1.5, // At most this far above or below the turtle.
@@ -179,7 +179,7 @@ export class Race {
   caught = 0; // Fish caught in this race.
   route = null; // Where this one goes, from routes.js, or null for the open sea.
   way = 0; // The bearing of the furthest group ahead, which is where the turtle is likely to go.
-  #random; #clock = 0; #next; #few; #trial; #count = 0; #check = 0; #alone = 0; #after = 0;
+  #random; #clock = 0; #next; #few; #trial; #count = 0; #check = 0; #after = 0; #look = 0; #enough = false;
   #hand = false; #narrow = 0;
   #vary; #ways; #ball = 0; #danger = false; #meet = null; #facing = 0; #over = 0; #last = null;
 
@@ -204,6 +204,10 @@ export class Race {
   get together() { return this.on && this.route?.kind==='dolphins'; }
   // While this is true no new animal should start, unless the race asks for one.
   get busy() { return !!this.floating || this.on || this.shoals.length>0 || this.#after>0; }
+  // Whether it's time for a rainbow fish, and how long until it is.
+  get due() { return !this.busy && this.#clock>=this.#next && this.#enough; }
+  get wait() { return this.busy ? coming.again[0] : Math.max(0,this.#next-this.#clock); }
+  set wait(seconds) { this.#next = this.#clock+seconds; }
   // How much of the extra speed there is, from 0 to 1.
   get rush() { return this.left ? smooth(0,pace.start,lasts-this.left)*smooth(0,pace.finish,this.left) : 0; }
 
@@ -247,22 +251,21 @@ export class Race {
   }
 
   // `calm` is false during a warning, a breath or the first dive, and `alone`
-  // is false when an animal or a diver is about. `animals` are the ones in this
+  // is false when an animal or a diver is about. `turn` is true when a rainbow fish can look for room. `animals` are the ones in this
   // race. `on` hears 'found', then 'start', and 'fish' with what was
   // caught and whether it was one mouthful of a ball.
   // `hand` is true for a finger or tilting, and `narrow` is how narrow the screen is,
   // from 0 to 1.
-  advance(body,time,{air,score,calm,alone,singles=[],animals=[],hand=false,narrow=0},on) {
+  advance(body,time,{air,score,calm,alone,turn=true,singles=[],animals=[],hand=false,narrow=0},on) {
     this.#hand = hand;
     this.#narrow = hand ? narrow : 0;
     if (hand && calm && this.rush) this.#drift(body,animals);
     this.#clock += step;
-    this.#alone = alone ? this.#alone+step : 0;
     this.#after = Math.max(0,this.#after-step);
     this.#over = Math.max(0,this.#over-step);
+    this.#enough = score>=this.#few;
     if (this.floating) this.#float(body,air,time,on);
-    else if (!this.busy && calm && this.#alone>=coming.apart && air>=coming.air
-      && score>=this.#few && this.#clock>=this.#next) this.#offer(body,singles);
+    else if (this.due && turn && calm && alone && air>=coming.air && this.#clock>=this.#look) this.#offer(body,singles);
     if (typeof this.#vary==='string' && !this.on && calm && this.#clock>=this.#next && air>=coming.air) {
       this.floating = null;
       this.#catch(body,air,{x:body.x+4*Math.sin(body.heading),z:body.z-4*Math.cos(body.heading),depth:body.depth,yaw:body.heading},on);
@@ -292,7 +295,7 @@ export class Race {
   }
 
   #offer(body,singles) {
-    this.#next = this.#clock+.5;
+    this.#look = this.#clock+.5;
     if (body.avoid || Math.abs(body.turn)>.5 || body.depth<1.5) return;
     const random = this.#random;
     for (let i=0; i<8; i++) {

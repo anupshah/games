@@ -1,3 +1,4 @@
+import { staying } from './alongside.js';
 import { beats } from './dolphin.js';
 import { inView } from './encounters.js';
 import { gazeAt } from './meeting.js';
@@ -10,13 +11,11 @@ import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smoo
 // Every value that sets when they come and what they do is here. Distances are in metres and
 // times in seconds.
 export const podding = {
-  first:[40,70], // The first visit is this far into a dive, picked at random,
-  again:[140,200], // and the next is this long after one has gone,
-  turned:[60,90], // or this long when the turtle turned away from it or something else came first.
+  first:[40,65], // The first visit is this far into a dive, picked at random,
+  again:[80,120], // and the next is this long after one has gone,
+  turned:[30,50], // or this long when the turtle turned away from it or something else came first.
   soon:4, // The same when trying it.
   retry:.5, // The wait to look again when something else is going on, or there's no room.
-  waits:20, // Once it's due, other animals wait this long for it,
-  yields:18, // and then have this long to themselves.
   air:42, // The least oxygen for them to set out. A whole visit takes about 25.
   many:[9,12], few:[6,7], // How many there are, and how many for a slower phone.
   start:[36,34], // They start this far ahead of the turtle and to one side, out of sight.
@@ -27,7 +26,8 @@ export const podding = {
   joined:9, // They start to play once most of them are this near,
   late:7, // or after this long.
   plays:20,
-  away:[1.9,1.1], // The turtle has turned away once it's this many radians from the way it was going, for this long.
+  away:[1.9,1.1], // The turtle has turned away once it's this many radians from the way it was going and still turns hard, for this long.
+  steady:.6, // They set out while it's turning less than this, from 0 to 1.
   room:7, // Open water round the turtle for them to set out,
   onward:[10,20,30,42], // and this far on.
   tight:2.8, // They leave when a reef is this close to the turtle.
@@ -61,7 +61,6 @@ export class Pod {
   members = [];
   age = 0; // How long this state has lasted.
   met = 0; // How many visits have got as far as playing.
-  late = false; // Whether something else has been in the way of a visit that was due.
   side = 1; // The side they came from: 1 is the right and -1 is the left.
   near = 0; // How close they are, from 0 to 1, for the sound of them,
   pan = 0; // and which side most of it comes from, from -1 on the left to 1.
@@ -82,18 +81,17 @@ export class Pod {
 
   // While this is true, no other animal should come and no race should start.
   get busy() { return this.state==='coming' || this.state==='playing'; }
-  // Whether other animals should wait, because it's this pod's turn.
+  // Whether it's time for a visit.
   get due() { return !this.state && this.#clock>=this.#due; }
-  // Seconds until the next visit is due, or 0 during one.
-  get wait() { return this.state ? 0 : Math.max(0,this.#due-this.#clock); }
-  // Put off a visit until at least this many seconds from now.
-  delay(seconds) { this.#due = Math.max(this.#due,this.#clock+seconds); }
+  // Seconds until the next visit is due.
+  get wait() { return this.busy ? podding.again[0] : Math.max(0,this.#due-this.#clock); }
+  set wait(seconds) { this.#due = this.#clock+seconds; }
 
-  // `quiet` is true when nothing else is going on, `urgent` when the turtle needs air or is
+  // `quiet` is true when nothing else is going on, `turn` when it's this pod's turn to look for room, `urgent` when the turtle needs air or is
   // breathing, `other` when something that matters more has started, and `air` is how much it
   // has. `race` is true in a race that they swim in. `few` is for a slower phone, `narrow` is how narrow the screen is and `calm` is for
   // reduced motion. `on` hears about breaths and splashes. Call this on every step of a dive.
-  advance(body,{quiet,urgent=false,other=false,race=false,air=90,few=false,narrow=0,calm=false},on=()=>{}) {
+  advance(body,{quiet,turn=true,urgent=false,other=false,race=false,air=90,few=false,narrow=0,calm=false},on=()=>{}) {
     this.#clock += step;
     this.age += step;
     this.#urgent = urgent;
@@ -101,13 +99,9 @@ export class Pod {
     if (this.busy && (urgent || other) || this.state==='racing' && (urgent || !race)) this.#leave(body);
     if (!this.state && race && !urgent) this.#join(body,few);
     if (!this.state) {
-      if (this.due && (this.#look -= step)<=0) {
-        this.#look = podding.retry;
-        if (this.#clock>this.#due+podding.waits) {
-          this.#due = this.#clock+podding.yields;
-          this.late = true;
-        }
-        else if (quiet && !urgent && !other && air>=podding.air) this.#begin(body,few);
+      if (this.due && turn && quiet && !urgent && !other && air>=podding.air && this.#clock>=this.#look) {
+        this.#look = this.#clock+podding.retry;
+        this.#begin(body,few);
       }
       return this.#settle(body);
     }
@@ -146,7 +140,7 @@ export class Pod {
   // Set out from one side, out of sight, where there's room for all of it.
   #begin(body,few) {
     const random = this.#random;
-    if (Math.abs(body.turn)>.3 || body.avoid) return false;
+    if (Math.abs(body.turn)>podding.steady || body.avoid) return false;
     const here = {...body,yaw:body.heading}, open = (p,room)=>sandDepth(-p.z)>=Math.max(podding.sand,p.depth+podding.under) && roomFor(p,room,p.depth+1);
     if (!open(here,podding.room) || !podding.onward.every(far=>open(place(here,far,0),4.5))) return false;
     const first = random()<.5 ? -1 : 1, [ahead,side] = podding.start;
@@ -154,7 +148,6 @@ export class Pod {
     if (!way) return false;
     const count = Math.round(between(few ? podding.few : podding.many,random()));
     this.side = way;
-    this.late = false;
     this.#gather(here,places.slice(0,count),0,()=>place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)),body.heading-way*2);
     this.#go('coming');
     return true;
@@ -208,7 +201,7 @@ export class Pod {
   #survey(body) {
     if ((this.#check -= step)>0) return;
     this.#check = .3;
-    this.#rocks = rocksAround(body,32);
+    this.#rocks = rocksAround(body,40);
     const tight = body.avoid || !roomFor(body,podding.tight) || sandDepth(-body.z)<podding.sand-2;
     this.#tight = tight ? this.#tight+1 : 0;
     if ((this.busy || this.state==='racing') && this.#tight>7) this.#leave(body);
@@ -217,7 +210,7 @@ export class Pod {
   #play(body,calm) {
     // Turning after a fish is fine. Turning right round means that the turtle would rather go.
     this.#course = near(this.#course,body.heading,step,6);
-    this.#apart = Math.abs(body.heading-this.#course)>podding.away[0] ? this.#apart+step : 0;
+    this.#apart = Math.abs(body.heading-this.#course)>podding.away[0] ? this.#apart+step*(Math.abs(body.turn)>staying.hard) : 0;
     if (this.#apart>podding.away[1] || this.age>=podding.plays) return this.#leave(body);
     while (this.#acts.length && this.age>=this.#acts[0][0]) this.#start(this.#acts.shift()[1],body,calm);
     // Any of them near the surface comes up for a breath now and then.

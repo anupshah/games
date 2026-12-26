@@ -8,15 +8,13 @@ import { clamp, clearLine, clearOfRock, deepest, from, near, step } from './swim
 // ends a dive by itself. Every value about it is here. Distances are in metres and times in seconds.
 export const littering = {
   // How often. Most dives have a piece or two.
-  none:.25, // The share of dives with none at all. A player's first dive never has any.
+  none:.25, // The share of dives with none at all.
   first:[30,80], // How far into a dive the first one comes,
-  apart:[60,130], // how long after one the next comes,
+  apart:[50,100], // how long after one the next comes,
   most:3, // and no more than this many in one dive.
   bags:.35, // The chance that each one is a bag. There's one bag a dive at most.
   soon:.5, again:6, // The first one and the next when trying it.
   nearby:16, // One that's being tried starts this near, dead ahead and at the turtle's depth, so it's swum into.
-  waits:12, // Once one is due, other animals wait this long for it,
-  yields:25, // and then have this long to themselves.
   retry:.5, // The wait to look for room again.
   // What it costs.
   cost:{cup:6, shoe:6}, // Seconds of oxygen, once for each piece,
@@ -26,7 +24,7 @@ export const littering = {
   // from anywhere with it draining twice as fast. Each pair is [for any bag, for a player's first].
   bagAir:[45,75], snagAir:[30,60],
   bagDepth:[1.2,20], // From the depth a turtle cruises at near the surface, so it isn't passed over.
-  bagWaits:100, // How long a bag's turn lasts, as it's seldom that there's enough oxygen for one.
+  bagWaits:100, // How long a bag waits for enough oxygen, before something else comes instead.
   // Where it is.
   range:30, // It starts this far ahead, which the haze mostly hides,
   side:1.2, level:.7, // and this far to a side and above or below, at most.
@@ -54,27 +52,32 @@ export class Litter {
   target = null; // The piece to point at.
   #random; #clock = 0; #look = 0; #at; #since = 0; #ready = false; #left; #bag = false; #soon; #said = 0; #bagFits = false; #unmet = false; #kind = ''; #count = 0;
 
-  // `soon` is 'litter' or 'bag' to try them. `first` is true in a player's first dive.
-  constructor(seed=1,soon,first=false) {
+  // `soon` is 'litter' or 'bag' to try them.
+  constructor(seed=1,soon) {
     this.#random = randomSource(1+Math.abs(Math.round(seed)*30269%2147483646));
     for (let i=0; i<5; i++) this.#random();
     this.#soon = ['litter','bag'].includes(soon) ? soon : '';
     const none = this.#random()<littering.none, at = between(littering.first,this.#random());
-    this.#left = this.#soon ? Infinity : first || none ? 0 : littering.most;
+    this.#left = this.#soon ? Infinity : none ? 0 : littering.most;
     this.#at = this.#soon ? littering.soon : this.#left ? at : Infinity;
   }
 
   // Whether a link is trying it. It then comes whatever else is about, straight at a turtle that isn't steering.
   get trying() { return !!this.#soon; }
-  // Whether other animals should wait, because there's a piece about or it's time for one.
+  // Whether there's a piece about.
   get busy() { return !!this.snag || this.pieces.some(p=>!p.spent); }
-  // A bag that's waiting for more oxygen holds nothing else back.
-  get due() { return !this.busy && this.#ready && (this.#kind!=='bag' || this.#bagFits); }
+  // Whether it's time for one, how long until it is, and how many are left.
+  get due() { return !this.busy && this.#ready; }
+  get waits() { return [this.#left ? Math.max(0,this.#at-this.#clock) : null,this.#left]; }
+  set waits([wait,left]) {
+    this.#at = wait===null ? Infinity : this.#clock+wait;
+    this.#left = left;
+  }
 
-  // `calm` is true when nothing else is about, so a cup or a shoe can come. `open` is true when a bag can come, or
+  // `calm` is true when nothing else is about, so a cup or a shoe can come, and `turn` when it can look for room. `open` is true when a bag can come, or
   // catch the turtle. `air` is the turtle's. `met` is whether a player has met a bag before. `on` hears about
   // 'met', 'bump', 'snag' and 'free'.
-  advance(turtle,{calm=true,open=true,air,met=true,time=0},on=()=>{}) {
+  advance(turtle,{calm=true,turn=true,open=true,air,met=true,time=0},on=()=>{}) {
     this.#clock += step;
     this.#unmet = !met;
     this.#bagFits = open && !air.breathing
@@ -87,7 +90,7 @@ export class Litter {
     this.#move(turtle,time);
     if (!this.snag) for (const p of this.pieces) if (!p.spent && this.#touches(turtle,p)) this.#bump(turtle,p,air,open && air.level>=littering.snagAir[Number(p.first && !this.#soon)],on);
     this.#warn(turtle,on);
-    this.#come(turtle,calm,air);
+    this.#come(turtle,calm && turn,air);
   }
 
   // Add a piece at a chosen place, falling from the surface. Returns it, or null if now isn't the time: nothing
@@ -119,20 +122,13 @@ export class Litter {
   }
 
   #come(turtle,calm,air) {
-    if ((this.#look -= step)>0) return;
-    this.#look = littering.retry;
-    const turn = !this.busy && this.#left>0 && this.#clock>=this.#at;
+    this.#ready = !this.busy && this.#left>0 && this.#clock>=this.#at;
     if (!this.#ready) this.#since = this.#clock;
-    this.#ready = turn;
-    if (!turn) return;
-    // A bag waits longer, for a moment just after a breath.
-    if (this.#clock>this.#since+(this.#kind==='bag' ? littering.bagWaits : littering.waits)) {
-      this.#at = this.#clock+(this.#soon ? 1 : littering.yields);
-      this.#ready = false;
-      this.#kind = '';
-      return;
-    }
-    if (!calm || air.breathing || air.level<littering.air || Math.abs(turtle.turn)>.5) return;
+    if (!this.#ready || !calm || this.#clock<this.#look) return;
+    this.#look = this.#clock+littering.retry;
+    // A bag waits for a moment just after a breath.
+    if (this.#kind==='bag' && !this.#soon && this.#clock>this.#since+littering.bagWaits) this.#kind = 'cup';
+    if ( air.breathing || air.level<littering.air || Math.abs(turtle.turn)>.5) return;
     this.#kind ||= this.#soon==='bag' ? 'bag' : !this.#soon && !this.#bag && this.#random()<littering.bags ? 'bag'
       : this.#random()<.5 ? 'cup' : 'shoe';
     if (this.#soon==='litter') this.#kind = this.#count%2 ? 'shoe' : 'cup';

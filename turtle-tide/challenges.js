@@ -7,12 +7,12 @@ import { deepest, from } from './swim.js';
 // something that's near the turtle now. Every value about how often one comes and what it asks is here. Distances are
 // in metres and times in seconds.
 export const asking = {
-  first:45, // A dive has this long without one,
+  first:35, // A dive has this long without one,
   soon:1.5, // or this long when trying it.
-  rest:[55,85], // The wait after one is done,
-  ignored:[90,130], // or after one that the turtle didn't do,
-  retry:25, // or after one that something more important ended.
-  apart:7, // It's this long after a "What is this?" box too, and after any words.
+  rest:[30,50], // The wait after one is done,
+  ignored:[45,70], // or after one that the turtle didn't do,
+  retry:8, // or after one that something more important ended.
+  apart:3, // It's this long after a "What is this?" box too, and after any words.
   same:170, // The same thing isn't asked again for this long.
   stays:45, // One that isn't done goes away after this long,
   lost:4, // or once what it's about has been gone for this long.
@@ -83,12 +83,14 @@ export class Challenges {
     this.#wait = trial ? asking.soon : asking.first;
   }
 
+  get wait() { return this.now ? asking.rest[0] : Math.max(0,this.#wait); }
+  set wait(seconds) { this.#wait = seconds; }
   get fresh() { return !!this.now && (this.done || this.age<asking.reads); } // Its words are up.
 
-  // `safe` is false whenever it mustn't be asked at all, and `calm` while something else is on the screen. `box` is true with a
+  // `safe` is false whenever it mustn't be asked at all, `alone` while the turtle is close to an animal, so none starts, and `calm` while something else is on the screen. `box` is true with a
   // "What is this?" box up. `caught` counts the gold fish, `known` has the animals met, `find` is as for chances() and `easy`
   // says whether the player has a clear view of one. Returns 'asked' or 'done' as it happens.
-  advance(turtle,dt,{safe,calm,box=false,air,caught,known={},find,easy,fish}) {
+  advance(turtle,dt,{safe,alone=true,calm,box=false,air,caught,known={},find,easy,fish}) {
     this.#time += dt;
     this.#wait -= dt;
     this.#quiet = calm && !box ? this.#quiet+dt : 0;
@@ -99,7 +101,7 @@ export class Challenges {
       return;
     }
     if (this.now) return this.#follow(turtle,dt,{safe,air,caught,find,easy});
-    if (!safe || this.#wait>0 || air<asking.air || this.#quiet<(this.#trial ? 0 : asking.apart) || (this.#look -= dt)>0) return;
+    if (!safe || !alone || this.#wait>0 || air<asking.air || this.#quiet<(this.#trial ? 0 : asking.apart) || (this.#look -= dt)>0) return;
     this.#look = asking.look;
     const had = kind=>this.#had.get(kind) ?? -Infinity;
     const best = ({kind})=>(things[kind].plain ? 4 : 0)+(kind in known ? 1 : 0)+(had(kind)>-Infinity ? 1.5 : 0);
