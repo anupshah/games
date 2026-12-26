@@ -779,7 +779,7 @@ function pose() {
 
 const hatching = 25; // How long after getting out of a net the box about its hatch can still come.
 const closer = .3; // How much nearer the divers look while they're with the turtle, unless motion is reduced.
-const tipping = .2; // The most the view banks in the great current, in radians. The turtle does the rest of the rolling.
+const tipping = .2; // The most the view banks in the great current or behind a ship, in radians. The turtle does the rest of the rolling.
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
   // It doesn't go up and down with the broad waves, and moves less than the turtle does to and fro.
@@ -800,12 +800,12 @@ function place(dt) {
   const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
-  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean);
+  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
   // Maintain the shell's apparent size as the camera clears a ledge.
   let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race or a fast ride look faster.
-  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush));
+  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush,.7*ships.rush));
   if (face) zoom = frameFace(camera,face,swim,zoom,fov);
   if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
@@ -821,7 +821,7 @@ function draw(dt) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
     fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()]);
-    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush)*(air.warning ? .4 : 1),current.on ? current.flows : undefined);
+    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush)*(air.warning ? .4 : 1),current.on ? current.flows : ships.rush>race.rush ? ships.flows : undefined);
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
   drawTurtles(mates.members,time);
@@ -834,7 +834,7 @@ function draw(dt) {
   animals.crowd(rides.jellies.length ? {stinging:rides.jellies,tasty:[]} : wall,camera,gentle.matches);
   drawPaddlers.draw(paddlers.people,time,(x,z)=>swell(x,z,time));
   const crafts = [...ships.crafts,...rides.crafts];
-  drawShips.draw(crafts,swim,time,gentle.matches);
+  drawShips.draw(crafts,swim,time,gentle.matches,economy);
   drawRides.draw(rides,swim,time,gentle.matches);
   drawCurrent.draw(current,time,gentle.matches,economy);
   drawZap(zap,time,gentle.matches);
@@ -1079,8 +1079,9 @@ function trash() {
 // A fishing ship, and the net that it may be pulling. A net holds the turtle under its hatch until the turtle swims up.
 function haul(up) {
   const quiet = ships.trying ? !pressing() : unbothered(ships);
-  ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,reef:reefHere},event=>{
-    if (event==='snag') {
+  ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,still:gentle.matches,reef:reefHere},event=>{
+    if (event==='over') fx.froth(player.body.position,ships.flows,economy ? 14 : 30,.6);
+    else if (event==='snag') {
       energy.tire(trawling.tires);
       audio.bump();
       wonder.drop();
@@ -1091,6 +1092,7 @@ function haul(up) {
       wonder.recall('hatch',swim,hatching);
     }
   });
+  if (ships.rush>.1 && Math.random()<step*(economy ? 14 : 34)*ships.rush) fx.froth(player.body.position,ships.flows,1,ships.rush);
   game.update({snag:litter.snag ? 'bag' : ships.snag ? 'net' : ''});
 }
 
@@ -1129,7 +1131,7 @@ function ride(across) {
 function sweep(across,down) {
   const open = !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
     && !race.busy && !visited() && !gazing();
-  swim.lean = current.lean;
+  swim.lean = current.lean+ships.lean;
   current.advance(swim,{open,across,down,warned:!!air.warning,still:gentle.matches,few:economy,hand:game.steering!=='keys',time},(event,what)=>{
     if (event==='fish') return gather(what);
     if (event==='in') {

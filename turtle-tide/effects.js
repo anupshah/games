@@ -118,6 +118,15 @@ export function effects(scene,solid) {
   function bubble(x,y,z,large=1.5) {
     emit(x+(Math.random()-.5)*.16,y,z+(Math.random()-.5)*.16,(Math.random()-.5)*.3,.7+Math.random()*.5,(Math.random()-.5)*.3,false).size *= large;
   }
+  // Air in the churning water behind a ship. It starts a little way upstream of the turtle, and streams past it the way the water `flows`.
+  function froth({x,y,z},[east,up,south],many=1,strong=1) {
+    for (let i=0; i<many; i++) {
+      const a = Math.random()*6.283, out = .5+1.7*Math.random(), side = out*Math.cos(a), before = .5+2.5*Math.random(), fast = strong*(4+4*Math.random());
+      const p = emit(x-east*before-south*side,y-up*before+out*Math.sin(a),z-south*before+east*side,east*fast+Math.random()-.5,up*fast+1.6*Math.random()-.8,south*fast+Math.random()-.5,false);
+      p.size *= 1.4+3.2*Math.random()**2;
+      p.life *= .7;
+    }
+  }
   // A foot stirs up a little sand, which spreads out low down and settles. `strong` is from 0 to 1.
   function sand(x,y,z,strong=1) {
     for (let i=0; i<5; i++) {
@@ -338,5 +347,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,sand,dip,blow,splash,flick,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,froth,sand,dip,blow,splash,flick,wake,reset};
 }

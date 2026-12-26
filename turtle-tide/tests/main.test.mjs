@@ -30,7 +30,7 @@ import { reefTop } from '../reef-places.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
-import { Trawler } from '../trawler.js';
+import { hull, Trawler } from '../trawler.js';
 import { Turtles } from '../turtles.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -2820,6 +2820,26 @@ test('the ship link warns a turtle nobody steers, and the ship only moves it asi
     game.run(12);
     assert.equal(game.phase(), 'playing');
     assert.equal(seen.ships.snag, null);
+  }
+});
+
+test('the churning water behind a ship rolls the turtle and fills with bubbles, but only rocks it with reduced motion, and a climb still gets air', async t => {
+  t.after(() => { delete globalThis.showed; delete globalThis.reduced; });
+  for (const reduced of [false, true]) {
+    const shown = [], leans = [], {game, seen, until} = await sailing(t, '?try=ship&seed=3', {...players[1]});
+    Object.assign(globalThis, {reduced, showed: name => shown.push(name)});
+    begin(game);
+    until(1, () => seen.ships?.crafts.some(c => c.hull), 'no ship');
+    const [c] = seen.ships.crafts, behind = hull.half+8;
+    Object.assign(seen.turtle, {x: c.x-behind*Math.sin(c.yaw), z: c.z+behind*Math.cos(c.yaw), heading: c.yaw, yaw: c.yaw, depth: 2.6, turn: 0, push: 0});
+    for (let i = 0; i < 80; i++) { game.frame(); leans.push(Math.abs(seen.turtle.lean)); }
+    assert.equal(Math.max(...leans) > 3, !reduced);
+    assert.equal(Math.max(...leans) < .4, reduced);
+    assert.equal(shown.includes('froth'), !reduced);
+    game.press('ArrowDown');
+    until(3, () => seen.air.breathing, 'no breath');
+    game.emit('keyup', {key: 'ArrowDown'});
+    assert.equal(game.phase(), 'playing');
   }
 });
 

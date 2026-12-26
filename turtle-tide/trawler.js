@@ -1,7 +1,7 @@
 import { shell } from './encounters.js';
 import { randomSource } from './outcrops.js';
 import { between, near, sandDepth, smooth, turned } from './sand.js';
-import { clamp, clearLine, clearOfRock, from, place, roomFor, step } from './swim.js';
+import { clamp, clearLine, clearOfRock, deepest, from, place, roomFor, step } from './swim.js';
 
 // A fishing ship, and the net that it pulls along beside it from a long pole. The net has a hatch for turtles, as some real
 // ones do. A ship or a net never ends a dive. Every value about them is here. Distances are in metres and times in seconds.
@@ -48,8 +48,27 @@ export const net = {
   bars:9.4, hold:8.6, depth:2.15, // Where the bars are, and where a turtle is held.
   tail:16
 };
-// The water that the propeller pushes back.
+// The water that the propeller pushes back. It keeps the turtle off the blades, so it's there even while the ship waits.
 export const washing = {long:13, wide:2.1, spreads:.2, deep:5.2, back:7, aside:2};
+// The churning water behind that: a turning cone that gets wider and slower away from the stern. It throws the turtle about and can roll it over.
+export const churning = {
+  wide:1.8, spreads:.15, sinks:.03, // How wide it is at the stern, and how much wider and deeper it gets for each metre back.
+  soft:3.2, // It gets weaker over this distance past its side, so it rocks a turtle that's only near it.
+  strong:[.5,3.2,4,30], // How far behind the stern it starts and reaches full strength, and where it starts to weaken and has gone.
+  // How fast it moves the turtle, in metres a second: away from the ship, round with the water, and to and fro.
+  back:1.2, round:3.4, gusts:2.6,
+  turns:.55, tips:.3, // How fast it swings the turtle's nose from side to side, in radians a second, and how far up and down, in radians.
+  // The roll of the shell. It works like a weight on a rod: `rolls` turns it over, `rights` brings it back upright and `slows` stops it swinging.
+  // It goes right over where the water is stronger than the second of `over`, and only rocks below the first.
+  rolls:46, rights:15, slows:4.6, rocks:17, over:[.5,.78],
+  rests:1.5, // It only rocks for this long after going over.
+  upright:[.7,1.8], // It comes upright at these depths on its way to a breath.
+  under:[1.3,3], // It lifts the turtle less from the second of these depths, and not above the first, or the turtle would come out at the top.
+  net:[1.5,4.5], // It stops moving the turtle towards a net this far to that side of the middle, well short of the netting.
+  low:.12, settles:.5, // How much is left when oxygen is low, and how long it takes to calm down.
+  still:.3, // How much is left with reduced motion, when it never rolls the turtle.
+  eases:.25 // How long the view takes to follow.
+};
 export const words = {
   net:'Watch out! A net!\nSwim around or under it',
   ship:'Watch out! A ship!\nSwim down, under it'
@@ -100,9 +119,23 @@ export function wash(craft,p) {
   const {long,wide,spreads,deep,back,aside} = washing, {ahead,right} = aboard(craft,p), behind = -ahead-hull.half+1.5;
   if (!craft.hull || behind<-1 || behind>long || p.depth>deep) return {x:0,z:0};
   const edge = wide+spreads*Math.max(0,behind), much = smooth(edge+1.2,edge-.6,Math.abs(right))*smooth(long,2,behind)*smooth(-1,.2,behind)*smooth(deep,deep-1.4,p.depth);
-  const sin = Math.sin(craft.yaw), cos = Math.cos(craft.yaw), off = (Math.sign(right) || 1)*aside*much;
+  const sin = Math.sin(craft.yaw), cos = Math.cos(craft.yaw), off = (Math.sign(right) || 1)*aside*much*(craft.net ? smooth(churning.net[1],churning.net[0],right*craft.side) : 1);
   return {x:-sin*back*much+cos*off,z:cos*back*much+sin*off};
 }
+
+// The middle of the churning water, `back` metres behind the stern: how deep it is, and how wide the water is there.
+export const churnAt = back=>({depth:hull.screw.depth+churning.sinks*back,wide:churning.wide+churning.spreads*back});
+// How hard a ship's propeller is working, from 0 to 1. It stops with the ship.
+export const working = c=>c.hull ? clamp((c.speed ?? 0)/1.2,0,1)*(c.shown ?? 1) : 0;
+// How strong the churning water is at a point, from 0 to 1, and where the point is from its middle, to the ship's right and down.
+export function churn(craft,p) {
+  const {ahead,right} = aboard(craft,p), back = -ahead-hull.half, [starts,full,weakens,gone] = churning.strong, work = working(craft);
+  if (!work || back<starts || back>gone) return {much:0,right,down:0,wide:1,back};
+  const {depth,wide} = churnAt(back), down = p.depth-depth;
+  return {much:work*smooth(wide+churning.soft,.55*wide,Math.hypot(right,down))*smooth(starts,full,back)*smooth(gone,weakens,back),right,down,wide,back};
+}
+// Uneven to-and-fro movement, from -1 to 1. Each `own` number has a different one.
+const uneven = (time,own)=>(Math.sin(5.3*time+own)+.7*Math.sin(8.9*time+2.3*own)+.5*Math.sin(2.7*time+4.1*own))/2.2;
 
 // Move the turtle, but never closer to rock.
 function shift(turtle,x,z) {
@@ -122,7 +155,10 @@ export class Trawler {
   words = '';
   target = null; // What to point the sign at: `at`, and its `kind`.
   near = 0; side = 0; // How loud the engine is, from 0 to 1, and which side it's on.
-  #random; #clock = 0; #look = 0; #at; #kind; #ready = false; #soon; #warned = 0; #slips = null;
+  lean = 0; // How far the churning water has rolled the turtle, in radians to the left.
+  rush = 0; // How strong that water is round the turtle, from 0 to 1, for the view.
+  flows = [0,0,-1]; // Which way it goes there.
+  #random; #clock = 0; #look = 0; #at; #kind; #ready = false; #soon; #warned = 0; #slips = null; #spin = 0; #calm = 1; #rested = Infinity; #way = 1;
 
   // `soon` is 'net' or 'ship' to try one.
   constructor(seed=1,soon) {
@@ -142,8 +178,9 @@ export class Trawler {
   get wait() { return this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
   set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
-  // `quiet` is true when nothing else is about, and `turn` when it can look for room. `up` is true while the player holds up. `reef` finds the reef at a place, if there is one. `on` hears about 'snag' and 'free'.
-  advance(turtle,{quiet=true,turn=true,air,up=false,reef=()=>null},on=()=>{}) {
+  // `quiet` is true when nothing else is about, and `turn` when it can look for room. `up` is true while the player holds up. `still` is for reduced motion.
+  // `reef` finds the reef at a place, if there is one. `on` hears about 'snag', 'free' and 'over', when the churning water starts to roll the turtle over.
+  advance(turtle,{quiet=true,turn=true,air,up=false,still=false,reef=()=>null},on=()=>{}) {
     this.#clock += step;
     this.#come(turtle,quiet && turn,air,reef);
     const low = air.level<trawling.short;
@@ -156,6 +193,7 @@ export class Trawler {
       if (x || z) shift(turtle,x*step,z*step);
       if (c.net) this.#tangle(c,turtle,air,up,on);
     }
+    this.#toss(turtle,air,up,still,on);
     this.flipper.hold = near(this.flipper.hold,this.snag ? .8 : 0,step,this.snag ? .25 : .6);
     if (this.flipper.hold<.002 && !this.snag) this.flipper.hold = 0;
     this.#hear(turtle);
@@ -233,6 +271,52 @@ export class Trawler {
   #passed(c,turtle) {
     const {ahead} = aboard(c,turtle);
     return ahead<(c.net ? -net.at.back-net.tail-1 : -hull.half-washing.long);
+  }
+
+  // The water behind the propeller throws the turtle about. It never pushes it down on its way up, and steering works as usual.
+  #toss(turtle,air,up,still,on) {
+    const k = churning, low = !!air.warning || air.level<trawling.short;
+    this.#calm = near(this.#calm,low ? k.low : 1,step,k.settles);
+    let best = null, power = 0;
+    if (!this.snag) for (const c of this.crafts) {
+      const here = churn(c,turtle);
+      if (here.much>power) [best,power] = [{c,...here},here.much];
+    }
+    const full = power*this.#calm, much = full*(still ? k.still : 1), {depth} = turtle, sunk = air.breathing ? 0 : smooth(...k.upright,depth);
+    if (best) {
+      const {c,right,down,wide} = best, time = c.age, far = Math.hypot(right,down) || 1, round = k.round*Math.min(1,far/(.5*wide))/far;
+      // From behind, the water goes round to the left over the top, as the propeller does.
+      let aside = round*down+k.gusts*uneven(time,0), sinks = -round*right+k.gusts*uneven(time,2);
+      if (c.net && aside*c.side>0) aside *= smooth(k.net[1],k.net[0],right*c.side);
+      if (up || low || air.breathing) sinks = Math.min(0,sinks);
+      else if (sinks<0) sinks *= smooth(...k.under,depth);
+      shove(c,turtle,k.back*much*step,aside*much*step);
+      turtle.depth = clamp(turtle.depth+sinks*much*step,0,Math.max(depth,deepest(turtle)));
+      const facing = Math.cos(turtle.heading-c.yaw);
+      // Straight across it, either way would do, so it doesn't change.
+      if (Math.abs(facing)>.25) this.#way = Math.sign(facing);
+      if (!still) {
+        turtle.heading += k.turns*uneven(time,4)*much*step;
+        turtle.pitch += k.tips*uneven(time,1)*much*sunk*(1-Math.exp(-8*step));
+      }
+      this.flows = [-Math.sin(c.yaw),0,Math.cos(c.yaw)];
+    }
+    this.rush = near(this.rush,still ? 0 : full,step,k.eases);
+    if (this.rush<.002) this.rush = 0;
+    this.#roll(much,still,sunk,best?.c.age ?? 0,on);
+  }
+  #roll(much,still,sunk,time,on) {
+    const k = churning, over = still || this.#rested<k.rests ? 0 : smooth(...k.over,much)*sunk, hurry = 1+3*(1-sunk), was = this.lean;
+    this.#rested += step;
+    const push = this.#way*k.rolls*over*(1+.25*uneven(time,3))+k.rocks*much*sunk*uneven(time,5);
+    // Once it's on its side it goes on over, unless it has to be upright soon.
+    const onwards = Math.abs(was)>Math.PI/2 && was*this.#spin>0 && !still && this.#calm>.6 && sunk>.5;
+    this.#spin += (push-(onwards ? -.25 : hurry)*2*k.rights*Math.sin(was/2)-hurry*k.slows*this.#spin)*step;
+    this.lean += this.#spin*step;
+    if (Math.abs(was)<Math.PI/2 && Math.abs(this.lean)>=Math.PI/2) on('over');
+    if (Math.abs(this.lean)<=Math.PI) return;
+    this.lean = turned(this.lean);
+    this.#rested = 0;
   }
 
   // The turtle and one net.

@@ -410,3 +410,165 @@ test('after the hatch, its ship is warned about only when the turtle swims at it
   assert.equal(d.ships.target?.kind,'ship');
   assert.equal(d.ships.words,words.ship);
 });
+
+// A turtle in the churning water behind a ship, by how far it is behind the stern, to the ship's right and down.
+const behindShip = ({back=8,right=0,depth=2.5,turn=0,kind='ship',side=1,...options}={},how={})=>{
+  const d = dive({first:true,...options,body:{...place({...open,depth:0},-hull.half-back,right),depth,heading:turn,yaw:turn,...options.body}});
+  const c = d.ships.put(kind,{...open},{side,...how});
+  return {d,c};
+};
+// The same without a player or a turtle that swims, so only the water moves it. `run` steps the ship too.
+const adrift = (options,how)=>{
+  const {d,c} = behindShip(options,how), {still=false,up=false} = options;
+  return {d,c,run(seconds,each) {
+    for (let i=0; i<steps(seconds); i++) {
+      d.ships.advance(d.body,{air:d.air,still,up},event=>d.events.push([event,i*step]));
+      each?.();
+    }
+  }};
+};
+
+test('the churning water throws the turtle about, and more strongly nearer the propeller', t => {
+  const moved = back=>{
+    let most = 0;
+    for (const right of [-1.5,0,1.5]) for (const depth of [1.6,2.6,3.6]) {
+      const {d,c,run} = adrift({back,right,depth}), was = {...d.body};
+      // The ship is held still, so that the turtle stays as far behind it.
+      run(.5,()=>{ c.z = open.z; });
+      most += Math.hypot(d.body.x-was.x,d.body.z-was.z,d.body.depth-was.depth)/9;
+    }
+    return most;
+  };
+  const far = [4,9,15,21,27].map(moved);
+  t.diagnostic(`moves it ${far.map(n=>n.toFixed(2)).join(', ')} m in half a second, from 4 to 27 m behind`);
+  assert.ok(far.every((n,i)=>!i || n<far[i-1]) && far[0]>1.5 && far.at(-1)>.01);
+  // It rocks a turtle that's only near it, and does nothing further away.
+  for (const [right,least,most] of [[4.6,.05,1],[12,0,1e-6]]) {
+    const {d,run} = adrift({back:10,right,depth:3});
+    let lean = 0;
+    run(1.5,()=>{ lean = Math.max(lean,Math.abs(d.ships.lean)); });
+    assert.ok(lean>=least && lean<=most,`${right}: ${lean}`);
+  }
+});
+
+test('it can roll the turtle right over, from behind and from both sides, and the turtle comes upright smoothly', t => {
+  for (const [name,at] of Object.entries({following:{back:8},'from the right':{back:7,right:8,turn:-Math.PI/2},'from the left':{back:7,right:-8,turn:Math.PI/2}})) {
+    const {d} = behindShip(at), {ships} = d;
+    let was = 0, whole = 0, quickest = 0;
+    const rolled = ()=>{
+      // The way round from one step to the next, so going past upside down isn't a jump.
+      const change = Math.atan2(Math.sin(ships.lean-was),Math.cos(ships.lean-was));
+      whole += change;
+      quickest = Math.max(quickest,Math.abs(change)/step);
+      was = ships.lean;
+      return Math.abs(whole)>1.9*Math.PI;
+    };
+    assert.ok(d.run(5,rolled),`${name}: ${(whole/Math.PI).toFixed(2)} half turns`);
+    assert.ok(named(d,'over')>0);
+    const over = d.time;
+    // Then it swims out below.
+    d.steer = ()=>[0,Number(d.body.depth<14)];
+    d.run(5,()=>{ rolled(); return false; });
+    t.diagnostic(`${name}: right over after ${over.toFixed(1)} s, at most ${quickest.toFixed(1)} radians a second`);
+    assert.ok(quickest<12 && Math.abs(ships.lean)<.02,`${name}: ${quickest}, ${ships.lean}`);
+    assert.equal(ships.rush,0);
+  }
+});
+
+test('steering works all the time in the churning water', () => {
+  for (const back of [3,6,10,16]) for (const right of [-2,0,2]) for (const turn of [0,Math.PI/2,Math.PI]) for (const air of [capacity,22]) {
+    const turns = across=>{
+      const {d} = behindShip({back,right,turn,air});
+      d.steer = ()=>[across,0];
+      d.run(.8);
+      return d.body.heading-turn;
+    };
+    const [left,none,on] = [-1,0,1].map(turns);
+    assert.ok(on-none>.8*(none-left) && none-left>.5,`${back}, ${right}, ${turn}: ${[left,none,on]}`);
+    // Down and up do too.
+    const sunk = way=>{
+      const {d} = behindShip({back,right,turn,air,depth:4});
+      d.steer = ()=>[0,way];
+      d.run(.8);
+      return d.body.depth;
+    };
+    assert.ok(sunk(1)>sunk(0)+.8 && sunk(-1)<sunk(0)-.8,`${back}, ${right}: ${[-1,0,1].map(sunk)}`);
+  }
+});
+
+test('it never pushes the turtle towards the propeller, into the hull or into the net', t => {
+  let closest = Infinity, near = Infinity;
+  for (const side of [-1,1]) for (let back=.2; back<30; back+=1.3) for (let right=-7; right<=7; right+=1) for (const depth of [.8,2.2,3.6,5.2]) for (const age of [0,.7,1.9]) {
+    const {d,c,run} = adrift({back,right,depth,kind:'net',side}), {screw} = hull;
+    c.age = age;
+    const gap = ()=>{ const {ahead,right} = aboard(c,d.body); return Math.hypot(ahead+screw.back,right,d.body.depth-screw.depth); };
+    const start = gap(), began = aboard(c,d.body), first = inNet(c,d.body), startsIn = Math.abs(first.side)<halfAt(Math.max(0,Math.min(net.tail,first.back)))+1.2 && first.back>-1;
+    // One step at a time, with the ship held still.
+    const {z} = c;
+    for (let i=0; i<24; i++) {
+      const was = gap();
+      run(step*5,()=>{ c.z = z; });
+      if (was<5) assert.ok(gap()>=was-1e-4,`${back}, ${right}, ${depth}: ${was} to ${gap()}`);
+      const {ahead} = aboard(c,d.body);
+      assert.ok(ahead<=began.ahead+1e-6,'never towards the ship');
+    }
+    closest = Math.min(closest,gap()-start);
+    if (startsIn) continue;
+    // Then left to drift with the ship going on, the netting never comes near it.
+    run(4,()=>{ const p = inNet(c,d.body); if (p.back>0 && p.back<net.tail) near = Math.min(near,Math.abs(p.side)-halfAt(p.back)); });
+    assert.equal(c.within,false);
+    assert.equal(d.ships.snag,null);
+  }
+  t.diagnostic(`at its nearest, a drifting turtle is ${near.toFixed(1)} m from the netting`);
+  assert.ok(near>1);
+});
+
+test('it never stops or slows a climb for air, and the turtle is upright for its breath', t => {
+  let slowest = -Infinity, tilted = 0;
+  for (const back of [1,3,5,8,12,18,25]) for (let right=-5; right<=5; right+=1.25) for (const depth of [1.5,3,5,8]) for (const turn of [0,Math.PI/2,Math.PI]) for (const air of [capacity,12]) {
+    const {d} = behindShip({back,right,depth,turn,air}), plain = dive({first:true,air,body:{...open,depth,heading:turn}});
+    // It has been thrown about for a moment before the player goes up.
+    d.run(.6);
+    d.steer = plain.steer = ()=>[0,-1];
+    plain.body.depth = d.body.depth;
+    const began = d.time;
+    assert.ok(d.run(6,()=>d.air.breathing) && plain.run(6,()=>plain.air.breathing));
+    slowest = Math.max(slowest,d.time-began-plain.time);
+    d.run(.45);
+    tilted = Math.max(tilted,Math.abs(d.ships.lean));
+  }
+  t.diagnostic(`at most ${slowest.toFixed(3)} s slower than in open water, and leaning ${tilted.toFixed(2)} half a second into the breath`);
+  assert.ok(slowest<.02 && tilted<.5);
+});
+
+test('it calms down when oxygen is low, and with reduced motion it never rolls the turtle', () => {
+  const tossed = options=>{
+    const {d,c,run} = adrift({back:8,depth:2.6,...options});
+    let lean = 0, moved = 0, sunk = 0;
+    run(2,()=>{ c.z = open.z; Object.assign(d.body,{x:open.x,z:open.z+hull.half+8}); });
+    for (let i=0; i<steps(4); i++) {
+      const {x,z,depth} = Object.assign(d.body,{x:open.x+.8,z:open.z+hull.half+8,depth:2.6});
+      run(step,()=>{ c.z = open.z; });
+      moved += Math.hypot(d.body.x-x,d.body.z-z,d.body.depth-depth);
+      sunk = Math.max(sunk,d.body.depth-depth);
+      lean = Math.max(lean,Math.abs(d.ships.lean));
+    }
+    return {lean,moved,sunk,over:named(d,'over'),heading:d.body.heading,rush:d.ships.rush};
+  };
+  const usual = tossed({}), low = tossed({air:20}), still = tossed({still:true});
+  assert.ok(usual.lean>3 && usual.over>0);
+  assert.ok(low.lean<.25 && !low.over && low.moved<.5*usual.moved && !low.sunk,JSON.stringify([usual,low]));
+  assert.ok(still.lean<.3 && !still.over && still.moved<.7*usual.moved && still.heading===0 && still.rush===0,JSON.stringify([usual,still]));
+  // A ship that has stopped churns nothing.
+  const {d,run} = adrift({back:10,right:3},{speed:0});
+  run(2);
+  assert.equal(d.ships.lean,0);
+});
+
+test('a roll that has started when oxygen gets low still ends upright', () => {
+  const {d} = behindShip({back:7});
+  assert.ok(d.run(4,()=>Math.abs(d.ships.lean)>2.5));
+  d.air = new Air(9);
+  d.run(1.6);
+  assert.ok(Math.abs(d.ships.lean)<.35,`${d.ships.lean}`);
+});
