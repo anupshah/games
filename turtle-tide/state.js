@@ -4,14 +4,17 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, welcomed:1, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
-    tilt:false, steering:'keys'
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, welcomed:1, joined:1, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
 
   get phase() { return this.#values.phase; }
   get sound() { return this.#values.sound; }
   get music() { return this.#values.music; }
+  // Whether the player has left tilting on, and whether it can be used now. `tiltable` is whether the phone can feel it at all.
+  get tilting() { return this.#values.tilting; }
+  get tiltable() { return this.#values.tiltable; }
   get tilt() { return this.#values.tilt; }
   get steering() { return this.#values.steering; }
   get breathing() { return this.#values.breathing; }
@@ -44,6 +47,8 @@ export class GameState {
   get learnt() { return this.#values.learnt; }
   // Whether the player has had the welcome.
   get welcomed() { return this.#values.welcomed; }
+  // Whether the player has read that they can swim with the friendly animals.
+  get joined() { return this.#values.joined; }
   // The animal in the "What is this?" panel, while a dive is paused for it.
   get learning() { return this.#values.learning; }
   get asking() { return this.#values.asking; }

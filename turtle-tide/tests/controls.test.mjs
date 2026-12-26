@@ -232,6 +232,91 @@ test('dragging and tilting both work, with nothing to choose, whatever was saved
   }
 });
 
+test('tilting can be turned off, and then only dragging steers and only dragging is explained', async () => {
+  const game = await load({saved: {turtleTideTilting: 'false'}});
+  game.run(.1);
+  // The switch is there because the phone can tilt, and nothing goes on listening to it.
+  assert.deepEqual([game.get('tilting').hidden, game.get('tilting').textContent, game.offered(), game.listening()], [false, 'Tilt off', 'Drag', false]);
+  assert.match(game.get('way').textContent, /^Slide sideways to turn.\nPush forward to dive/);
+  await game.begin();
+  still(game.moved(1, {right: 25, away: 20}));
+  game.pointer('down', 1, 200, 500);
+  game.pointer('move', 1, 200, 430);
+  assert.ok(game.moved(1)[1] > 2);
+  game.pointer('up', 1);
+  still(game.moved(1, {right: -25, away: -20}));
+  game.drain(9.9);
+  game.run(.1);
+  assert.deepEqual(game.warning(), ['Swim up for air', 'Drag down']);
+});
+
+test('tilting turned off and on in the pause menu works at once, starts level, and is remembered', async () => {
+  const game = await load();
+  game.run(.1);
+  assert.equal(game.get('tilting').textContent, 'Tilt on');
+  await game.begin();
+  assert.ok(game.moved(1, {right: 20})[0] > .8);
+  await game.tap('pause');
+  await game.tap('tilting');
+  assert.deepEqual([game.saved('turtleTideTilting'), game.offered(), game.get('tilting').attributes['aria-pressed']], ['false', 'Drag', 'false']);
+  await game.tap('play');
+  while (game.phase() === 'countdown') game.frame();
+  still(game.moved(1));
+  still(game.moved(1, {right: -20, away: 20}));
+  // A drag before it's turned on again doesn't leave tilting at rest.
+  game.pointer('down', 1, 200, 500);
+  game.pointer('move', 1, 260, 500);
+  assert.ok(game.moved(1)[0] > .8);
+  game.pointer('up', 1);
+  game.run(.1);
+  await game.tap('pause');
+  Object.assign(game.phone, {hold: 70, right: 6, away: 0});
+  await game.tap('tilting');
+  assert.deepEqual([game.saved('turtleTideTilting'), game.offered(), game.listening()], ['true', 'Drag or Tilt', true]);
+  game.run(.5);
+  await game.tap('play');
+  while (game.phase() === 'countdown') game.frame();
+  game.run(1);
+  still(game.moved(1));
+  // Less than it takes to wake tilting after a drag.
+  const small = game.moved(1, {right: 12})[0];
+  assert.ok(small > .1, `turned ${small}`);
+});
+
+test('an iPhone isn’t asked about tilting while it’s off, and is asked by the tap that turns it on', async () => {
+  for (const answer of ['granted', 'denied']) {
+    const game = await load({answer, saved: {turtleTideTilting: 'false'}});
+    assert.deepEqual([game.get('tilting').hidden, game.offered()], [false, 'Drag']);
+    await game.begin();
+    still(game.moved(1, {right: 25}));
+    assert.equal(game.phone.asked, 0);
+    await game.tap('pause');
+    game.get('tilting').onclick();
+    assert.equal(game.phone.asked, 1);
+    await game.settle();
+    assert.deepEqual([game.listening(), game.offered(), game.get('tilting').hidden], answer === 'granted' ? [true, 'Drag or Tilt', false] : [false, 'Drag', true]);
+    Object.assign(game.phone, {right: 0});
+    await game.tap('play');
+    while (game.phase() === 'countdown') game.frame();
+    game.run(1);
+    if (answer === 'granted') assert.ok(game.moved(1, {right: 20})[0] > .8);
+    else still(game.moved(1, {right: 20}));
+    // Off and on again doesn't ask twice.
+    await game.tap('pause');
+    await game.tap('tilting');
+    await game.tap('tilting');
+    assert.equal(game.phone.asked, 1);
+  }
+});
+
+test('the switch for tilting shows only where the device can tilt', async () => {
+  for (const [device, shown] of [[{}, true], [{sensor: false}, false], [{secure: false}, false], [{coarse: false}, false], [{silent: true}, false]]) for (const tilting of ['true', 'false']) {
+    const game = await load({...device, saved: {turtleTideTilting: tilting}});
+    game.run(3);
+    assert.equal(!game.get('tilting').hidden, shown, JSON.stringify([device, tilting]));
+  }
+});
+
 test('however the phone is held as a dive starts, or carries on after a pause, is level', async () => {
   const game = await load();
   Object.assign(game.phone, {hold: 20, right: -8});

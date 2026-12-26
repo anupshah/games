@@ -9,7 +9,8 @@ import { rides as ways } from './rides.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
-  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed'};
+  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined',
+  tilting:'turtleTideTilting'}; // An older version saved another choice as turtleTideTilt.
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -20,7 +21,7 @@ function list(text) {
 // Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
 // hasn't ended yet, if there is one. It joins the list when it ends.
 export function preferences(storage = () => localStorage, open) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:0, welcomed:0, sound:true, music:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:0, welcomed:0, joined:0, sound:true, music:true, tilting:true};
   let dives = [];
   function save(key,value) {
     try {
@@ -85,6 +86,8 @@ export function preferences(storage = () => localStorage, open) {
     } else values.learnt = count('learnt',finished);
     // Someone who has started learning to swim doesn't need the welcome.
     values.welcomed = values.learnt || values.practice || values.best || open!==undefined ? 1 : count('welcomed',1);
+    values.joined = count('joined',1);
+    values.tilting = storage().getItem(keys.tilting)!=='false';
     values.sound = storage().getItem(keys.sound)!=='false';
     const music = storage().getItem(keys.music);
     // A player who muted the game before it had music starts with music off.

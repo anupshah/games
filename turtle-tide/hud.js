@@ -76,11 +76,12 @@ export function bindHUD(game,study) {
   element('energy').hidden = study;
   document.querySelector('.audio').hidden = study;
 
-  for (const [name,label] of [['music','Music'],['sound','Sound']]) game.watch(name,on=>{
+  for (const [name,label] of [['music','Music'],['sound','Sound'],['tilting','Tilt']]) game.watch(name,on=>{
     element(name).setAttribute('aria-pressed',on);
     element(name).textContent = label+(on ? ' on' : ' off');
   });
-  // The other way to steer shows only where the phone can feel it.
+  game.watch('tiltable',can=>{ element('tilting').hidden = !can; });
+  // The other way to steer shows only where the phone can feel it and the player hasn't turned it off.
   game.watch('tilt',on=>{
     element('tilt').hidden = !on;
     element('way').textContent = on ? 'Push or tilt forward to dive.\nPull or tilt back to rise.' : 'Slide sideways to turn.\nPush forward to dive, pull back to rise.';

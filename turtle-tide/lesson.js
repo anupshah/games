@@ -61,15 +61,16 @@ export class Lesson {
   // What to say about air, or ''.
   get words() { return this.on || this.#aired || this.reminded || this.#level>teaching.air ? '' : words.rise[this.#how]; }
 
-  // `across` and `down` are the steering, and `how` is the way they steer. `air` is how much oxygen is left. `clear` is false
+  // `across` and `down` are the steering, and `how` is the way they steer. `tilts` is false once they've turned tilting off. `air` is how much oxygen is left. `clear` is false
   // while anything matters more, such as low oxygen. `on` hears about 'catch', 'done' and 'end'.
-  advance(body,{across=0,down=0,breathing=false,air=Infinity,clear=true,time=0,how='drag'},dt,on=()=>{}) {
+  advance(body,{across=0,down=0,breathing=false,air=Infinity,clear=true,time=0,how='drag',tilts=true},dt,on=()=>{}) {
     this.#how = how;
     this.#aired ||= breathing && this.#level<teaching.refill;
     this.#level = breathing ? Infinity : air;
     this.steered ||= !!(across || down);
     if (this.on) {
-      this.#tilts ||= how==='tilt';
+      this.#tilts = tilts && (this.#tilts || how==='tilt');
+      this.second &&= tilts;
       // It's tilting first, even if a thumb brushes the screen.
       if (!this.done) this.way = this.second ? 'drag' : how!=='keys' && this.#tilts ? 'tilt' : how;
       // It counts for the way they steer, so someone who has found dragging already isn't shown it. A breath hides the picture, but not what they do.

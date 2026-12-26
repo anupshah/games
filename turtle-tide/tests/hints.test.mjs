@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { Hints, least } from '../hints.js';
+import { befriending, Hints, Invitation, least, ranks } from '../hints.js';
 import { words } from '../jelly-wall.js';
 import { reading, timing } from '../reading.js';
 
@@ -213,4 +213,39 @@ test('it turns at once, fades away, and goes at once for a warning', () => {
   assert.ok(changing.alpha < 1 && changing.way === 'left' && changing.x < 195);
   const changed = run('right', [], .5);
   assert.ok(changed.alpha === 1 && changed.way === 'right' && changed.x > 195);
+});
+
+test('the words about friendly animals never hide air, danger or anything else that matters, and go at once with their animal', () => {
+  assert.deepEqual(ranks.filter(name => ranks.indexOf(name) < ranks.indexOf('play')), ['guide']);
+  for (const from of ranks.slice(2)) {
+    const hints = new Hints();
+    hints.say('play', befriending.text);
+    hints.advance(.1);
+    assert.equal(hints.from, 'play');
+    hints.say(from, 'Look');
+    hints.advance(.1);
+    assert.equal(hints.from, from);
+  }
+  const hints = new Hints();
+  hints.say('play', befriending.text);
+  hints.advance(.1);
+  hints.say('play', '');
+  hints.advance(.1);
+  assert.equal(hints.text, '');
+});
+
+test('the invitation stays for long enough to read when its animal is out of view for a moment, and goes for a danger', () => {
+  const invitation = new Invitation(), now = (met, clear, showing, read = false) => {
+    invitation.advance({met, clear, showing, read}, .5);
+    return !!invitation.words;
+  };
+  assert.ok(!now(false, true, false) && !now(true, false, false) && now(true, true, false));
+  assert.ok(!now(false, true, false), 'it isn’t said later, with no animal there');
+  assert.ok(now(true, true, false) && now(false, true, true));
+  assert.ok(!now(true, false, true));
+  now(true, true, false);
+  let more = 0;
+  while (now(true, true, true, true)) more += .5;
+  assert.ok(more > befriending.keeps-1 && more <= befriending.keeps);
+  assert.ok(reading(befriending.text) < 5);
 });

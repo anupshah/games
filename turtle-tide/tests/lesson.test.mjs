@@ -183,3 +183,18 @@ test('each way to steer has its own words, none are long, and the start screen a
   const html = readFileSync(new URL('../../turtle-tide.html',import.meta.url),'utf8').match(/<p id="way".*?<\/p>/s)[0];
   for (const text of [html,steers.drag[1]]) for (const said of [words.turn.drag,words.dive.drag,'pull back to rise']) assert.ok(text.includes(said),said);
 });
+
+test('turning tilting off in the middle of it leaves only the picture of dragging, under the first title', () => {
+  for (const off of [2,10]) {
+    const {pictures,lesson} = dive(nobody,{how:()=>'drag'}), seen = new Set();
+    assert.deepEqual([pictures.length,lesson.on],[1,false]);
+    const turned = new Lesson(), body = swimmer();
+    for (let time=0; time<30; time+=step) {
+      const tilts = time<off;
+      turned.advance(body,{how:tilts ? 'tilt' : 'drag',tilts,time},step);
+      if (!tilts && turned.help) seen.add(turned.way+': '+turned.title);
+    }
+    assert.deepEqual([...seen],['drag: '+titles.first]);
+    assert.ok(!turned.on);
+  }
+});

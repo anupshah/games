@@ -16,6 +16,7 @@ import { Shoal } from '../fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../guide.js';
 import { Harmless } from '../harmless.js';
+import { befriending } from '../hints.js';
 import { parse, saving } from '../saved-dive.js';
 import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
 import { Leap } from '../leap.js';
@@ -97,8 +98,8 @@ const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, 
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
-// Someone who has had the first lesson. A test about a new player passes its own `turtleTideLearnt`.
-const played = {turtleTideLearnt: '4'};
+// Someone who has had the first lesson, and has read that they can swim with friendly animals. A test about a new player passes its own.
+const played = {turtleTideLearnt: '4', turtleTideJoined: '1'};
 let games = 0;
 async function load(search = '', saved = {}, since = 0) {
   const elements = new Map(), frames = [], events = {};
@@ -2528,7 +2529,7 @@ function taught(t) {
   t.after(() => { delete globalThis.lessoned; });
   return seen;
 }
-const nobodyYet = {turtleTideLearnt: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
+const nobodyYet = {turtleTideLearnt: undefined, turtleTideJoined: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
 
 test('a new player gets the lesson by themselves, once, and it holds back the guide', async t => {
   const seen = taught(t), guided = lesson(t), game = await load('', nobodyYet);
@@ -3382,7 +3383,7 @@ test('fewer rings than the best try change nothing, and nor does a ride that is 
 });
 
 test('a first game has no ring in the lesson, even when one is due', async t => {
-  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined});
+  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined});
   begin(game);
   game.run(1);
   seen.rides.wait = 0;
@@ -3646,7 +3647,7 @@ test('the great current never takes the turtle with a shark or a ship about, or 
   put();
   game.run(.3);
   assert.ok(seen.current.on);
-  const learner = await drifters(t, '', {turtleTideLearnt: undefined});
+  const learner = await drifters(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined});
   begin(learner.game);
   learner.game.run(6);
   learner.put();
@@ -3732,5 +3733,132 @@ test('a stinging jellyfish of a wall close by keeps the view on the way ahead be
     seen.beside(1);
     game.run(1.5);
     assert.equal(seen.live.friend.with, meets, `${distance} m`);
+  }
+});
+
+// Keep everything out that could speak over the words about friendly animals, or send them away.
+function alone(t, ...stopped) {
+  const still = () => {};
+  for (const type of [Encounters, Race, Rides, JellyWall, Litter, Trawler, Meeting, Harmless, Faraway, ...stopped]) t.mock.method(type.prototype, 'advance', still);
+  t.mock.method(Current.prototype, 'advance', still);
+}
+const joined = () => localStorage.getItem('turtleTideJoined');
+
+test('the first friendly animals to swim with the turtle say so once ever, and it’s saved once it can be read', async t => {
+  for (const [type, together] of [[Pod, 'playing'], [Turtles, 'together']]) {
+    t.mock.restoreAll();
+    alone(t, type === Pod ? Turtles : Pod);
+    const {advance} = type.prototype;
+    let live;
+    t.mock.method(type.prototype, 'advance', function(body, now, on) {
+      if (live !== this) Object.assign(body, {x: 80, z: -420, depth: 6}); // Open water, with plenty of room every way.
+      live = this;
+      if (!this.state && this.wait > 3) this.wait = 3;
+      return advance.call(this, body, {...now, quiet: true, turn: true}, on);
+    });
+    const game = await load('', {...seasoned, turtleTideJoined: '0'}), hint = () => game.get('hint').textContent;
+    begin(game);
+    for (let i = 0; i < 900 && hint() !== befriending.text; i++) {
+      game.frame();
+      if (live?.state !== together) assert.notEqual(hint(), befriending.text);
+    }
+    assert.equal(hint(), befriending.text);
+    assert.equal(live.state, together);
+    assert.notEqual(joined(), '1');
+    game.run(reading(befriending.text)-.5);
+    assert.notEqual(joined(), '1');
+    game.run(1.2);
+    assert.deepEqual([joined(), hint()], ['1', befriending.text]);
+    game.run(befriending.keeps);
+    assert.equal(hint(), '');
+    // Never again, in this dive or after a reload.
+    const later = await load('', {...seasoned, turtleTideJoined: joined()});
+    begin(later);
+    for (let i = 0; i < 500; i++) {
+      later.frame();
+      assert.notEqual(later.get('hint').textContent, befriending.text);
+    }
+  }
+});
+
+test('the otter brings the words as it plays, and not as it rests or comes', async t => {
+  alone(t, Pod, Turtles);
+  t.after(() => { delete globalThis.beside; });
+  const otter = {kind: 'otter', state: 'come'};
+  globalThis.beside = (swim, add) => {
+    Object.assign(otter, {x: swim.x+3*Math.sin(swim.yaw), z: swim.z-3*Math.cos(swim.yaw), depth: swim.depth});
+    add('otter', otter, otter);
+  };
+  const game = await load('', {...seasoned, turtleTideJoined: '0'});
+  begin(game);
+  game.run(5);
+  for (const state of ['rest', 'come', 'wait', 'bye']) {
+    otter.state = state;
+    game.run(.5);
+    assert.notEqual(game.get('hint').textContent, befriending.text, state);
+  }
+  otter.state = 'face';
+  game.run(.2);
+  assert.equal(game.get('hint').textContent, befriending.text);
+});
+
+test('the words about friendly animals wait for the lesson, a race, a fast ride and a danger, and low oxygen clears them', async t => {
+  t.after(() => { delete globalThis.beside; });
+  const otter = {kind: 'otter', state: 'spin'};
+  globalThis.beside = (swim, add) => {
+    Object.assign(otter, {x: swim.x+3*Math.sin(swim.yaw), z: swim.z-3*Math.cos(swim.yaw), depth: swim.depth});
+    add('otter', otter, otter);
+  };
+  const says = game => game.get('hint').textContent === befriending.text;
+  // The first lesson.
+  alone(t, Pod, Turtles);
+  const first = await load('', {turtleTideLearnt: '0', turtleTideWelcomed: '1', turtleTideJoined: '0'});
+  begin(first);
+  first.run(6);
+  assert.ok(!says(first));
+  globalThis.skipped();
+  first.run(.2);
+  assert.ok(says(first));
+  for (const [type, name] of [[Race, 'busy'], [Rides, 'busy'], [JellyWall, 'busy'], [Danger, 'coming']]) {
+    let on = true;
+    const own = Object.getOwnPropertyDescriptor(type.prototype, name);
+    const {advance} = type.prototype;
+    if (own) Object.defineProperty(type.prototype, name, {configurable: true, get: () => on});
+    else t.mock.method(type.prototype, 'advance', function(...args) { advance.apply(this, args); this[name] = Number(on); });
+    const game = await load('', {...seasoned, turtleTideJoined: '0'});
+    begin(game);
+    game.run(5);
+    assert.ok(!says(game), `${type.name} ${name}`);
+    on = false;
+    game.run(.3);
+    assert.ok(says(game), `after ${type.name} ${name}`);
+    on = true;
+    game.run(.1);
+    assert.ok(!says(game) && joined() !== '1', `it goes at once for ${type.name} ${name}`);
+    if (own) Object.defineProperty(type.prototype, name, own);
+    else type.prototype.advance.mock.restore();
+  }
+  const {advance: breathe} = Air.prototype;
+  let low = false;
+  t.mock.method(Air.prototype, 'advance', function(...rest) { while (low && this.level > 9) breathe.call(this, -1); return breathe.apply(this, rest); });
+  const game = await load('', {...seasoned, turtleTideJoined: '0'});
+  begin(game);
+  game.run(5);
+  low = true;
+  game.run(.1);
+  assert.ok(!says(game));
+});
+
+test('the dolphins’ link says that they can be swum with to anyone who hasn’t read it, and saves nothing', async t => {
+  alone(t, Turtles);
+  for (const [had, wanted] of [['0', true], ['1', false]]) {
+    const game = await load('?try=dolphins&seed=3', {...seasoned, turtleTideJoined: had});
+    let said = false;
+    begin(game);
+    for (let i = 0; i < 700; i++) {
+      game.frame();
+      said ||= game.get('hint').textContent === befriending.text;
+    }
+    assert.deepEqual([said, joined()], [wanted, had]);
   }
 });

@@ -169,8 +169,10 @@ export class Tilt {
     this.#again = this.#busy = 0;
   }
 
-  // Forget the last reading, for when the sensor is turned off.
+  // Forget the last reading and any drag, for when tilting is turned off or on.
   clear() {
+    this.#resting = false;
+    this.#clear = this.#woke = 0;
     this.#reading = this.#smooth = this.#rest = undefined;
     this.#still = 0;
     this.level();

@@ -193,7 +193,7 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
 }
 #met { margin-right: auto; [data-phase=break] & { display: none; } }
 #met { gap: .4em; white-space: nowrap; & svg { flex: none; width: 1.4em; stroke-width: 2.2; } }
-#met, #music, #sound {
+#met, #music, #sound, #tilting {
   min-width: 88px;
   min-height: 44px;
   padding: 0 14px;
@@ -448,7 +448,7 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   font-weight: 850;
   text-wrap: balance;
   white-space: pre-line;
-  &:is([data-from=guide], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
+  &:is([data-from=guide], [data-from=play], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
   &:is([data-from=danger], [data-from=bite], [data-from=litter], [data-from=ship]) {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
@@ -1096,14 +1096,25 @@ dialog {
 @media (max-width: 360px) {
   aside { padding-inline: 6px; }
   .audio { gap: 5px; }
-  #met, #music, #sound { min-width: 0; padding: 0 9px; font-size: 13px; }
+  #met, #music, #sound, #tilting { min-width: 0; padding: 0 9px; font-size: 13px; }
   .instruments { font-size: 13px; & .pill:not(button) { padding-inline: 8px; } }
+}
+/* An upright phone that can tilt has four in the row. */
+@media (max-width: 480px) and (orientation: portrait) {
+  .audio:has(#tilting:not([hidden])) {
+    gap: 5px;
+    & button { min-width: 0; padding: 0 9px; font-size: 13px; white-space: nowrap; }
+    @media (max-width: 385px) { & .ocean { display: none; } & #met { text-transform: capitalize; } }
+    @media (max-width: 340px) { & button { padding: 0 7px; } }
+  }
 }
 /* A small phone held sideways, where the row is nearly full. */
 @media (max-width: 640px) and (max-height: 500px) { .instruments { font-size: 13px; & .pill:not(button) { padding-inline: 8px; } } }
 /* A phone held sideways. */
 @media (max-height: 500px) and (orientation: landscape) {
   .audio { flex-direction: column; left: auto; }
+  /* With a fourth button they're closer together, to end above the row with Finish in it. */
+  .audio:has(#tilting:not([hidden])) { gap: 4px; & button { padding: 0 9px; font-size: 13px; } }
   #met { margin: 0; }
   /* The picture goes beside the words. */
   #animal {
@@ -1130,6 +1141,7 @@ dialog {
   /* Leave room for the audio buttons on the right. */
   #goals { margin-top: .3em; padding-inline: calc(118px + env(safe-area-inset-right)); }
   #map { margin: 6px calc(118px + env(safe-area-inset-right)) 10px; }
+  main:has(#tilting:not([hidden])) #map { margin-inline: calc(136px + env(safe-area-inset-right)); }
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
   #controls { margin-top: .6em; max-width: 80ch; }
@@ -1142,13 +1154,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #ride, #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite], [data-from=friend], [data-from=whale]) {
+  #race, #ride, #hint:is([data-from=play], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
   #race, #ride#ride { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite]) { left: var(--left); max-width: 46vw; }
+  #hint:is([data-from=play], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {

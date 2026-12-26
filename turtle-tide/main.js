@@ -36,7 +36,7 @@ import { clearTrail, nudge, nudging, parts, person } from './nudge.js';
 import { reading, timing } from './reading.js';
 import { speech } from './speech.js';
 import { message } from './message.js';
-import { Hints } from './hints.js';
+import { Hints, Invitation, befriending } from './hints.js';
 import { finished, Lesson, links } from './lesson.js';
 import { lessonView } from './lesson-view.js';
 import { welcome } from './welcome.js';
@@ -52,12 +52,12 @@ import { Leap } from './leap.js';
 import { creatures } from './creatures.js';
 import { startBy } from './curious-fish.js';
 import { at as grove, inKelp, startBefore, start as woods, urchins } from './kelp.js';
-import { living } from './otter.js';
+import { living, playing as otterPlays } from './otter.js';
 import { wildlife } from './wildlife.js';
 import { diversNear } from './divers.js';
 import { Meeting } from './meeting.js';
 import { joining } from './companions.js';
-import { animals as rules, breeds, display, Encounters, spheres } from './encounters.js';
+import { animals as rules, breeds, display, Encounters, inView as inPicture, spheres } from './encounters.js';
 import { frameFace, inviting } from './face.js';
 import { Faraway } from './faraway.js';
 import { Pod } from './pod.js';
@@ -202,7 +202,7 @@ let world; // The seed for what lives around the reefs.
 let strength = 0; // How many rings make the turtle stronger, out of the best try of each fast ride.
 const fullAir = ()=>capacity+extraAir(strength);
 const freshAir = (level=fullAir())=>new Air(level,fullAir());
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation;
 // Everything that starts again with each dive.
 function renew(seed) {
   air = freshAir();
@@ -242,6 +242,7 @@ function renew(seed) {
   wonder?.begin();
   challenge = new Challenges(encounters.seed,params.get('try')==='challenge');
   hints = new Hints();
+  invitation = new Invitation();
   lesson = learning() ? new Lesson() : null;
   if (lesson) showLesson ??= picture();
   praise = false;
@@ -653,6 +654,11 @@ if (params.get('try')==='book' && !study) panel.choose({how:manner()});
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
+document.getElementById('tilting').onclick = ()=>{
+  rested = false; // It starts level and not resting, whatever the last drag was.
+  game.update({tilting:!game.tilting});
+  if (motion?.asks) motion.ask();
+};
 function welcomeAudio(event) {
   if (!study && game.phase==='ready' && !event.target.closest?.('.audio')) audio.unlock();
 }
@@ -1250,6 +1256,7 @@ function inTheWay() {
   for (const m of alongside(30)) add('whale',m);
   for (const m of pod.members) if (m.distance<30) add('dolphin',m);
   for (const m of mates.members) if (m.distance<30) found.push({x:m.x,y:-m.depth,z:m.z,radius:.9*m.scale+.3});
+  if (hints.from==='play') for (const m of playmates()) if (m.kind==='otter') found.push({x:m.x,y:-m.depth,z:m.z,radius:1.2});
   for (const m of wall.stinging) if (m.distance<9) add('jellyfish',m);
   for (const {x,z,depth,radius} of harmless.touching(30).flat()) found.push({x,y:-depth,z,radius:radius+.3});
   for (const p of litter.pieces) if (!p.spent) found.push({x:p.at.x,y:-p.at.depth,z:p.at.z,radius:littering.radius[p.kind]+.3});
@@ -1299,13 +1306,30 @@ function skip() {
 }
 function instruct(across,down) {
   if (showLesson.failed) return lesson.skip(); // There's no picture to show.
-  lesson.advance(swim,{across,down,breathing:air.breathing,air:air.level,time,how:game.steering,
+  lesson.advance(swim,{across,down,breathing:air.breathing,air:air.level,time,how:game.steering,tilts:game.tilt,
     clear:!air.warning && !(air.breathing && air.age<1) && !menaced() && showLesson.ready},step,(event,p)=>{
     if (event==='catch') return catchFish(p.f,p.x,p.y,p.z);
     if (event==='done') return audio.sparkle();
     // Someone who hasn't touched anything may not be there, so they get it again.
     if (lesson.steered) game.update({learnt:finished});
   });
+}
+
+// The friendly animals that swim with the turtle and answer what it does: dolphins and other turtles that stay beside it, and the
+// otter while it plays. A humpback has its own words, because turning away from one ends its look.
+function playmates() {
+  const found = [...pod.state==='playing' ? pod.members : [],...mates.state==='together' ? mates.members : []];
+  reefLife.near(swim,(kind,m)=>{ if (kind==='otter' && (m.state==='face' || m.state==='joy' || otterPlays.games.includes(m.state))) found.push(m); },'otter');
+  return found;
+}
+// Say once that the player can swim with them. It's saved once there's been time to read it.
+function invite() {
+  if (game.joined && !invitation.words) return;
+  const group = encounters.current, showing = hints.from==='play', read = showing && hints.age>=timing.arrive+reading(hints.text);
+  if (read) game.update({joined:1});
+  invitation.advance({showing,read,met:!game.joined && playmates().some(m=>from(swim,m).away<befriending.near && inPicture(swim,m.x,m.depth,m.z)),
+    clear:!pressing() && !snagged() && !race.busy && !rides.busy && !current.on && !visited() && !wall.busy && !menaced() && !(group && rules[group.kind].danger) && cheer<=0 && !effort.asks},step);
+  hints.say('play',invitation.words);
 }
 
 function teach() {
@@ -1330,6 +1354,7 @@ function teach() {
   hints.say('air',!lesson || pressing() || menaced() || race.busy || rides.busy || current.on ? '' : lesson.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
+  invite();
   hints.say('treat',race.words);
   hints.say('ride',rides.words);
   hints.say('stars',rides.result);
