@@ -55,7 +55,7 @@ export function bindHUD(game,study) {
     finished:['Lovely dive!','Dive again','Thank you for swimming with the turtle. Come back any time!'],
     over:['Out of oxygen','Dive again','Good swim! When your oxygen runs low, swim up and stay for one big breath.'],
     met:{
-      shark:['Oops, a shark!','Dive again','You bumped into each other, but you’re both fine. Next time, swim deeper or pass behind its tail.'],
+      shark:['Oops, a shark!','Dive again','That was close! Next time, swerve away.'],
       jellyfish:['Oops, a jellyfish!','Dive again','Its tentacles sting, so your turtle swam off for a rest. Next time, steer all the way around them.'],
       wall:['Oops, a jellyfish!','Dive again','The purple ones sting, so your turtle swam off for a rest. Next time, only touch the pale ones.']
     },

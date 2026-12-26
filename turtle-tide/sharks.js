@@ -28,7 +28,7 @@ export function eyes(s,x,y,z,size,share=0) {
 // the middle of the top lip makes it an arch, with the corners lowest.
 export const jaws = {
   white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19,.46], lift:.46, gums:[.085,.05]},
-  tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]},
+  tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.205, bow:.012, hinge:[.12,-1.12], open:[.03,.085]},
   nurse:{front:-2.37, back:-1.86, lip:-.325, low:-.318, bow:.022, hinge:[.02,-1.52], open:[.07,.07]}
 };
 const inside = [.17,.125,.14], gum = [.55,.46,.47], throat = [.05,.02,.03], pink = [.62,.33,.35], tooth = [.80,.80,.74];
@@ -166,14 +166,15 @@ export function whiteShark(fine=true) {
   return s.geometry();
 }
 
-// A slimmer body with a wide, blunt head, a small fin and a long top to its tail.
+// A wide, blunt head on a body that's thickest behind it and slims down to a long top to its tail. From photographs: it's grey-brown,
+// and its stripes are faint, so creatures.js paints them only a little stronger than they are.
 export function tigerShark(fine=true) {
-  const s = sculpt(), olive = [.43,.49,.40];
+  const s = sculpt(), olive = [.43,.43,.385];
   bite(s,[
-    [-2.06,.0,.15,.07],[-2.02,.0,.27,.13],[-1.9,.0,.36,.205],[-1.68,.0,.405,.275],[-1.35,.0,.415,.335],
-    [-.95,.0,.41,.385],[-.45,.0,.385,.39],[.05,.01,.33,.345],[.55,.03,.245,.265],[1.0,.05,.17,.19],
+    [-2.06,.0,.15,.07],[-2.02,.0,.27,.13],[-1.9,.0,.36,.205],[-1.68,.0,.405,.285],[-1.35,.0,.425,.36],
+    [-.95,.0,.435,.425],[-.45,.0,.415,.435],[.05,.01,.35,.375],[.55,.03,.25,.28],[1.0,.05,.17,.19],
     [1.4,.07,.11,.13],[1.75,.09,.08,.095],[2.05,.12,.045,.065]
-  ],fine ? 26 : 10,fine ? olive : (p,v)=>v<-.35 ? [.95,.93,.82] : Math.sin(p[2]*13.2)>.3 ? [.2,.24,.2] : olive,jaws.tiger,{rows:1,count:fine ? 28 : 14,tall:.026},fine);
+  ],fine ? 26 : 10,fine ? olive : (p,v)=>v<-.35 ? [.95,.93,.82] : Math.sin(p[2]*13.2)>.3 ? [.31,.31,.28] : olive,jaws.tiger,{rows:1,count:fine ? 28 : 14,tall:.02},fine);
   s.fin([0,.31,-.28],[0,.74,.12],.62,.15,.045,olive,.10,fine ? 5 : 3);
   s.fin([0,.17,1.0],[0,.36,1.2],.3,.08,.02,olive,.04,3);
   s.fin([0,-.08,1.06],[0,-.26,1.26],.26,.07,.02,olive,.04,3);
@@ -183,7 +184,7 @@ export function tigerShark(fine=true) {
     s.fin([side*.3,-.16,-.82],[side*1.24,-.66,-.08],.64,.13,.045,olive,.18,fine ? 6 : 3);
     s.fin([side*.15,-.24,.52],[side*.38,-.38,.8],.3,.07,.022,olive,.05,3);
   }
-  if (fine) eyes(s,.372,.075,-1.74,.05);
+  if (fine) eyes(s,.378,.075,-1.74,.043);
   return s.geometry();
 }
 

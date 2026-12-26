@@ -90,12 +90,14 @@ const looks = {
     hide += .10*smoothstep(.06,.0,scratch)*smoothstep(-1.5,-2.0,local.z)*step(line+.03,local.y);
   `+bared,stiff,1,3.6],
   tiger:[tigerShark,skin+`
-    // Dark bars down the back and sides, which fade out over a cream belly.
-    float side = smoothstep(-.27,-.02,local.y);
+    // Soft, narrow stripes down the back and sides, broken up like a real one's. They're faint at the front and stop at the fins.
+    float side = smoothstep(-.17,.03,local.y);
     float above = step(.44,abs(local.x))*smoothstep(0.,.25,normalize(norm).y); // The tops of its front fins are dark too.
-    hide = mix(vec3(.97,.95,.84),hide,max(above,smoothstep(-.20,-.08,local.y+.05*step(.44,abs(local.x)))));
-    float bar = sin(local.z*13.2+.55*sin(local.y*9.)+.35*sin(local.z*5.));
-    hide = mix(hide,vec3(.07,.10,.09),.76*smoothstep(.12,.42,bar)*side*step(-1.45,local.z)*step(abs(local.x),.46));
+    hide = mix(vec3(.97,.95,.84),hide,max(above,smoothstep(-.17,-.10,local.y+.05*step(.44,abs(local.x))+.022*sin(local.z*7.)+.014*sin(local.z*19.))));
+    float bar = sin(local.z*21.+.5*sin(local.y*9.)+.6*sin(local.z*5.)), broken = texture2D(ripple,vec2(local.z*.55,local.y*.8+local.x*.2)).b;
+    float fin = step(abs(local.x),.07)*smoothstep(.75,.95,abs(normalize(norm).x))*step(local.z,1.6);
+    float strong = mix(.14,.40,smoothstep(-1.2,.2,local.z))*smoothstep(2.3,1.5,local.z)*mix(.55,1.,smoothstep(.3,.6,broken));
+    hide = mix(hide,vec3(.10,.10,.09),strong*smoothstep(-.15,.75,bar)*side*step(-1.5,local.z)*step(abs(local.x),.46)*(1.-fin));
     float gill = abs(fract((local.z+1.24)*11.)-.5);
     float gills = step(-1.24,local.z)*step(local.z,-.8)*step(-.2,local.y)*step(local.y,.08)*step(.2,abs(local.x));
     hide *= 1.-.4*gills*smoothstep(.2,.05,gill);

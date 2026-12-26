@@ -24,19 +24,19 @@ import { shipBody, shipPaint } from './wreck-bodies.js';
 // How each animal stands for its picture in "What is this?": how much of the sea across it takes, in metres, which way
 // it's turned and how far the camera is above it, in degrees, and how far up the middle of it is.
 const poses = {
-  turtle:{wide:2.2, turn:-52, above:24}, ridley:{wide:2.9, turn:-52, above:20}, diver:{wide:3.1, turn:-62, above:6}, paddler:{wide:2.9, turn:-60, above:-2, up:.02}, humpback:{wide:17, turn:-66, above:10}, dolphin:{wide:3.4, turn:-68, above:8},
-  whaleshark:{wide:11.5, turn:-58, above:14}, sunfish:{wide:4.6, turn:-80, above:4}, blacktip:{wide:2.6, turn:-64, above:12}, nurse:{wide:4.2, turn:-62, above:8},
-  white:{wide:6, turn:-62, above:6}, tiger:{wide:6.6, turn:-66, above:8}, octopus:{wide:3.2, turn:-20, above:20, up:.35}, stingray:{wide:3.2, turn:-40, above:38},
-  moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:6.4, turn:0, above:4, up:-.9}, flyingfish:{wide:1.8, turn:-50, above:30}, gold:{wide:.95, turn:-74, above:6},
-  puffer:{wide:1.7, turn:-60, above:8}, lionfish:{wide:1.8, turn:-65, above:10}, boxfish:{wide:1.35, turn:-55, above:12}, seahorse:{wide:2.1, turn:-70, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
-  garibaldi:{wide:1.25, turn:-68, above:6}, otter:{wide:2.9, turn:-143, above:14}, urchin:{wide:.62, turn:0, above:30}, kelp:{wide:3.6, turn:0, above:0, up:-.2},
+  turtle:{wide:2.2, turn:-128, above:24}, ridley:{wide:2.9, turn:-128, above:20}, diver:{wide:3.1, turn:-62, above:6}, paddler:{wide:2.9, turn:-60, above:-2, up:.02}, humpback:{wide:16, turn:-126, above:10}, dolphin:{wide:3.2, turn:-122, above:8},
+  whaleshark:{wide:11.5, turn:-125, above:14}, sunfish:{wide:4.6, turn:-114, above:4}, blacktip:{wide:2.3, turn:-126, above:12}, nurse:{wide:3.8, turn:-126, above:8},
+  white:{wide:5.8, turn:-128, above:6}, tiger:{wide:6, turn:-128, above:8}, octopus:{wide:3.5, turn:-160, above:20, up:.27}, stingray:{wide:3.2, turn:-140, above:38},
+  moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:7.6, turn:0, above:4, up:-1.3}, flyingfish:{wide:2.1, turn:-130, above:30}, gold:{wide:.95, turn:-112, above:6},
+  puffer:{wide:2, turn:-122, above:8}, lionfish:{wide:1.98, turn:-115, above:10}, boxfish:{wide:1.35, turn:-125, above:12}, seahorse:{wide:2.1, turn:-115, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
+  garibaldi:{wide:1.25, turn:-112, above:6}, otter:{wide:2.9, turn:-143, above:14}, urchin:{wide:.62, turn:0, above:30}, kelp:{wide:3.6, turn:0, above:0, up:-.2},
   coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   cup:{wide:1.75, turn:0, above:8, up:.14}, shoe:{wide:1.5, turn:0, above:6}, bag:{wide:2.15, turn:0, above:4, up:.12},
   ship:{wide:33, turn:-58, above:-6, up:2.2}, net:{wide:21, turn:150, above:16, up:-2.2}, hatch:{wide:5.4, turn:200, above:30, up:-1.6},
-  banner:{wide:1.8, turn:-74, above:4, up:.17} // It has a long streamer on its back.
+  banner:{wide:1.8, turn:-110, above:4, up:.17} // It has a long streamer on its back.
 };
-const small = {wide:1.25, turn:-74, above:4};
+const small = {wide:1.25, turn:-112, above:4};
 const nearest = 3.2;
 const deep = 2.4; // They're this far down, where the light is good.
 const time = 2.3, still = 99; // The same moment for each, and further off than anything that opens its mouth for the turtle.
