@@ -158,3 +158,13 @@ The player liked the ride and asked for a few more of these. They'd only seen on
 - **Getting out** - Full steering still takes at most 5.5 seconds. Half of that takes under 8 in the tests, by either side or up.
 - **Tests** - The full run at the end passed.
 - **Looked at** - A few seconds of riding at 390 x 844, with no errors. The moment upside down wasn't in the pictures, only measured.
+
+### 2026-12-26 - fixes from the review of the rebuild
+
+The findings are in [the review note](review-notes/great-current.md).
+
+- **Partial steering** - Steering by about 40% made the shell spin round suddenly, at up to 16 radians a second. It now turns smoothly at every strength, by at most 4 (`catches` in `current.js`). The five rolls without steering are the same.
+- **Reduced motion** - Turning it on or off in a deep drop threw the turtle out. It stays in, at the same distance from the middle.
+- **Low quality** draws half the streaks of foam and half the drops of the splash. Normal quality is the same.
+- **Tests** - Two new ones in `tests/current.test.mjs`, for steady partial steering and for changing reduced motion in a drop. The full run passed: 1036.
+- **Looked at** - About 23 seconds of riding at 390 x 844, with a roll, and no errors. Low quality wasn't looked at, and nothing was tried on a phone.

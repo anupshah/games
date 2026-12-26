@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { river } from './current.js';
 import { between, smooth } from './sand.js';
+import { send as upload } from './sculpt.js';
 import { most, turtleBodies } from './turtle-bodies.js';
 import { vortex } from './vortex.js';
 import { haze } from './water.js';
@@ -66,7 +67,7 @@ function streaked(scene,n) {
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
   mesh.layers.set(1);
   scene.add(mesh);
-  return {mesh,spots,ways,send() { spot.needsUpdate = going.needsUpdate = true; }};
+  return {mesh,spots,ways,send(count) { geometry.instanceCount = count; upload(count,spot,going); }};
 }
 
 // Streaks of foam that go along and round with the water.
@@ -75,10 +76,11 @@ function foam(scene) {
   const own = Array.from({length:flecks.many},(_,i)=>[i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,(i*.6180340+.11)%1]);
   return {
     hide() { mesh.visible = false; },
-    draw(way,from,{much,flow,spin,still}) {
+    draw(way,from,{much,flow,spin,still},count) {
       mesh.visible = much>.01;
       if (!mesh.visible) return;
-      own.forEach(([a,b,c,d],i)=>{
+      for (let i=0; i<count; i++) {
+        const [a,b,c,d] = own[i];
         const s = from+(((a*flecks.along+flow-from)%flecks.along)+flecks.along)%flecks.along, angle = 2*Math.PI*(b+spin), out = river.wide*between(flecks.out,Math.sqrt(c));
         const {x,z,yaw} = way.at(s), side = out*Math.cos(angle), depth = way.level(s)+out*Math.sin(angle), k = i*4;
         const half = between(flecks.long,d*d)/2, turn = still ? 0 : .35*out/river.wide*half;
@@ -90,8 +92,8 @@ function foam(scene) {
         ways[k+1] = -Math.cos(angle)*turn;
         ways[k+2] = -Math.cos(yaw)*half-Math.sin(angle)*Math.sin(yaw)*turn;
         ways[k+3] = much*flecks.bright*(.45+.55*d)*smooth(0,6,s-from)*smooth(flecks.along,flecks.along-14,s-from)*smooth(-2,4,s)*smooth(river.long+3,river.long-8,s)*smooth(.2,1.2,depth);
-      });
-      send();
+      }
+      send(count);
     }
   };
 }
@@ -141,7 +143,7 @@ function breaking(scene,{ripple}) {
   Object.assign(sheet,{frustumCulled:false,visible:false,renderOrder:4});
   sheet.layers.set(1);
   scene.add(sheet);
-  return function({burst,way},ready) {
+  return function({burst,way},ready,count) {
     const on = burst && burst.age<bursting.lasts;
     drops.visible = on || ready;
     sheet.visible = on && burst.side || ready;
@@ -159,7 +161,7 @@ function breaking(scene,{ripple}) {
     }
     position.needsUpdate = true;
     const {x,z,yaw} = way.at(at), sin = Math.sin(yaw), cos = Math.cos(yaw), middle = way.level(at), slow = (1-Math.exp(-3*age))/3;
-    for (let i=0, k=0; i<bursting.spray; i++, k+=4) {
+    for (let i=0, k=0; i<count; i++, k+=4) {
       const a = i*2.4, b = i*.7549%1, c = i*.5698%1, fast = between(bursting.throws,b*b)*share, open = .35+.9*c;
       // Away from the side the way the turtle went, in a wide cone.
       const away = (into ? -1 : 1)*fast*Math.cos(open)*(i%4 ? 1 : -.8), up = fast*Math.sin(open)*Math.sin(a), along = fast*Math.sin(open)*Math.cos(a);
@@ -174,7 +176,7 @@ function breaking(scene,{ripple}) {
       ways[k+2] = (h*sin-along*cos)*left;
       ways[k+3] = .95*(1-smooth(.3,1,age/bursting.lasts*(1+.3*b)));
     }
-    send();
+    send(count);
   };
 }
 
@@ -182,7 +184,7 @@ export function currentBodies(scene,{solid,uniforms},player) {
   const water = vortex(scene,uniforms,look), spray = foam(scene), drawBurst = breaking(scene,uniforms), drawTurtles = turtleBodies(scene,solid,player,Math.min(most,3));
   let ready = 0, flow = 0, spin = 0, was = 0, last = 0;
   return {
-    draw(current,time,still) {
+    draw(current,time,still,few) {
       // Drawn once as the game starts, too faint to see, so that nothing waits for it later.
       const first = ready++<2, near = current.gap<seen.far, {inside,s} = current, dt = Math.max(0,Math.min(.1,time-was));
       const went = Math.max(-2,Math.min(2,s-last));
@@ -192,12 +194,12 @@ export function currentBodies(scene,{solid,uniforms},player) {
       if (near || first) {
         const much = first && !near ? .02 : current.much*between(seen.bright,inside), behind = between([seen.behind,seen.inside],inside);
         water.draw(current.way,s,{long:river.long,radius:river.wide,much,behind,outside:1-inside,flow,spin,wind:still ? 0 : 1/look.pitch});
-        spray.draw(current.way,s-behind,{much:Math.min(1,much),flow,spin,still});
+        spray.draw(current.way,s-behind,{much:Math.min(1,much),flow,spin,still},few ? flecks.many/2 : flecks.many);
       } else {
         water.hide();
         spray.hide();
       }
-      drawBurst(current,first);
+      drawBurst(current,first,few ? bursting.spray/2 : bursting.spray);
       drawTurtles(current.turtles.filter(m=>m.shown>.02),time);
     }
   };

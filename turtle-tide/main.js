@@ -825,7 +825,7 @@ function draw(dt) {
   const crafts = [...ships.crafts,...rides.crafts];
   drawShips.draw(crafts,swim,time,gentle.matches);
   drawRides.draw(rides,swim,time,gentle.matches);
-  drawCurrent.draw(current,time,gentle.matches);
+  drawCurrent.draw(current,time,gentle.matches,economy);
   drawZap(zap,time,gentle.matches);
   drawLitter.draw(litter.pieces,litter.snag,camera,swim,player.tip,time,gentle.matches);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
