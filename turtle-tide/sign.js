@@ -31,7 +31,7 @@ export function sign(camera) {
       return;
     }
     const half = (element.clientWidth || 52)/2, head = project(mouth.x,mouth.y,mouth.z);
-    const words = ['danger','litter','ship'].includes(text.dataset.from) && text.textContent;
+    const words = ['danger','bite','litter','ship'].includes(text.dataset.from) && text.textContent;
     if (target) {
       if (!last) age = 0;
       // The bars already keep clear of a notch at either side.

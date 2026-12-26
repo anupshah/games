@@ -23,6 +23,19 @@ test('one line shows at a time, the most important first', () => {
   assert.equal(hints.text, 'Boost');
 });
 
+test('the words for a great white that’s about to bite come at once, over any others, and go with it', () => {
+  const hints = new Hints();
+  hints.say('danger', long);
+  hints.advance(.1);
+  hints.say('bite', 'Watch out!');
+  hints.advance(.1);
+  assert.deepEqual([hints.text, hints.from], ['Watch out!', 'bite']);
+  hints.say('danger', '');
+  hints.say('bite', '');
+  hints.advance(.1);
+  assert.equal(hints.text, '');
+});
+
 test('the words for a wall of jellyfish come after a danger, and before a race', () => {
   const hints = new Hints();
   hints.say('treat', 'Boost');

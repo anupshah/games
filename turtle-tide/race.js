@@ -33,7 +33,6 @@ export const words = {
 };
 export const coming = {
   first:[50,64], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.
-  fish:6, // And only after this many fish.
   again:[40,65], // The wait for another once a race is over.
   missed:[20,35], // The wait for another after a miss.
   air:55, // None comes with less air than this.
@@ -173,6 +172,7 @@ function tower(id,tall,point,body,random) {
 // A rainbow fish to catch, then the "3, 2, 1" and the race that follow.
 export class Race {
   floating = null; // The rainbow fish, while there's one to catch.
+  seen = false; // Whether one has come in this dive.
   leader = null; // The same fish, once it's caught and swims ahead.
   windup = 0; // Seconds until the race starts.
   left = 0; // Seconds of the race left.
@@ -180,7 +180,7 @@ export class Race {
   caught = 0; // Fish caught in this race.
   route = null; // Where this one goes, from routes.js, or null for the open sea.
   way = 0; // The bearing of the furthest group ahead, which is where the turtle is likely to go.
-  #random; #clock = 0; #next; #few; #trial; #count = 0; #check = 0; #after = 0; #look = 0; #enough = false;
+  #random; #clock = 0; #next; #trial; #count = 0; #check = 0; #after = 0; #look = 0;
   #hand = false; #narrow = 0;
   #vary; #ways; #ball = 0; #danger = false; #meet = null; #facing = 0; #over = 0; #last = null;
 
@@ -194,7 +194,6 @@ export class Race {
     for (let i=0; i<5; i++) this.#random();
     this.#trial = trial;
     this.#next = typeof vary==='string' ? .8 : trial!==undefined ? 5 : between(coming.first,this.#random());
-    this.#few = trial!==undefined ? 0 : coming.fish;
   }
 
   // The "3, 2, 1" or the race.
@@ -206,7 +205,7 @@ export class Race {
   // While this is true no new animal should start, unless the race asks for one.
   get busy() { return !!this.floating || this.on || this.shoals.length>0 || this.#after>0; }
   // Whether it's time for a rainbow fish, and how long until it is.
-  get due() { return !this.busy && this.#clock>=this.#next && this.#enough; }
+  get due() { return !this.busy && this.#clock>=this.#next; }
   get wait() { return this.busy ? coming.again[0] : Math.max(0,this.#next-this.#clock); }
   set wait(seconds) { this.#next = this.#clock+seconds; }
   // How much of the extra speed there is, from 0 to 1.
@@ -257,14 +256,13 @@ export class Race {
   // caught and whether it was one mouthful of a ball.
   // `hand` is true for a finger or tilting, and `narrow` is how narrow the screen is,
   // from 0 to 1.
-  advance(body,time,{air,score,calm,alone,turn=true,singles=[],animals=[],hand=false,narrow=0},on) {
+  advance(body,time,{air,calm,alone,turn=true,singles=[],animals=[],hand=false,narrow=0},on) {
     this.#hand = hand;
     this.#narrow = hand ? narrow : 0;
     if (hand && calm && this.rush) this.#drift(body,animals);
     this.#clock += step;
     this.#after = Math.max(0,this.#after-step);
     this.#over = Math.max(0,this.#over-step);
-    this.#enough = score>=this.#few;
     if (this.floating) this.#float(body,air,time,on);
     else if (this.due && turn && calm && alone && air>=coming.air && this.#clock>=this.#look) this.#offer(body,singles);
     if (typeof this.#vary==='string' && !this.on && calm && this.#clock>=this.#next && air>=coming.air) {
@@ -306,6 +304,7 @@ export class Race {
         || !clearLine(body,p) || crowded(p,singles,2.5)) continue;
       this.floating = {...p,radius:1.6,id:'rainbow/'+this.#count++,age:0,leaving:0,phase:random()*6.28,yaw:p.heading+Math.PI/2,
         home:{x:p.x,z:p.z},across:p.heading+Math.PI/2};
+      this.seen = true;
       const f = this.floating;
       f.at = ()=>({x:f.x,y:-f.depth,z:f.z,yaw:Math.PI-f.yaw});
       return;

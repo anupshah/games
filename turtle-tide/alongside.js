@@ -1,9 +1,9 @@
-import { turned } from './sand.js';
+import { near, smooth, turned } from './sand.js';
 import { clamp, step } from './swim.js';
 
-// How the turtle meets someone alongside while the player goes on steering. It's drawn gently into place, and steering only moves it
-// a little. Nobody knows that they'd have to let go to see what happens. A hard turn away that's held, or a real climb, ends it.
-// Climbing always works at once. Every value is here. Distances are in metres and times in seconds.
+// How the turtle meets someone alongside while the player goes on steering. A real climb ends any meeting, and works at once. Only
+// the two divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. Beside a whale
+// or a whale shark, `Looking` below moves the view, and never the turtle. Every value is here. Distances are in metres and times in seconds.
 export const staying = {
   hard:.7, // Steering away at least this hard, from 0 to 1,
   holds:1.7, // for this long. Someone who only wants to look round lets go of a key sooner.
@@ -33,4 +33,55 @@ export function drawn(body,{yaw,aside=0,lower=0},across,down) {
   if (climbs(down)) return [across,down];
   const {share,turns,most,dives,deepest} = staying, way = yaw+clamp(staying.across*aside,-most,most);
   return [clamp(turns*turned(way-body.heading)+share*across,-1,1),clamp(clamp(dives*lower,-deepest,deepest)+share*down,-1,1)];
+}
+
+// The view swings round to show the turtle and a big animal together whenever they're close. Someone who steers firmly sees the way
+// ahead again, and it swings back once they stop. Distances along the animal are for a humpback, and get smaller with its `scale`.
+export const looking = {
+  firm:.65, lets:.3, // The view goes ahead once the steering has been this hard one way, from 0 to 1, and comes back below the second.
+  evens:1, // It's evened out over this long, so a few taps, or left and right in turn, leave the view where it is.
+  comes:1.9, goes:.8, // How long it takes to swing round, and back.
+  tail:1.0, face:2.04, front:2.5, // How far round it goes from the way the animal swims, in radians, by where the turtle is along it.
+  calm:.76, // The share of that with reduced motion.
+  along:[-6,1.2,4.5,8], // The turtle is by its tail before the first of these, by its face between the middle two, and in front of it by the last.
+  over:2 // The view changes sides once the turtle is this far past its middle.
+};
+// How much of the animal is in the picture: as far forward as this, from its middle.
+export const reaches = ahead=>ahead>4.4 ? Math.max(2.5,7-1.1*(ahead-4.4)) : Math.min(7,ahead+6);
+
+export class Looking {
+  amount = 0; // How far round the view is, from 0 to 1.
+  ahead = false; // Whether the player is steering so firmly that they need to see the way ahead.
+  side = 1; // The side of the animal that the turtle is on: 1 is the right.
+  #steered = 0; #swing;
+
+  begin(side) {
+    this.side = side;
+    this.ahead = false;
+    this.#steered = 0;
+    this.#swing = undefined;
+  }
+
+  // `on` is true while the animal is close enough to look at.
+  advance(on,across,dt) {
+    this.#steered = near(this.#steered,across,dt,looking.evens);
+    const firm = Math.abs(this.#steered);
+    this.ahead = firm>(this.ahead ? looking.lets : looking.firm);
+    this.amount = clamp(this.amount+(on && !this.ahead ? dt/looking.comes : -dt/looking.goes),0,1);
+  }
+
+  // Which way the view faces once it's all the way round, for a turtle that's `along` metres in front of the animal's middle.
+  faces(m,along,still) {
+    const [tail,beside,past,front] = looking.along;
+    const round = looking.tail+(looking.face-looking.tail)*smooth(tail,beside,along)+(looking.front-looking.face)*smooth(past,front,along);
+    return m.yaw-this.side*round*(still ? looking.calm : 1);
+  }
+
+  // The same with only `share` of the way round from straight ahead.
+  yaw(body,m,along,still,share=smooth(0,1,this.amount)) {
+    // The shortest way round at first. After that it never jumps to the other way, however the turtle turns.
+    const swing = turned(this.faces(m,along,still)-body.yaw);
+    this.#swing = this.#swing===undefined ? swing : swing+2*Math.PI*Math.round((this.#swing-swing)/(2*Math.PI));
+    return body.yaw+share*this.#swing;
+  }
 }

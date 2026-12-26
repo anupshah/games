@@ -7,7 +7,7 @@ import { nudge } from '../nudge.js';
 import { hovering } from '../nurse-shark.js';
 import { craft, cruising, waving } from '../submarine.js';
 import { basking, drifting, reach } from '../sunfish.js';
-import { staying } from '../alongside.js';
+import { looking } from '../alongside.js';
 import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { beside, gliding } from '../whale-shark.js';
 
@@ -22,7 +22,7 @@ function swim(name,seconds,drive,visit=()=>{},seed=3,body=turtle(name)) {
     const m = only(gentle,name), [across,down] = drive(body,m,i*step);
     gentle.advance(body,{climbing:down<0});
     body.speed = gentle.pace(body,usual,false,across,down);
-    advance(body,...gentle.steer(body,across,down) ?? [across,down],step);
+    advance(body,across,down,step);
     nudge(body,gentle.touching().flat(),down<0,step);
     if (only(gentle,name)) visit(only(gentle,name),body,i*step,gentle);
   }
@@ -222,9 +222,15 @@ test('they go when a danger or a race comes, by swimming off as the haze closes'
 });
 
 test('swimming along a whale shark is slow enough to look at it, from its tail to its face', t => {
-  let along = 0, level = 0, looks = 0, was = false, slowest = Infinity;
-  swim('whaleshark',40,()=>[0,0],(m,body,time,gentle)=>{
-    const {ahead} = from(m,body,m.yaw), face = gentle.gazing && ahead>beside.face-.8;
+  let along = 0, level = 0, looks = 0, was = false, slowest = Infinity, set = false;
+  swim('whaleshark',45,()=>[0,0],(m,body,time,gentle)=>{
+    // Beside its tail and going its way, because nothing brings the turtle closer.
+    if (!set && m.clear===1) {
+      set = true;
+      Object.assign(body,place(m,-7,3.4),{depth:m.depth,heading:m.yaw,yaw:m.yaw});
+    }
+    if (!set) return;
+    const {ahead} = from(m,body,m.yaw), face = gentle.gazing && ahead>beside.face-.8 && body.speed<beside.slow;
     if (gentle.gazing && !face && !looks) along += step;
     if (face) level += step;
     if (face && !was) looks++;
@@ -232,46 +238,49 @@ test('swimming along a whale shark is slow enough to look at it, from its tail t
     slowest = Math.min(slowest,body.speed);
   });
   t.diagnostic(`${along.toFixed(1)} s along it, ${level.toFixed(1)} s by its face, never slower than ${slowest.toFixed(1)} m/s`);
-  assert.ok(along>3.5 && along<9);
-  assert.ok(level>beside.looks-.5 && level<beside.looks+2);
+  assert.ok(along>2 && along<9);
+  assert.ok(level>beside.looks-1.5 && level<beside.looks+2);
   assert.equal(looks,1);
   assert.ok(slowest>.5);
 });
 
-test('a climb or a hard turn away that’s held gives the turtle its speed back beside a whale shark, and ordinary steering doesn’t', () => {
-  for (const [way,held,ends] of [[[0,-1],5,true],[['out',0],5,true],[['out',0],staying.holds-.3,false],[['in',0],5,false],[[.4,-.3],5,false],[[-.6,.3],5,false]]) {
-    let since, done = false, most = 0;
-    swim('whaleshark',32,(b,m,time)=>{
-      if (since===undefined && m && from(m,b,m.yaw).ahead>beside.face-2) since = time;
-      if (since===undefined || time>since+held) return [0,0];
-      const out = Math.sign(from(m,b,m.yaw).side);
-      return [way[0]==='out' ? out : way[0]==='in' ? -out : way[0],way[1]];
-    },(m,b,time,gentle)=>{
-      if (since===undefined || time<since+.05 || time>since+5) return;
-      if (way[1]===-1) assert.equal(b.speed,3.8); // At once.
+test('a climb ends a look at a whale shark, a firm turn shows the way ahead, and both give the turtle its speed back', () => {
+  for (const [way,held,ends,quick] of [[[0,-1],5,true,true],[[1,0],2.5,false,true],[[-1,0],2.5,false,true],[[.4,-.3],5,false,false],[[-.6,.3],5,false,false]]) {
+    let since, done = false, most = 0, ahead = false;
+    const body = turtle('whaleshark'), gentle = new Harmless(3,'whaleshark');
+    for (let i=0; i<steps(30) && !(i*step>since+held); i++) {
+      const {shark:m} = gentle.whale, time = i*step;
+      if (since===undefined && m?.clear===1) {
+        // Held in place beside it, to see only what the steering does.
+        if (body.set===undefined) body.set = time;
+        if (time>body.set+4) since = time;
+      }
+      if (body.set!==undefined) Object.assign(body,place(m,1,3.4),{depth:m.depth,heading:m.yaw,yaw:m.yaw});
+      const [across,down] = since===undefined ? [0,0] : way;
+      gentle.advance(body,{climbing:down<0});
+      body.speed = gentle.pace(body,3.8,false,across,down);
+      if (since===undefined) { if (time>body.set+looking.comes+.2) assert.ok(gentle.gazing && gentle.view(body,1,false).blend>.99 && body.speed<2.5); continue; }
+      if (way[1]===-1) assert.equal(body.speed,3.8); // At once.
       done ||= !gentle.gazing;
-      most = Math.max(most,b.speed);
-    });
-    assert.equal(done,ends,`${way} for ${held} s`);
-    if (ends) assert.ok(most>3.5,`${most}`);
+      ahead ||= !gentle.view(body,1,false);
+      most = Math.max(most,body.speed);
+    }
+    assert.deepEqual([done,most>3.5,ahead],[ends,quick,quick],`${way}`);
   }
 });
 
-test('it’s drawn in beside a whale shark from any part of it, without touching it', () => {
-  for (const side of [-1,1]) for (const ahead of [-7,-2,3]) for (const off of [-.7,.7]) {
-    let set = false;
+test('nothing about a whale shark turns the turtle or moves it up or down', () => {
+  for (const side of [-1,1]) for (const ahead of [-7,-2,3]) for (const off of [0,side*.7,Math.PI]) {
+    let set, gazed = false;
     swim('whaleshark',22,()=>[0,0],(m,body,time,gentle)=>{
       if (!set && m.clear===1) {
-        set = true;
-        Object.assign(body,place(m,ahead,side*5.5),{depth:m.depth+2,heading:m.yaw+off,yaw:m.yaw+off});
-      } else if (set==='in') return;
-      if (set && gentle.gazing && from(m,body,m.yaw).ahead>beside.face-.8) {
-        const out = Math.abs(from(m,body,m.yaw).side);
-        assert.ok(out>1.5);
-        if (out<3.8 && Math.abs(Math.sin(body.heading-m.yaw))<.1) set = 'in';
+        set = {depth:m.depth+2,heading:m.yaw+off};
+        Object.assign(body,place(m,ahead,side*5.5),set,{yaw:set.heading});
       }
+      gazed ||= !!set && gentle.gazing;
+      if (set) assert.ok(Math.abs(body.heading-set.heading)<1e-9 && Math.abs(body.depth-set.depth)<1e-9);
     });
-    assert.equal(set,'in',`side ${side}, from ${ahead}`);
+    assert.ok(gazed,`side ${side}, from ${ahead}, turned ${off}`);
   }
 });
 

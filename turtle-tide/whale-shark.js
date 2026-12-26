@@ -1,5 +1,5 @@
-import { climbs, drawn, Staying } from './alongside.js';
-import { near, smooth, turned } from './sand.js';
+import { climbs, Looking, looking, Staying } from './alongside.js';
+import { near, smooth } from './sand.js';
 import { clamp, from, place } from './swim.js';
 import { arrival, gap, outline, roam, seen } from './visitor.js';
 
@@ -28,18 +28,20 @@ export const gliding = {
 export const swimming = {swing:.62, from:-1.5, to:5, lag:.46, nod:.05};
 // It takes a slow mouthful of water now and then. The lower lip drops and the upper one lifts, from the hinge forward.
 export const feeding = {hinge:-3.4, drop:.34, lift:.06, every:13, lasts:6.5};
-// Swimming beside it. The turtle slows from the tail on, and then keeps level with its face.
+// Swimming beside it. The view swings round to show the two together from any part of it, as beside a humpback. The turtle slows down to
+// look, and nothing changes the way it swims.
 export const beside = {
-  tail:-8, front:5.5, // Along the shark, from here to here,
-  out:7.5, tall:5.5, // and no further than this to the side, or above and below. Then it's drawn in,
-  keeps:[2.3,3.2], // to this far to the side,
-  far:12, // and let go if something pushes it this far away.
-  same:.35, // The turtle has to be going roughly the same way: the cosine of the angle.
+  tail:-8, front:7, // Along the shark, from here to here,
+  out:9, tall:7, // and no further than this to the side, or above and below.
+  loses:2.5, // It goes on until the turtle is this much further off than that.
+  same:[-.1,.5], slow:2, // Going any other way, it only slows down to this. The first two are cosines, as in face.js.
   pass:1.2, // How much faster than the shark it goes until it reaches the face.
   face:2.9, // Where it keeps level,
   looks:8, // for this long.
+  waits:16, // Anywhere else along it, the turtle swims on after this long.
   eases:[.9,1.4], // How long it takes to slow down, and to speed up when it's over.
-  again:14 // It has to be this far away before the next time.
+  quick:.35, // The same when the player steers firmly.
+  again:6, soon:.6 // The wait before the turtle slows down for it again after a whole look, and after anything that cut one short.
 };
 const body = [
   [[4.35,-.03,.5],[3.6,-.06,.70],[2.6,-.06,.83],[1.4,-.02,.87],[.2,.05,.78],[-1,.11,.58],[-2.2,.16,.36],[-3.3,.22,.2],[-4,.25,.12]],
@@ -56,7 +58,8 @@ const shoal = [[5.5,-.5,.3],[5.9,-.15,-.4],[5.3,-.8,-.55],[5.0,-1.05,.5],[4.2,-1
 export class WhaleShark {
   shark = null;
   fish = []; // The striped ones round its head.
-  #soon; #look = null; #done = false; #with = false; #staying = new Staying(); #share = 0; #swung = 0; #bank = 1;
+  #soon; #look = null; #rest = 0; #with = false; #staying = new Staying(); #looking = new Looking(); #share = 0; #age = 0; #over = false; // Once it has had its look, the turtle swims on. The view stays while they're close.
+
 
   constructor(soon=false) { this.#soon = soon; }
 
@@ -83,8 +86,8 @@ export class WhaleShark {
     if (gone) {
       this.shark = this.#look = null;
       this.fish = [];
-      this.#done = this.#with = false;
-      this.#share = 0;
+      this.#with = false;
+      this.#share = this.#rest = this.#looking.amount = 0;
       return true;
     }
     roam(m,turtle,gliding,m.leaving ? gliding.away : gliding.speed,m.leaving ? m.cruise+16 : m.cruise,dt);
@@ -107,64 +110,51 @@ export class WhaleShark {
     });
   }
 
-  // What to steer to stay beside it, or undefined.
-  steer(turtle,across,down) {
-    const m = this.shark;
-    if (!m || !this.#with) return;
-    const {side} = from(m,turtle,m.yaw);
-    return drawn(turtle,{yaw:m.yaw,aside:this.#bank*clamp(Math.abs(side),...beside.keeps)-side,lower:m.depth-turtle.depth},across,down);
-  }
-
   // The turtle's speed. `blocked` is true when something else matters more, and `across` and `down` are what the player steers. A
   // turtle that climbs away or is needed elsewhere has its full speed straight away.
   pace(turtle,speed,blocked,dt,across=0,down=0) {
-    const m = this.shark;
+    const m = this.shark, view = this.#looking;
     if (!m) return speed;
-    const {ahead,side,down:deeper,away} = from(m,turtle,m.yaw), same = Math.cos(turtle.heading-m.yaw);
-    if (this.#done && away>beside.again) this.#done = false;
+    const {ahead,side,down:deeper} = from(m,turtle,m.yaw), {tail,front,out,tall,loses} = beside;
+    const close = more=>ahead>tail-more && ahead<front+more && Math.abs(side)<out+more && Math.abs(deeper)<tall+more;
     const can = !blocked && !m.leaving && m.clear>.5;
-    if (!this.#with && can && !this.#done && !climbs(down) && same>beside.same && ahead>beside.tail && ahead<beside.front
-      && Math.abs(side)<beside.out && Math.abs(deeper)<beside.tall) {
+    this.#rest -= dt;
+    if (!this.#with && can && this.#rest<=0 && !climbs(down) && close(0)) {
       this.#with = true;
-      this.#bank = Math.sign(side) || 1;
+      this.#over = false;
+      this.#age = 0;
+      view.begin(Math.sign(side) || 1);
       this.#staying.begin();
     }
-    const goes = this.#with && this.#staying.leaves(across,down,Math.sign(side) || this.#bank) || away>beside.far;
-    if (this.#with && (!can || goes)) {
-      this.#with = false;
-      this.#done = goes; // After a breath it can go on.
-    }
-    if (!this.#with) {
-      this.#share = blocked || climbs(down) ? 0 : Math.max(0,this.#share-dt/beside.eases[1]);
-      this.#look = null;
-    } else {
-      if (!this.#look && ahead>beside.face-.8 && Math.abs(side)<4.6) this.#look = {age:0,side:Math.sign(side) || 1};
+    if (this.#with) {
+      this.#age += dt;
+      if (!this.#over && !this.#look && ahead>beside.face-.8 && Math.abs(side)<4.6 && view.amount>.5) this.#look = {age:0};
       if (this.#look) this.#look.age += dt;
-      const over = this.#look?.age>beside.looks;
-      this.#share = clamp(this.#share+(over ? -dt/beside.eases[1] : dt/beside.eases[0]),0,1);
-      if (over && !this.#share) {
-        this.#done = true;
-        this.#with = false;
+      if (this.#look?.age>beside.looks || !this.#look && this.#age>beside.waits) {
+        this.#over = true;
         this.#look = null;
       }
+      if (!can || this.#staying.leaves(0,down) || !close(loses) || side*view.side<-looking.over) {
+        this.#with = false;
+        this.#look = null;
+        this.#rest = this.#over ? beside.again : beside.soon;
+      }
     }
-    if (!this.#share || climbs(down)) return speed;
-    const drift = clamp(1.4*(beside.face-ahead),-.5,beside.pass);
-    return speed+(Math.min(speed,(m.speed ?? gliding.speed)+drift)-speed)*smooth(0,1,this.#share);
+    view.advance(this.#with,across,dt);
+    if (blocked || climbs(down)) this.#share = 0;
+    else this.#share = clamp(this.#share+(!this.#with || this.#over ? -dt/beside.eases[1] : view.ahead ? -dt/beside.quick : dt/beside.eases[0]),0,1);
+    if (!this.#share) return speed;
+    const same = smooth(...beside.same,Math.cos(turtle.heading-m.yaw)), along = (m.speed ?? gliding.speed)+clamp(1.4*(beside.face-ahead),-.5,beside.pass);
+    return speed+(Math.min(speed,beside.slow+(along-beside.slow)*same)-speed)*smooth(0,1,this.#share);
   }
 
-  // The view swings round to show its face, as `view` in face.js does for a humpback. `frameFace` uses
+  // The view of the two together, as `view` in face.js has it for a humpback. `frameFace` uses
   // it, with this shark's length as a share of a whale's.
-  view(turtle,narrow,still,dt) {
-    const m = this.shark, look = this.#look;
-    this.#swung = near(this.#swung,look && look.age<beside.looks ? 1 : 0,dt,look ? .8 : .45);
-    if (look) this.#bank = look.side;
-    if (!m || this.#swung<.004) {
-      this.#swung = 0;
-      return;
-    }
-    const blend = smooth(0,1,this.#swung);
-    return {yaw:turtle.yaw+blend*(turned(m.yaw-turtle.yaw)-this.#bank*(still ? 1.5 : 1.9)),reach:3.6+2.6*narrow,blend,m:{...m,scale:.72},bye:0,arm:this.#bank};
+  view(turtle,narrow,still) {
+    const m = this.shark, view = this.#looking, blend = smooth(0,1,view.amount), scale = .72;
+    if (!m || !blend) return;
+    const ahead = from(m,turtle,m.yaw).ahead/scale;
+    return {yaw:view.yaw(turtle,m,ahead,still),reach:3.6+2.6*narrow,blend,m:{...m,scale},bye:0,ahead,arm:view.side};
   }
   // Whether the turtle is swimming beside it.
   get gazing() { return this.#with; }

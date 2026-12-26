@@ -20,10 +20,10 @@ export function eyes(s,x,y,z,size) {
 // between. The corners are its lowest points, or the shark looks as if it's smiling. `hinge` is
 // where the jaw turns. It's behind all the skin that moves, or the throat would swing up as the chin
 // goes down, and above the mouth, so that the chin tucks back under the snout. The jaw turns by the
-// first of `open`, in radians, as the shark cruises, and by the second as it comes near.
+// first of `open`, in radians, as the shark cruises, by the second as it comes near, and by the third as it bites.
 // creatures.js turns it on the graphics card.
 export const jaws = {
-  white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19]},
+  white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19,.60]},
   tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]},
   nurse:{front:-2.37, back:-1.86, lip:-.325, low:-.318, bow:.022, hinge:[.02,-1.52], open:[.07,.07]}
 };

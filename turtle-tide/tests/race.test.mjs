@@ -14,7 +14,7 @@ const game = {step, advance, carry, swimmer, Shoal, Energy, Air, capacity, ease,
 const steps = seconds => Math.round(seconds/step);
 const far = (a,b) => Math.hypot(a.x-b.x,a.z-b.z,a.depth-b.depth);
 const ahead = (body,p) => (p.x-body.x)*Math.sin(body.heading)-(p.z-body.z)*Math.cos(body.heading);
-const good = {air:capacity, score:50, calm:true, alone:true};
+const good = {air:capacity, calm:true, alone:true};
 function turtle() {
   const body = swimmer(760, 20, 12, 0); // No reef for a long way ahead.
   body.speed = fastest;
@@ -96,7 +96,7 @@ for (const [seed,trial] of [[1],[2],[3],[4],[5],[6],[7,danger.kind],[8,danger.ki
         // It keeps to its own depths, even when the turtle is deeper.
         const level = Math.max(coming.depth[0],Math.min(coming.depth[1],body.depth));
         assert.ok(far(p,body)<=coming.away[1]+2 && Math.abs(p.depth-level)<=coming.high+.1);
-        if (trial===undefined) assert.ok(shoal.collected.size>=coming.fish && time>=coming.first[0]);
+        if (trial===undefined) assert.ok(time>=coming.first[0]);
       }
       was = p;
     }},seed,{seconds:240});
@@ -141,8 +141,8 @@ test('a missed rainbow fish swims off, starts nothing, and another comes later',
   assert.ok(offers[1]-gone[0]>=coming.missed[0]-.1);
 });
 
-test('none comes when air is short, an animal is about or few fish are caught', () => {
-  for (const change of [{air:coming.air-1},{alone:false},{calm:false},{score:coming.fish-1}]) {
+test('none comes when air is short or an animal is about', () => {
+  for (const change of [{air:coming.air-1},{alone:false},{calm:false}]) {
     const race = new Race(1);
     swim(race,turtle(),70,{options:()=>({...good,...change}),watch:()=>assert.equal(race.floating,null)});
   }
@@ -425,6 +425,7 @@ test('a group comes a little nearer to a turtle that only just misses it, but ne
 
 test('an animal from an earlier race never changes where the next one goes', () => {
   const places = [-1,1].map(way=>{
+    clock = 0; // The fish move with the time, so both have to start at the same one.
     const {race,body} = going(3);
     race.met({x:body.x+way*2000,z:body.z-3000,yaw:0});
     swim(race,body,90,{watch:()=>!race.on && !race.shoals.length});

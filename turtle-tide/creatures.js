@@ -53,9 +53,12 @@ const skin = `
   vec3 hide = tint*(.90+.20*mottle);
 `;
 // Turns a shark's jaw about its hinge. `effort` is how near it is, from 0 to 1, and the jaw
-// opens wider as it comes. `size` is how big the shark is next to the one that `jaws` is for.
-const gape = ({hinge:[y,z],open:[less,more]},size=1)=>`
-  float turned = marks.x*mix(${less.toFixed(3)},${more.toFixed(3)},effort);
+// opens wider as it comes. From there up to `biting` it's going for the turtle, and opens all the way.
+// `size` is how big the shark is next to the one that `jaws` is for.
+const biting = 5;
+const gape = ({hinge:[y,z],open:[less,more,most=more]},size=1)=>`
+  float bite = clamp((effort-1.)/${(biting-1).toFixed(1)},0.,1.);
+  float turned = marks.x*(mix(${less.toFixed(3)},${more.toFixed(3)},min(effort,1.))+${(most-more).toFixed(3)}*bite);
   vec2 jaw = p.yz-vec2(${(y*size).toFixed(3)},${(z*size).toFixed(3)});
   p.yz += vec2(jaw.x*(cos(turned)-1.)+jaw.y*sin(turned),jaw.y*(cos(turned)-1.)-jaw.x*sin(turned));
   own = marks.y;
@@ -65,8 +68,8 @@ const bared = `
   if (own>.5) hide = tint;
   colour = own>.5 ? mix(lit(hide),hide,.55) : lit(hide);
 `;
-// A great white holds the front of its body stiff and swings its tail. More of a tiger shark bends.
-const stiff = gape(jaws.white)+`p.x += .40*smoothstep(.1,2.7,p.z)*sin(beat-1.*p.z) - .02*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
+// A great white holds the front of its body stiff and swings its tail, and further from side to side as it goes for the turtle. More of a tiger shark bends.
+const stiff = gape(jaws.white)+`p.x += (.40+.42*bite)*smoothstep(.1-.7*bite,2.7,p.z)*sin(beat-1.*p.z) - (.02+.10*bite)*sin(beat)*(1.-smoothstep(-2.4,-.8,p.z));`;
 const loose = gape(jaws.tiger)+`p.x += .36*smoothstep(-.3,2.9,p.z)*sin(beat-1.2*p.z) - .04*sin(beat)*(1.-smoothstep(-2.2,-.6,p.z));`;
 const looks = {
   white:[whiteShark,skin+`
@@ -357,16 +360,18 @@ export function creatures(scene,solid) {
     for (const name of Object.keys(looks)) pools.get(name)?.clear();
     const whale = pools.get('whale');
     if (whale) whale.mesh.material.uniforms.noticed.value = -1;
+    // The next whale to be added is the one that's looking at the turtle, if `m` is.
+    const notice = ({mesh},m)=>{
+      if (!m.face) return;
+      const {turn,blink,gape,wave=0,wag=0} = m.face, amount = still ? .45 : 1, {uniforms} = mesh.material;
+      uniforms.noticed.value = mesh.count;
+      uniforms.face.value = [turn*amount,blink*amount,gape*amount];
+      uniforms.flip.value = [wave,wag];
+    };
     if (whales.length) {
       const found = poolOf('whale');
       for (const m of whales) if (m.clear) {
-        if (m.face) {
-          const {turn,blink,gape,wave=0,wag=0} = m.face, amount = still ? .45 : 1;
-          const {uniforms} = found.mesh.material;
-          uniforms.noticed.value = found.mesh.count;
-          uniforms.face.value = [turn*amount,blink*amount,gape*amount];
-          uniforms.flip.value = [wave,wag];
-        }
+        notice(found,m);
         found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat,effort:m.clear,scale:m.scale});
       }
       found.done();
@@ -379,8 +384,9 @@ export function creatures(scene,solid) {
       // A jellyfish squeezes in step with the area that stings, and needs only a number of its
       // own. A whale's tail keeps in step with the part of it that nudges.
       const jelly = name==='jellyfish';
+      if (name==='whale') notice(animals,m);
       animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat ?? m.phase+time*rate,
-        effort:jelly ? m.phase : name==='whale' ? smooth(...lost,m.distance) : name in jaws ? smooth(...wide,m.distance) : 1});
+        effort:jelly ? m.phase : name==='whale' ? smooth(...lost,m.distance) : name in jaws ? mix([smooth(...wide,m.distance)],[biting],m.bite ?? 0)[0] : 1});
     }
     animals.done();
   }

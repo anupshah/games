@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { sounds } from '../audio.js';
-import { beat, beneath, loud, pair, parts, pitches, race, strength, themes, under } from '../danger-music.js';
+import { attack, beat, beneath, loud, pair, parts, pitches, race, strength, themes, under } from '../danger-music.js';
 import { createElectricity, lasting, layers, mains, most as limit, strength as charged } from '../electricity.js';
 import { createMusic } from '../music.js';
 import { lasts, windup } from '../race.js';
@@ -17,8 +17,8 @@ function dive(seconds, how = () => ({}), {music: from, context = new Context()} 
   const begun = context.currentTime, before = context.nodes.length;
   let most = 0; // Notes at once. The electricity has a limit and a test of its own.
   for (let i = 0; i < Math.round(seconds / FRAME); i++) {
-    const {near = 0, kind = near ? 'shark' : '', since = -1, hush = false, volume = 1, drift = 0, coming} = how(i * FRAME);
-    music.play(volume, hush, 5, .5, since, drift, {near, kind, coming});
+    const {near = 0, kind = near ? 'shark' : '', since = -1, hush = false, volume = 1, drift = 0, coming, biting} = how(i * FRAME);
+    music.play(volume, hush, 5, .5, since, drift, {near, kind, coming, biting});
     context.advance(FRAME);
     most = Math.max(most, context.nodes.filter(n => n.source && !n.buffer && n.connected).length);
   }
@@ -426,6 +426,12 @@ test('low oxygen and a breath silence it within half a second, and it comes back
   danger.context.advance(.1);
   assert.equal(danger.context.nodes.filter(n => n.source && n.connected && n.ends !== undefined).length, 0);
   assert.equal(danger.play(2).notes.length, 0);
+});
+
+test('the danger music gets louder as a great white goes for the turtle, and settles again', () => {
+  const {context} = dive(4, t => ({near: .8, biting: t > 1 && t < 2.5 ? 1 : 0}));
+  const levels = context.nodes.flatMap(n => n.gain?.events ?? []).filter(([kind, value]) => kind === 'target' && [loud, loud * attack].includes(value));
+  assert.deepEqual(levels.map(([, value]) => value), [loud, loud * attack, loud]);
 });
 
 test('a new dive after a touch starts with the tune at full, and no danger', () => {

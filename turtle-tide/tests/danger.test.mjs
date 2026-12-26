@@ -204,8 +204,8 @@ test('each kind is explained in words the first few times, and by the sign alone
 test('the words are short, say what to do, and suit every way of steering', () => {
   for (const text of Object.values(words)) {
     assert.ok(text.split(/\s+/).length<=7, text);
-    assert.doesNotMatch(text,/key|arrow|finger|tilt|drag|tap|left|right|die|kill|eat|attack/i);
-    if (text!==words.race) assert.match(text,/Swim around/);
+    assert.doesNotMatch(text,/key|arrow|finger|tilt|drag|tap|left|right|die|kill|\beat|attack/i);
+    if (![words.race,words.white].includes(text)) assert.match(text,/Swim around|Swerve away/);
   }
   assert.ok(Object.keys(animals).filter(kind=>animals[kind].danger).every(kind=>words[kind]));
 });

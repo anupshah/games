@@ -1,5 +1,6 @@
 import { beats, bend as arching, body as bottlenose } from './dolphin.js';
 import { fishAround } from './fish.js';
+import { attacking, hunt, hunting } from './hunting.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { inKelp } from './kelp.js';
 import { randomSource } from './outcrops.js';
@@ -50,7 +51,7 @@ export const animals = {
     body:[[1.9,-.07,.27],[1.45,-.03,.37],[.8,-.04,.47],[.1,-.03,.46],[-.55,0,.33],[-1,.04,.14]]},
   whale:{below:2.8, speed:1.5, angle:70, lead:7.4, depth:[6.5,21], group:1, space:0, room:12.5, sight:50, long:length/2, body:humpback}
 };
-// Both sharks swim and behave in the same way, so there's one rule to learn. The body above is
+// Both sharks cross the turtle's way in the same way. A great white then goes for it, as hunting.js says. The body above is
 // the great white's, and a tiger shark is slimmer.
 const slim = {body:[[1.85,0,.17],[1.4,0,.3],[.7,0,.38],[0,0,.32],[-.7,.02,.12]]};
 export const breeds = ['white','tiger'];
@@ -94,7 +95,7 @@ function locate(group,m) {
     const past = Math.max(0,u-end);
     return path.at(Math.min(u,end))+(past<10 ? .035*past*past : .7*past-3.5);
   };
-  const sway = kind==='shark' ? 1.1 : 0, bend = 2*Math.PI/26;
+  const sway = kind==='shark' && !m.hunt ? 1.1 : 0, bend = 2*Math.PI/26;
   const across = m.across+sway*Math.sin(u*bend), along = u+m.along;
   m.x = x+sin*along+cos*across;
   m.z = z-cos*along+sin*across;
@@ -106,7 +107,7 @@ function locate(group,m) {
   }
   if (kind==='whale') m.beat = m.phase+m.age*rate;
   if (kind==='dolphin') m.beat = m.phase+m.age*2*Math.PI*beats(animals.dolphin.speed);
-  m.pitch = kind==='jellyfish' ? 0 : -Math.atan((level(u+.1)-level(u-.1))/.2);
+  m.pitch = kind==='jellyfish' ? 0 : -Math.atan((level(u+.1)-level(u-.1))/.2)+(m.hunt ? m.slope : 0);
   return m;
 }
 
@@ -230,8 +231,16 @@ export class Encounters {
         : this.#soon && m.distance>trying.far && this.#seek(group,m,body) ? trying.quick : 1;
       m.pace += (calm-m.pace)*(1-Math.exp(-2.5*step));
       const before = m.travel;
-      m.travel += speed*m.pace*step;
+      // The parts of it from the last step say how near it is, so a great white can't start before it has any.
+      const hunts = m.offsets && group.breed===hunting.breed && !group.racing && hunt(m,body,speed*m.pace,!hides && !this.#minded(group,air));
+      const last = {x:m.x,z:m.z};
+      m.travel += (hunts ? m.rush : speed*m.pace)*step;
       m.age += step;
+      // Its own way from here on, instead of the group's.
+      if (hunts) {
+        const sin = Math.sin(m.yaw), cos = Math.cos(m.yaw), back = m.travel-m.rush*step+m.along;
+        Object.assign(group,{yaw:m.yaw,sin,cos,x:last.x-sin*back-cos*m.across,z:last.z+cos*back-sin*m.across});
+      }
       locate(group,m);
       m.offsets = [];
       spheres(kind,m,(x,depth,z,radius,i)=>{
@@ -267,6 +276,14 @@ export class Encounters {
     }
     return touched;
   }
+
+  // Whether a great white should leave the turtle alone: it's short of air or breathing, or there are divers close by.
+  #minded(group,air) {
+    return !!air.warning || air.breathing || air.level<hunting.air || this.divers(group,0).some(d=>group.members.some(m=>Math.hypot(d.x-m.x,d.z-m.z,d.depth-m.depth)<hunting.people));
+  }
+
+  // The great white that's going for the turtle, if there's one.
+  get hunter() { return this.current?.members.find(attacking); }
 
   // Whether the player could deal with an animal now.
   #settled(body,air) {

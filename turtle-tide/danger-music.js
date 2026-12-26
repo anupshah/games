@@ -13,6 +13,7 @@ import { smooth } from './sand.js';
 // that sets how it sounds is here. Where there are two, they're for far and near.
 // Nearness runs from 0 to 1, as in danger.js.
 export const loud = .85; // All of it, next to Golden trail.
+export const attack = 1.5; // How many times louder it gets as a great white goes for the turtle.
 export const pair = [43, 44];
 // Seconds from each note to the next, whichever of the two it is. `slow` is how many times
 // longer that is at the very start, when a shark is still on its way.
@@ -90,7 +91,7 @@ export function createDangerMusic(context, output, impulse) {
   };
   const left = seat(-.35), centre = seat(0), right = seat(.35);
   const sources = new Set();
-  let running = false, last = 0, reached = 0, written = 0, electricity;
+  let raised = 1, running = false, last = 0, reached = 0, written = 0, electricity;
   // `turn` is which note of the pair is next, and `phase` is how far it is from the last one to there, from 0 to 1.
   let turn = 0, phase = 1, spent = Infinity; // `spent` is the last gap.
 
@@ -179,12 +180,14 @@ export function createDangerMusic(context, output, impulse) {
 
   function open(when) {
     running = true;
+    raised = 1;
     out.gain.cancelScheduledValues(context.currentTime);
     out.gain.setTargetAtTime(loud, when, rise);
   }
   return {
     // Call on every frame with a danger near or a shark coming, outside a race.
-    play(kind, near, coming = 1) {
+    // `biting` is how far a great white has got into going for the turtle, from 0 to 1.
+    play(kind, near, coming = 1, biting = 0) {
       if (themes[kind].electric) coming = 1; // Only a shark is heard on its way.
       const now = context.currentTime, until = now + lookahead;
       if (!running) {
@@ -194,6 +197,11 @@ export function createDangerMusic(context, output, impulse) {
         last = -Infinity;
         reached = now + opening;
         open(reached - .02);
+      }
+      const louder = 1 + (attack - 1) * biting;
+      if (Math.abs(louder - raised) > .02) {
+        raised = louder;
+        out.gain.setTargetAtTime(loud * louder, now, .1);
       }
       // After a slow frame it carries on from now.
       if (reached < now) reached = now + .02;

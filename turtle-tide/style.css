@@ -451,13 +451,14 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   white-space: pre-line;
   &:is([data-from=guide], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
-  &:is([data-from=danger], [data-from=litter], [data-from=ship]) {
+  &:is([data-from=danger], [data-from=bite], [data-from=litter], [data-from=ship]) {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
     color: #2b1500;
     background: #ffc02e;
     border: 4px solid #2b1500;
   }
+  &[data-from=bite] { font-size: min(clamp(30px, 4.8dvh, 44px), 9.6vw); color: #fff; background: #c4200f; border-color: #fff; }
   /* It starts by the turtle, which message.js works out from here. */
   transform-origin: 0 0;
   position: relative;
@@ -1077,13 +1078,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #ride, #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=friend], [data-from=whale]) {
+  #race, #ride, #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
   #race, #ride#ride { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger]) { left: var(--left); max-width: 46vw; }
+  #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {
