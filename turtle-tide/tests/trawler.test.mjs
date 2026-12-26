@@ -680,3 +680,23 @@ test('the water beside a ship is calmer when oxygen is low and with reduced moti
   assert.ok(low.lean<.3*usual.lean && !low.sunk && low.moved<.3*usual.moved,JSON.stringify(low));
   assert.ok(still.lean<.5*usual.lean && still.moved<.5*usual.moved && still.heading===0 && still.rush===0,JSON.stringify(still));
 });
+
+test('a turtle that turns round ten seconds after passing the ship still finds the same one, with its propeller towards it', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const ships = new Trawler(seed, 'ship'), body = swimmer(seed % 2 ? 300 : 760, 20, 7, 0), air = {level: 80, warning: '', breathing: false};
+    let first, since = 0;
+    body.speed = 3.6;
+    for (let i = 0; i < 60 / step && since < 13; i++) {
+      const c = ships.crafts[0];
+      first ??= c;
+      const ahead = c && (c.x-body.x)*Math.sin(body.heading)-(c.z-body.z)*Math.cos(body.heading);
+      if (first && (since || ahead < -hull.half)) since += step;
+      const way = c && since > 10 ? Math.atan2(c.x-body.x, body.z-c.z)-body.heading : 0;
+      advance(body, Math.max(-1, Math.min(1, 3*Math.atan2(Math.sin(way), Math.cos(way)))), 0, step);
+      ships.advance(body, {air, quiet: true, turn: true});
+    }
+    const [c] = ships.crafts;
+    assert.ok(since >= 13 && c === first, `${seed}: it has gone`);
+    assert.ok(aboard(c, body).ahead < -hull.half, `${seed}: behind it`);
+  }
+});

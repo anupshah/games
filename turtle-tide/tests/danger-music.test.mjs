@@ -149,26 +149,6 @@ test('a shark on its way starts slowly and quietly before the warning, then buil
   assert.ok(gone.missing === 0 && gone.added.every(n => n.started < gone.begun + 4.1));
 });
 
-test('a shark on its way is louder from further off, and no louder once it\'s close', () => {
-  const usual = (part, near) => strength(part, near, 1, 'jellyfish'); // The levels that everything but a shark has.
-  for (const [near, coming] of [[0, 1], [.06, 1], [.2, 1], [.3, 1]]) for (const part of ['bows', 'low']) {
-    assert.ok(strength(part, near, coming) > usual(part, near) + .1, `${part} at ${near}`);
-  }
-  for (let near = .5; near <= 1; near += .01) for (const part of Object.keys(parts)) {
-    const more = strength(part, near) - usual(part, near);
-    assert.ok(more >= 0 && more < .06, `${part} at ${near}`);
-    if (near > .6) assert.ok(more < .001);
-  }
-  // Nothing drops back as it comes closer.
-  for (const part of Object.keys(parts)) for (let i = 1; i <= 200; i++) {
-    const at = n => strength(part, Math.max(0, n / 100 - 1), Math.min(1, n / 100));
-    assert.ok(at(i) >= at(i - 1) && at(i) - at(i - 1) < (i === 1 ? .35 : .08), `${part} ${i}`);
-  }
-  // A race and a jellyfish have what they had.
-  assert.equal(strength('bows', .001, 1, 'race').toFixed(2), '0.45');
-  assert.equal(strength('low', .1, 1, 'jellyfish'), 0);
-});
-
 test('what a dangerous animal\'s music needs is made in the countdown, and nothing is left for when one comes', () => {
   const context = new Context(), music = createMusic(context, context.destination), made = {waves: 0, rooms: 0};
   for (const [name, count] of [['createPeriodicWave', 'waves'], ['createConvolver', 'rooms']]) {

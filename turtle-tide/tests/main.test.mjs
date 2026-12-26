@@ -2656,10 +2656,12 @@ test('a new player who never closed the welcome gets it again, and nobody who ha
 });
 
 test('after how to swim there are gold fish to catch, and one reminder to come up for air', async t => {
-  // Nothing dangerous comes in this one, because that has its own words.
-  const move = Encounters.prototype.advance;
-  Encounters.prototype.advance = function(...args) { this.wait = 99; return move.apply(this, args); };
-  t.after(() => { Encounters.prototype.advance = move; });
+  // Nothing dangerous and no ring comes in this one, because they have their own words.
+  for (const {prototype} of [Encounters, Rides]) {
+    const move = prototype.advance;
+    prototype.advance = function(...args) { if (!this.busy) this.wait = 99; return move.apply(this, args); };
+    t.after(() => { prototype.advance = move; });
+  }
   const seen = taught(t), said = [], game = await load('', nobodyYet);
   let treats = 0;
   begin(game);

@@ -192,3 +192,24 @@ test('the song is louder the nearer they are, comes from their side, and fades o
   }
   assert.ok(quieter<.05);
 });
+
+test('a far-off shark that the turtle chases swims off into the haze, and never fades in clear view', () => {
+  for (let seed = 1; seed <= 12; seed++) {
+    const f = new Faraway(seed, 'shark'), body = swimmer(620, 20, 9, 0);
+    let was = 0, near = Infinity, seen = 0;
+    body.speed = seed % 2 ? 3.6 : 4.4;
+    for (let i = 0; i < 40 / step; i++) {
+      const m = f.members[0], a = m ? Math.atan2(m.x-body.x, body.z-m.z)-body.heading : 0;
+      advance(body, Math.max(-1, Math.min(1, 2*Math.atan2(Math.sin(a), Math.cos(a)))), 0, step);
+      f.advance(body, step);
+      if (m && !f.members[0]) break;
+      if (!m) continue;
+      const away = Math.hypot(m.x-body.x, m.z-body.z, m.depth-body.depth);
+      near = Math.min(near, away);
+      assert.ok(m.clear >= was-1e-9 || away > horizon.leave.shark[0]-1, `${seed}: fading at ${away} m`);
+      was = m.clear;
+      if (m.clear > .5) seen += step;
+    }
+    assert.ok(near > 36 && seen > 6, `${seed}: ${near} m, ${seen} s`);
+  }
+});

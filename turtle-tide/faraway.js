@@ -8,16 +8,19 @@ import { clearing, rate } from './whale.js';
 // Animals that are first seen from far off. A family of humpback whales comes out of the haze,
 // and the turtle can catch up and swim beside them. They only go by being left behind or lost
 // in the haze. Now and then a big shark cruises past instead. That one is only ever scenery: it
-// fades into the blue long before the turtle could reach it, so it needs no warning. Every value
+// turns and swims off into the blue long before the turtle could reach it, so it needs no warning. Every value
 // that sets how they behave is here. Distances are in metres and times in seconds.
 export const horizon = {
   first:85, // A dive has this long without any,
   rest:[10,20], // and there's this long between them.
   range:{humpbacks:72,shark:51}, // How far off they start,
   angle:[7,19], // and how many degrees to the side of straight ahead.
-  keep:[36,43], // A shark has gone by the first of these and shows fully from the second.
+  keep:[26,32], // A shark has gone by the first of these and shows fully from the second.
   leave:{humpbacks:[78,92],shark:[60,68]}, // They're lost in the haze by here.
-  fades:3.5, // How long they take to come, and a shark to go,
+  shy:40, // A shark that the turtle comes this near turns away,
+  flees:8.5, swings:1.1, gathers:.7, // this fast in the end and at this many radians a second, once it has got going for this long,
+  clear:[10,20,30], // if it has open water this far ahead.
+  fades:3.5, // How long they take to come, and a shark to go if it can't swim off,
   hurry:1.5, // and to go when a dangerous animal is on its way.
   stays:24, // How long a shark is about. Nothing else comes until it's gone.
   way:42, // The whales start with room for this long ahead of them.
@@ -97,7 +100,8 @@ export class Faraway {
     }
     g.age += dt;
     if (this.kind==='humpbacks') return this.#cruise(g,body,dt);
-    this.#move(g,horizon.speed.shark,dt);
+    if (g.leaving) this.#flee(g,body,dt);
+    this.#move(g,g.speed,dt);
     const [gone,full] = horizon.keep, [faint,lost] = horizon.leave.shark;
     let near = Infinity, most = 0;
     this.#place(g);
@@ -107,8 +111,8 @@ export class Faraway {
       m.near = smooth(gone,full,away)*smooth(lost,faint,away);
       most = Math.max(most,m.near);
     }
-    g.leaving ||= g.age>horizon.stays || near<gone+1 || g.age>2 && !most || danger || !sharks || g.age>6 && this.members.every(m=>from(body,m).ahead<-cameraReach);
-    g.shown = clamp(g.shown+(g.leaving ? -dt/(danger ? horizon.hurry : horizon.fades) : dt/horizon.fades),0,1);
+    g.leaving ||= g.age>horizon.stays || near<horizon.shy || g.age>2 && !most || danger || !sharks || g.age>6 && this.members.every(m=>from(body,m).ahead<-cameraReach);
+    g.shown = clamp(g.shown+(g.leaving && (danger || !sharks || g.stuck || !most) ? -dt/(danger ? horizon.hurry : horizon.fades) : dt/horizon.fades),0,1);
     for (const m of this.members) m.clear = m.near*smooth(0,1,g.shown);
     if (g.leaving && !g.shown) this.#end();
   }
@@ -119,6 +123,22 @@ export class Faraway {
     this.kind = '';
     this.near = Infinity;
     this.#wait = this.#only ? 3 : between(horizon.rest,this.#random());
+  }
+
+  // Turn away from the turtle and speed up, until the haze hides it.
+  #flee(g,body,dt) {
+    if ((g.look -= dt)<=0) {
+      g.look = .4;
+      const off = Math.atan2(g.x-body.x,body.z-g.z), way = turned(g.yaw-off)<0 ? -1 : 1;
+      const free = a=>horizon.clear.every(far=>open(g.x+Math.sin(a)*far,g.z-Math.cos(a)*far,6,g.depth));
+      const found = [.25,.6,-.25,-.6,1,-1].find(a=>free(off+a*way));
+      g.stuck ||= found===undefined;
+      if (!g.stuck) g.wanted = off+found*way;
+    }
+    g.speed = closer(g.speed,horizon.flees,dt,horizon.gathers);
+    g.spin = closer(g.spin,clamp(2*turned(g.wanted-g.yaw),-horizon.swings,horizon.swings),dt,.3);
+    g.yaw += g.spin*dt;
+    for (const m of this.members) m.phase += 1.1*(g.speed-horizon.speed.shark)*dt; // Its tail beats faster.
   }
 
   #move(g,speed,dt) {
@@ -228,7 +248,7 @@ export class Faraway {
         const phase = random()*6.28;
         return {...m,side:side*-s,scale:size,clear:0,near:0,pitch:0,phase,distance:Infinity,...whales && {beat:phase,quick:size<.5 ? 1.7 : 1}};
       });
-      this.#group = {x,z,yaw,depth,wanted:yaw,look:0,unseen:0,age:0,shown:0,leaving:false};
+      this.#group = {x,z,yaw,depth,wanted:yaw,look:0,unseen:0,age:0,shown:0,leaving:false,speed,spin:0,stuck:false};
       this.#place(this.#group);
       this.#whales = false;
       return;

@@ -24,7 +24,7 @@ export const trawling = {
   speed:1.9, slow:.6, // The second is while a turtle is caught.
   short:25, near:45, // It stops for a turtle with less oxygen than this, if it's this near.
   stays:70, fades:3, // It fades from sight after this long.
-  far:85, past:34, lost:1.5, // It has gone once it's this far away, or this far behind for this long.
+  far:85, past:72, lost:1.5, // It has gone once it's this far away, or this far behind for this long. By then the haze hides it from a turtle that turns round.
   // The warning comes this long before the turtle would reach it, and stays this long after the turtle has steered clear.
   warns:5.2, holds:.4,
   // Being caught. It costs the same as the plastic bag in litter.js: oxygen goes twice as fast.

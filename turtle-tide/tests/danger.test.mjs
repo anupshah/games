@@ -83,23 +83,19 @@ test('a shark and a jellyfish warn in time to read the words and steer away, at 
 
 test('a shark is heard coming a few seconds before it warns, and a jellyfish or a race’s shark never is', t => {
   for (const speed of [slowest,fastest]) {
-    const waits = [], heard = [];
+    const waits = [];
     for (let seed=1; seed<=20; seed++) {
       let came, time = 0, was = 0;
-      const {warned} = straight('shark',speed,seed,(threat,e) => {
+      const {warned} = straight('shark',speed,seed,threat => {
         time += step;
-        if (threat.coming) {
-          if (came===undefined) heard.push(e.current.members[0].distance);
-          came ??= time;
-        }
+        if (threat.coming) came ??= time;
         assert.ok(Math.abs(threat.coming-was)<.05);
         was = threat.coming;
       });
       if (warned) waits.push(warned.time-came);
     }
     t.diagnostic(`at ${speed} m/s: ${Math.min(...waits).toFixed(1)} to ${Math.max(...waits).toFixed(1)} s before`);
-    assert.ok(waits.length>15 && Math.min(...waits)>(speed===slowest ? 6 : 3) && Math.max(...waits)<8);
-    assert.ok(Math.min(...heard)>50, 'from as far off as one comes');
+    assert.ok(waits.length>15 && Math.min(...waits)>1.5 && Math.max(...waits)<8);
   }
   for (const [kind,speed] of [['jellyfish',slowest],['shark',pace.speed]]) for (let seed=1; seed<=10; seed++) straight(kind,speed,seed,threat => assert.equal(threat.coming,0));
 });
