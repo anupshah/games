@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { declare, pool, sculpt, surface } from './sculpt.js';
-import { churnAt, churning, floorAt, halfAt, hull, net, working } from './trawler.js';
+import { churnAt, churning, edgeAt, floorAt, halfAt, hull, net, waking, working } from './trawler.js';
 import { place } from './swim.js';
 import { haze } from './water.js';
 
@@ -29,17 +29,18 @@ function pipe(s,points,r,colour,sides=6) {
 const box = (s,[x,y,z],[w,h,l],colour)=>s.loft([z-l,z+l].map(at=>[[x-w,y-h,at],[x+w,y-h,at],[x+w,y+h,at],[x-w,y+h,at]]),()=>colour);
 
 const tip = [7.4,9.6,-1.5]; // The end of its right arm, which holds the net's ropes.
+// From the bow to the stern: how wide it is at the water, how deep, how wide the deck is and how high.
+const rows = [[-13.2,.05,.1,.5,2.9],[-12.4,.45,1.3,1.5,2.8],[-11,1.15,2.1,2.4,2.6],[-8.5,2.15,2.55,3.1,2.3],[-5,2.95,2.7,3.4,2],[0,3.2,2.75,3.5,1.8],[5,3.15,2.7,3.5,1.8],[8.5,3,2.35,3.4,1.9],[10.4,2.8,1.45,3.3,2],[12.2,2.6,.75,3.2,2.1],[13,2.5,.4,3.1,2.1]];
+// The skin of the hull below the water at one of those, by how far round it is: -1 to 1 is from the water on the left to the water on the right.
+function skin([z,wide,deep],round) {
+  // It's sharp at the bow and round in the middle.
+  const sharp = THREE.MathUtils.smoothstep(-z,3,12), a = round*Math.PI/2, x = Math.sin(a), y = Math.cos(a), full = Math.sign(x)*Math.abs(x)**.75;
+  return [wide*(full+(x-full)*sharp),-deep*(y**.62+(1-Math.abs(x)-y**.62)*sharp),z];
+}
 function ship() {
   const s = sculpt(), {screw} = hull;
-  // From the bow to the stern: how wide it is at the water, how deep, how wide the deck is and how high.
-  const rows = [[-13.2,.05,.1,.5,2.9],[-12.4,.45,1.3,1.5,2.8],[-11,1.15,2.1,2.4,2.6],[-8.5,2.15,2.55,3.1,2.3],[-5,2.95,2.7,3.4,2],[0,3.2,2.75,3.5,1.8],[5,3.15,2.7,3.5,1.8],[8.5,3,2.35,3.4,1.9],[10.4,2.8,1.45,3.3,2],[12.2,2.6,.75,3.2,2.1],[13,2.5,.4,3.1,2.1]];
-  s.loft(rows.map(([z,wide,deep,top,high])=>{
-    // It's sharp at the bow and round in the middle.
-    const sharp = THREE.MathUtils.smoothstep(-z,3,12);
-    const under = Array.from({length:15},(_,i)=>{
-      const a = (i/14-.5)*Math.PI, x = Math.sin(a), y = Math.cos(a), full = Math.sign(x)*Math.abs(x)**.75;
-      return [wide*(full+(x-full)*sharp),-deep*(y**.62+(1-Math.abs(x)-y**.62)*sharp),z];
-    });
+  s.loft(rows.map(row=>{
+    const [z,wide,,top,high] = row, under = Array.from({length:15},(_,i)=>skin(row,i/7-1));
     return [[-top,high,z],[-(top+wide)/2,.35,z],...under,[(top+wide)/2,.35,z],[top,high,z]];
   }),([,y])=>y>1.7 ? deck : y>.2 ? side : y>-.12 ? line : bottom);
   // The keel, the arm that holds the propeller's shaft, and the rudder.
@@ -98,15 +99,57 @@ function churned() {
   return {geometry,few,all:faces.length};
 }
 
+// The white water round the ship: foam at the top of the water beside it and in its wake, then bubbles swept down over its sides. `marks` are
+// how far out from the hull or the wake's edge, how far back from the bow, how deep on the hull (or -1 for the foam), and how far out the bow's wave is.
+// Low quality leaves out the bubbles on the hull, so they're at the end.
+const front = -13.2, stern = hull.half-front;
+function whitened() {
+  const points = [], marks = [], faces = [];
+  function sheet(lines,n) {
+    const first = points.length/3;
+    lines.forEach((line,i)=>line.forEach(([p,m],k)=>{
+      points.push(...p);
+      marks.push(...m);
+      if (!i || !k) return;
+      const at = first+i*(n+1)+k;
+      faces.push(at,at-1,at-n-2,at,at-n-2,at-n-1);
+    }));
+  }
+  const {beside,long,crest,breaks} = waking, across = 6, down = 4, backs = [0,1,2.2,3.6,5.2,7,9,11.5,14,17,20,23,stern-.2];
+  for (let i=1; i<=12; i++) backs.push(stern+long*(i/12)**1.4);
+  for (const way of [-1,1]) sheet(backs.map(back=>{
+    const edge = edgeAt(front+back), wave = .05+crest*back, inner = back<stern ? Math.max(0,edge-.1) : 0;
+    const outer = Math.max(edge+beside[0]+(beside[1]-beside[0])*Math.min(1,back/stern)+.5,(wave+1.3)*THREE.MathUtils.smoothstep(breaks+6-back,0,6));
+    return Array.from({length:across+1},(_,k)=>{
+      const x = inner+(outer-inner)*k/across;
+      return [[way*x,-.16,front+back],[x-edge,back,-1,wave-edge]];
+    });
+  }),across);
+  const few = faces.length;
+  for (const way of [-1,1]) sheet(rows.map(row=>Array.from({length:down+1},(_,k)=>{
+    // At the same places round it as the hull's own points, so that the hull never pokes through.
+    const [x,y,z] = skin(row,way*(1-k/7));
+    return [[x+way*(.12+.04*k),y-.03,z-.22*THREE.MathUtils.smoothstep(-z,3,12)],[0,z-front,-y,0]];
+  })),down);
+  const geometry = surface(points,faces,points.map(()=>1));
+  geometry.setAttribute('marks',new THREE.Float32BufferAttribute(marks,4));
+  return {geometry,few,all:faces.length};
+}
+
 // Streaks of bubbles and balls of foam that rush back from the nearest ship's propeller, round and round. The graphics chip moves them all.
 const froth = {
   many:150, few:64, // How many there are, and how many in low quality.
   puffs:4, // One in this many is a ball of foam.
+  beside:320, fewBeside:90, // The same, for those that go from the bow along the sides and into the wake.
   far:75 // They aren't drawn from further away than this.
 };
 function frothing(scene,ripple) {
-  const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2)), seeds = new Float32Array(froth.many*4);
-  for (let i=0; i<froth.many; i++) seeds.set([i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,Number(i%froth.puffs===0)],i*4);
+  const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2)), seeds = new Float32Array((froth.many+froth.beside)*4);
+  // Low quality draws the first of them, so those come first of both kinds. The last number is 1 for foam, and 2 more for one beside the ship.
+  const order = [];
+  const line = (from,to,add)=>{ for (let i=from; i<to; i++) order.push([i,add]); };
+  line(0,froth.few,0); line(0,froth.fewBeside,2); line(froth.few,froth.many,0); line(froth.fewBeside,froth.beside,2);
+  order.forEach(([i,add],k)=>seeds.set([i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,add+Number(i%froth.puffs===0)],k*4));
   geometry.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
   const uniforms = {ripple,ship:{value:new THREE.Matrix4()},beat:{value:0},much:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
@@ -123,24 +166,42 @@ function frothing(scene,ripple) {
         away *= 1.+.22*sin(t*21.+seed.y*40.);
         return vec3(away*sin(turn),away*cos(turn)-${hull.screw.depth.toFixed(2)}-${churning.sinks.toFixed(3)}*back,${(hull.screw.back+.4).toFixed(2)}+back);
       }
+      // One beside the ship goes back from the bow, is swept down the side, and comes up again in the wake. Some only leap out at the bow.
+      vec3 along(float t,float luck,float far) {
+        float back = far*t, out_ = fract(seed.z*7.+luck), low = fract(seed.y*5.+luck), leap = step(far,20.), way = seed.y<.5 ? -1. : 1.;
+        // Balls of foam stay close to the hull and the top of the water. On their own, further out, they'd look like snowballs.
+        if (seed.w>2.5 && leap<.5) { out_ *= .3; low *= .2; }
+        float edge = 3.2*sin(min(1.57,back*.15))-.7*smoothstep(18.,27.,back)+${waking.spreads.toFixed(2)}*max(0.,back-${stern.toFixed(1)});
+        float x = edge+.12+mix(.1+out_*(.9+.15*min(back,26.)),.38*back*out_,leap);
+        x *= mix(1.,out_,smoothstep(24.,33.,back));
+        float down = .12+low*mix(4.2*sin(3.14*min(1.,back/40.)),1.5*sin(3.14*t),leap)*(1.-.6*out_);
+        return vec3(way*(x+.12*sin(back*1.1+seed.x*30.)),-down-.1*sin(back*1.7+seed.z*30.),${front.toFixed(1)}+back);
+      }
       void main() {
-        puff = seed.w;
-        float trips = seed.x+beat*.105, t = fract(trips), luck = fract(floor(trips)*.618+seed.x*7.);
-        vec3 from = trip(t,luck), to = trip(min(1.,t+mix(.005,.018,seed.z*seed.z)),luck);
+        float beside = step(1.5,seed.w), far_ = fract(seed.x*13.)<.36 ? 10. : ${(stern+30).toFixed(1)};
+        puff = seed.w-2.*beside;
+        float trips = seed.x+beat*mix(.105,1.9/far_,beside), t = fract(trips), luck = fract(floor(trips)*.618+seed.x*7.);
+        float ahead = mix(.005,.018,seed.z*seed.z);
+        vec3 from, to;
+        if (beside>.5) { from = along(t,luck,far_); to = along(min(1.,t+ahead*100./far_),luck,far_); }
+        else { from = trip(t,luck); to = trip(min(1.,t+ahead),luck); }
         // A ball of foam stays under the top of the water, which would cut it off in a straight line.
-        float size = mix(.45,1.05,seed.z)*(.55+1.3*t), top = -.1-puff*.8*size;
+        float size = mix(.45,1.05,seed.z)*mix(1.,.72,beside)*mix(.55+1.3*t,.6+.6*t,beside), top = -.1-puff*.8*size;
         from.y = min(top,from.y); to.y = min(top,to.y);
         vec4 a = viewMatrix*ship*vec4(from,1.), b = viewMatrix*ship*vec4(to,1.), p = mix(a,b,.5+.5*position.y);
         float far = length(a.xyz);
-        if (puff>.5) p = a+vec4(position.xy*size,0.,0.);
-        else {
+        if (puff>.5) {
+          p = a+vec4(position.xy*size,0.,0.);
+          // One beside the ship is drawn a little nearer, or the hull would cut it off in a straight line.
+          p.xyz *= 1.-beside*min(.5,1.6*size/far);
+        } else {
           vec2 along = b.xy/min(-.1,b.z)-a.xy/min(-.1,a.z);
           along = length(along)>1e-5 ? -normalize(along) : vec2(0.,1.);
           // Far ones stay wide enough to see.
-          p.xy += vec2(-along.y,along.x)*position.x*(mix(.015,.05,luck)+.0013*far);
+          p.xy += vec2(-along.y,along.x)*position.x*mix(1.,.9,beside)*(mix(.015,.05,luck)+.0013*far);
         }
         // It never fills the view as the camera goes through it.
-        bright = much*smoothstep(0.,.03,t)*smoothstep(1.,.6,t)*mix(smoothstep(.8,2.4,-max(a.z,b.z)),smoothstep(2.,8.,far),puff)*exp(-.2*(${haze('far')}));
+        bright = much*smoothstep(0.,.03,t)*smoothstep(1.,.6,t)*mix(smoothstep(.8,2.4,-max(a.z,b.z)),smoothstep(mix(2.,1.2,beside),mix(8.,5.,beside),far),puff)*mix(1.,1.5,beside)*exp(-.2*(${haze('far')}));
         v = position.xy;
         own = vec2(seed.x*9.+luck,beat*.22+seed.y*6.);
         gl_Position = projectionMatrix*p;
@@ -158,7 +219,7 @@ function frothing(scene,ripple) {
           shape = .75*smoothstep(.36,.68,texture2D(ripple,q*.17+own.x).b*.6+texture2D(ripple,q*.41-own.x).b*.4+.3*(1.-r)-.14)*(1.-r)*(1.-.5*r);
         } else shape = (1.-smoothstep(.1,1.,abs(v.x)))*(1.-v.y*v.y)*smoothstep(.34,.6,texture2D(ripple,vec2(v.x*.02+own.x,v.y*.16+own.x*3.)).b);
         if (shape*bright<.01) discard;
-        gl_FragColor = vec4(.93,1.,1.,shape*bright);
+        gl_FragColor = vec4(.93,1.,1.,min(.95,shape*bright));
       }`}));
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
   mesh.layers.set(1);
@@ -167,7 +228,7 @@ function frothing(scene,ripple) {
     hide() { mesh.visible = false; },
     draw(matrix,beat,much,few) {
       mesh.visible = much>.01;
-      geometry.instanceCount = few ? froth.few : froth.many;
+      geometry.instanceCount = few ? froth.few+froth.fewBeside : froth.many+froth.beside;
       uniforms.ship.value.copy(matrix);
       uniforms.beat.value = beat;
       uniforms.much.value = much;
@@ -370,9 +431,35 @@ export function trawlerBodies(scene,solid,above=scene) {
   Object.assign(froths,{transparent:true,depthWrite:false});
   foam.mesh.renderOrder = 2;
   foam.mesh.layers.set(1);
+  const wide = whitened(), sides = pool(scene,solid,wide.geometry,most,`
+    if (reflecting) discard;
+    float far = distance(world,cameraPosition), out_ = trailing.x, back = trailing.y, onHull = step(0.,trailing.z), aft = min(1.,back/${stern.toFixed(1)});
+    float wake = max(0.,back-${stern.toFixed(1)}), wide = mix(${waking.beside.map(n=>n.toFixed(2)).join(',')},aft);
+    float band = (1.-smoothstep(.2*wide,wide,out_))*mix(.68,1.,aft)*(1.+.4*smoothstep(8.,1.,back))*smoothstep(${waking.long.toFixed(1)},6.,wake);
+    float wave = (out_-trailing.w)/(.35+.02*back), crest = exp(-wave*wave)*smoothstep(${waking.breaks.toFixed(1)},${(waking.breaks*.35).toFixed(1)},back);
+    float swept = smoothstep(.7+1.3*sin(3.14*min(1.,back/30.)),0.,trailing.z)*mix(.75,1.,aft)*(1.+.5*smoothstep(8.,1.,back))*smoothstep(${stern.toFixed(1)},${(stern-1.5).toFixed(1)},back);
+    float much = mix(max(band,crest),swept,onHull)*smoothstep(0.,.5,back);
+    // Seen side on, the bubbles over the hull would be a line of dots.
+    float seen = shown*smoothstep(.6,3.,far)*exp(-.15*(${haze('far')}))*mix(1.,smoothstep(.06,.3,abs(dot(normalize(norm),world-cameraPosition))/far),onHull);
+    if (seen*much<.02) discard;
+    float on = back-own*1.1;
+    vec2 at = mix(vec2(out_*.10+.04*sin(on*.7),on*.07),vec2(trailing.z*.16+.02*back,on*.05),onHull);
+    float rough = texture2D(ripple,at*1.3).b*.55+texture2D(ripple,at*vec2(4.6,5.)+vec2(.3,.1)).b*.45;
+    float thick = smoothstep(.68-.32*much,.86-.32*much,rough), cover = seen*(thick*.92+.12*much*(1.-onHull))*smoothstep(0.,.3,much);
+    if (cover<.01) discard;
+    colour = mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick);`,`shown = effort; trailing = marks; own = beat;
+    // The foam hangs down in lumps that go back with the water.
+    if (marks.z<0.) p.y -= (.10+.05*max(0.,1.-abs(marks.x)))*(1.+calm*sin(marks.y*1.4-beat*1.5+marks.x)*sin(marks.x*1.7+marks.y*.6));
+    p.y = min(p.y,-.12);`,false), {material:whites} = sides.mesh;
+  declare(whites,'attribute vec4 marks; uniform float calm; varying float shown, own; varying vec4 trailing;','varying float shown, own; varying vec4 trailing;');
+  whites.uniforms.calm = calm;
+  whites.fragmentShader = whites.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,min(.95,cover))');
+  Object.assign(whites,{transparent:true,depthWrite:false});
+  sides.mesh.renderOrder = 2;
+  sides.mesh.layers.set(1);
   const bubbles = frothing(scene,froths.uniforms.ripple);
 
-  const pools = [hulls,screws,rigs,nets,flaps,foam], matrix = new THREE.Matrix4(), turn = new THREE.Matrix4(), base = new THREE.Matrix4();
+  const pools = [hulls,screws,rigs,nets,flaps,foam,sides], matrix = new THREE.Matrix4(), turn = new THREE.Matrix4(), base = new THREE.Matrix4();
   const green = [.60,.92,.62], pale = [.95,.92,.55];
   // How far on the churning water is. It goes with the propeller, and more slowly with reduced motion.
   const stirred = (c,still)=>c.beat*(still ? .4 : 1);
@@ -384,7 +471,7 @@ export function trawlerBodies(scene,solid,above=scene) {
       turn.makeRotationZ(c.beat*(still ? .5 : 1.6)).setPosition(0,-hull.screw.depth,hull.screw.back);
       screws.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown});
       const much = working(c);
-      if (much>.01) foam.add({matrix:base,effort:much,phase:stirred(c,still)});
+      if (much>.01) for (const p of [sides,foam]) p.add({matrix:base,effort:much,phase:stirred(c,still)});
     }
     if (!c.net) return;
     const at = place({...c,depth:0},-net.at.back,c.side*net.at.side), open = c.flap ?? 0;
@@ -400,7 +487,7 @@ export function trawlerBodies(scene,solid,above=scene) {
       calm.value = still ? .3 : 1;
       if (!crafts.length && !hulls.mesh.visible && !nets.mesh.visible) return bubbles.hide();
       for (const p of pools) p.clear();
-      water.geometry.setDrawRange(0,few ? water.few : water.all);
+      for (const {geometry,few:less,all} of [water,wide]) geometry.setDrawRange(0,few ? less : all);
       let near = null, least = froth.far;
       for (const c of crafts.slice(0,most)) {
         add(c,time,still);

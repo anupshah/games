@@ -36,7 +36,8 @@ export const trawling = {
 };
 // The ship: from its middle to its bow or stern, half its width, and how deep it goes. The water it pushes along keeps a
 // turtle this much `room` from it, which also keeps the camera out of it. The propeller is under the stern.
-export const hull = {half:13, wide:3.3, deep:2.8, room:.9, screw:{back:12.3, depth:2.15, radius:1}};
+export const hull = {half:13, wide:3.3, deep:2.8, room:.9, screw:{back:12.3, depth:2.15, radius:1},
+  line:[[-13.2,.05],[-11,1.15],[-8.5,2.15],[-5,2.95],[0,3.2],[8.5,3],[13,2.5]]}; // Half its width at the top of the water, by how far back from its middle.
 // The net. It's open in front and above, like a chute, and narrows to a neck with bars across it. The hatch is in the roof just in front of
 // the bars. `at` is how far back the front of the net is from the ship's middle, and how far to the side. Its floats are at the top of
 // the water, so nothing is over a turtle that swims up from in front of the neck.
@@ -68,6 +69,20 @@ export const churning = {
   low:.12, settles:.5, // How much is left when oxygen is low, and how long it takes to calm down.
   still:.3, // How much is left with reduced motion, when it never rolls the turtle.
   eases:.25 // How long the view takes to follow.
+};
+// The white water all round the ship: it's thrown up at the bow, streams back along both sides, and spreads into a wide wake. It only rocks
+// the turtle and nudges it outwards, so whoever is pushed aside by the hull gets a bumpy ride.
+export const waking = {
+  // The foam beside the hull is this wide at the bow and at the stern. Behind the ship, each side of the wake gets this much wider for each metre back.
+  beside:[.9,2.6], spreads:.17, long:44,
+  crest:.33, breaks:19, // The wave from the bow goes out this far for each metre back, and its foam has gone after this long.
+  reach:[1.6,6.4], // How far from the hull, or from the edge of the wake, it's at its full strength, and where it has gone.
+  deep:[2.6,5.4], // The same for how deep the turtle is.
+  ahead:2.5, gone:[14,40], // It starts this far in front of the bow. It gets weaker between these distances behind the stern.
+  // How fast it moves the turtle, in metres a second: outwards, and up and down. It drifts back only behind the stern.
+  out:.9, bobs:1.6, back:.4,
+  rocks:15, turns:.2, tips:.16, // Like those of the churning water, but it never rolls the turtle over.
+  rush:.7 // How much the view shows it.
 };
 export const words = {
   net:'Watch out! A net!\nSwim around or under it',
@@ -133,6 +148,15 @@ export function churn(craft,p) {
   if (!work || back<starts || back>gone) return {much:0,right,down:0,wide:1,back};
   const {depth,wide} = churnAt(back), down = p.depth-depth;
   return {much:work*smooth(wide+churning.soft,.55*wide,Math.hypot(right,down))*smooth(starts,full,back)*smooth(gone,weakens,back),right,down,wide,back};
+}
+// How far the edge of the hull is from its middle at the top of the water, or the edge of the wake behind it, `back` metres behind the ship's middle.
+export const edgeAt = back=>along(hull.line,back)+waking.spreads*Math.max(0,back-hull.half);
+// How strong the white water round a ship is at a point, from 0 to 1, how far behind the stern that is, and which side it's on.
+export function rough(craft,p) {
+  const {ahead,right} = aboard(craft,p), back = -ahead-hull.half, work = working(craft), {reach:[full,none],deep,gone} = waking, side = Math.sign(right) || 1;
+  if (!work || ahead>hull.half+waking.ahead || back>gone[1]) return {much:0,back,side};
+  const off = Math.max(0,Math.abs(right)-edgeAt(-ahead));
+  return {much:work*smooth(none,full,off)*smooth(deep[1],deep[0],p.depth)*smooth(hull.half+waking.ahead,hull.half-1,ahead)*smooth(gone[1],gone[0],back),back,side};
 }
 // Uneven to-and-fro movement, from -1 to 1. Each `own` number has a different one.
 const uneven = (time,own)=>(Math.sin(5.3*time+own)+.7*Math.sin(8.9*time+2.3*own)+.5*Math.sin(2.7*time+4.1*own))/2.2;
@@ -301,14 +325,41 @@ export class Trawler {
       }
       this.flows = [-Math.sin(c.yaw),0,Math.cos(c.yaw)];
     }
-    this.rush = near(this.rush,still ? 0 : full,step,k.eases);
+    const rocked = this.#rock(turtle,power,air,up,still,sunk);
+    this.rush = near(this.rush,still ? 0 : Math.max(full,waking.rush*rocked*this.#calm),step,k.eases);
     if (this.rush<.002) this.rush = 0;
-    this.#roll(much,still,sunk,best?.c.age ?? 0,on);
+    this.#roll(much,still,sunk,best?.c.age ?? 0,on,rocked*this.#calm*(still ? k.still : 1));
   }
-  #roll(much,still,sunk,time,on) {
+  // The gentler water round the rest of the ship. It gives way to the churning water, whose strength is `power`, and returns how strong it is.
+  #rock(turtle,power,air,up,still,sunk) {
+    const k = waking, low = !!air.warning || air.level<trawling.short;
+    let best = null, most = 0;
+    if (!this.snag) for (const c of this.crafts) {
+      const here = rough(c,turtle);
+      if (here.much>most) [best,most] = [{c,...here},here.much];
+    }
+    if (!best) return 0;
+    const {c,back,side} = best, time = c.age, {depth} = turtle, rocked = most*(1-power), much = rocked*this.#calm*(still ? churning.still : 1);
+    let sinks = k.bobs*uneven(time,6);
+    if (up || low || air.breathing) sinks = Math.min(0,sinks);
+    else if (sinks<0) sinks *= smooth(...churning.under,depth);
+    // Never up into the hull from below, or up or down towards the propeller.
+    if (back<0 && depth>hull.deep || back<4 && back>-4 && (depth-hull.screw.depth)*sinks<0) sinks = 0;
+    // The net is out on one side, so nothing pushes the turtle that way.
+    const out = c.net && side===c.side ? 0 : side*k.out*(.65+.35*uneven(time,7));
+    shove(c,turtle,k.back*smooth(0,3,back)*much*step,out*much*step);
+    turtle.depth = clamp(depth+sinks*much*step,0,Math.max(depth,deepest(turtle)));
+    if (!still) {
+      turtle.heading += k.turns*uneven(time,8)*much*step;
+      turtle.pitch += k.tips*uneven(time,9)*much*sunk*(1-Math.exp(-8*step));
+    }
+    if (!power) this.flows = [-Math.sin(c.yaw),0,Math.cos(c.yaw)];
+    return rocked;
+  }
+  #roll(much,still,sunk,time,on,rocked=0) {
     const k = churning, over = still || this.#rested<k.rests ? 0 : smooth(...k.over,much)*sunk, hurry = 1+3*(1-sunk), was = this.lean;
     this.#rested += step;
-    const push = this.#way*k.rolls*over*(1+.25*uneven(time,3))+k.rocks*much*sunk*uneven(time,5);
+    const push = this.#way*k.rolls*over*(1+.25*uneven(time,3))+(k.rocks*much+waking.rocks*rocked)*sunk*uneven(time,5);
     // Once it's on its side it goes on over, unless it has to be upright soon.
     const onwards = Math.abs(was)>Math.PI/2 && was*this.#spin>0 && !still && this.#calm>.6 && sunk>.5;
     this.#spin += (push-(onwards ? -.25 : hurry)*2*k.rights*Math.sin(was/2)-hurry*k.slows*this.#spin)*step;

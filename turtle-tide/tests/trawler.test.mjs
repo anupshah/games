@@ -4,7 +4,7 @@ import { Air, capacity } from '../air.js';
 import { Energy, pace, starting } from '../energy.js';
 import { nudge } from '../nudge.js';
 import { advance, carry, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { aboard, floorAt, halfAt, hull, hullParts, inNet, net, netPlace, trawling, Trawler, wash, washing, waysPast, words } from '../trawler.js';
+import { aboard, churn, churning, edgeAt, floorAt, halfAt, hull, hullParts, inNet, net, netPlace, rough, trawling, Trawler, wash, washing, waysPast, words } from '../trawler.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const roomy = {x:-220,z:-580,heading:2,yaw:2};
@@ -571,4 +571,112 @@ test('a roll that has started when oxygen gets low still ends upright', () => {
   d.air = new Air(9);
   d.run(1.6);
   assert.ok(Math.abs(d.ships.lean)<.35,`${d.ships.lean}`);
+});
+
+// Places in the white water round a ship, out of the churning water: how far back from the ship's middle, and to its right.
+const besideShip = [];
+for (const back of [-13,-9,-4,2,8,12,18,26,34]) for (const off of [.3,1.5,3]) for (const way of [-1,1]) besideShip.push([back,way*(Math.max(edgeAt(back),back>hull.half ? 5.5 : 0)+off)]);
+
+test('white water goes all round a moving ship, weaker further out and deeper, and stops with the ship', () => {
+  const c = {kind:'ship',hull:true,side:1,speed:trawling.speed,shown:1,yaw:.7,...{x:open.x,z:open.z}}, at = (back,right,depth=1.6)=>rough(c,{...place({...c,depth:0},-back,right),depth}).much;
+  for (const way of [-1,1]) for (const back of [-10,0,10,20]) {
+    const much = [.5,2.5,4.5,7].map(off=>at(back,way*(edgeAt(back)+off)));
+    assert.ok(much[0]>.7 && much.every((n,i)=>!i || n<much[i-1] || !n) && !much[3],`${back}: ${much}`);
+    assert.ok(at(back,way*(edgeAt(back)+.5),4)<much[0] && !at(back,way*(edgeAt(back)+.5),6));
+  }
+  assert.ok(edgeAt(33)>edgeAt(13)+3,'the wake gets wider');
+  assert.ok(!at(-17,0) && !at(56,0));
+  c.speed = 0;
+  assert.equal(at(0,4),0);
+});
+
+test('a turtle that nobody steers gets a bumpy ride past the ship, and is never rolled over or taken nearer the propeller', t => {
+  for (const seed of [1,2,3,4,5,6]) {
+    const d = dive({soon:'ship',seed});
+    d.ships.settle(d.body);
+    let bumpy = 0, lean = 0, leaving = 0;
+    assert.equal(d.run(18,()=>{
+      bumpy += Number(Math.abs(d.ships.lean)>.1)*step;
+      lean = Math.max(lean,Math.abs(d.ships.lean));
+      leaving = Math.max(leaving,d.ships.rush);
+      return false;
+    }),false);
+    if (seed===1) t.diagnostic(`rocks for ${bumpy.toFixed(1)} s, up to ${lean.toFixed(2)} radians, and passes ${d.closest.toFixed(1)} m from the propeller`);
+    assert.ok(bumpy>2.5 && lean>.3 && lean<1 && leaving>.3,`${seed}: ${bumpy} s, ${lean}, ${leaving}`);
+    assert.ok(d.closest>8 && !named(d,'over'),`${d.closest}`);
+  }
+});
+
+test('the water round the ship only moves the turtle away from the hull, the propeller and the net', () => {
+  let most = 0;
+  for (const kind of ['ship','net']) for (const side of [-1,1]) for (const [back,right] of besideShip) for (const depth of [.8,2,3.2,4.6]) for (const age of [0,.6,1.3,2.9]) {
+    const {d,c,run} = adrift({back:back-hull.half,right,depth,kind,side}), {screw} = hull, what = `${kind} ${side}, ${back}, ${right}, ${depth}`;
+    // A net is put by its front, so its ship is somewhere else.
+    Object.assign(d.body,place({...c,depth:0},-back,right),{depth});
+    if (churn(c,d.body).much) continue;
+    c.age = age;
+    const gaps = ()=>{
+      const {ahead,right} = aboard(c,d.body), off = Math.max(0,Math.abs(right)-edgeAt(Math.min(hull.half,-ahead)));
+      return {hull:Math.hypot(Math.max(0,Math.abs(ahead)-hull.half),off,Math.max(0,d.body.depth-hull.deep)),screw:Math.hypot(ahead+screw.back,right,d.body.depth-screw.depth),side:right*c.side};
+    };
+    const {z} = c, start = gaps();
+    let was = start;
+    for (let i=0; i<60; i++) {
+      run(step,()=>{ c.z = z; });
+      const now = gaps();
+      assert.ok(now.hull>=was.hull-1e-6 || back>hull.half,`${what}: hull ${was.hull} to ${now.hull}`);
+      if (now.screw<5) assert.ok(now.screw>=was.screw-1e-6,`${what}: propeller ${was.screw} to ${now.screw}`);
+      // Right by the propeller, the wash that keeps the turtle off it can still move it a little that way.
+      if (kind==='net') assert.ok(now.side<=was.side+1e-6 || back>11 && now.side<churning.net[1],`${what}: net ${was.side} to ${now.side}`);
+      was = now;
+    }
+    most = Math.max(most,Math.abs(was.side-start.side));
+    assert.equal(named(d,'over'),0);
+  }
+  assert.ok(most>.3,`${most}`);
+});
+
+test('beside a ship, steering works and a climb for air is as quick as in open water, with the turtle upright for its breath', t => {
+  let slowest = -Infinity, tilted = 0;
+  for (const [back,right] of besideShip) for (const depth of [1.6,3,5]) for (const air of [capacity,12]) {
+    const {d} = behindShip({back:back-hull.half,right,depth,air}), plain = dive({first:true,air,body:{...open,depth}}), what = `${back}, ${right}, ${depth}`;
+    d.run(.6);
+    d.steer = plain.steer = ()=>[0,-1];
+    plain.body.depth = d.body.depth;
+    const began = d.time;
+    assert.ok(d.run(6,()=>d.air.breathing) && plain.run(6,()=>plain.air.breathing),what);
+    slowest = Math.max(slowest,d.time-began-plain.time);
+    d.run(.45);
+    tilted = Math.max(tilted,Math.abs(d.ships.lean));
+    const turns = across=>{
+      const {d} = behindShip({back:back-hull.half,right,depth,air});
+      // Without the hull's own push, which has its own tests.
+      for (let i=0; i<steps(.8); i++) { advance(d.body,across,0,step); d.ships.advance(d.body,{air:d.air}); }
+      return d.body.heading;
+    };
+    const [left,none,on] = [-1,0,1].map(turns);
+    assert.ok(on-none>.8*(none-left) && none-left>.4,`${what}: ${[left,none,on]}`);
+  }
+  t.diagnostic(`at most ${slowest.toFixed(3)} s slower, and leaning ${tilted.toFixed(2)} half a second into the breath`);
+  assert.ok(slowest<.02 && tilted<.4);
+});
+
+test('the water beside a ship is calmer when oxygen is low and with reduced motion', () => {
+  const rocked = options=>{
+    const {d,c,run} = adrift({back:-8,right:4.5,depth:2,...options}), start = {...d.body}, {z} = c;
+    let lean = 0, sunk = 0, moved = 0;
+    run(1.5,()=>{ c.z = z; Object.assign(d.body,start); });
+    for (let i=0; i<steps(5); i++) {
+      Object.assign(d.body,{x:start.x,z:start.z,depth:2});
+      run(step,()=>{ c.z = z; });
+      moved += Math.hypot(d.body.x-start.x,d.body.z-start.z,d.body.depth-2);
+      sunk = Math.max(sunk,d.body.depth-2);
+      lean = Math.max(lean,Math.abs(d.ships.lean));
+    }
+    return {lean,sunk,moved,heading:d.body.heading,rush:d.ships.rush};
+  };
+  const usual = rocked({}), low = rocked({air:20}), still = rocked({still:true});
+  assert.ok(usual.lean>.3 && usual.sunk>0 && usual.rush>.2,JSON.stringify(usual));
+  assert.ok(low.lean<.3*usual.lean && !low.sunk && low.moved<.3*usual.moved,JSON.stringify(low));
+  assert.ok(still.lean<.5*usual.lean && still.moved<.5*usual.moved && still.heading===0 && still.rush===0,JSON.stringify(still));
 });
