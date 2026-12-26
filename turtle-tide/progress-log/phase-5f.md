@@ -49,9 +49,9 @@ Add one of these to the end of the game's address, such as `turtle-tide.html?try
 
 From [the player's words](review-after-3d.md#paddlers-other-turtles-nets-and-fast-ride-3-2026-12-24) on 24 December.
 
-- [ ] **Ride 3: deeper dives and sharper turns** - Its middle only goes between about 4 and 11 metres deep, over 45 metres or so, and its bends are gentle. Make the drops deeper and steeper, and the turns tighter. Check that there's clear water at every depth it reaches, and that every ring can still be reached.
-- [ ] **A large, sparkly sound for each ring** - Now it's one quiet bell that goes up with each ring (`ring` in `audio.js`). Add a bright run of small bells over a fuller note, loud enough to stand out from the ride's music, also above 450 Hz for a phone's speaker. Keep the notes going up with each ring in a row.
-- [ ] **Nets like the fishing ship's** - The ride's nets are drawn separately in `ride-bodies.js`. Give them the look of the one in `trawler-bodies.js`: its string, twisted ropes, sag, floats and slow movement. The gap to swim through has to stay easy to see.
+- [x] **Ride 3: deeper dives and sharper turns** - Its middle only goes between about 4 and 11 metres deep, over 45 metres or so, and its bends are gentle. Make the drops deeper and steeper, and the turns tighter. Check that there's clear water at every depth it reaches, and that every ring can still be reached.
+- [x] **A large, sparkly sound for each ring** - Now it's one quiet bell that goes up with each ring (`ring` in `audio.js`). Add a bright run of small bells over a fuller note, loud enough to stand out from the ride's music, also above 450 Hz for a phone's speaker. Keep the notes going up with each ring in a row.
+- [x] **Nets like the fishing ship's** - The ride's nets are drawn separately in `ride-bodies.js`. Give them the look of the one in `trawler-bodies.js`: its string, twisted ropes, sag, floats and slow movement. The gap to swim through has to stay easy to see.
 
 ## Progress log
 
@@ -121,3 +121,22 @@ The player asked for this: "Try again: use highest score. Make that clear." It w
 **Results** - New tests in `tests/rides.test.mjs` cover a better try, a worse one, one that's left, and the fish along the way. One in `tests/main.test.mjs` covers the whole game with a dive closed and carried on. The button, the panel and the words after a try that wasn't better were looked at in the browser at 390 x 844, with no errors.
 
 **For the player** - Finish `?try=course1`, press Try again and finish it again. Is it clear that only the best one counts?
+
+### 2026-12-26 - deeper drops, sharper turns, sparkly rings and saggy nets
+
+This is the player's list above.
+
+- **Ride 3** (`rides.js`) - Its middle drops from about 4 metres down to 15.5, several times, and bends back the other way as it does. The old lowest point was 11.2. The view follows the bends more quickly. There's clear water under every part of it.
+- **Always the sharp turns** - The first version of this went back to the old, gentle bends when the sharp ones took longer to find room for. That was 56% of 8769 places where a ride fitted, so the gentle ones are gone. Ride 3 finds room in about three quarters as many places as before, and it looks again every half second until it does.
+- **The sound of a ring** (`ring` in `audio.js`) - A fuller bell with six small ones after it. It goes up a note with each ring in a row, through all 22.
+- **Nets** (`ride-bodies.js`) - They sag and move slowly, with twisted ropes and more floats. The ropes beside a gap are still thick, with floats of two colours. The fishing ship's net hasn't changed.
+
+**Results**
+
+- **Every ring** can be collected in one go in all three rides, with keys and with part steering. A stand-in for a good player did it in the tests.
+- **Looked at** at 390 x 844: ride 3 up to its 20th ring, with nets to go between and over. The turtle went down to 15.9 metres. There were no errors.
+- **Sound levels** - Near a ring the effects peaked at 0.34 and the music at 0.20.
+- **Tests** - 1042 tests in the full run, and all passed.
+- **Not checked** - A real phone, and how the rings sound.
+
+**For the player** - Play `?try=course3`. Are the drops and turns exciting enough? Is the sound of each ring big and sparkly enough?

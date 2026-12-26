@@ -67,6 +67,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [5f. Harder courses, rope nets and Try again](progress-log/phase-5f.md) - built, with the player's changes to make next
 - [ ] [5g. The great current](progress-log/phase-5g.md) - built, waiting for the player's review or checks
 - [x] [5h. Swimming with other turtles](progress-log/phase-5h.md)
+- [ ] [5i. Animals, pace and waiting](progress-log/phase-5i.md) - being built
 - [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride) - not started
 - [ ] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders) - not started
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate) - not started

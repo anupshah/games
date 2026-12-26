@@ -5,9 +5,9 @@ import { spheres } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
 import { randomSource } from '../outcrops.js';
 import { lasts, pace as racing } from '../race.js';
-import { choose, drifting, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, starsFor, stream, touch, words } from '../rides.js';
+import { choose, drifting, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides.js';
 import { turned } from '../sand.js';
-import { advance, clearLine, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { advance, clearLine, deepest, from, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { twist, Way } from '../way.js';
 import { go, rider } from './rider.mjs';
 
@@ -38,6 +38,14 @@ test('a good player, a child and a clumsy one finish every ride with keys and by
   for (const n of numbers) {
     const best = [false, true].flatMap(touch => stars(played(n, 'good', touch)));
     assert.ok(best.every(s => s >= 2) && best.filter(s => s === 3).length >= 4, `ride ${n}: ${best}`);
+  }
+});
+
+test('all rings can be collected in one finish on each ride, with keys and analogue steering', () => {
+  for (const n of numbers) for (const touch of [false, true]) {
+    const run = go(n, 7, 'good', {touch});
+    assert.ok(run.end && !run.left);
+    assert.deepEqual(run.passed, rides[n-1].rings.map(([at]) => at));
   }
 });
 
@@ -79,6 +87,22 @@ test('every gap is wide enough, and comes long enough after the last one to reac
   // They get faster and tighter.
   assert.ok(pace(rides[0]) < pace(rides[1]) && pace(rides[1]) <= pace(rides[2]) && pace(rides[2]) <= racing.speed + .5);
   assert.ok(rides[0].size > rides[1].size && rides[0].size > rides[2].size);
+});
+
+test('the ropes framing each opening stay outside the ring and mark the collision edge', () => {
+  for (const ride of rides) for (const thing of ride.things) {
+    if (!net.long[thing.kind]) continue;
+    const [at, x, y] = ride.rings.find(([s]) => s === thing.at);
+    for (const {flat, b} of sheets(thing)) {
+      const key = flat ? 'x' : 'y', gap = (flat ? x : y) - b[1];
+      assert.equal(b[0], at);
+      assert.ok(Math.abs(gap) >= ride.size);
+      for (const margin of [-.05, .05]) {
+        const p = {s: at, x, y, [key]: b[1] + Math.sign(gap) * (hits.body + margin)};
+        assert.equal(touch(thing, p, {...p}, step), margin < 0);
+      }
+    }
+  }
 });
 
 test('every ring is clear of everything in its ride', () => {
@@ -186,6 +210,21 @@ test('the speed never jumps, and a pause builds it up again gently', () => {
   assert.ok(Math.abs(swim(.4) - pace(rides[0])) < .3);
 });
 
+test('ride three always has its tight turns, however it was found', () => {
+  const {long, twists} = rides[2];
+  let found = 0;
+  for (let seed = 1; seed <= 12; seed++) {
+    const search = lay(roomy, long, randomSource(seed), twists);
+    let result;
+    do result = search.next(); while (!result.done);
+    if (!result.value) continue;
+    found++;
+    const turning = result.value.reduce((sum, p, i, all) => i ? sum + Math.abs(turned(p[2] - all[i-1][2])) : 0, 0);
+    assert.ok(turning > 13, `seed ${seed}: ${turning}`);
+  }
+  assert.ok(found >= 9, `${found} of 12`);
+});
+
 test('a way is only laid through deep, open water, never close to itself, and a few places at a time', () => {
   const random = randomSource(8);
   let found = 0;
@@ -201,7 +240,7 @@ test('a way is only laid through deep, open water, never close to itself, and a 
       const p = way.at(s);
       assert.ok(-p.z > riding.beach - 5 && sandDepth(-p.z) > riding.deep + 5 && roomFor(p, riding.room - 2, riding.deep), `${s} m along`);
       const next = way.at(s + 3), long = Math.hypot(next.x - p.x, next.z - p.z);
-      assert.ok(long > 2.9 && long < 3.1 && Math.abs(next.yaw - p.yaw) < (twists ? .16 : .05), `${long} ${next.yaw - p.yaw}`);
+      assert.ok(long > 2.9 && long < 3.1 && Math.abs(next.yaw - p.yaw) < (twists ? .23 : .05), `${long} ${next.yaw - p.yaw}`);
       const back = way.find(way.point(s, 6, 0), s + 2);
       assert.ok(Math.abs(back.s - s) < .3 && Math.abs(back.x - 6) < .1);
     }
@@ -319,11 +358,46 @@ test('the third stream turns both ways, climbs and dives, and stays clear of the
   assert.deepEqual([...pairs].sort(), ['left down', 'left up', 'right down', 'right up']);
   for (let s = 0; s <= long; s++) {
     const [, level] = twist(twists, s);
-    assert.ok(level >= 4 && level <= 11.5);
+    assert.ok(level >= 4 && level + rides[2].size < riding.deep);
   }
   // Its rings are near its middle, so following it is the way through.
   for (const [at, x, depth] of rings) assert.ok(Math.abs(x) <= 3.2 && Math.abs(depth - twist(twists, at)[1]) < 2.6 && depth > 3.5, `${at}`);
   for (const ride of rides.slice(0, 2)) assert.equal(twist(ride.twists, 200)[1], stream.middle);
+});
+
+test('the next ring stays at least partly in view on the tight bends of ride three', () => {
+  // Approximate the sides of a portrait screen at full speed, allowing for the camera behind the turtle.
+  for (const touch of [false, true]) for (const seed of [1, 2, 3, 4]) {
+    go(3, seed, 'good', {touch, watch: ({body, rides}) => {
+      if (!rides.on) return;
+      const r = rides.ride, next = r.rings[r.next];
+      const {ahead, side} = from(body, next, body.yaw + rides.look);
+      assert.ok(Math.abs(side) < .47 * (ahead + 3.2) + next.r, `seed ${seed} at ${r.s}`);
+    }});
+  }
+});
+
+test('ride three makes repeated steep drops and tight reversals through clear water', () => {
+  const {twists, rings, long, size} = rides[2];
+  const dives = twists.filter(([at, yaw, depth], i) => {
+    if (!i) return false;
+    const [start, facing, high] = twists[i-1];
+    return depth - high >= 10 && at - start <= 46 && Math.abs(yaw - facing) >= 1.65;
+  });
+  assert.ok(dives.length >= 4);
+  assert.ok(rings.filter(([, , depth]) => depth >= 14.5).length >= 6);
+  for (const seed of [1, 5, 9]) {
+    const r = new Rides(seed, 3);
+    r.settle(roomy, []);
+    const {way} = r.ring;
+    for (let s = 0; s <= long; s++) {
+      assert.ok(roomFor(way.at(s), net.wide, riding.deep), `seed ${seed} at ${s}`);
+      for (const x of [-net.wide, 0, net.wide]) {
+        const bottom = deepest(way.point(s, x, 0));
+        assert.ok(bottom > Math.max(net.low, way.level(s) + size) + hits.body);
+      }
+    }
+  }
 });
 
 test('a jellyfish on the third ride is a knock and never the end, and there is room to go round', () => {
