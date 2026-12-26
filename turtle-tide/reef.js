@@ -4,7 +4,7 @@ import { banks, bankRange, buildBank } from './banks.js';
 import { coralBanks } from './coral-bank.js';
 import { kelpForest } from './kelp-bodies.js';
 import { declare, send, surface } from './sculpt.js';
-import { surge, surgeShader } from './surge.js';
+import { furthest, surge, surgeShader } from './surge.js';
 import * as THREE from 'three';
 import { maxDepth, guideOffset, sandHeight, smooth } from './swim.js';
 import { center, outcrops, randomSource } from './outcrops.js';
@@ -110,6 +110,61 @@ export function moveSand(bottom, height = sandHeight) {
   };
 }
 
+// Pieces are emitted in groups along a ledge. Reject whole stretches
+// before testing individual pieces. Keep their original drawing order.
+function stretches(batch,bounds) {
+  const blocks = [];
+  for (let i=0; i<batch.length; i+=16) {
+    const pieces = batch.slice(i,i+16), box = new THREE.Box3();
+    for (const piece of pieces) box.union(bounds(piece));
+    blocks.push({pieces,box});
+  }
+  return blocks;
+}
+
+// The map reads the complete meshes before the first swim. Pack nearby
+// instances together, then copy only visible runs into the same draw.
+// A fan has 15 branches. Keep its roots with the matching colours and poses.
+export function reefPieces(mesh,batch) {
+  const {geometry,instanceMatrix,instanceColor} = mesh, foot = geometry.attributes.foot;
+  const attributes = foot ? [instanceMatrix,instanceColor,foot] : [instanceMatrix,instanceColor];
+  const size = mesh.name==='branch' ? 15 : mesh.name==='coral' ? 5 : 1;
+  const blocks = [], piece = new THREE.Box3();
+  geometry.computeBoundingBox();
+  mesh.computeBoundingSphere(); // Keep the original sort centre even when few are visible.
+  mesh.frustumCulled = false;
+  for (const a of attributes) a.setUsage(THREE.DynamicDrawUsage);
+  for (let first=0; first<batch.length; first+=size) {
+    const end = Math.min(first+size,batch.length), box = new THREE.Box3();
+    for (let i=first; i<end; i++) {
+      piece.copy(geometry.boundingBox).applyMatrix4(batch[i].matrix);
+      if (foot) {
+        // surgeBend moves a tip sideways by push*height and down by half
+        // push squared times height. Bound every wave phase, even mid-turn.
+        const high = Math.max(0,piece.max.y-batch[i].foot), push = furthest*surge.gives.fan;
+        piece.expandByScalar(high*Math.hypot(push,.5*push*push));
+      }
+      box.union(piece);
+    }
+    const data = attributes.map(a=>a.array.slice(first*a.itemSize,end*a.itemSize));
+    blocks.push({box:box.expandByScalar(.01),data,count:end-first});
+  }
+  return frustum=>{
+    let count = 0;
+    for (const block of blocks) {
+      if (!frustum.intersectsBox(block.box)) continue;
+      for (let i=0; i<attributes.length; i++) {
+        const a = attributes[i];
+        a.array.set(block.data[i],count*a.itemSize);
+      }
+      count += block.count;
+    }
+    mesh.visible = count>0;
+    mesh.count = count;
+    send(count,...attributes);
+  };
+}
+
 // Share the geometry and material across all deep formations. Only
 // the opening needs a shorter cliff mesh beneath the sand.
 function cliffs(scene, solid, opening = false) {
@@ -187,6 +242,7 @@ function cliffs(scene, solid, opening = false) {
       batches.get(kind).push({matrix:temp.matrix.clone(),colour,radius:w,foot});
     });
     group.userData.gardens = [];
+    group.userData.pieces = [];
     for (const [kind,batch] of batches) {
       const planted = forms.includes(kind);
       function instances(geometry) {
@@ -205,13 +261,19 @@ function cliffs(scene, solid, opening = false) {
           mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
           mesh.instanceColor.setUsage(THREE.DynamicDrawUsage);
         }
-        group.userData.gardens.push({kind,near,far,batch});
+        const bounds = new THREE.Box3(), centre = new THREE.Vector3();
+        const blocks = stretches(batch,({matrix,radius})=>{
+          centre.setFromMatrixPosition(matrix);
+          return bounds.set(centre,centre).expandByScalar(radius+.01);
+        });
+        group.userData.gardens.push({kind,near,far,batch,blocks});
       } else {
         batch.forEach(({matrix,colour},i) => {
           near.setMatrixAt(i,matrix);
           near.setColorAt(i,colour);
         });
         if (kind==='branch' && swaying) near.geometry.setAttribute('foot',new THREE.InstancedBufferAttribute(new Float32Array(batch.map(b=>b.foot)),1));
+        group.userData.pieces.push(reefPieces(near,batch));
       }
     }
     scene.add(group);
@@ -236,6 +298,7 @@ function particles(scene, uniforms) {
       size: .018+random()**3*.052, rate: guide ? 4.8+random()*1.8 : .12 };
   });
   const sparse = seeds.filter((_,i) => i%layerSize < layerSize/2);
+  const loose = seeds.filter(s=>!s.guide), few = sparse.filter(s=>!s.guide);
   const points = new THREE.Points(geometry,new THREE.ShaderMaterial({
     uniforms: { ...uniforms, scale: {value: 1} },
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
@@ -266,28 +329,36 @@ function particles(scene, uniforms) {
   // Recycle motes outside the fade radius, whichever way the camera
   // faces. Only the loose guiding streams belong to the suggested route.
   const wrap = v => v-76*Math.round(v/76);
-  return (body,time,height,guides,economy) => {
-    const active = economy ? sparse : seeds;
+  return (body,time,height,guides,economy,camera) => {
+    // In the shallows the guide has not split yet. Its widest offset is
+    // 1.45 + .36 + 1.54, plus the surge. All points fade out at 30 m.
+    const end = 38-body.z;
+    const outside = end<=75 && (camera.position.x < -35 || camera.position.x > center(end)+35);
+    const lit = guides && Math.abs(body.x-11)<65 && !outside;
+    const active = lit ? (economy ? sparse : seeds) : (economy ? few : loose);
     points.material.uniforms.scale.value = height;
-    geometry.setDrawRange(0,active.length);
-    // No guiding stream can be seen from farther out than this.
-    const lit = guides && Math.abs(body.x-11)<65;
+    let count = 0;
     for (let i=0; i<active.length; i++) {
       const s = active[i];
       const d = wrap(s.d + time*s.rate + body.z) - body.z;
       const a = d*.32+s.band*3.7-time*.56;
-      const glow = s.guide ? (lit ? .56*smooth(-.62,.85,Math.cos(a)) : 0) : .39;
-      style.setXY(i,s.size,glow);
+      const glow = s.guide ? .56*smooth(-.62,.85,Math.cos(a)) : .39;
       if (!glow) continue;
       const drift = .36*Math.sin(a*.69);
       const offset = s.x + drift;
-      const x = s.guide
-        ? center(d)+guideOffset(d,offset+1.54*Math.sin(d*.091+s.band*2.4-time*.22),i%8 < 4)
-        : body.x+wrap(offset-body.x);
+      let x;
+      if (s.guide) {
+        const across = offset+1.54*Math.sin(d*.091+s.band*2.4-time*.22);
+        // The stream first splits at 106 m (guideOffset). In the shallows
+        // there is no need to look up the nearest channel for each mote.
+        x = center(d)+(d<=106 ? across : guideOffset(d,across,i%8 < 4));
+      } else x = body.x+wrap(offset-body.x);
       const y = s.y - s.depth + (s.guide ? -1.55-s.band*2.89+.52*Math.sin(a*.54) : drift);
-      positions.setXYZ(i,x,y,-d);
+      style.setXY(count,s.size,glow);
+      positions.setXYZ(count++,x,y,-d);
     }
-    send(active.length,positions,style);
+    geometry.setDrawRange(0,count);
+    send(count,positions,style);
   };
 }
 
@@ -304,26 +375,36 @@ export function reef(scene, water) {
   // into two reusable buffers per form instead of drawing whole patches.
   const frustum = new THREE.Frustum();
   const projection = new THREE.Matrix4();
+  const local = new THREE.Frustum(), clip = new THREE.Matrix4();
   const root = new THREE.Sphere();
   scene.onBeforeRender = (renderer,scene,camera) => {
     frustum.setFromProjectionMatrix(projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
     const mirror = water.uniforms.reflecting.value;
+    if (!mirror) {
+      water.cullSurface(frustum);
+      dust(...motes,camera);
+    }
     wide.cull(camera,frustum,mirror,water.uniforms.economy.value);
     kelp.cull(camera,frustum,mirror,water.uniforms.economy.value);
     const detail = mirror ? 0 : water.uniforms.economy.value ? 10 : 20;
     for (const group of formations) {
       if (!group.visible) continue;
-      for (const {near,far,batch} of group.userData.gardens) {
+      local.setFromProjectionMatrix(clip.multiplyMatrices(projection,group.matrixWorld));
+      for (const cull of group.userData.pieces) cull(local);
+      for (const {near,far,blocks} of group.userData.gardens) {
         near.count = far.count = 0;
-        for (const {matrix,colour,radius} of batch) {
-          root.center.setFromMatrixPosition(matrix).applyMatrix4(group.matrixWorld);
-          root.radius = radius;
-          if (!frustum.intersectsSphere(root)) continue;
-          const distance = root.distanceToPoint(camera.position);
-          if (distance > (mirror ? 28 : 52)) continue;
-          const mesh = distance < detail*radius ? near : far;
-          mesh.setMatrixAt(mesh.count,matrix);
-          mesh.setColorAt(mesh.count++,colour);
+        for (const block of blocks) {
+          if (!local.intersectsBox(block.box)) continue;
+          for (const {matrix,colour,radius} of block.pieces) {
+            root.center.setFromMatrixPosition(matrix).applyMatrix4(group.matrixWorld);
+            root.radius = radius;
+            if (!frustum.intersectsSphere(root)) continue;
+            const distance = root.distanceToPoint(camera.position);
+            if (distance > (mirror ? 28 : 52)) continue;
+            const mesh = distance < detail*radius ? near : far;
+            mesh.setMatrixAt(mesh.count,matrix);
+            mesh.setColorAt(mesh.count++,colour);
+          }
         }
         for (const mesh of [near,far]) {
           mesh.visible = mesh.count > 0;
@@ -333,6 +414,7 @@ export function reef(scene, water) {
     }
   };
   const dust = particles(scene,water.uniforms);
+  let motes;
   function draw(body, time, height, guides, economy) {
     sand(body);
     shallows.visible = Math.abs(body.z+23)<85 && Math.abs(body.x)<85;
@@ -350,7 +432,7 @@ export function reef(scene, water) {
     });
     wide.settle(body);
     kelp.settle(body);
-    dust(body,time,height,guides,economy);
+    motes = [body,time,height,guides,economy];
   }
   return Object.assign(draw,{rows:[shallows,...walls],offshore,wide,kelp});
 }

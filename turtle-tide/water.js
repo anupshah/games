@@ -3,7 +3,7 @@ import { aloft, bending, looming, sizeFor } from './aloft.js';
 import { greenness } from './kelp.js';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
-import { liftShader, numbers, surgeShader } from './surge.js';
+import { surge, liftShader, numbers, surgeShader } from './surge.js';
 import { waves } from './swim.js';
 
 // A seamless height field. Store its slopes too, so fine ripples don't need
@@ -238,17 +238,47 @@ const broad = waves.map(([amp,a,b,rate]) => `
     gradient += ${amp} * k * cos(phase);
   }`).join('')+liftShader;
 
+// The same 320 by 320 cells in one instanced draw. Tile centres and
+// vertices are in whole cells so both sides of a seam use the same point.
+const spacing = .3, cells = 20, across = 16, half = cells*across/2;
+export function surfaceTiles(mesh) {
+  const {geometry} = mesh, tile = geometry.attributes.tile;
+  const lift = waves.reduce((sum,[amp])=>sum+Math.abs(amp),0)+surge.waves.reduce((sum,w)=>sum+Math.abs(w.high),0);
+  const box = new THREE.Box3(), edge = cells*spacing/2+.01;
+  return frustum=>{
+    let count = 0;
+    for (let i=cells/2-half; i<half; i+=cells) for (let j=cells/2-half; j<half; j+=cells) {
+      const x = mesh.position.x+i*spacing, z = mesh.position.z+j*spacing;
+      box.min.set(x-edge,-lift-.01,z-edge);
+      box.max.set(x+edge,lift+.01,z+edge);
+      if (frustum.intersectsBox(box)) tile.setXY(count++,i,j);
+    }
+    geometry.instanceCount = count;
+    tile.needsUpdate = true;
+  };
+}
+
 function surface(uniforms) {
-  const geometry = new THREE.PlaneGeometry(96,96,320,320);
+  const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(cells,cells,cells,cells));
   geometry.rotateX(-Math.PI/2);
+  const tile = new THREE.InstancedBufferAttribute(new Float32Array(across*across*2),2);
+  tile.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('tile',tile);
+  // Use the same Float32 coordinates as PlaneGeometry. Multiplying by .3
+  // in the shader can round differently and shift highlights by a pixel.
+  const metre = Float32Array.from({length:half+1},(_,i)=>i*spacing);
   return new THREE.Mesh(geometry, new THREE.ShaderMaterial({
-    uniforms, side: THREE.DoubleSide,
+    uniforms:{...uniforms,metre:{value:metre}}, side: THREE.DoubleSide,
     vertexShader: surgeShader + `
       uniform float time;
       varying vec3 world;
       varying vec2 gradient;
+      attribute vec2 tile;
+      uniform float metre[${half+1}];
       void main() {
-        world = (modelMatrix*vec4(position,1.)).xyz;
+        vec2 cell = position.xz+tile;
+        vec2 grid = sign(cell)*vec2(metre[int(abs(cell.x))],metre[int(abs(cell.y))]);
+        world = (modelMatrix*vec4(grid.x,0.,grid.y,1.)).xyz;
         gradient = vec2(0.);
         ${broad}
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
@@ -471,6 +501,8 @@ export function water(scene) {
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
   roof.renderOrder = 3;
+  roof.frustumCulled = false;
+  const cullSurface = surfaceTiles(roof);
   const sea = new THREE.Mesh(new THREE.SphereGeometry(65,32,16), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide,
     vertexShader: `varying vec3 world;
@@ -571,7 +603,7 @@ export function water(scene) {
     uniforms.travel.value.set(Math.sin(swim.heading),-Math.cos(swim.heading));
     uniforms.contact.value.set(player.nose.x,player.nose.z,touch);
     uniforms.forwardRay.value.set(Math.sin(heading),.08,-Math.cos(heading)).normalize();
-    roof.position.set(Math.round(camera.position.x/.3)*.3,0,Math.round(camera.position.z/.3)*.3);
+    roof.position.set(Math.round(camera.position.x/spacing)*spacing,0,Math.round(camera.position.z/spacing)*spacing);
     illuminate(renderer);
     reflect(renderer,camera,economy);
     above.look(renderer,camera,risen,economy);
@@ -581,5 +613,5 @@ export function water(scene) {
     above.prepare(renderer,camera,economy);
   }
   // Whatever comes up out of the water goes in `above`, and its material needs RISES.
-  return { solid, update, prepare, uniforms, above: above.group };
+  return { solid, update, prepare, uniforms, cullSurface, above: above.group };
 }
