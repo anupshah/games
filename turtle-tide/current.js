@@ -46,6 +46,7 @@ export const carrying = {
   hangs:1.8, swings:3.3, banks:24, over:.9, settles:1.1, steered:.8,
   lightly:[.25,.55], // Steering less than the first of these doesn't calm it, because a tilted phone is hardly ever quite level.
   lifts:.2, // Nor does pointing up by less than this, unless oxygen is low. Any more is a climb for air.
+  catches:4, // The most the shell turns in radians a second as it catches up after steering.
   leans:.18, // About how long the turtle takes to roll with it.
   tips:.5, // How much of a drop or a climb the view and the turtle tip with.
   gentler:.4, // How much of each dip is left with reduced motion. There are no corkscrews then.
@@ -120,6 +121,7 @@ export class Current {
   side = 0; // Which side of the turtle it's on, from -1 on the left to 1 on the right.
   inside = 0; // 1 in it and 0 outside, with a moment in between.
   lean = 0; // How far the turtle rolls with it, in radians to the left.
+  #angle; // Where the shell is rolling to.
   tips = 0; // How steeply it goes down, for the view.
   way = way;
   burst = null; // Where the turtle has just broken through the side: how far along, how far round, how long ago and whether it's on the way in.
@@ -167,6 +169,7 @@ export class Current {
     this.#left += step;
     if (this.burst) this.burst.age += step;
     this.much = near(this.much,this.on || open ? 1 : .3,step,.8);
+    const previous = this.way;
     this.way = still ? calmer : way;
     if (this.#push>0) this.#release(turtle);
     if (!this.on && (this.#look -= step)<=0) {
@@ -180,7 +183,7 @@ export class Current {
     }
     if (this.on || this.#look<=0) {
       const at = way.find(turtle,this.s);
-      if (this.on) this.#carry(turtle,at,{across,down,warned,still},on);
+      if (this.on) this.#carry(turtle,at,{across,down,warned,still},on,previous);
       else this.#beside(turtle,at,open,still,on);
       this.#company(turtle,few,still);
       this.#eat(turtle,hand,time,on);
@@ -211,6 +214,7 @@ export class Current {
     if (!open || this.gap>-carrying.inside || this.#left<carrying.rests || s>river.long-carrying.slows) return;
     this.on = true;
     this.#age = 0;
+    this.#angle = null;
     this.#resumed = Infinity;
     this.#own = turtle.speed;
     this.#push = 0;
@@ -218,7 +222,7 @@ export class Current {
     on('in',!still);
   }
 
-  #carry(turtle,at,{across,down,warned,still},on) {
+  #carry(turtle,at,{across,down,warned,still},on,previous) {
     const {x} = at, here = way.at(this.s), c = carrying;
     this.#age += step;
     this.#resumed += step;
@@ -228,16 +232,26 @@ export class Current {
     const off = turned(turtle.heading-way.at(s).yaw), over = Math.abs(off)-c.most, most = c.turns*step;
     turtle.heading -= clamp(over>0 ? Math.sign(off)*over : off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/c.straightens)),-most,most);
     // It swings the turtle round its middle.
-    const steers = smooth(...c.lightly,Math.max(Math.abs(across),Math.abs(down))), was = deep.level(this.s), calm = still || warned;
+    const steers = smooth(...c.lightly,Math.max(Math.abs(across),Math.abs(down))), was = previous.level(this.s), calm = still || warned;
     const least = warned ? 0 : c.lifts, climbs = down<-least || turtle.push<-least*verticalRate(turtle.depth,-1);
     const [from] = swung(this.s), [round,screw] = swung(s), y = turtle.depth-was, turn = calm ? 0 : (round-from)*(1-c.steered*steers);
     const goes = calm ? 0 : (1-steers)*(1-Math.exp(-step/c.settles))*smooth(0,1.2,this.#age), hangs = between([c.hangs,c.swings],screw);
     const swing = x*Math.cos(turn)-y*Math.sin(turn), rises = x*Math.sin(turn)+y*Math.cos(turn);
     const dx = swing+(-hangs*Math.sin(round)-swing)*goes, sinks = rises+(hangs*Math.cos(round)-rises)*goes, dy = climbs ? Math.min(y,sinks) : sinks;
-    this.#roll(calm || climbs ? 0 : -turned(round)*(1-steers));
+    // Scale each turn before wrapping. Steering draws the shell upright, and letting go lets it catch up smoothly.
+    if (calm || climbs) this.#angle = 0;
+    else {
+      this.#angle ??= steers ? this.lean : -turned(from);
+      const angle = this.#angle-(round-from)*(1-steers);
+      const target = steers ? turned(angle)*Math.exp(-steers*step/c.leans) : -turned(round);
+      const change = turned(target-this.#angle), limit = c.catches*step;
+      this.#angle = Math.abs(change)<=limit ? target : turned(this.#angle+Math.sign(change)*limit);
+    }
+    this.#roll(this.#angle);
     this.tips = near(this.tips,still ? 0 : c.tips*slope*much,step,.25);
     turtle.pitch -= (1-Math.exp(-8*step))*this.tips*(climbs ? 0 : 1.4);
     // It never takes a turtle further down that's on its way up, or that's low on oxygen.
+    // Keep the same offset from the middle when reduced motion changes the depth of the ride.
     const falls = deep.level(s)-was;
     this.s = s;
     turtle.depth = Math.max(0,was+(climbs || warned ? Math.min(0,falls) : falls)+dy);

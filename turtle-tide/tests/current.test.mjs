@@ -113,11 +113,45 @@ test('it drops, climbs and banks, swings the turtle right round in each corkscre
   // A phone that's held a little to one side doesn't stop the corkscrews.
   for (const light of [0, .25, -.25]) {
     const {rounds} = ride(false, light);
-    assert.equal(rounds.length, river.screws.length);
+    assert.equal(rounds.length, 5);
     for (const round of rounds) assert.ok(round > (light ? 4.5 : 5.2) && round < 7.6, `${light}: ${rounds}`);
   }
   assert.ok(wild.deepest > 18 && wild.sink > 4.5 && wild.rise > 4.5 && wild.bank > .5 && wild.far < river.wide - 1.5 && wild.jerk < 40, JSON.stringify(wild));
   assert.ok(calm.rounds.every(n => Math.abs(n) < .8) && calm.bank < .01 && calm.tips < .01 && calm.sink < 3.5 && calm.deepest < 13, JSON.stringify(calm));
+});
+
+test('the shell rolls five times hands off and turns smoothly with partial steering', () => {
+  for (const right of [0, .4, .3, .35, .45, .5]) {
+    const body = Object.assign(swimmer(), startBeside()), current = new Current();
+    let last = 0, total = 0, fastest = 0;
+    const {heard} = swim(body, current, 65, {speed: 3.4, steer: () => [current.s >= 100 ? right : 0, 0],
+      until: () => current.s >= 100 && !current.on, watch(b, was, c, event) {
+        if (event) return;
+        const change = turned(c.lean - last);
+        total += change;
+        fastest = Math.max(fastest, Math.abs(change) / step);
+        last = c.lean;
+      }});
+    assert.ok(current.s > 135);
+    assert.ok(fastest < 4, `steering ${right}, peak ${fastest} rad/s`);
+    if (!right || right === .4) assert.ok(heard.includes('end'));
+    if (!right) assert.ok(Math.abs(total + 5 * 2 * Math.PI) < .2, `${total} radians`);
+  }
+});
+
+test('changing reduced motion at the deepest drop keeps the rider aboard, including on resume', () => {
+  for (const still of [false, true]) for (const resume of [false, true]) {
+    const body = Object.assign(swimmer(), startBeside()), current = new Current();
+    swim(body, current, 40, {speed: 3.4, still, until: () => current.s >= 342});
+    assert.ok(current.on && current.s >= 342);
+    const offset = body.depth - current.way.level(current.s);
+    if (resume) current.again();
+    const next = swim(body, current, step, {speed: 3.4, still: !still});
+    assert.ok(current.on && !next.heard.includes('out'), `still was ${still}, resume ${resume}`);
+    assert.ok(Math.abs(body.depth - current.way.level(current.s) - offset) < .05);
+    const {heard} = swim(body, current, 30, {speed: 3.4, still: !still, until: () => !current.on});
+    assert.deepEqual(heard.filter(e => e !== 'fish'), ['end']);
+  }
 });
 
 test('the player can leave through any side within a few seconds, from anywhere, and it lets go at once', () => {
