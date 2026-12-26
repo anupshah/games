@@ -54,14 +54,17 @@ const skin = `
 `;
 // Turns a shark's jaw about its hinge. `effort` is how near it is, from 0 to 1, and the jaw
 // opens wider as it comes. From there up to `biting` it's going for the turtle, and opens all the way.
-// `size` is how big the shark is next to the one that `jaws` is for.
+// As in a real bite, the snout goes up ahead of the jaw. That also keeps the mouth from curving like a smile while it's only a little open.
+// What goes up with the snout has less than 0 in place of its share of the jaw's turn. The gums and top teeth, which push out of the lip,
+// have more than 1 in place of `own`. `size` is how big the shark is next to the one that `jaws` is for.
 const biting = 5;
-const gape = ({hinge:[y,z],open:[less,more,most=more]},size=1)=>`
+const gape = ({hinge:[y,z],open:[less,more,most=more],lift=0,gums:[down,out]=[0,0]},size=1)=>`
   float bite = clamp((effort-1.)/${(biting-1).toFixed(1)},0.,1.);
-  float turned = marks.x*(mix(${less.toFixed(3)},${more.toFixed(3)},min(effort,1.))+${(most-more).toFixed(3)}*bite);
+  float turned = max(marks.x,0.)*(mix(${less.toFixed(3)},${more.toFixed(3)},min(effort,1.))+${(most-more).toFixed(3)}*bite)+min(marks.x,0.)*${lift.toFixed(3)}*mix(.35*min(effort,1.),1.,1.-(1.-bite)*(1.-bite)*(1.-bite));
+  p.yz -= max(marks.y-1.,0.)*bite*vec2(${down.toFixed(3)},${out.toFixed(3)});
   vec2 jaw = p.yz-vec2(${(y*size).toFixed(3)},${(z*size).toFixed(3)});
   p.yz += vec2(jaw.x*(cos(turned)-1.)+jaw.y*sin(turned),jaw.y*(cos(turned)-1.)-jaw.x*sin(turned));
-  own = marks.y;
+  own = min(marks.y,1.);
 `;
 // Its gums and teeth keep their own colours, and are bright enough to make out in the shade under its head.
 const bared = `

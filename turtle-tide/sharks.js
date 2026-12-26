@@ -8,10 +8,10 @@ import { mix, sculpt, through } from './sculpt.js';
 // one that's only ever seen from far off.
 const dark = [.035,.05,.07], shine = [1.5,1.5,1.5];
 
-export function eyes(s,x,y,z,size) {
+export function eyes(s,x,y,z,size,share=0) {
   for (const side of [-1,1]) {
-    s.ball([side*x,y,z],[size*.55,size,size],dark);
-    s.ball([side*(x+size*.42),y+size*.36,z-size*.3],[size*.26,size*.28,size*.28],shine,6,4);
+    s.ball([side*x,y,z],[size*.55,size,size],[...dark,share]);
+    s.ball([side*(x+size*.42),y+size*.36,z-size*.3],[size*.26,size*.28,size*.28],[...shine,share],6,4);
   }
 }
 
@@ -22,17 +22,23 @@ export function eyes(s,x,y,z,size) {
 // goes down, and above the mouth, so that the chin tucks back under the snout. The jaw turns by the
 // first of `open`, in radians, as the shark cruises, by the second as it comes near, and by the third as it bites.
 // creatures.js turns it on the graphics card.
+//
+// A great white that bites also tips its snout up, by `lift` in radians, and pushes its gums and top teeth out of the lip, by `gums`
+// down and forwards. If only the chin dropped, the top lip would be flat and the bottom one round, which looks like a laugh. Lifting
+// the middle of the top lip makes it an arch, with the corners lowest.
 export const jaws = {
-  white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19,.60]},
+  white:{front:-2.03, back:-1.62, lip:-.236, low:-.285, bow:.022, hinge:[.08,-1.20], open:[.125,.19,.46], lift:.46, gums:[.085,.05]},
   tiger:{front:-1.955, back:-1.54, lip:-.158, low:-.188, bow:.012, hinge:[.12,-1.12], open:[.055,.10]},
   nurse:{front:-2.37, back:-1.86, lip:-.325, low:-.318, bow:.022, hinge:[.02,-1.52], open:[.07,.07]}
 };
-const inside = [.17,.125,.14], gum = [.55,.46,.47], tooth = [.80,.80,.74];
+const inside = [.17,.125,.14], gum = [.55,.46,.47], throat = [.05,.02,.03], pink = [.62,.33,.35], tooth = [.80,.80,.74];
 
 // How much of the jaw's turn a point under the mouth makes. `deep` is how far down it is, from 0 at
 // the lip to 1 at the bottom. The lip stays put at the corners, and the throat gives for a little way
 // behind them, so the skin is all one piece.
 const give = ({back},z,deep)=>smooth(0,.30,back+.42*deep-z);
+// How much of the snout's lift a point over the mouth makes. `high` is how far up it is, from 0 at the lip to 1 at the top of the head.
+const raised = ({front,back,lift},z,high)=>lift ? smooth(back+.55*high,front,z) : 0;
 
 // A shark's body with its mouth cut into the underside of its head. The far-off version has the jaw
 // already open, because its shader doesn't move it. `thin` is how wide a tooth is next to the usual,
@@ -59,12 +65,13 @@ function bite(s,sections,sides,paint,mouth,{rows,count,tall,thin=1,wild=0},fine)
   // except along the mouth. Points keep to the same lines along the body, and stop at the lip.
   const grid = rings.map(z=>{
     const e = edge(z), bottom = at(z)[0]-at(z)[2], top = [], under = [];
+    const over = a=>fine ? -raised(mouth,z,Math.min(1,Math.max(0,(on(z,a)[1]-cut(z))/(at(z)[0]+at(z)[2]-cut(z))))) : 0;
     const place = (list,a,was,share)=>{ const p = on(z,a); list.push(a===was ? list.at(-1) : add(turn(p,share),[...coat(p,z),fine ? share : 0,0])); };
     let was;
     for (let i=0; i<=2*half; i++) {
       const a = Math.min(Math.PI-e,Math.max(e,(i/half-.5)*Math.PI));
       if (i===2*half && z<=front) top.push(top[0]);
-      else place(top,a,was,0);
+      else place(top,a,was,over(a));
       was = a;
     }
     was = undefined;
@@ -103,19 +110,23 @@ function bite(s,sections,sides,paint,mouth,{rows,count,tall,thin=1,wild=0},fine)
   };
   // Inside, pale gums run back from each lip to something dark, so nobody can see out of the
   // other side.
-  const within = [[0,0,0],[0,.04,.012],[0,.06,.0],[1,.06,.0],[1,.04,-.008],[1,0,0]], pale = [.45,.75,0,0,.9,1], around = 40;
+  // A great white's come down to the roots of its teeth.
+  const bites = fine && mouth.lift, [deepest,flesh] = bites ? [throat,pink] : [inside,gum];
+  const within = [[0,0,0],bites ? [0,.012,.004] : [0,.04,.012],[0,.06,.0],[1,.06,.0],[1,.04,-.008],[1,0,0]], pale = bites ? [.6,.9,0,0,.5,.55] : [.45,.75,0,0,.9,1], around = 40;
+  // How much of the snout's lift, or of the jaw's turn, each side of the mouth makes, and how far out the gums come. Both fade out at the corners.
+  const goes = (moves,p)=>moves ? give(mouth,p[2],0) : bites ? -raised(mouth,p[2],0) : 0, out = d=>bites ? 1-Math.abs(2*d/total-1)**4 : 0;
   const wet = Array.from({length:around+1},(_,i)=>place(total*i/around)), pocket = [];
   for (let i=1; i<=around; i++) for (let k=1; k<within.length; k++) {
     const a = (i-1)*within.length+k-1, b = a+within.length;
     pocket.push(a,a+1,b,a+1,b+1,b);
   }
-  s.patch(wet.flatMap(({p,into})=>within.map(([moves,deep,up])=>turn(p.map((n,k)=>n+into[k]*deep+(k===1 ? up : 0)),moves*give(mouth,p[2],0)))),
-    wet.flatMap(({p})=>within.map(([moves],k)=>[...mix(inside,gum,pale[k]),fine ? moves*give(mouth,p[2],0) : 0,1])),pocket);
+  s.patch(wet.flatMap(({p,into})=>within.map(([moves,deep,up])=>turn(p.map((n,k)=>n+into[k]*deep+(k===1 ? up : 0)),goes(moves,p)))),
+    wet.flatMap(({p},i)=>within.map(([moves,deep],k)=>[...mix(deepest,flesh,pale[k]),fine ? goes(moves,p) : 0,1+(!moves && deep ? out(total*i/around) : 0)])),pocket);
   for (const moves of [0,1]) for (let row=0; row<rows; row++) for (let i=0; i<count; i++) {
     const t = (i+.5+(moves+row)%2*.5)/count;
     if (Math.abs(2*t-1)>.94) continue;
     // The lower ones are narrower, and lean out a little. The upper ones are in the lip's shadow.
-    const {p,way,into} = place(t*total), wide = thin*total/count*(moves ? .34 : .46), share = moves*give(mouth,p[2],0);
+    const {p,way,into} = place(t*total), wide = thin*total/count*(moves ? .34 : .46), share = goes(moves,p);
     const long = tall*(1-.6*Math.abs(2*t-1)**2)*(row ? .8 : 1)*(1+(.14+.3*wild)*Math.sin(i*2.4+moves)), sign = moves ? 1 : -1;
     const lean = (moves ? -.12 : .15)+wild*(.3*Math.sin(i*3.7+row*2)-.35), slant = wild*.45*Math.sin(i*5.3+row);
     const set = (along,rise,deep)=>{
@@ -123,7 +134,7 @@ function bite(s,sections,sides,paint,mouth,{rows,count,tall,thin=1,wild=0},fine)
       q[1] += rise*sign;
       return turn(q,share);
     };
-    s.patch([set(-wide,.001,0),set(wide,.001,0),set(slant*long,long,lean*long),set(0,long*.3,-.008)],[.72,.72,1,.88].map(lit=>[...tooth.map(n=>n*lit*(row ? .82 : 1)*(moves ? 1 : .84)),fine ? share : 0,1]),[0,3,2,3,1,2,0,1,3]);
+    s.patch([set(-wide,.001,0),set(wide,.001,0),set(slant*long,long,lean*long),set(0,long*.3,-.008)],[.72,.72,1,.88].map((lit,k)=>[...tooth.map(n=>n*lit*(row ? .82 : 1)*(moves || bites ? 1 : .84)),fine ? share : 0,1+(moves ? 0 : out(t*total)*(k===2 ? 1.45 : 1))]),[0,3,2,3,1,2,0,1,3]);
   }
 }
 
@@ -135,7 +146,7 @@ export function whiteShark(fine=true) {
     [-2.4,.03,.02,.02],[-2.35,.025,.085,.075],[-2.24,.015,.16,.14],[-2.08,.0,.245,.215],[-1.86,-.015,.33,.31],[-1.55,-.03,.42,.41],
     [-1.2,-.04,.485,.50],[-.85,-.045,.52,.55],[-.45,-.04,.525,.555],[-.05,-.03,.505,.535],[.35,-.01,.44,.475],[.75,.02,.335,.37],
     [1.1,.045,.225,.25],[1.4,.06,.15,.145],[1.62,.07,.125,.085],[1.8,.075,.085,.07],[1.95,.08,.04,.05]
-  ],sides,fine ? grey : (p,v)=>v<-.15 ? white : grey,jaws.white,{rows:fine ? 2 : 1,count:fine ? 26 : 14,tall:.046},fine);
+  ],sides,fine ? grey : (p,v)=>v<-.15 ? white : grey,jaws.white,{rows:fine ? 2 : 1,count:fine ? 21 : 14,tall:.054},fine);
   s.fin([0,.40,-.40],[0,1.01,.06],.66,.13,.075,grey,.12,fine ? 8 : 3);
   s.fin([0,.26,1.0],[0,.40,1.14],.17,.05,.02,grey,.02,3);
   s.fin([0,-.17,1.06],[0,-.30,1.2],.16,.05,.02,grey,.02,3);
@@ -146,7 +157,12 @@ export function whiteShark(fine=true) {
     s.fin([side*.38,-.24,-1.0],[side*1.28,-.76,-.58],.60,.11,.055,(p,v)=>v*side<0 ? mix(white,tip,smooth(1.0,1.16,Math.abs(p[0]))) : mix(grey,tip,.4*smooth(1.0,1.2,Math.abs(p[0]))),.20,fine ? 9 : 3);
     s.fin([side*.2,-.33,.72],[side*.40,-.47,.94],.26,.06,.022,(p,v)=>v*side<0 ? white : grey,.05,3);
   }
-  if (fine) eyes(s,.292,.09,-1.90,.036);
+  if (!fine) return s.geometry();
+  const up = -raised(jaws.white,-1.90,.6);
+  eyes(s,.292,.09,-1.90,.036,up);
+  // A heavy brow that slopes down towards the snout, so it glares from in front.
+  for (const side of [-1,1]) s.tube([[.290,.176,-1.78,.004],[.293,.156,-1.84,.019],[.284,.134,-1.90,.026],[.263,.110,-1.96,.021],[.238,.092,-2.02,.004]]
+    .map(([x,y,z,r])=>[[side*x,y,z],[r*1.3,0,0],[0,r,0]]),8,[.20,.245,.29,up]);
   return s.geometry();
 }
 

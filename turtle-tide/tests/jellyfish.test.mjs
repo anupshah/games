@@ -14,6 +14,7 @@ registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, c
   export class Color {}
   export class Object3D { position = {set() {}}; rotation = {set() {}}; scale = {setScalar() {}}; updateMatrix() {} }`)}});
 const {creatures} = await import('../creatures.js');
+const {jaws} = await import('../sharks.js');
 const shapes = {};
 creatures({add({geometry, material: {paint}}) {
   const name = /Dark bars/.test(paint) ? 'tiger' : /A black patch/.test(paint) ? 'white' : /strand/.test(paint) ? 'jellyfish' : '';
@@ -106,4 +107,27 @@ test('the two sharks have clearly different outlines', () => {
   assert.ok(white.fin > tiger.fin*1.3, `fins ${white.fin} and ${tiger.fin}`);
   assert.ok(white.even > tiger.even*1.5, `tails ${white.even} and ${tiger.even}`);
   assert.ok(tiger.nose > white.nose*1.4, `noses ${tiger.nose} and ${white.nose}`);
+});
+
+test('a great white that bites has a top lip that arches, with the corners lowest, and its skin stays in one piece', t => {
+  const {hinge: [up, back], open, lift, gums} = jaws.white, marks = shapes.white.attributes.marks.array;
+  const points = corners('white').map((p, i) => ({p, share: marks[2*i], own: marks[2*i+1]}));
+  // The same sums as `gape` in creatures.js, for a shark that's far off and for one at the end of its bite.
+  const height = ({p: [, y, z], share, own}, bite) => {
+    const turned = Math.max(share, 0)*open[bite ? 2 : 0]+Math.min(share, 0)*lift*bite, push = Math.max(own-1, 0)*bite;
+    return up+(y-push*gums[0]-up)*Math.cos(turned)+(z-push*gums[1]-back)*Math.sin(turned);
+  };
+  const mean = (list, bite) => list.reduce((sum, q) => sum+height(q, bite), 0)/list.length;
+  const middle = points.filter(({p: [x], own}) => own > 1.9 && Math.abs(x) < .06), ends = points.filter(({p: [, , z], own}) => own >= 1 && z > jaws.white.back-.03);
+  assert.ok(middle.length && ends.length);
+  const arch = bite => mean(middle, bite)-mean(ends, bite);
+  t.diagnostic(`the arch is ${arch(0).toFixed(2)} m high when shut and ${arch(1).toFixed(2)} m in a bite`);
+  assert.ok(arch(1) > .15 && arch(0) < .08);
+  const known = new Map();
+  // The lips part, but everything behind the corners has to stay joined.
+  for (const {p, share, own} of points) if (!own && p[2] >= jaws.white.back-1e-6) {
+    const key = p.map(n => n.toFixed(5)).join();
+    if (known.has(key)) assert.ok(Math.abs(known.get(key)-share) < 1e-6, `${key} moves in two ways`);
+    known.set(key, share);
+  }
 });
