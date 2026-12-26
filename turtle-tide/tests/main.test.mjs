@@ -3535,3 +3535,43 @@ test('a whale never asks for a look at its face while the great current has the 
     assert.ok(seen.current.on && !whales.friend.words && !whales.view(seen.turtle, 0, false));
   }
 });
+
+test('a fast ride never stops for a humpback, and the turtle isn’t steered to its face', async t => {
+  const {pace, steer} = Faraway.prototype;
+  let whales, steered = 0;
+  Faraway.prototype.pace = function(...args) { whales = this; return pace.apply(this, args); };
+  Faraway.prototype.steer = function(...args) { const to = steer.apply(this, args); steered += !!to; return to; };
+  t.after(() => Object.assign(Faraway.prototype, {pace, steer}));
+  const {game, seen, until} = await riders(t, '?try=humpbacks&seed=3', {...seasoned});
+  begin(game);
+  for (let i = 0; i < 1200 && !whales?.members.length; i++) game.frame();
+  assert.ok(whales.members.length);
+  offer(seen);
+  until(12, () => seen.rides.on, 'not on');
+  // Keep a whale just beside the turtle, going the same way.
+  const {advance} = Faraway.prototype;
+  whales.advance = function(turtle, ...rest) {
+    advance.call(this, turtle, ...rest);
+    const whale = this.members.find(m => m.scale >= .9), way = turtle.heading;
+    if (whale) Object.assign(whale, {yaw: way, clear: 1, distance: 3, x: turtle.x+5*Math.cos(way), z: turtle.z+5*Math.sin(way), depth: turtle.depth+1});
+  };
+  steered = 0;
+  for (let i = 0; i < 100; i++) {
+    game.frame();
+    assert.ok(seen.rides.on && whales.members.length && !whales.friend.with && !whales.friend.words && !steered);
+  }
+});
+
+test('a stinging jellyfish of a wall close by keeps the turtle from being steered to a humpback, and one further off doesn’t', async t => {
+  for (const [distance, meets] of [[10, false], [30, true]]) {
+    const seen = whales(t), crowd = crowds(t), game = await load('?try=humpbacks&seed=1&alongside=1');
+    begin(game);
+    for (let i = 0; i < 200 && !seen.live?.members[0]?.clear; i++) game.frame();
+    const {body} = seen, m = {x: body.x+distance, z: body.z, depth: body.depth, distance, yaw: 0, pitch: 0, beat: 0};
+    Object.defineProperty(crowd.wall, 'stinging', {get: () => [m]});
+    game.run(1.2);
+    seen.beside(1);
+    game.run(.2);
+    assert.equal(seen.live.friend.with, meets, `${distance} m`);
+  }
+});

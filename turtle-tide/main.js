@@ -972,6 +972,7 @@ const free = (...own)=>!pressing() && !snagged() && !gazing() && !crossing() && 
 // Whether an animal is crossing the turtle's way and hasn't gone past yet.
 const crossing = ()=>!!encounters.current && encounters.current.members.some(m=>m.visible || m.closing || m.distance<passed);
 const passed = 14;
+const stings = 15; // With a jellyfish of a wall this near, the player needs all the steering, so no whale draws the turtle along.
 // What the turtle is close to or doing something with, looked for a few times a second. No rainbow fish, challenge or ring starts
 // then. It comes as soon as they've parted. `waiting` is true when one of those would start if it weren't for this, and then the
 // small silver fish leave, because they come along so often.
@@ -1407,8 +1408,8 @@ function simulate(horizontal,vertical) {
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,rides.on || current.on ? energy.speed : energy.advance(step,race.on)));
     const {friend} = faraway, {looks} = friend;
-    swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || current.on,
-      divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger,still:gentle.matches});
+    swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on,
+      divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches});
     swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || visited(),horizontal,vertical);
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.speed = current.speed(rides.speed(swim.speed));

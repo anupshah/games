@@ -60,7 +60,6 @@ export class Pod {
   state = '';
   members = [];
   age = 0; // How long this state has lasted.
-  met = 0; // How many visits have got as far as playing.
   side = 1; // The side they came from: 1 is the right and -1 is the left.
   near = 0; // How close they are, from 0 to 1, for the sound of them,
   pan = 0; // and which side most of it comes from, from -1 on the left to 1.
@@ -112,7 +111,6 @@ export class Pod {
     if (this.state==='coming') {
       const close = this.members.filter(m=>m.distance<podding.joined).length;
       if (close>.7*this.members.length || this.age>podding.late) {
-        this.met++;
         this.#acts = acts.map(([at,kind])=>[at+.5*this.#random(),kind]);
         // One of them always waves, and sometimes another does later.
         if (this.#random()<.4) this.#acts = this.#acts.filter(([at,kind])=>kind!=='wave' || at<8);

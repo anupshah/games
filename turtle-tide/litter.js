@@ -128,7 +128,7 @@ export class Litter {
     this.#look = this.#clock+littering.retry;
     // A bag waits for a moment just after a breath.
     if (this.#kind==='bag' && !this.#soon && this.#clock>this.#since+littering.bagWaits) this.#kind = 'cup';
-    if ( air.breathing || air.level<littering.air || Math.abs(turtle.turn)>.5) return;
+    if (air.breathing || air.level<littering.air || Math.abs(turtle.turn)>.5) return;
     this.#kind ||= this.#soon==='bag' ? 'bag' : !this.#soon && !this.#bag && this.#random()<littering.bags ? 'bag'
       : this.#random()<.5 ? 'cup' : 'shoe';
     if (this.#soon==='litter') this.#kind = this.#count%2 ? 'shoe' : 'cup';

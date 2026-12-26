@@ -64,11 +64,11 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [5c. Fishing nets and ships](progress-log/phase-5c.md#phase-5c-fishing-nets-and-ships) - built, waiting for the player's review or checks
 - [ ] [5d. Fast courses](progress-log/phase-5d.md#phase-5d-fast-courses) - built, waiting for the player's review or checks
 - [ ] [5e. Ship and people seen through the surface](progress-log/phase-5e.md) - built, waiting for the player's review or checks
-- [ ] [5f. Harder courses, rope nets and Try again](progress-log/phase-5f.md) - built, with the player's changes to make next
+- [ ] [5f. Harder courses, rope nets and Try again](progress-log/phase-5f.md) - built, waiting for the player's review or checks
 - [ ] [5g. The great current](progress-log/phase-5g.md) - built, waiting for the player's review or checks
 - [x] [5h. Swimming with other turtles](progress-log/phase-5h.md)
 - [ ] [5i. Animals, pace and waiting](progress-log/phase-5i.md) - built, waiting for the player's review or checks
-- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride) - not started
+- [ ] [4b. Currents to ride](progress-log/phase-4b.md#phase-4b-currents-to-ride) - waiting for the player to say if it's still wanted
 - [ ] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders) - not started
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate) - not started
 
@@ -150,7 +150,7 @@ The checklist links to one temporary file per phase or subphase in `progress-log
 
 Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
-Next: the list in [the handover](progress-log/handover.md), then 4b and 5b. Everything up to 5h has been reviewed, most recently [5f, 5g and 5h](progress-log/review-5f-5h-5g.md). 4a, 4c, 5, 5c, 5d, 5e, 5f and 5g are built and waiting for the player. The player chose the picture (`learn1`) for 3n, and it's now in a new player's first dive. 3k keeps the pictures drawn by the game, and the player may think about photographs later. [3m, choosing where to go](progress-log/phase-3m.md), and [3o, help and settings](progress-log/phase-3o.md), are only ideas for later. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md).
+Next: the list in [the handover](progress-log/handover.md), then 5b. Everything up to 5i has been reviewed, most recently [5i and the newest parts of 5f](progress-log/review-5i-5f.md). 4a, 4c, 5, 5c, 5d, 5e, 5f, 5g and 5i are built and waiting for the player. The player chose the picture (`learn1`) for 3n, and it's now in a new player's first dive. 3k keeps the pictures drawn by the game, and the player may think about photographs later. [3m, choosing where to go](progress-log/phase-3m.md), and [3o, help and settings](progress-log/phase-3o.md), are only ideas for later. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md).
 
 Update the detailed tasks, acceptance checks and prompt in the phase file; update the overview checkbox here only when the phase passes. Append dated results, decisions, tests, reproducible previews, open checks and the next step under Progress log in the same phase file. Keep history chronological and current decisions in the plan above it. Later acceptance can supersede earlier open status. Cross-phase planning notes stay with their named phase; the general commit/energy planning note is in Phase 2.4.
 
