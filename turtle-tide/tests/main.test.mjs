@@ -29,7 +29,7 @@ import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
-import { rides, Rides, riding, starsFor } from '../rides.js';
+import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
 import { Trawler } from '../trawler.js';
 import { Turtles } from '../turtles.js';
 
@@ -1254,7 +1254,7 @@ test('a rainbow fish is explained, then 3, 2, 1, Go, a countdown and a clean ret
   assert.equal(game.get('race').hidden, true);
   assert.equal(game.get('aside').dataset.racing, '');
   assert.ok(seen.body.speed <= fastest && seen.body.agile === 1);
-  assert.match(hint(game), new RegExp(`${seen.live.caught} fish!`));
+  assert.match(hint(game), new RegExp(`What a race!\n\\+${seen.live.caught} fish`));
   game.run(5);
   assert.doesNotMatch(hint(game), /race/);
   assert.ok(game.energy() > 80 && game.energy() < 100);
@@ -2925,16 +2925,16 @@ test('each link starts in front of its ring, and a ride goes from there to its s
     begin(game);
     until(1, () => seen.rides?.ring, 'no ring');
     assert.equal(seen.rides.ring.n, n-1);
-    until(3, () => /ring/.test(game.get('hint').textContent), 'no words');
+    until(3, () => /ring/i.test(game.get('hint').textContent), 'no words');
     until(12, () => seen.rides.on, 'not on');
     assert.ok(!game.get('ride').hidden && game.get('main').dataset.phase === 'playing');
     const air = seen.options.air, energy = game.energy();
     until(60, () => !seen.rides.on, 'not over');
     assert.ok(seen.events.includes('end') && !seen.events.includes('left'));
-    // It takes no oxygen or energy.
-    assert.ok(Math.abs(seen.options.air-air) < .2, `${air} and then ${seen.options.air}`);
+    // It takes no oxygen or energy, and its rings have just given some.
+    assert.ok(Math.abs(seen.options.air-air-extraAir(seen.options.bests[n-1].rings)) < .2, `${air} and then ${seen.options.air}`);
     assert.ok(game.energy() >= energy-1);
-    until(2, () => /★[★☆]{2}\n\d+ fish!/.test(game.get('hint').textContent), 'no stars');
+    until(2, () => /★[★☆]{2}\n\d+ of \d+ rings\n\d+ fish!/.test(game.get('hint').textContent), 'no stars');
     assert.ok(game.get('ride').hidden);
     game.run(8);
     assert.ok(!/★/.test(game.get('hint').textContent));
@@ -3075,7 +3075,7 @@ test('another try at a ride adds only what is better than the best one, also in 
     assert.ok(top === 200 ? added === 0 : added > 0);
     assert.equal(score(), before + added);
     game.run(2);
-    assert.match(game.get('hint').textContent, top === 200 ? /still 200 fish/ : new RegExp(`${added} more fish`));
+    assert.match(game.get('hint').textContent, top === 200 ? /Best this dive 200|Best 200/ : new RegExp(`${added} more!|New best!`));
   }
   const {counted} = seen.rides;
   game.emit('pagehide');
@@ -3136,13 +3136,13 @@ test('the best score and stars are saved, and the links never change them', asyn
   const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideFastRides: before});
   begin(game);
   game.run(4);
-  assert.deepEqual(seen.options.bests, JSON.parse(before));
+  assert.deepEqual(seen.options.bests, JSON.parse(before).map(b => ({...b, rings: 0})));
   offer(seen, 2);
   until(12, () => seen.rides.on, 'not on');
   until(60, () => !seen.rides.on, 'not over');
   game.run(1);
   const [first, second] = JSON.parse(localStorage.getItem('turtleTideFastRides'));
-  assert.deepEqual(first, {best: 70, stars: 2});
+  assert.deepEqual(first, {best: 70, stars: 2, rings: 0});
   assert.ok(second.best > 5 && second.stars === 1);
   assert.match(game.get('hint').textContent, /New best!/);
   const one = localStorage.getItem('turtleTideFastRides');
@@ -3156,7 +3156,67 @@ test('the best score and stars are saved, and the links never change them', asyn
     const odder = await riders(t, '', {...seasoned, turtleTideFastRides: odd});
     begin(odder.game);
     odder.game.run(.2);
-    assert.deepEqual(odder.seen.options.bests, [0, 1, 2].map(() => ({best: 0, stars: 0})));
+    assert.deepEqual(odder.seen.options.bests, [0, 1, 2].map(() => ({best: 0, stars: 0, rings: 0})));
+  }
+});
+
+test('more rings than ever give more oxygen and longer energy at once, and in later dives', async t => {
+  const before = JSON.stringify([{best: 5, stars: 1, rings: 1}, {best: 5, stars: 1}, {best: 0, stars: 0}]);
+  const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideFastRides: before});
+  const heard = [], bar = () => Number(game.get('fill').style.transform.slice(7, -1));
+  globalThis.heard = name => heard.push(name);
+  t.after(() => { delete globalThis.heard; });
+  begin(game);
+  game.run(4);
+  offer(seen, 1);
+  until(12, () => seen.rides.on, 'not on');
+  Object.assign(seen.rides.ride, {passed: 12});
+  until(60, () => !seen.rides.on, 'not over');
+  const {rings} = JSON.parse(localStorage.getItem('turtleTideFastRides'))[0], full = capacity + extraAir(rings);
+  assert.ok(rings >= 12 && rings <= rides[0].rings.length);
+  game.frame();
+  assert.match(game.get('hint').textContent, new RegExp(`${rings} of 15 rings\\n.*\\n\\+\\d seconds of oxygen`));
+  assert.ok(heard.includes('rainbow'));
+  assert.equal(game.get('reserve').dataset.won, `+${Math.round(extraAir(rings) - extraAir(1))}s`);
+  assert.ok(Math.abs(bar() - Math.ceil(seen.options.air*10)/10/full) < .02);
+  // A dive carried on, with as much oxygen as it had. A new one starts with all of it.
+  game.emit('pagehide');
+  const saved = JSON.parse(localStorage.getItem(saving.key));
+  localStorage.setItem(saving.key, JSON.stringify({...saved, air: full - .5}));
+  const again = await load('', localStorage, 60_000);
+  assert.match(again.get('loops').innerHTML, new RegExp(`ride 1, ${rings} of 15; ride 2, 0 of 19`));
+  begin(again);
+  again.run(.5);
+  assert.ok(seen.options.air > capacity && seen.options.air <= full);
+  localStorage.removeItem(saving.key);
+  const fresh = await load('', localStorage, 120_000);
+  begin(fresh);
+  fresh.run(.2);
+  assert.ok(Math.abs(seen.options.air - full) < .3, `${seen.options.air}`);
+});
+
+test('fewer rings than the best try change nothing, and nor does a ride that is left', async t => {
+  const before = [{best: 84, stars: 3, rings: 15}, {best: 0, stars: 0, rings: 0}, {best: 0, stars: 0, rings: 0}];
+  for (const leaves of [false, true]) {
+    if (leaves) before[0].rings = 1;
+    const {game, seen, until, hold} = await riders(t, '', {...seasoned, turtleTideFastRides: JSON.stringify(before)});
+    begin(game);
+    game.run(4);
+    offer(seen, 1);
+    until(12, () => seen.rides.on, 'not on');
+    if (leaves) {
+      seen.rides.ride.passed = 9;
+      hold('ArrowRight');
+      for (let i = 0; i < 200 && seen.rides.on; i++) game.frame();
+      hold('');
+      assert.ok(seen.events.includes('left'));
+    } else {
+      until(60, () => !seen.rides.on, 'not over');
+      game.frame();
+      assert.match(game.get('hint').textContent, /Beat 15 rings|You have every ring/);
+    }
+    assert.ok(!game.get('reserve').dataset.won);
+    assert.equal(seen.options.bests[0].rings, before[0].rings);
   }
 });
 

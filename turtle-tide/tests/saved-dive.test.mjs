@@ -174,3 +174,20 @@ test('a dive that couldn’t be saved for a while is saved again once there’s 
   page.clear();
   assert.equal(shared.data.size, 0);
 });
+
+test('a dive with more oxygen than a turtle without rings can have is kept, up to what this turtle can have', () => {
+  const dive = parse(JSON.stringify({...good, air: capacity + 15}));
+  assert.ok(dive);
+  assert.equal(restore(dive, capacity + 15).air, capacity + 15);
+  assert.equal(restore(dive, capacity + 4).air, capacity + 4);
+  assert.equal(restore(dive).air, capacity);
+  assert.equal(parse(JSON.stringify({...good, air: capacity + 40})), null);
+});
+
+test('rides saved before rings were counted have none, and keep their scores and stars', () => {
+  const data = store({turtleTideFastRides: JSON.stringify([{best: 70, stars: 2}, {best: 60, stars: 2, rings: 99}, {best: 90, stars: 3, rings: 20}])});
+  const {rides, keepRides} = preferences(() => data);
+  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 0}, {best: 60, stars: 2, rings: 0}, {best: 90, stars: 3, rings: 20}]);
+  keepRides([{best: 60, stars: 1, rings: 12}, undefined, {best: 95, stars: 2, rings: 18}]);
+  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 12}, {best: 60, stars: 2, rings: 0}, {best: 95, stars: 3, rings: 20}]);
+});

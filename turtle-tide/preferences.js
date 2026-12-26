@@ -43,16 +43,17 @@ export function preferences(storage = () => localStorage, open) {
     } catch { return {}; }
   }
   const keepAnimals = known=>save(animalsKey,JSON.stringify({...animals(),...known}));
-  // The best score and the most stars in each fast ride. One that hasn't been finished has neither.
+  // The best score, the most stars and the most rings in each fast ride. One that hasn't been finished has none of them, and neither
+  // has the ring count of one from before rings were counted.
   function rides() {
     let saved;
     try { saved = JSON.parse(storage().getItem(ridesKey)); } catch { /* There aren't any. */ }
     return ways.map((_,i)=>{
-      const {best,stars} = saved?.[i] ?? {};
-      return caught(best) && caught(stars) && stars<=3 ? {best,stars} : {best:0,stars:0};
+      const {best,stars,rings} = saved?.[i] ?? {};
+      return caught(best) && caught(stars) && stars<=3 ? {best,stars,rings:caught(rings) && rings<=ways[i].rings.length ? rings : 0} : {best:0,stars:0,rings:0};
     });
   }
-  const keepRides = bests=>save(ridesKey,JSON.stringify(rides().map((r,i)=>({best:Math.max(r.best,bests[i]?.best ?? 0),stars:Math.max(r.stars,bests[i]?.stars ?? 0)}))));
+  const keepRides = bests=>save(ridesKey,JSON.stringify(rides().map((r,i)=>({best:Math.max(r.best,bests[i]?.best ?? 0),stars:Math.max(r.stars,bests[i]?.stars ?? 0),rings:Math.max(r.rings,bests[i]?.rings ?? 0)}))));
   // Anything that isn't a proper count is 0.
   function count(name,most) {
     const saved = Number(storage().getItem(keys[name]));

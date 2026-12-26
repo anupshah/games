@@ -28,7 +28,8 @@ export const words = {
   seen:'Catch the rainbow fish for\na boost of fish and speed!',
   race:'Find big schools of fish for more points!', // From the "3, 2, 1", so it moves out of the way as the race starts.
   read:4, // How long that one stays once the race is on.
-  over:3.5 // How long the last one stays.
+  end:n=>'What a race!\n'+(n ? '+'+n+' fish :fish:\n' : '')+'Full energy! :energy:', // It has been full all along.
+  over:4.5 // How long the last one stays.
 };
 export const coming = {
   first:[50,64], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.
@@ -237,7 +238,7 @@ export class Race {
     if (this.floating && !this.floating.leaving && this.floating.age>.6) return words.seen;
     if (this.windup || this.left && lasts-this.left<words.read) return words.race;
     if (this.left) return '';
-    return this.#over>0 ? 'What a race! '+this.caught+' fish!' : '';
+    return this.#over>0 ? words.end(this.caught) : '';
   }
 
   // The turtle's speed, from what its energy gives it.

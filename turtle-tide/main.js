@@ -71,7 +71,7 @@ import { litterBodies } from './litter-bodies.js';
 import { Paddlers } from './paddlers.js';
 import { hull, hullParts, inView, Trawler, trawling } from './trawler.js';
 import { trawlerBodies } from './trawler-bodies.js';
-import { Rides, riding } from './rides.js';
+import { extraAir, lasting, rides as ways, Rides, riding, ringsIn } from './rides.js';
 import { rideBodies } from './ride-bodies.js';
 import { Current, startBeside } from './current.js';
 import { currentBodies } from './current-bodies.js';
@@ -198,11 +198,14 @@ let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let showLesson; // Draws the lesson, once there has been one.
 let had = 0; // How many fish there were when the lesson last looked.
 let world; // The seed for what lives around the reefs.
+let strength = 0; // How many rings make the turtle stronger, out of the best try of each fast ride.
+const fullAir = ()=>capacity+extraAir(strength);
+const freshAir = (level=fullAir())=>new Air(level,fullAir());
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, harmless, flyers, leap, wall, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo;
 // Everything that starts again with each dive.
 function renew(seed) {
-  air = new Air();
-  energy = new Energy();
+  air = freshAir();
+  energy = new Energy(starting,lasting(strength));
   effort = new Effort();
   shoal = new Shoal();
   encounters = company();
@@ -267,8 +270,9 @@ if (values) {
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
   if (rides.trying || ['litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
-// The best score and stars in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
+// The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
 const bests = real ? ridden() : [];
+strengthen();
 const chart = study ? null : new Chart(trying ?? places());
 let search = 0;
 const veil = document.getElementById('veil'), retry = document.getElementById('retry');
@@ -356,14 +360,14 @@ function keep() {
 }
 // Put the turtle back where a dive was, with no animals near.
 function bringBack(dive) {
-  const from = restore(dive);
+  const from = restore(dive,fullAir());
   renew(dive.seed);
   swim = from.swim;
-  air = new Air(from.air);
-  energy = new Energy(from.energy);
+  air = freshAir(from.air);
+  energy = new Energy(from.energy,lasting(strength));
   shoal = new Shoal(from.collected);
   had = shoal.collected.size;
-  if (lesson) air = new Air(); // The low oxygen warning mustn't come in the middle of it.
+  if (lesson) air = freshAir(); // The low oxygen warning mustn't come in the middle of it.
   encounters.resume(dive.lasted,false);
   waitOn(dive.waits ?? {});
   rides.counted = rides.counted.map((_,i)=>dive.rides?.[i] ?? 0);
@@ -504,7 +508,7 @@ function start() {
     energy.level = begins;
     reefLife.reset(world,params.get('try')==='friends');
     fx.reset();
-    game.update({score:0,air:capacity,energy:begins});
+    game.update({score:0,air:air.level,energy:begins});
   }
   log.begin();
   transition('countdown',{...cleared,place:0,beat:kept && log.best,reason:'',
@@ -1112,11 +1116,11 @@ function ride(across) {
     }
     else if (event==='again') {
       // It has had a breath on the way, so there's always enough oxygen for another try.
-      air = new Air();
+      air = freshAir();
       audio.slip();
     }
   });
-  game.update({ride:rides.points,top:rides.on ? rides.ride.top : 0,along:Math.round(rides.share*100)/100,stars:rides.stars,riding:rides.on ? 'on' : '',retry:rides.offering});
+  game.update({ride:rides.points,rings:rides.rings,top:rides.on ? rides.ride.top : 0,along:Math.round(rides.share*100)/100,stars:rides.stars,riding:rides.on ? 'on' : '',retry:rides.offering});
 }
 // The great current. It only takes the turtle when nothing is going on that it would carry the turtle into, or away from.
 function sweep(across,down) {
@@ -1139,16 +1143,28 @@ function sweep(across,down) {
   });
 }
 // The end of a ride. Returns the best score before it.
-function arrived({n,score,bonus,added,stars}) {
-  const before = bests[n] ?? {best:0,stars:0};
-  bests[n] = {best:Math.max(score,before.best),stars:Math.max(stars,before.stars)};
+function arrived({n,score,bonus,added,stars,rings}) {
+  const before = bests[n] ?? {best:0,stars:0,rings:0}, grows = rings>before.rings;
+  bests[n] = {best:Math.max(score,before.best),stars:Math.max(stars,before.stars),rings:Math.max(rings,before.rings)};
   if (real) keepRides(bests);
+  strengthen();
   reward(added);
   for (let i=added; i<Math.min(bonus,riding.shows); i++) energy.feed(); // It's as much food as a first try.
   const {x,y,z} = player.body.position;
   fx.burst({x:x+1.6*Math.sin(swim.yaw),y:y+.5,z:z-1.6*Math.cos(swim.yaw)});
   audio.sparkle();
+  if (grows) {
+    for (const side of [-1.1,1.1]) fx.burst({x:x+.6*Math.sin(swim.yaw)+side*Math.cos(swim.yaw),y:y+.2,z:z-.6*Math.cos(swim.yaw)+side*Math.sin(swim.yaw)});
+    audio.rainbow();
+  }
   return before.best;
+}
+// Each ring in the best tries gives the turtle a little more oxygen, and energy that lasts a little longer.
+function strengthen() {
+  strength = ringsIn(bests);
+  air.grow(fullAir());
+  energy.lasts = lasting(strength);
+  game.update({full:fullAir(),extra:Math.round(extraAir(strength)),loops:bests.some(b=>b?.stars) ? ways.map((way,i)=>[bests[i]?.rings ?? 0,way.rings.length]) : null});
 }
 // The extra fish count at once, and a few of them swim to the turtle.
 function reward(added) {

@@ -459,3 +459,30 @@ test('the loading bar is nearly full once every script has arrived', () => {
   const most = Number(read('../turtle-tide.html').match(/<progress max="(\d+)"/)[1]), all = scripts.size+2; // Three.js is two more.
   assert.ok(all <= most && all > most*.9, `${all} of ${most}`);
 });
+
+test('the oxygen bar gets longer with the rings, and the start screen shows them only after a ride', () => {
+  const {game, get} = page();
+  game.update({phase: 'ready', reason: ''});
+  assert.ok(get('loops').hidden);
+  assert.equal(get('fill').style.transform, 'scaleX(1)');
+  game.update({loops: [[15, 15], [9, 19], [0, 22]], extra: 6, full: 96.4, air: 96.4});
+  game.update({phase: 'countdown'});
+  assert.ok(!get('reserve').dataset.won, 'nothing is new');
+  assert.equal(get('fill').style.transform, 'scaleX(1)');
+  game.update({air: 48.2});
+  assert.equal(get('fill').style.transform, 'scaleX(0.5)');
+  game.update({phase: 'ready'});
+  assert.ok(!get('loops').hidden);
+  assert.match(get('loops').innerHTML, /ride 1, 15 of 15; ride 2, 9 of 19; ride 3, 0 of 22\. .*\+6 seconds\nof oxygen/);
+  game.update({reason: 'sure'});
+  assert.ok(get('loops').hidden);
+});
+
+test('words can have small pictures, and what was won stands out', () => {
+  const {game, get} = page(), hint = get('hint');
+  game.update({hint: 'Swim up'});
+  assert.equal(hint.textContent, 'Swim up');
+  game.update({hint: ':ring: 3 of 15 rings\n+1 second of oxygen'});
+  assert.equal(hint.textContent, '3 of 15 rings\n+1 second of oxygen');
+  assert.match(hint.innerHTML, /^<svg class="loop".*3 of 15 rings\n<b class="won">\+1 second of oxygen<span class="said">, and your energy lasts longer<\/span><\/b>$/);
+});

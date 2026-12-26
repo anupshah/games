@@ -5,7 +5,8 @@ import { spheres } from '../encounters.js';
 import { fastest, slowest } from '../energy.js';
 import { randomSource } from '../outcrops.js';
 import { lasts, pace as racing } from '../race.js';
-import { choose, drifting, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides.js';
+import { capacity } from '../air.js';
+import { choose, drifting, extraAir, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides.js';
 import { turned } from '../sand.js';
 import { advance, clearLine, deepest, from, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { twist, Way } from '../way.js';
@@ -338,15 +339,27 @@ test('stars, words and prices', () => {
     assert.equal(starsFor(ride, most(ride)), 3);
   }
   assert.equal(words.stars(2), '★★☆');
-  assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true}), '★★★\n80 fish! New best!');
-  assert.equal(words.over({stars: 1, score: 20, best: 80, fresh: false}), '★☆☆\n20 fish! Best 80');
-  const more = values => words.another({stars: 2, top: 72, best: 72, added: 0, ...values});
-  assert.equal(more({score: 84, added: 12}), '★★☆\n84 fish! New best!\n12 more fish');
+  const loops = {rings: 18, of: 22, had: 6, extra: 3};
+  assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true, ...loops}), '★★★\n:ring: 18 of 22 rings\n:fish: 80 fish! New best!\n+3 seconds of oxygen');
+  assert.equal(words.over({stars: 1, score: 20, best: 80, fresh: false, ...loops, had: 20}), '★☆☆\n:ring: 18 of 22 rings\n:fish: 20 fish! Best 80\nBeat 20 rings to get stronger!');
+  const won = values => words.won({...loops, ...values});
+  assert.equal(won({extra: 1}), '+1 second of oxygen');
+  assert.equal(won({extra: 0}), '+ a little more oxygen');
+  assert.equal(won({had: 18}), 'Beat 18 rings to get stronger!');
+  assert.equal(won({rings: 1, had: 1}), 'Beat 1 ring to get stronger!');
+  assert.equal(won({rings: 0, had: 0}), 'Each ring makes you stronger!');
+  assert.equal(won({rings: 22, had: 22}), 'You have every ring!');
+  assert.equal(words.seen(1, false), 'Swim through the ring!\n:ring: Rings make you stronger!');
+  assert.equal(words.seen(2, true), 'Fast ride 2!\n:ring: Rings make you stronger!');
+  assert.equal(words.seen(2, true, true), 'Fast ride 2!\nSwim through the ring');
+  const more = values => words.another({stars: 2, top: 72, best: 72, added: 0, ...loops, ...values});
+  const around = middle => '★★☆\n:ring: 18 of 22 rings\n:fish: '+middle+'\n+3 seconds of oxygen';
+  assert.equal(more({score: 84, added: 12}), around('84 fish! New best!'));
   // Better than the first one in this dive, but not than one in another dive.
-  assert.equal(more({score: 84, added: 12, best: 100}), '★★☆\n84 fish! Even better!\n12 more fish');
-  assert.equal(more({score: 40}), '★★☆\n40 fish\nYour best is still 72 fish');
-  assert.equal(more({score: 40, best: 100}), '★★☆\n40 fish\nYour best this dive is still 72 fish');
-  assert.equal(more({stars: 0, score: 9}), '9 fish\nYour best is still 72 fish');
+  assert.equal(more({score: 84, added: 12, best: 100}), around('84 fish! 12 more!'));
+  assert.equal(more({score: 40}), around('40 fish. Best 72'));
+  assert.equal(more({score: 40, best: 100}), around('40 fish. Best this dive 72'));
+  assert.equal(more({stars: 0, score: 9}), ':fish: 9 fish. Best 72');
   assert.ok(prize.hit <= prize.ring);
   // The turtle's own speed on a ride is near what a well fed one has, whatever its energy is.
   for (const ride of rides) assert.ok(ride.own > slowest && ride.own <= fastest + .5);
@@ -516,12 +529,12 @@ test('only the best try of a ride counts, whether it is finished or left', () =>
   r.counted[0] = 3;
   const better = again(0, rider('good', 1));
   assert.equal(better.added, better.score - 3);
-  assert.match(results.at(-1), new RegExp(`${better.score} fish! .*\n${better.added} more fish`));
+  assert.match(results.at(-1), new RegExp(`${better.score} fish! (${better.added} more|New best)!`));
   r.counted[0] = 90;
   assert.equal(again(0).added, 0);
-  assert.match(results.at(-1), /still 90 fish/);
+  assert.match(results.at(-1), /Best (this dive )?90/);
   assert.equal(again(1).added, 0);
-  assert.match(results.at(-1), /^\d+ fish\nYour best .*still 90 fish/);
+  assert.match(results.at(-1), /^:fish: \d+ fish\. Best (this dive )?90$/);
   assert.deepEqual(r.counted.slice(1), [0, 0]);
 });
 test('in a first try the fish count along the way, and leaving it keeps them', () => {
@@ -557,4 +570,32 @@ test('the offer goes by itself, and is never there when it could not happen', ()
     assert.ok(!late.r.offering, JSON.stringify(options));
   }
   assert.ok(riding.spare > riding.leaves + riding.before/3 + 1);
+});
+test('only the most rings in one finished try of each ride count, and every ring gives the same share', () => {
+  assert.equal(rides.reduce((n, ride) => n + ride.rings.length, 0), 56);
+  assert.deepEqual([[], [{best: 80, stars: 2}], [undefined, {rings: 4}], [{rings: 15}, {rings: 19}, {rings: 22}], [{rings: 99}]].map(ringsIn), [0, 0, 4, 56, 15]);
+  assert.deepEqual([0, 28, 56].map(extraAir), [0, stronger.oxygen/2, 15]);
+  assert.equal(capacity + extraAir(56), 105);
+  assert.deepEqual([0, 28, 56].map(lasting), [1, 1.125, 1.25]);
+  for (const [had, says] of [[0, /\n\+\d seconds? of oxygen$/], [15, /\n(Beat 15 rings to get stronger|You have every ring)!$/]]) {
+    let end = null, result = '';
+    const body = Object.assign(swimmer(), roomy), r = new Rides(3, 1), hand = rider('good', 1), bests = [{best: 10, stars: 1, rings: had}];
+    r.settle(body, bests);
+    let rings = 0;
+    for (let t = 0; t < 90 && !end; t += step) {
+      body.speed = r.speed(4);
+      body.agile = r.agility;
+      const [across, down] = hand(r.on && r.ride, body, t);
+      advance(body, across, ease(body, down, '', step), step);
+      r.advance(body, {across, bests}, (event, what) => {
+        if (event === 'ring') assert.equal(r.rings, ++rings);
+        // The game keeps the best one as soon as it hears the end.
+        if (event === 'end') { end = what; bests[0] = {best: what.score, stars: what.stars, rings: Math.max(had, what.rings)}; }
+      });
+      result = r.result;
+    }
+    assert.ok(end && end.rings === rings && rings > 8);
+    assert.match(result, new RegExp(`:ring: ${rings} of 15 rings`));
+    assert.match(result, says);
+  }
 });

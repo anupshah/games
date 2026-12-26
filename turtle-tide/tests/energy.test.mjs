@@ -251,3 +251,16 @@ test('a pale jellyfish gives less energy than a fish, and never fills it past fu
   for (let i = 0; i < 100; i++) energy.feed(snack);
   assert.ok(energy.level <= 1);
 });
+
+test('rings make the energy last longer, and change neither the top speed nor the rest', () => {
+  const times = [1, 1.125, 1.25].map(lasts => {
+    const energy = new Energy(1, lasts);
+    assert.equal(energy.speed, fastest);
+    let time = 0;
+    for (; energy.level > .35; time += step) energy.advance(step);
+    rest(energy, 900);
+    assert.ok(Math.abs(energy.level - resting) < 1e-3);
+    return time;
+  });
+  assert.ok(Math.abs(times[1]/times[0] - 1.125) < .01 && Math.abs(times[2]/times[0] - 1.25) < .01, times.join());
+});

@@ -22,8 +22,10 @@ export function pace(level) {
 }
 
 export class Energy {
-  constructor(level=starting) {
+  // `lasts` is how many times as long it takes to fade, which rides.js works out from the rings.
+  constructor(level=starting,lasts=1) {
     this.level = level;
+    this.lasts = lasts;
     this.speed = pace(level);
   }
 
@@ -32,7 +34,7 @@ export class Energy {
 
   // `full` holds it at the top, for a race.
   advance(dt,full=false) {
-    this.level = full ? 1 : resting + (this.level-resting)*Math.exp(-dt/fade);
+    this.level = full ? 1 : resting + (this.level-resting)*Math.exp(-dt/(fade*this.lasts));
     this.speed = near(this.speed,pace(this.level),dt,settling);
     return this.speed;
   }

@@ -70,19 +70,29 @@ export const prize = {
   ring:5, // How many fish a ring is worth at the end,
   hit:5, // and how many each knock takes away. They're never fewer than none.
   near:.35, // A ring counts this far outside it too.
-  shown:4.5 // How long the stars stay.
+  shown:6.5 // How long the stars and what was won stay.
+};
+// What all the rings give together, once each ride's best try has every one. Each ring gives the same share.
+export const stronger = {
+  oxygen:15, // Seconds more in a full breath.
+  energy:.25 // The energy above resting takes this much longer to fade, so it goes a fifth more slowly.
 };
 export const words = {
-  seen:(n,known)=>known ? 'Fast ride '+n+'!\nSwim through the ring' : 'Swim through the ring\nfor a fast ride!',
+  // `every` is for a player who already has all its rings. Names between colons are small pictures, which hud.js draws.
+  seen:(n,known,every)=>(known ? 'Fast ride '+n+'!' : 'Swim through the ring!')+'\n'+(every ? 'Swim through the ring' : ':ring: Rings make you stronger!'),
   on:'Swim through all the rings!',
   read:3.2, // How long that one stays.
   tries:'Your best try counts', // With the button for another one.
   stars:n=>'★'.repeat(n)+'☆'.repeat(3-n),
-  over:({stars,score,best,fresh})=>words.stars(stars)+'\n'+score+' fish! '+(fresh ? 'New best!' : 'Best '+best),
-  // After another try in the same dive. `added` is how many more fish it was worth than the best one there, `top`. `best` is the best of any
-  // dive before it. There are no stars for a ride that was left.
-  another:({stars,score,added,top,best})=>(stars ? words.stars(stars)+'\n' : '')+score+' fish'
-    +(added ? '! '+(stars && score>best ? 'New best!' : 'Even better!')+'\n'+added+' more fish' : '\nYour best '+(top<best ? 'this dive ' : '')+'is still '+top+' fish')
+  rings:(rings,of)=>':ring: '+rings+' of '+of+' rings',
+  // What a finished ride's rings won. `had` is the most in any one try before it, and `extra` is how many more seconds of oxygen they give.
+  won:({rings,of,had,extra})=>rings>had ? '+'+(extra ? extra+' second'+(extra===1 ? '' : 's')+' of oxygen' : ' a little more oxygen')
+    : had>=of ? 'You have every ring!' : had ? 'Beat '+had+' ring'+(had===1 ? '' : 's')+' to get stronger!' : 'Each ring makes you stronger!',
+  over:({stars,score,best,fresh,...loops})=>words.stars(stars)+'\n'+words.rings(loops.rings,loops.of)+'\n:fish: '+score+' fish! '+(fresh ? 'New best!' : 'Best '+best)+'\n'+words.won(loops),
+  // After another try in the same dive. It has to be short, because the rings and what they won come with it. `added` is how many more fish it was worth than the best one there, `top`. `best` is the best of any
+  // dive before it. There are no stars or rings for a ride that was left.
+  another:({stars,score,added,top,best,...loops})=>(stars ? words.stars(stars)+'\n'+words.rings(loops.rings,loops.of)+'\n' : '')+':fish: '+score+' fish'
+    +(added ? '! '+(stars && score>best ? 'New best!' : added+' more!') : '. Best '+(top<best ? 'this dive ' : '')+top)+(stars ? '\n'+words.won(loops) : '')
 };
 
 // The three rides. `own` is how fast the turtle swims, and `water` is how fast the stream carries it on top of that. `stars` are the
@@ -154,6 +164,12 @@ export const net = {long:{sides:8, above:5, below:8}, wide:8.2, low:17.5};
 export const keel = {up:.5, r:3.3};
 // The old wreck rests on a rock. It's open at both ends and at the top. Its sides are `half` a width from the middle, by how far along they are.
 export const hulk = {long:24, half:[[0,3.6],[8,4.1],[16,4],[24,2.8]], rail:6.2, floor:11.4, rock:{r:6.5, top:12.2}};
+
+const allRings = rides.reduce((n,ride)=>n+ride.rings.length,0);
+// How many rings count, from the most in any one try of each ride. `bests` can come from before they were counted.
+export const ringsIn = bests=>rides.reduce((n,ride,i)=>n+Math.min(ride.rings.length,bests[i]?.rings ?? 0),0);
+export const extraAir = rings=>stronger.oxygen*rings/allRings;
+export const lasting = rings=>1+stronger.energy*rings/allRings;
 
 export const most = ride=>ride.rings.length*prize.ring+(ride.rings.length)*shoals.length;
 export const starsFor = (ride,score)=>score>=ride.stars[1]*most(ride) ? 3 : score>=ride.stars[0]*most(ride) ? 2 : 1;
@@ -311,6 +327,8 @@ export class Rides {
   // How many stars it would have if it ended now.
   get stars() { return this.ride && this.points>=1 ? starsFor(this.ride.plan,this.points) : 0; }
   get fish() { return this.ride?.fish ?? []; }
+  // How many rings it has been through so far.
+  get rings() { return this.ride?.passed ?? 0; }
 
   // For trying one: put its ring there before the dive starts.
   settle(turtle,bests) {
@@ -332,7 +350,7 @@ export class Rides {
   again() { if (this.on) this.ride.resumed = 0; }
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `turn` when a ring can start to look for room, `calm` is false when the ring has to go,
-  // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score and stars of
+  // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score, stars and rings of
   // each ride, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'end' or 'left', and 'again' once the
   // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
   advance(turtle,{quiet=true,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],keep=[],time=0},on=()=>{}) {
@@ -340,13 +358,13 @@ export class Rides {
     this.#over = Math.max(0,this.#over-step);
     if (ready) this.#come(turtle,quiet,turn,air,left,bests,keep);
     if (this.ring) this.#wait(turtle,calm && air>=riding.low && left>=riding.leaves,bests,on);
-    if (this.ride) this.#carry(turtle,across,hand,time,on);
+    if (this.ride) this.#carry(turtle,across,hand,time,bests,on);
     if (this.#offer || this.#veil) this.#revisit(turtle,calm && left>=riding.spare,on);
     this.#anchor();
     this.#float(turtle);
     const {ride,ring} = this;
     this.result = this.#over ? this.#said : '';
-    this.words = ring && !ring.leaving && ring.age>.5 ? words.seen(ring.n+1,!!bests[ring.n]?.stars || ring.n>0) : this.on && ride.age<words.read ? words.on : '';
+    this.words = ring && !ring.leaving && ring.age>.5 ? words.seen(ring.n+1,!!bests[ring.n]?.stars || ring.n>0,bests[ring.n]?.rings>=rides[ring.n].rings.length) : this.on && ride.age<words.read ? words.on : '';
   }
 
   #rest(wait) { this.#at = this.#clock+(this.#trying ? riding.soon : between(wait,this.#random())); }
@@ -430,7 +448,7 @@ export class Rides {
   get #bonus() { return Math.max(0,this.ride.passed*prize.ring-this.ride.hits*prize.hit); }
 
   // The stream moves the turtle along, and the player steers within it.
-  #carry(turtle,across,hand,time,on) {
+  #carry(turtle,across,hand,time,bests,on) {
     const r = this.ride, {plan,way} = r, was = {s:r.s,x:r.x,y:r.y};
     r.age += step;
     for (const g of [r.door,...r.rings]) {
@@ -492,7 +510,7 @@ export class Rides {
     this.#eat(turtle,hand,time,on);
     this.points = this.#bonus+r.caught;
     r.out = Math.abs(now.x)>stream.out ? r.out+step : 0;
-    if (r.s>=plan.long) this.#end(on);
+    if (r.s>=plan.long) this.#end(bests,on);
     else if (r.out>stream.leaves) {
       r.over = step;
       r.left = true;
@@ -550,13 +568,16 @@ export class Rides {
     on('fish',eaten,!r.top);
   }
 
-  #end(on) {
-    const r = this.ride, bonus = this.#bonus, score = bonus+r.caught;
+  #end(bests,on) {
+    // `bests` changes as soon as the end is heard.
+    const r = this.ride, rings = r.passed, had = bests[r.n]?.rings ?? 0, before = ringsIn(bests), after = before+Math.max(0,rings-had);
+    const loops = {rings,of:r.rings.length,had,extra:Math.round(extraAir(after))-Math.round(extraAir(before))};
+    const bonus = this.#bonus, score = bonus+r.caught;
     r.over = step;
     this.#rest(riding.again);
     this.#suggest(r);
-    const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars}) ?? score;
-    this.#tell(top ? words.another({stars,score,added,top,best}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best}));
+    const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars,rings}) ?? score;
+    this.#tell(top ? words.another({stars,score,added,top,best,...loops}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best,...loops}));
   }
   // Count a try, and return how many more fish that makes.
   #settle(score) {

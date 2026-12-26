@@ -157,3 +157,38 @@ test('a bag’s extra drain never takes the last part of a step below nothing', 
     }
   }
 });
+
+test('a turtle with rings holds more, fills up to that, and is warned at the same seconds left', () => {
+  for (const more of [0, 7.5, 15]) {
+    const full = capacity + more, air = new Air(full, full);
+    assert.deepEqual([air.level, air.full], [full, full]);
+    for (const [left, warning] of [[10 + step, ''], [10, 'up'], [6 + step, 'up'], [6, 'urgent']]) {
+      tick(air, Math.round((air.level - left) / step));
+      near(air.level, left);
+      assert.equal(air.warning, warning);
+    }
+    tick(air, Math.round(1 / step), .01);
+    near(air.level, full);
+  }
+});
+
+test('growing adds the same seconds to what is left, also in the middle of a breath', () => {
+  const air = new Air(40);
+  air.grow(capacity + 5);
+  near(air.level, 45);
+  air.grow(capacity + 5);
+  air.grow(capacity);
+  near(air.level, 45);
+  near(air.full, capacity + 5);
+  tick(air, Math.round(.5 / step), .01);
+  const {level} = air;
+  air.grow(capacity + 8);
+  air.advance(.01);
+  assert.ok(air.level > level);
+  tick(air, Math.round(.5 / step), .01);
+  near(air.level, capacity + 8);
+  // One that has run out stays out.
+  const empty = new Air(0);
+  empty.grow(capacity + 5);
+  assert.equal(empty.level, 0);
+});

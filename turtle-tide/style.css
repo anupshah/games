@@ -225,6 +225,22 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
 #way { white-space: pre-line; }
 #again { gap: .4em; min-height: 48px; margin-top: .6em; padding: .3em 1.1em; font-size: clamp(17px, 2.4dvh, 21px); & svg { fill: currentColor; stroke-width: 2; } }
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
+/* The best number of rings in each fast ride. Each circle fills up like the ring it stands for. */
+#loops {
+  display: flex;
+  align-items: center;
+  gap: .3em .6em;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: .3em .9em .3em .5em;
+  margin: 0 auto .8em;
+  font-size: clamp(15px, 2.2dvh, 20px);
+  & span:not(.said) { display: flex; gap: .2em; }
+  & svg { width: 2.4em; stroke: #ffffff40; stroke-width: 4.5; }
+  & .got { stroke: #ffe04f; transform: rotate(-90deg); transform-origin: center; }
+  & text { fill: white; stroke: none; text-anchor: middle; font-size: 17px; font-weight: 900; }
+  & b { color: #ffe77a; font-weight: 900; line-height: 1.15; white-space: pre-line; }
+}
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {
   --top: max(10px, env(safe-area-inset-top));
@@ -305,7 +321,7 @@ aside {
   }
   80%, 100% { outline: 4px solid transparent; outline-offset: var(--ring); }
 }
-#news, #spotted, #wanted {
+#news, #spotted, #wanted, .said {
   position: absolute;
   width: 1px;
   height: 1px;
@@ -316,6 +332,37 @@ aside {
 #drain { transition: transform 1s linear; }
 .reading { width: 100%; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
 #depth { color: white; font-size: .82em; }
+/* The end of a bar stays empty until the rings have made the turtle that much stronger. */
+.bar .gauge { position: relative; align-self: flex-start; width: calc(100% * var(--full, 1)); @media (prefers-reduced-motion: no-preference) { transition: width .9s cubic-bezier(.3,1.5,.5,1); } }
+.bar[data-won]:not([data-won='']) {
+  border-color: #ffe04f;
+  outline: 3px solid #ffe04f;
+  box-shadow: 0 0 24px 6px #ffd34fb3;
+  position: relative;
+  z-index: 2;
+  /* What it has just won, in gold. */
+  & .gauge { height: 9px; }
+  & .gauge::after { content: ''; position: absolute; inset: 0 0 0 auto; width: calc(100% * var(--grown, 0)); background: #ffe04f; }
+  &::after {
+    content: attr(data-won);
+    position: absolute;
+    z-index: 2;
+    top: .15em;
+    right: .5em;
+    padding: 0 .4em;
+    border-radius: 10px;
+    background: #ffe04f;
+    color: #2b1500;
+    text-shadow: none;
+    font-weight: 1000;
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  @media (prefers-reduced-motion: no-preference) { animation: prize .6s cubic-bezier(.2,1.5,.4,1); }
+}
+/* It has more to say than the oxygen bar, and mustn't cover the number. */
+#energy.bar[data-won]:not([data-won=''])::after { top: .35em; padding: 0 .3em; font-size: .68em; }
+@keyframes prize { from { scale: 1; } 40% { scale: 1.12; } }
 .gauge { width: 100%; height: 6px; border-radius: 8px; overflow: hidden; background: #000e26a6; }
 #fill, #charge, #drain { height: 100%; background: currentColor; transform-origin: left; border-radius: inherit; }
 .catch {
@@ -330,10 +377,15 @@ aside {
   background: linear-gradient(#0a5a80, #063a5c);
 }
 #hint[data-from=stars] {
-  max-width: 13em; /* Browsers measure every line at the size of the first one. */
+  max-width: 14.5em; /* Browsers measure every line at the size of the first one. */
   text-align: center;
   &::first-line { font-size: 1.7em; line-height: 1.1; color: #ffe04f; }
 }
+#hint .won { color: #b9ff7a; font-weight: 1000; }
+#hint:has(.won)[data-from=treat] { text-align: center; &::first-line { font-size: 1.35em; color: #ffe04f; } }
+svg.loop { width: 1em; stroke: #ffe04f; stroke-width: 4; vertical-align: -.14em; }
+svg.fish { width: 1.35em; fill: #ffcf35; stroke: none; vertical-align: -.08em; & circle { fill: #193d4d; } }
+svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
 /* After a fast ride. It's where thumbs are, and big enough to hit while the other one steers. */
 #retry {
   position: absolute;
@@ -375,13 +427,14 @@ aside {
   font-size: clamp(19px, 2.8dvh, 25px);
   font-weight: 850;
   & .gauge { height: 8px; }
-  & :is(#left, #points) { display: inline-block; font-size: 1.7em; line-height: 1.12; font-weight: 1000; color: #ffe77a; }
+  & :is(#left, #points, #rings) { display: inline-block; font-size: 1.7em; line-height: 1.12; font-weight: 1000; color: #ffe77a; }
   & #drain { background: linear-gradient(90deg, #ff8fb1, #ffd45e, #8dff9a, #6fe3ff); }
   & #along { height: 100%; border-radius: inherit; transform-origin: left; background: #ffe77a; }
   & #stars { color: #ffe04f; letter-spacing: .04em; }
   & #top { font-size: .8em; }
   & .reading { gap: .5em; }
-  &:has(#top:not([hidden])) { width: min(250px, 62vw); }
+  &:is(#ride) { width: min(230px, 66vw); & .reading + .reading { font-size: .8em; line-height: 1.2; } }
+  & #passed { display: inline-block; transform-origin: left; }
   &[data-last]:not([data-last='']) #left {
     color: #ff9d7a;
     @media (prefers-reduced-motion: no-preference) { animation: beat 1s ease-out infinite; }
@@ -1029,7 +1082,7 @@ dialog {
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
-  #race, #ride { right: var(--right); width: min(200px, 26vw); }
+  #race, #ride#ride { right: var(--right); width: min(200px, 26vw); }
   #hint:is([data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */

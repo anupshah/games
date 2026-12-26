@@ -4,11 +4,27 @@ import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
 import { drawMap } from './map.js';
 import { lasts } from './race.js';
-import { words } from './rides.js';
+import { stronger, words } from './rides.js';
 
 const element = id=>document.getElementById(id);
+const glows = 5000; // Milliseconds that a bar shows what it has won.
 const ordinal = n=>n+({1:'st',2:'nd',3:'rd'}[n] ?? 'th');
 const format = seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
+
+// The small pictures that words can have in them, by the name between colons.
+const pictures = {
+  ring:'<svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>',
+  fish:'<svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>',
+  energy:'<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>'
+};
+const picture = /:(ring|fish|energy): ?/g;
+// A line that starts with a plus is something the player has won.
+const draw = text=>text.split('\n').map(line=>{
+  const drawn = line.replace(picture,(_,name)=>pictures[name]+' ');
+  // The energy bar shows this last part, so it's only said.
+  const longer = line.endsWith(' oxygen') ? '<span class="said">, and your energy lasts longer</span>' : '';
+  return line.startsWith('+') ? '<b class="won">'+drawn+longer+'</b>' : drawn;
+}).join('\n');
 
 export function bindHUD(game,study) {
   const menu = document.querySelector('main');
@@ -24,6 +40,7 @@ export function bindHUD(game,study) {
   const again = element('again');
   const map = element('map');
   const info = element('info');
+  const loops = element('loops');
   const score = element('score');
   const caught = document.querySelector('.catch');
   const cues = element('cue');
@@ -106,6 +123,8 @@ export function bindHUD(game,study) {
     goals.hidden = controls.hidden || !map.hidden || !!choice;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
+    loops.hidden = phase!=='ready' || !game.loops || choice==='sure';
+    loops.innerHTML = loops.hidden ? '' : bestRings(game.loops,game.extra);
     const open = ['ready','paused','break','rested'].includes(phase); // The dive hasn't ended.
     result.textContent = [
       game.score && game.score+' fish',
@@ -118,6 +137,11 @@ export function bindHUD(game,study) {
     // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
     if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   }
+  // Each ride's best number of rings, with a circle that fills up, and what they give.
+  const bestRings = (all,extra)=>'<span aria-hidden="true">'+all.map(([rings,of])=>'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/>'
+    +(rings ? '<circle class="got" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="'+Math.round(100*rings/of)+' 100"/>' : '')+'<text x="22" y="28">'+rings+'</text></svg>').join('')+'</span>'
+    +'<span class="said">Most rings: '+all.map(([rings,of],i)=>'ride '+(i+1)+', '+rings+' of '+of).join('; ')+'. </span>'
+    +'<b>'+(extra ? '+'+extra+' second'+(extra===1 ? '' : 's')+'\nof oxygen' : 'Rings make\nyou stronger!')+'</b>';
   game.watch('phase',show);
   game.watch('reason',()=>{ if (game.phase==='ready') show('ready'); });
   // The phone was turned round.
@@ -135,10 +159,32 @@ export function bindHUD(game,study) {
       {}
     ],{duration:480,easing:'ease-out'});
   });
+  const filled = ()=>{ element('fill').style.transform = 'scaleX('+Math.min(1,game.air/game.full)+')'; };
   game.watch('air',value=>{
     element('air').value = Math.ceil(value)+'s';
-    element('fill').style.transform = 'scaleX('+value/capacity+')';
+    filled();
   });
+  // Both bars have room at the end for all that the rings can give. A second is as long on the oxygen bar whatever the turtle's full breath is.
+  let full = game.full;
+  game.watch('full',now=>{
+    const most = capacity+stronger.oxygen, grown = now-full;
+    full = now;
+    hud.style.setProperty('--full',(now/most).toFixed(4));
+    filled();
+    if (grown<=0 || game.phase!=='playing') return;
+    hud.style.setProperty('--grown',Math.max(.05,grown/now).toFixed(4));
+    glow(element('reserve'),grown>=.5 ? '+'+Math.round(grown)+'s' : '+');
+    glow(element('energy'),'Longer!');
+  });
+  // Show what a bar has won, for a few seconds.
+  function glow(bar,text) {
+    clearTimeout(bar.glowing);
+    bar.dataset.won = text;
+    bar.glowing = setTimeout(()=>{
+      bar.dataset.won = '';
+      hud.style.setProperty('--grown',0);
+    },glows);
+  }
   game.watch('energy',value=>{
     const shown = Math.round(value*100);
     element('power').value = shown;
@@ -148,6 +194,8 @@ export function bindHUD(game,study) {
   });
   // The seconds left are said only at the start, for players who can't see them.
   game.watch('racing',state=>{
+    // A race leaves the turtle with full energy.
+    if (hud.dataset.racing==='on' && !state && game.phase==='playing') glow(element('energy'),'Full!');
     hud.dataset.racing = state;
     element('race').hidden = state!=='on';
     element('news').textContent = state==='on' ? 'Go! '+lasts+' seconds to catch as many fish as you can.' : '';
@@ -168,6 +216,11 @@ export function bindHUD(game,study) {
     if (on) element('news').textContent = 'Try again? '+words.tries+'. Press Enter.';
   });
   game.watch('ride',points=>{ element('points').value = points; });
+  game.watch('rings',n=>{
+    const more = n>Number(element('rings').value);
+    element('rings').value = n;
+    if (more && !matchMedia('(prefers-reduced-motion: reduce)').matches) element('passed').animate([{scale:1.4},{}],{duration:420,easing:'ease-out'});
+  });
   // Another try at the same ride has the best one to beat.
   game.watch('top',top=>{
     element('top').hidden = !top;
@@ -200,7 +253,11 @@ export function bindHUD(game,study) {
   game.watch('lost',seconds=>{ element('reserve').dataset.lost = seconds ? '−'+Math.round(seconds)+'s' : ''; });
   game.watch('steering',how=>{ hud.dataset.steering = how; });
   game.watch('steering',()=>{ if (game.warning) warnOf(game.warning); });
-  game.watch('hint',text=>{ element('hint').textContent = text; });
+  game.watch('hint',text=>{
+    element('hint').textContent = text.replace(picture,'');
+    const drawn = draw(text);
+    if (drawn!==text) element('hint').innerHTML = drawn;
+  });
   game.watch('hinting',from=>{ element('hint').dataset.from = from; });
   game.watch('asking',on=>{ element('speech').textContent = on ? asking.words : ''; });
   game.watch('breathing',breathing=>{
