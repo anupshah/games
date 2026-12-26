@@ -11,15 +11,16 @@ const between = (low, high) => low + Math.random() * (high - low);
 // which are generated. A sound that fails to load stays silent.
 const names = ['count-3', 'count-2', 'count-1', 'plunge', 'dive', 'stream', 'fizz-1', 'fizz-2',
   'fish-1', 'fish-2', 'fish-3', 'nose-1', 'nose-2', 'nose-3', 'sweep-1', 'sweep-2', 'sweep-3',
-  'urgent', 'breath', 'scuba-in', 'scuba-out'];
+  'urgent', 'breath', 'scuba-in', 'scuba-out', 'children'];
 const effectsLevel = .55;
 const musicLevel = .42;
 const chimes = .9; // How loud a whole group of fish is, next to one fish.
 const mouthfuls = .42; // How loud one mouthful of a ball of fish is, next to one fish.
 const clicking = .75, whistling = .17; // How loud a dolphin's clicks and whistles are beside the turtle.
-const wading = 1.1, murmuring = .5; // How loud the steps of somebody paddling, and the murmur of them talking, are beside the turtle. With 0 there's no murmur.
-// Who's talking, as [pitch, loudness]: two grown-ups and two children. Water lets through only the low part of a voice, so there are no words.
-const talkers = [[118, 1], [196, .8], [262, .55], [294, .45]], muffled = 560;
+const wading = 1.1; // How loud the steps of somebody paddling are beside the turtle.
+// The children playing where people paddle. `loud` is beside the turtle. Water muffles them, so little above these pitches comes through from
+// far off and from close by. While the turtle's head is out for a breath, they're `out` times as loud and nearly as clear as in the air.
+const children = {loud:1, muffled:[900, 1700], clear:7000, out:1.25, loop:20}; // It goes round after `loop` seconds.
 const rumbling = 1, thuds = 5, swishes = 1.25, muddy = 380; // How loud a ship's engine is right beside the turtle, how many beats a second it has, how many swishes, and the highest pitch that comes through from far off.
 const rushing = {inside:.38, outside:.34, swells:.16, splash:1.1}; // How loud the great current is in it and beside it, how much of that comes and goes, and how loud the splash of its side is.
 const zapped = .36; // How loud the zap from a jellyfish is.
@@ -46,7 +47,7 @@ const whistles = [
 // browsers ask for before any sound, and leaving the game.
 export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
-  let clicksIn = 0, whistleIn = .6, chat, talk, motor, motorSound, torrent, shock, shocking;
+  let clicksIn = 0, whistleIn = .6, talk, motor, motorSound, torrent, shock, shocking;
   const clicks = [];
   let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
@@ -127,7 +128,6 @@ export function sounds(game, theme) {
             samples[i] = raw[samples.length + i] * (1 - mix) + raw[i] * mix;
           }
         }
-        chat = talking();
         motorSound = engine();
       }
       names.forEach(load);
@@ -231,27 +231,6 @@ export function sounds(game, theme) {
     v.gain.gain.setTargetAtTime(0, now, .1);
     for (const source of v.sources) source.stop(now + .6);
   }
-  // Nine seconds of people talking a little way off, made once and played round and round. Each talks for a second or so and then
-  // stops. Every part of a word has a loudness and a pitch, and nothing that would make it a word.
-  function talking() {
-    const rate = 8000, long = 9, buffer = context.createBuffer(1, rate * long, rate), samples = buffer.getChannelData(0);
-    for (const [pitch, loud] of talkers) {
-      let phase = 0;
-      for (let at = between(.1, 1.6); at < long - 1.9; at += between(.7, 2.2)) {
-        const parts = 3 + Math.floor(Math.random() * 5), tune = between(.94, 1.1);
-        for (let k = 0; k < parts; k++) {
-          const lasts = between(.12, .24), from = pitch * tune * (1.1 - .2 * k / parts) * between(.95, 1.06), n = Math.floor(lasts * rate), strong = loud * between(.5, 1), dark = between(.35, .8);
-          for (let i = 0, start = Math.floor(at * rate); i < n; i++) {
-            const t = i / n;
-            phase += 2 * Math.PI * from * (1 + .06 * Math.sin(Math.PI * t)) / rate;
-            samples[start + i] += .22 * strong * Math.sin(Math.PI * t) ** 1.2 * (Math.sin(phase) + dark * Math.sin(2 * phase) + .5 * dark * Math.sin(3 * phase));
-          }
-          at += lasts * between(.85, 1.15);
-        }
-      }
-    }
-    return buffer;
-  }
   function endTalk() {
     if (!talk) return;
     const {v} = talk, now = context.currentTime;
@@ -259,26 +238,31 @@ export function sounds(game, theme) {
     v.gain.gain.setTargetAtTime(0, now, .12);
     for (const source of v.sources) source.stop(now + .7);
   }
-  // People paddling, talking above the water. `near` runs from 0 to 1. Like the pod, they're quiet while there's anything to listen for.
+  // Children playing above the water. `near` runs from 0 to 1. Like the pod, they're quiet while there's anything to listen for.
   function paddlers(near, side, dt, danger) {
-    if (!murmuring || near < .02 || !playing() || game.warning || danger) return endTalk();
+    if (near < .01 || !playing() || game.warning || danger) return endTalk();
     if (!talk) {
-      const v = voice('people'), source = context.createBufferSource(), pan = context.createStereoPanner(), low = context.createBiquadFilter(), lower = context.createBiquadFilter();
-      for (const f of [low, lower]) {
-        f.type = 'lowpass';
-        f.Q.value = .5;
-        f.frequency.setValueAtTime(muffled, context.currentTime);
-      }
-      source.buffer = chat;
+      const clip = clips.get('children');
+      if (!clip) return;
+      const v = voice('people'), source = context.createBufferSource(), pan = context.createStereoPanner(), low = context.createBiquadFilter();
+      low.type = 'lowpass';
+      low.Q.value = 0;
+      low.frequency.setValueAtTime(children.muffled[0], context.currentTime);
+      source.buffer = clip.buffer;
       source.loop = true;
+      source.loopStart = clip.start;
+      source.loopEnd = clip.start + children.loop;
       v.gain.gain.value = 0;
-      source.connect(low).connect(lower).connect(pan).connect(v.gain);
-      v.nodes.push(low, lower, pan);
-      startSource(v, source, context.currentTime, Infinity, Math.random() * 6);
-      talk = {v, pan};
+      source.connect(low).connect(pan).connect(v.gain);
+      v.nodes.push(low, pan);
+      startSource(v, source, context.currentTime, Infinity, clip.start + between(0, children.loop));
+      talk = {v, pan, low};
     }
-    talk.v.gain.gain.setTargetAtTime(murmuring * near * (game.breathing ? 1.3 : 1), context.currentTime, .25);
-    talk.pan.pan.setTargetAtTime(side * .7, context.currentTime, .25);
+    // `near` drops quickly, but a crowd can be heard from further off than one person's steps.
+    const now = context.currentTime, [far, close] = children.muffled, loud = near ** .6;
+    talk.v.gain.gain.setTargetAtTime(children.loud * loud * (game.breathing ? children.out : 1), now, .25);
+    talk.low.frequency.setTargetAtTime(game.breathing ? children.clear : far + (close - far) * loud, now, game.breathing ? .06 : .15);
+    talk.pan.pan.setTargetAtTime(side * .6, now, .25);
   }
   // Four seconds of a big, slow engine and its propeller, made once and played round and round. A phone's small speaker plays almost nothing
   // below about 450 Hz, so each beat of the engine also has a knock above that, and the propeller churns the water in time with it.

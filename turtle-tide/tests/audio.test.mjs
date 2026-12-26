@@ -27,8 +27,8 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.ok(targets.some(e => Math.abs(e[1] - .3285) < 1e-9));
   assert.ok(targets.some(e => Math.abs(e[1] - .12) < 1e-9));
   audio.unlock();
-  assert.equal(context.buffers, 4); // The water, the people talking, a ship's engine and the zap.
-  assert.equal(context.decoded, 21);
+  assert.equal(context.buffers, 3); // The water, a ship's engine and the zap.
+  assert.equal(context.decoded, 22);
   assert.equal(Context.instances.length, contexts);
   audio.mute();
   context.advance(.1);
@@ -387,7 +387,7 @@ test('a pod clicks and whistles more as it comes near, and is quiet for a warnin
   assert.equal(playing(), 0);
 });
 
-test('people paddling murmur in one voice of their own, and are quiet for a warning, a danger and a pause', async () => {
+test('children playing are one sound of their own, and are quiet for a warning, a danger and a pause', async () => {
   const {audio, game, context} = await setup();
   const playing = () => context.nodes.filter(n => n.source && !n.ended && n.connected).length;
   const listen = (near, danger) => {
@@ -423,6 +423,20 @@ test('people paddling murmur in one voice of their own, and are quiet for a warn
   audio.mute();
   context.advance(.1);
   assert.equal(playing(), 0);
+});
+
+test('children playing are muffled under water, more from far off, and clear while the turtle breathes', async () => {
+  const {audio, game, context} = await setup();
+  const pitch = near => {
+    audio.paddlers(near, 0, .05);
+    return context.nodes.filter(n => n.type === 'lowpass').at(-1).frequency.events.at(-1)[1];
+  };
+  const far = pitch(.1), close = pitch(1);
+  game.breathing = true;
+  const out = pitch(1);
+  assert.ok(far > 700 && close > far && close < 2500 && out > 5000, `${far} ${close} ${out}`);
+  const [source] = context.nodes.filter(n => n.source && n.loopEnd && !n.ended).slice(-1);
+  assert.equal(Math.round(source.loopEnd - source.loopStart), 20);
 });
 
 test('a ship’s engine has plenty of sound that a phone’s small speaker can play', async () => {
@@ -595,7 +609,7 @@ test('sounds that fail to load stay silent and leave the rest working', async ()
   silent.unlock();
   await settle();
   silent.unlock();
-  assert.equal(later.decoded, 21);
+  assert.equal(later.decoded, 22);
   assert.notEqual(Context.instances.at(-1), context);
   audio.mute();
 });
@@ -603,7 +617,7 @@ test('sounds that fail to load stay silent and leave the rest working', async ()
 test('every sound the game asks for is in the sounds folder', () => {
   const source = readFileSync(new URL('../audio.js', import.meta.url), 'utf8');
   const names = [...source.match(/const names = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
-  assert.equal(names.length, 21);
+  assert.equal(names.length, 22);
   for (const name of names) assert.ok(existsSync(new URL(`../sounds/${name}.m4a`, import.meta.url)), name);
 });
 

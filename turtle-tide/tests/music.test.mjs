@@ -538,7 +538,7 @@ for (const music of [false, true]) for (const sound of [false, true]) {
     audio.unlock();
     await settle();
     assert.equal(Context.instances.length - contexts, Number(music || sound));
-    assert.equal(fetched.length, sound ? 21 : 0);
+    assert.equal(fetched.length, sound ? 22 : 0);
     if (!music && !sound) return audio.mute();
     const context = Context.instances.at(-1);
     const play = seconds => {
