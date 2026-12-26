@@ -35,6 +35,32 @@ test('one context and reusable buffers, one ocean graph across repeated updates;
   assert.equal(context.active, 2); // The reused master and ocean levels only.
 });
 
+test('every fast ride ring has a full bell and a run of bright chimes, rising through all 22 rings', async () => {
+  const {audio, context} = await setup();
+  const ring = row => {
+    const before = context.nodes.length;
+    audio.ring(row);
+    const nodes = context.nodes.slice(before), tones = nodes.filter(n => n.source);
+    const pitch = n => n.frequency.events[0][1];
+    const run = tones.filter(n => n.started > context.currentTime);
+    assert.ok(new Set(run.map(n => n.started)).size >= 5);
+    assert.ok(run.every(n => pitch(n) > 450 && n.started < context.currentTime + .5));
+    assert.ok(tones.some(n => n.started === context.currentTime && pitch(n) > 450 && n.ends > n.started + 1));
+    assert.ok(nodes.some(n => n.gain.events.some(([event, level]) => event === 'linear' && level >= .3)));
+    context.advance(2);
+    assert.ok(nodes.every(n => !n.connected));
+    return pitch(tones[0]);
+  };
+  const first = ring(1);
+  let previous = first;
+  for (let row = 2; row <= 22; row++) {
+    const next = ring(row);
+    assert.ok(next > previous);
+    previous = next;
+  }
+  assert.equal(ring(1), first);
+});
+
 test('rapid catches are capped and every transient disconnects, including future notes', async () => {
   const {audio, context} = await setup();
   for (let i = 0; i < 80; i++) audio.fish();

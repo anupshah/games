@@ -124,23 +124,23 @@ export const rides = [
       {kind:'ship', at:430}, {kind:'below', at:430, deep:7.9},
       {kind:'sides', at:460, x:-3, gap:2.2}, {kind:'above', at:460, deep:5.5}, {kind:'below', at:460, deep:10.3}
     ]},
-  {long:500, own:5.5, water:6, size:2, stars:[.4,.75], follows:.4, straightens:1.3, looks:.85, sees:12,
-    twists:[[0,0,6],[24,0,6],[66,-.5,4.2],[112,.5,11],[156,-.5,4.4],[202,.55,11.2],[232,.55,11.2],[278,-.5,5],[322,.4,11],[366,-.55,11.2],[410,.5,4.4],[452,-.35,10],[484,0,6.5],[500,0,6]],
-    rings:[[26,0,6],[50,-2.6,4.8],[72,-1,4],[92,2.8,7.4],[114,1,10.8],[136,-2.8,7.8],[158,0,4.6],[180,3,7.6],[204,2,11.4],[230,-2,10.6],[256,-3,7.6],[282,0,4.8],[302,2.8,7.6],[324,0,10.8],[346,-3,11.4],[368,-1,10.8],[392,3,7],[414,0,4.4],[434,-2.6,7.4],[456,0,9.6],[480,0,6.8],[500,0,6]],
+  {long:500, own:5.5, water:6, size:2, stars:[.4,.75], follows:.5, straightens:1.3, looks:.85, sees:12,
+    twists:[[0,0,6],[24,0,6],[66,-.88,4],[112,.9,15.5],[156,-.9,4],[202,.9,15.5],[232,.9,15.5],[278,-.9,4.8],[322,.86,15.5],[366,-.9,15],[410,.9,4],[452,-.82,15],[484,0,6.5],[500,0,6]],
+    rings:[[26,0,6],[50,-2.6,4.6],[72,-1,4.2],[92,2.8,9.4],[114,1,15],[136,-2.8,9.2],[158,0,4.2],[180,3,9.4],[204,2,15],[230,-2,15],[256,3,9],[282,0,4.8],[302,2.8,10.4],[324,0,15],[346,-3,15],[368,-1,14.8],[392,3,7.8],[414,0,4.2],[434,-2.6,9.4],[456,0,14.6],[480,0,7],[500,0,6]],
     things:[
       {kind:'pillar', at:72, x:4, r:2},
       {kind:'sides', at:114, x:1, gap:2.6},
       {kind:'jelly', at:146, x:3.6, y:6.4, sways:1.3}, {kind:'jelly', at:148, x:-6, y:5, sways:1},
       {kind:'below', at:158, deep:7.4},
       {kind:'pillar', at:204, x:-2.6, r:2.2},
-      {kind:'jelly', at:217, x:-4.8, y:10.4, sways:1}, {kind:'jelly', at:219, x:5.2, y:9.4, sways:1.4},
+      {kind:'jelly', at:217, x:-4.8, y:14, sways:1}, {kind:'jelly', at:219, x:5.2, y:13.4, sways:1.4},
       {kind:'sides', at:230, x:-2, gap:2.5},
       {kind:'ship', at:282}, {kind:'below', at:282, deep:7.6},
-      {kind:'above', at:324, deep:8},
-      {kind:'jelly', at:357, x:3, y:9.6, sways:1.4}, {kind:'jelly', at:358, x:-6.6, y:10.8, sways:.8},
+      {kind:'above', at:302, deep:7.8},
+      {kind:'jelly', at:357, x:3, y:13.6, sways:1.4}, {kind:'jelly', at:358, x:-6.6, y:14, sways:.8},
       {kind:'pillar', at:368, x:3, r:2},
       {kind:'below', at:414, deep:7.2},
-      {kind:'jelly', at:445, x:3.4, y:8, sways:1.4}, {kind:'jelly', at:446, x:-6, y:8.6, sways:1},
+      {kind:'jelly', at:445, x:3.4, y:11.6, sways:1.4}, {kind:'jelly', at:446, x:-6, y:12.4, sways:1},
       {kind:'sides', at:456, x:0, gap:2.6}
     ]}
 ];
@@ -445,7 +445,8 @@ export class Rides {
       r.much = smooth(0,stream.start,r.age)*between([stream.gently,1],smooth(0,stream.resume,r.resumed))*between([.25,1],smooth(plan.long+3,plan.long-stream.finish,r.s))*(1-hits.slows*r.drag);
     }
     this.rush = near(this.rush,r.over ? 0 : r.much,step,.25);
-    this.look = near(this.look,r.over ? 0 : clamp(-(plan.looks ?? stream.looks)*turned(turtle.yaw-way.at(r.s+(plan.sees ?? 0)).yaw),-.95,.95),step,.3);
+    // Keep the view with the tight bends even when the turtle steers across them.
+    this.look = near(this.look,r.over ? 0 : clamp(-(plan.looks ?? stream.looks)*turned(turtle.yaw-way.at(r.s+(plan.sees ?? 0)).yaw),-.95,.95),step,plan.twists && !r.over ? .14 : .3);
     const now = way.find(turtle,r.s), here = way.at(now.s), before = way.at(r.s);
     const far = plan.water*r.much*step;
     now.s += far;
@@ -457,8 +458,10 @@ export class Rides {
       if (much>0) turtle.heading -= Math.sign(off)*much*(1-Math.exp(-step/.15));
       turtle.heading -= off*(1-Math.exp(-step*(1-Math.min(1,Math.abs(across)))/(plan.straightens ?? stream.straightens)));
       // The water carries it up and down too, for the share of the way that isn't its own swimming. That never slows a climb for air.
-      const falls = (way.level(now.s)-way.level(now.s-far));
-      if (falls<0 || turtle.push>=0) now.y += falls;
+      const middle = way.level(now.s), falls = middle-way.level(now.s-far);
+      // Ease off the updraft above the middle so a climb doesn't shoot past the next ring.
+      if (falls<0) now.y += falls*smooth(-3,0,now.y-middle);
+      else if (turtle.push>=0) now.y += falls*smooth(stream.low[1],stream.low[0],now.y);
       const edge = smooth(.6*stream.wide,stream.wide,Math.abs(now.x));
       now.x -= Math.sign(now.x)*stream.holds*edge*step;
       now.y -= stream.lifts*smooth(...stream.low,now.y)*step;

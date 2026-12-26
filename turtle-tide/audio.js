@@ -670,13 +670,22 @@ export function sounds(game, theme) {
         tone(v, pitch * 2, pitch * 2, when, .5, .025, 'sine', .008);
       });
     },
-    // A bell for each ring of a fast ride. It climbs with each one in a `row`, and starts low again after a miss. The notes fit every chord.
+    // Climb the D minor scale for the whole streak. The octave carries the bell on a phone.
     ring(row = 1) {
       if (!playing()) return;
-      const v = voice('ring', 3), now = context.currentTime, pitch = hz([72, 74, 77, 79, 81, 84, 86, 89, 91, 93, 96][Math.min(row, 11) - 1]);
-      tone(v, pitch, pitch, now, .9, .15, 'sine', .004);
-      tone(v, pitch * 2, pitch * 2, now, .5, .06, 'sine', .004);
-      tone(v, pitch * 2.76, pitch * 2.76, now, .2, .03, 'sine', .003);
+      const v = voice('ring', 3), now = context.currentTime, step = row - 1;
+      const pitch = hz([58, 60, 62, 64, 65, 67, 69][step % 7] + 12 * Math.floor(step / 7));
+      tone(v, pitch, pitch, now, 1.45, .36, 'sine', .006);
+      tone(v, pitch * 2, pitch * 2, now, 1.1, .27, 'sine', .004);
+      tone(v, pitch * 2.76, pitch * 2.76, now, .28, .09, 'sine', .003);
+      // Fold the little bells down an octave as needed to keep the last ones bright and audible.
+      let high = pitch * 4;
+      while (high > 2100) high /= 2;
+      [1, 1.5, 2, 1.5, 2, 3].forEach((ratio, i) => {
+        const note = high * ratio, when = now + .045 + i * .06;
+        tone(v, note, note, when, .58, .16 - i * .012, 'sine', .003);
+        tone(v, note * 2.01, note * 2.01, when, .16, .035, 'sine', .003);
+      });
     },
     // Tiny bells for the fish that brings a tired turtle's music back in tune, just
     // after its usual chime. They fit every chord too. Without music there's no

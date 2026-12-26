@@ -12,7 +12,7 @@ import { shipBody, shipPaint } from './wreck-bodies.js';
 const sight = {ahead:78, behind:12}; // Only what's this near along the stream is drawn.
 const appears = 1.2; // How long the things in a ride take to show, once it begins.
 const clearing = {ring:.10, rope:.14, rock:.22}; // How much of the usual haze there is in front of each, so they're seen in good time.
-const orange = [1.05,.42,.06], cream = [1.05,1.02,.88], yellow = [1.10,.86,.10], rope = [.80,.76,.58], green = [.60,.92,.62], stone = [.50,.56,.60];
+const orange = [1.05,.42,.06], cream = [1.05,1.02,.88], yellow = [1.10,.86,.10], rope = [.97,.90,.62], green = [.60,.92,.62], stone = [.50,.56,.60];
 const gold = [1.25,1.05,.42], dim = [.80,.84,.72], white = [1.35,1.32,1.10];
 
 // The old wreck is the middle of a ship like the ones in wrecks.js, without its ends. Its back is 10.88 m behind its middle.
@@ -62,17 +62,27 @@ export function rideBodies(scene,solid,uniforms) {
   ball.ball([0,0,0],[1,1,1],[1,1,1],10,8);
   for (const g of [cord,hoop]) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));
   const hoops = made(hoop,26,clearing.ring,'colour = tint*(.86+.14*normalize(norm).y);');
-  const floats = made(ball.geometry(),240,clearing.rope,'colour = lit(tint)+tint*.35;'), ropes = made(cord,110,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
+  const floats = made(ball.geometry(),280,clearing.rope,'colour = lit(tint)+tint*.35;'), ropes = made(cord,220,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
   const rocks = made(pillar(),8,clearing.rock,`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b, layers = texture2D(ripple,world.zy*vec2(.2,.57)+world.x*.16).b;
     float crust = smoothstep(.50,.66,texture2D(ripple,vec2(world.x+world.z,world.y)*.31).b);
     vec3 skin = tint*(.50+.50*algae+.38*layers);
     skin = mix(skin,mix(vec3(.80,.36,.52),vec3(.92,.56,.32),smoothstep(.42,.58,texture2D(ripple,world.xy*.05).b)),.62*crust);
     colour = lit(skin)*(.72+.4*smoothstep(-.3,.8,normalize(norm).y))+skin*.14;`);
-  const sheetsOf = strung(scene,solid,sheet(),16,calm,`
+  const panels = 16, corner = new THREE.InstancedBufferAttribute(new Float32Array(panels*3),3);
+  const sheetsOf = strung(scene,solid,sheet(),panels,calm,`
     knots = vec2(p.x*length(instanceMatrix[0].xyz),p.y*length(instanceMatrix[1].xyz))/${cell.toFixed(2)};
-    // A slow wave goes through it, and dies away at its edges, which are where the turtle meets them.
-    p.z += knot.z*calm*(.25*sin(time*1.2-p.x*7.-p.y*3.+beat)+.08*sin(time*.8+p.y*9.+beat));`);
+    // On a bend the far rope turns with the stream. Fit all four corners, then let the
+    // string hang and billow between the ropes. Nothing moves at the opening.
+    vec3 across = instanceMatrix[0].xyz, up = instanceMatrix[1].xyz;
+    vec3 bend = corner-instanceMatrix[3].xyz-across-up;
+    float swing = time*1.1-knots.x*.36+knots.y*.22+beat;
+    vec3 shift = bend*p.x*p.y;
+    shift.y -= knot.z*(.65+.16*calm*sin(swing));
+    p += inverse(mat3(instanceMatrix))*shift;
+    p.z += knot.z*(.52+calm*(.33*sin(swing)+.12*sin(time*.8+knots.y*.4+beat)));`);
+  sheetsOf.mesh.geometry.setAttribute('corner',corner);
+  declare(sheetsOf.mesh.material,'attribute vec3 corner;','');
 
   const wreck = new THREE.Mesh(shipBody(old),shipPaint(solid));
   wreck.layers.set(1);
@@ -125,12 +135,12 @@ export function rideBodies(scene,solid,uniforms) {
     return new THREE.Matrix4().makeBasis(x,y,z).setPosition((a.x+b.x)/2,(a.y+b.y)/2,(a.z+b.z)/2);
   }
   function build(parts,way,thing) {
-    const add = (from,at,where,colour)=>parts.push({from,at,matrix:where,colour});
+    const add = (from,at,where,colour,end)=>parts.push({from,at,matrix:where,colour,end});
     // A rope with floats along it. The one beside a gap is thick and bright, with floats of two colours close together.
     function line(at,a,b,bright) {
       add(ropes,at,rod(a,b,bright ? .085 : .05),bright ? yellow : rope);
-      const long = a.distanceTo(b), many = Math.round(long/(bright ? 1.25 : 2.4)), size = bright ? .27 : .19;
-      for (let i=0; i<=many; i++) add(floats,at,new THREE.Matrix4().makeScale(size,size,size).setPosition(a.clone().lerp(b,i/many)),bright && i%2 ? cream : orange);
+      const long = a.distanceTo(b), many = Math.round(long/(bright ? 1.15 : 1)), size = bright ? .27 : .20;
+      for (let i=0; i<=many; i++) add(floats,at,new THREE.Matrix4().makeScale(size*1.1,size,size).setPosition(a.clone().lerp(b,i/many)),bright && i%2 ? cream : orange);
     }
     const {kind,at} = thing;
     if (kind==='pillar') {
@@ -148,7 +158,7 @@ export function rideBodies(scene,solid,uniforms) {
       x.subVectors(q,p);
       y.subVectors(r,p);
       z.crossVectors(x,y).normalize();
-      add(sheetsOf,at-2,new THREE.Matrix4().makeBasis(x,y,z).setPosition(p),green);
+      add(sheetsOf,at-2,new THREE.Matrix4().makeBasis(x,y,z).setPosition(p),green,s);
       // Loose ends of string hang from its outer ropes, never beside the gap.
       const [top,low] = flat ? [r,s] : kind==='above' ? [p,q] : [p,r];
       for (let i=0; i<4; i++) {
@@ -159,6 +169,7 @@ export function rideBodies(scene,solid,uniforms) {
         line(at,q,s,true);
         line(at-4,r,s);
         add(ropes,at-4,rod(p,q,.05),rope);
+        add(ropes,at-4,rod(p,r,.05),rope);
       } else {
         line(at,r,s,true);
         if (kind==='above') line(at-4,p,q);
@@ -226,6 +237,10 @@ export function rideBodies(scene,solid,uniforms) {
           const on = p.at-ride.s;
           if (on<-sight.behind-6 || on>sight.ahead) continue;
           const effort = coming*smooth(sight.ahead,sight.ahead-14,on);
+          if (p.from===sheetsOf) {
+            corner.setXYZ(sheetsOf.mesh.count,p.end.x,p.end.y,p.end.z);
+            corner.needsUpdate = true;
+          }
           if (p.from!==wreck) p.from.add({matrix:p.matrix,effort,colour:p.colour,phase:p.at});
           else if (coming>.5) stand(p.matrix);
         }
