@@ -259,7 +259,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       if (lookout.home && (lookout.out>.7 || kept>1 || kept && !lookout.hidden)) {
         const {x,y,z} = kept ? lookout.rest : lookout.pose, {yaw,scale} = lookout.pose, back = lookout.flees ? .5*scale*lookout.jet : 0;
         // As it jets, its body is stretched out ahead of its arms, and that's what the camera follows.
-        add('octopus',lookout,{x:x-back*Math.sin(yaw),depth:-y-.3,z:z+back*Math.cos(yaw),quick:!!lookout.spot}); // It swims off when it's startled.
+        add('octopus',lookout,{x:x-back*Math.sin(yaw),depth:-y-.3*(1-lookout.jet),z:z+back*Math.cos(yaw),quick:!!lookout.spot}); // It swims off when it's startled.
       }
       for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
       for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});

@@ -28,7 +28,7 @@ export const closeup = {
   sides:[0,3,-3,7,-7], // and how far round it.
   tries:8, // How many places it looks for a way to.
   follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself,
-  chases:[.07,.7], // one that's getting away,
+  chases:[.05,.6], // one that's getting away,
   darts:[.1,.3], // and a small fish of the reef, which can be quick until it stops for the camera.
   far:29, // The furthest that it goes back to an animal the turtle has swum past.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
