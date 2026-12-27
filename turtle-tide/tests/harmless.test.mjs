@@ -270,6 +270,8 @@ test('a climb ends a look at a whale shark, a firm turn shows the way ahead, and
   }
 });
 
+test('a whale shark is about as long as the longest real ones', () => assert.ok(big*10>=17 && big*10<=18.8));
+
 test('nothing about a whale shark turns the turtle or moves it up or down', () => {
   for (const side of [-1,1]) for (const ahead of [-7,-2,3]) for (const off of [0,side*.7,Math.PI]) {
     let set, gazed = false;
@@ -336,9 +338,11 @@ test('by a whale shark’s face its open mouth and the turtle are well inside th
   }
 });
 
-test('a whale shark looks at the turtle, sends its fish round it and swallows two mouthfuls of plankton, while the turtle waves', () => {
+test('a whale shark looks at the turtle, sends its fish round it and swallows two mouthfuls of plankton, with no stars in it, while the turtle waves', () => {
   for (const still of [false,true]) for (const side of [-1,1]) {
     let gulps = 0, open = false, waved = 0, round = 0, most = 0, leaned = 0, before = 0;
+    const closing = {shut:[],wide:[]};
+    let last = [];
     meet(side,{still},(whale,body)=>{
       const m = whale.shark, wide = m.act>1.6;
       if (wide && !open) gulps++;
@@ -349,7 +353,14 @@ test('a whale shark looks at the turtle, sends its fish round it and swallows tw
       leaned = Math.max(leaned,m.towards*side);
       round = Math.max(round,whale.fish.filter(f=>from(body,f).away<2.3).length);
       for (const p of whale.plankton) assert.ok(Number.isFinite(p.x+p.y+p.z+p.size+p.alpha) && p.alpha<=1);
+      // It's all specks and shrimps, with no gold stars, and it rushes in once the mouth is open.
+      assert.ok(whale.plankton.every(p=>p.star>=4 && p.star<7 && !(p.star>=5 && p.star<6)));
+      const lips = place(m,4.7*big,0), now = whale.plankton.map(p=>Math.hypot(p.x-lips.x,p.y+lips.depth,p.z-lips.z));
+      if (last.length===now.length && (wide || m.act<.3)) now.forEach((far,i)=>{ if (far>1 && far<3 && far<last[i]) closing[wide ? 'wide' : 'shut'].push((last[i]-far)/step); });
+      last = now;
     });
+    const usual = list=>list.reduce((a,b)=>a+b,0)/list.length;
+    assert.ok(usual(closing.wide)>2*usual(closing.shut),`${usual(closing.wide)} and ${usual(closing.shut)}`);
     assert.equal(gulps,2);
     assert.ok(before>.5 && round>=4 && most===meeting.motes*(still ? meeting.calm : 1),`${before} ${round} ${most}`);
     assert.ok(still ? leaned>.3 && leaned<.6 : leaned>.7,`${leaned}`);

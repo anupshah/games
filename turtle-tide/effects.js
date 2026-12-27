@@ -10,6 +10,7 @@ import { send, surface } from './sculpt.js';
 import { flow } from './surge.js';
 import { smooth, step, swell, waves } from './swim.js';
 import { haze } from './water.js';
+import { meeting } from './whale-shark.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
 export function goldBody() {
@@ -238,11 +239,10 @@ export function effects(scene,solid) {
   scene.add(school);
   const transform = new THREE.Object3D();
 
-  const motes = 120; // Specks of plankton.
   const glows = 12; // Soft discs behind the turtle, the rainbow fish and each group in a race.
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows+motes;
+  const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows+meeting.motes;
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -267,6 +267,21 @@ export function effects(scene,solid) {
           vec2 q = v+.16*sin(v.yx*4.6+star*vec2(23.,31.));
           float lump = .5+.5*sin(q.x*4.+star*17.)*sin(q.y*4.7-star*11.);
           gl_FragColor = vec4(mix(vec3(.60,.58,.43),vec3(.91,.90,.76),smoothstep(-.7,.5,q.y+.5*lump)),alpha*(1.-smoothstep(.1,.86,length(q)))*(.55+.45*lump));
+        } else if (star>5.5) {
+          // A tiny shrimp: a curled body that gets thinner towards its tail, with feelers, legs and a dark eye.
+          float turn = 6.283*(star-6.), s = sin(turn), c = cos(turn);
+          vec2 q = mat2(c,s,-s,c)*v;
+          vec2 to = q-vec2(0.,-.28);
+          float bend = atan(to.x,to.y), off = length(to)-.52, thick = mix(.17,.05,smoothstep(-.6,1.7,bend));
+          float body = smoothstep(thick,thick-.07,abs(off))*smoothstep(-1.05,-.9,bend)*smoothstep(1.8,1.6,bend);
+          float legs = .7*smoothstep(.35,.6,sin(bend*17.))*smoothstep(-.34,-.26,off)*smoothstep(-.1,-.16,off)*smoothstep(-.8,-.6,bend)*smoothstep(1.1,.9,bend);
+          float feelers = .7*smoothstep(.05,.02,abs(q.y-.12-.35*q.x*q.x))*step(q.x,-.42)*smoothstep(-.98,-.85,q.x);
+          float eye = smoothstep(.075,.045,length(q-vec2(-.40,.10)));
+          vec3 shell = mix(vec3(1.,.60,.52),vec3(1.,.88,.80),smoothstep(-.12,.12,off)*.7+.3*sin(bend*13.));
+          gl_FragColor = vec4(mix(shell,vec3(.10,.05,.08),eye),alpha*max(max(body,eye),max(legs,feelers)));
+        } else if (star>3.5) {
+          // A speck of plankton.
+          gl_FragColor = vec4(mix(vec3(1.,.96,.84),vec3(1.,.70,.68),star-4.),alpha*.92*(1.-smoothstep(.3,1.,r)));
         } else if (star>1.5) {
           // A pale rainbow glow, or a mote of it.
           float glow = 1.-smoothstep(0.,1.,r);
@@ -504,7 +519,7 @@ export function effects(scene,solid) {
       if (p.life>0) disc(p.x,p.y,p.z,p.size,p.star<0 ? p.dim*smooth(0,1.3,p.life) : smooth(0,.32,p.life),Number(p.star));
     }
     for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) disc(x,y,z,size,alpha,2);
-    for (const {x,y,z,size,alpha,star} of plankton.slice(0,motes)) disc(x,y,z,size,alpha,star);
+    for (const {x,y,z,size,alpha,star} of plankton.slice(0,meeting.motes)) disc(x,y,z,size,alpha,star);
     if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
       if (sparks.count<discs) disc(x,y,z,size,alpha,0);
     });

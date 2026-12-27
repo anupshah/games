@@ -10,7 +10,7 @@ import { position } from './fish.js';
 import { from, sandDepth } from './swim.js';
 import { hull, netPlace } from './trawler.js';
 
-const heads = {humpback:4.6, whaleshark:4.6}; // How far each one's head is from its middle.
+const heads = {humpback:4.6, whaleshark:6.1}; // How far each one's head is from its middle.
 // Everything about that a "What is this?" box could be about, as {kind, m, x, depth, z}. The kinds are the names in
 // animal-facts.js. `crest` is how deep its top is, where that has to be in view and not its middle. `only` asks for just
 // one kind, which is quicker. A `quick` one goes past fast, so a short look has to be enough. `life` is what wildlife.js has near the turtle.

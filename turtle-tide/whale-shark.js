@@ -8,22 +8,22 @@ import { arrival, free, gap, outline, roam, seen } from './visitor.js';
 // its tail to its face, and then keeps level with its face for a few seconds. Every value that sets how
 // it behaves is here. Distances are in metres and times in seconds.
 // Its shape is 10 m long, and it's drawn this many times bigger.
-export const big = 1.35;
+export const big = 1.8;
 export const gliding = {
   some:.5, // The share of dives that have one,
   first:[60,170], // and how far into the dive it comes.
-  range:46, // It comes out of the haze this far off,
+  range:50, // It comes out of the haze this far off,
   angle:[6,14], // this many degrees to the side of straight ahead.
   lower:1.5, // This much deeper than the turtle,
-  depth:[4.8,13], // between these depths, so its tail stays under the surface.
+  depth:[5.2,14], // between these depths, so its tail stays under the surface.
   across:[.18,.36],
-  way:70, deep:36, room:11, ahead:[7,14,22,32,44], turn:.1,
+  way:70, deep:38, room:14, ahead:[7,14,22,32,44], turn:.1,
   rises:.35, tips:.5,
   speed:1.1, // About as fast as a real one, and a third of the turtle's slowest.
   away:2.2, // As it leaves.
-  leave:[48,57], // The haze hides it between these distances.
+  leave:[52,61], // The haze hides it between these distances.
   stays:85,
-  trial:{ahead:22,side:4.6,depth:4.8,turn:0}, // Where it starts from the turtle, for trying it.
+  trial:{ahead:22,side:5.3,depth:5.2,turn:0}, // Where it starts from the turtle, for trying it.
   beats:.3 // Tail beats a second.
 };
 // How its tail swings: how far, where along it the swing starts and is widest, and how much later it
@@ -37,13 +37,13 @@ export const feeding = {hinge:-3.4, drop:.34, lift:.06, every:13, lasts:6.5, wid
 // Swimming beside it. The view swings round to show the two together from any part of it, as beside a humpback. The turtle slows down to
 // look, and nothing changes the way it swims. It's the shark that comes round to go the same way, not too close and not too far off.
 export const beside = {
-  tail:-10.5, front:11, // Along the shark, from here to here,
-  out:10, tall:8, // and no further than this to the side, or above and below.
+  tail:-14, front:14.5, // Along the shark, from here to here,
+  out:11.5, tall:9.5, // and no further than this to the side, or above and below.
   loses:2.5, // It goes on until the turtle is this much further off than that.
   same:[-.1,.5], slow:2, // Going any other way, it only slows down to this. The first two are cosines, as in face.js.
   pass:1.8, // How much faster than the shark it goes until it reaches the face.
-  face:5.7, // Where it keeps level, beside its eye,
-  within:7, // at most this far to the side,
+  face:7.6, // Where it keeps level, beside its eye,
+  within:8.5, // at most this far to the side,
   looks:12.6, // for this long.
   waits:18, // Anywhere else along it, the turtle swims on after this long.
   eases:[.9,1.4], // How long it takes to slow down, and to speed up when it's over.
@@ -60,14 +60,15 @@ export const meeting = {
   plankton:[1.8,3.6,10.6,12],
   gulps:[[4,5.4,6.8,7.9],[8.2,9.6,11,12.2]],
   lean:.2, // How far it leans over, in radians.
-  clear:[3.1,4.4], // It only turns its head as far as there's room for, with the turtle between these distances from its middle line.
-  apart:4.6, near:.09, // It swims this far to the side of the turtle, and turns this much for each metre it's out.
+  clear:[3.8,5.1], // It only turns its head as far as there's room for, with the turtle between these distances from its middle line.
+  apart:5.3, near:.09, // It swims this far to the side of the turtle, and turns this much for each metre it's out.
   joins:1.1, // It comes round to go the turtle's way if that's no more than this much different, in radians.
   ring:1.6, spin:1.7, // How far from the turtle its fish circle, and how fast.
-  motes:120, flow:[.10,.34], // How many pieces of plankton, and how fast they stream with its mouth shut and wide open.
+  motes:240, shrimps:9, flow:[.05,.5], // How many pieces of plankton, one in this many of them a tiny shrimp, and how fast they're drawn in with its mouth shut and wide open.
   calm:.5 // How much of the turning, the circling and the plankton there is with reduced motion.
 };
 // The view beside it goes further round than for a humpback, to look back at its open mouth from in front.
+const shown = -.4; // By its face the picture holds the shark from its open mouth back to here. Its tail runs out of the picture, so it looks as big as it is.
 const round = {...looking, tail:1.0, face:2.5, front:2.66, calm:.94, along:[-5,3,5.4,8]};
 const during = ([start,full,ends,over],t)=>smooth(start,full,t)*smooth(over,ends,t);
 // Its head and shoulders are much wider than they're tall, so there's a line down each side of them.
@@ -82,7 +83,7 @@ const body = [
 ];
 const long = 5*big;
 const larger = lines=>lines.map(line=>line.map(part=>part.map(n=>n*big)));
-// The parts of it that have to be in the picture: a little water ahead of it, the lips of its open mouth, and its fins and tail for a turtle by its face.
+// The parts of it that have to be in the picture: a little water ahead of it, the lips of its open mouth, and its back as far as `shown`.
 const mouth = [[5.7,-.4,0,0],[5,.32,0,0],[4.95,-1.02,0,0],[4.8,-.5,0,.9],[4.8,-.5,0,-.9]];
 
 // Where the small fish that swim with it are: ahead, up and to the right of its middle.
@@ -182,21 +183,23 @@ export class WhaleShark {
     if (!on && friend.wave<.001) friend.wave = 0;
   }
 
-  // The plankton: specks of light that come out of the water ahead, past the turtle, and into the shark's mouth.
+  // The plankton: a loose cloud of pale and pinkish specks and tiny shrimps ahead of the shark and round the turtle. They drift until
+  // its mouth opens, and then they swirl into it faster and faster. `star` is what effects.js draws: 4 to 5 is a speck, from cream to
+  // pink, and 6 to 7 a shrimp, by how far round it's turned.
   get plankton() {
     const m = this.shark, body = this.#turtle, amount = this.#cloud;
     if (!m || !body || amount<.01) return [];
     const {side,down} = from(m,body,m.yaw), hand = Math.sign(side) || 1, open = Math.min(1,m.act/feeding.wide);
     const [lips] = this.#outline(m,larger([[[4.7,-.05-.4*open,0,0]]])), to = from(m,lips,m.yaw);
     return Array.from({length:Math.round(meeting.motes*(this.#still ? meeting.calm : 1))},(_,i)=>{
-      const [a,b,c,d] = [0,1,2,3].map(k=>dice(i+1,k)), t = (this.#flow+a)%1, pull = t**1.7, late = 1-pull;
-      const wobble = .22*late*Math.sin(m.age*1.3+i), star = i%4===0;
-      const p = place(m,to.ahead+late*(5.6*b-.6)-.5*pull,to.side*pull+late*hand*(7.6*c-1)+pull*(c-.5)*1.5+wobble,
-        to.down*pull+late*((d-.5)*4.4+.6*clamp(down,-2,2))+pull*(d-.5)*open+wobble);
-      const twinkle = this.#still ? .8 : .62+.38*Math.sin(m.age*(4+3*a)+i*2.4);
+      const [a,b,c,d] = [0,1,2,3].map(k=>dice(i+1,k)), t = (this.#flow+a)%1, pull = t**2.4, late = 1-pull;
+      const wobble = .22*late*Math.sin(m.age*1.3+i), swirl = .9*Math.sin(Math.PI*pull), turn = 2*Math.PI*a+5*pull;
+      const p = place(m,to.ahead+late*(7.5*b-.6)-1.4*pull,to.side*pull+late*hand*(8.6*c-1.6)+pull*(c-.5)*1.9+swirl*Math.cos(turn)+wobble,
+        to.down*pull+late*((d-.5)*5.4+.6*clamp(down,-2,2))+pull*(d-.5)*1.3*open+swirl*Math.sin(turn)+wobble);
       // Those that would go through the turtle fade out before its shell.
-      const past = smooth(.5,1,Math.hypot(p.x-body.x,p.z-body.z,p.depth-body.depth));
-      return {x:p.x,y:-p.depth,z:p.z,size:star ? .13+.08*b : .06+.07*d,alpha:amount*twinkle*past*smooth(0,.14,t)*smooth(1,.92,t),star:star ? 1 : 2+a};
+      const past = smooth(.5,1,Math.hypot(p.x-body.x,p.z-body.z,p.depth-body.depth)), shrimp = i%meeting.shrimps===0;
+      const spin = (b+(this.#still ? 0 : .05*Math.sin(m.age*3+i)+.6*pull)+1)%1;
+      return {x:p.x,y:-p.depth,z:p.z,size:shrimp ? .13+.06*c : .03+.05*c*d+.02*b,alpha:amount*past*smooth(0,.14,t)*smooth(1,.94,t),star:shrimp ? 6+.99*spin : 4+.99*b};
     });
   }
 
@@ -266,8 +269,8 @@ export class WhaleShark {
     const m = this.shark, view = this.#looking, blend = smooth(0,1,view.amount);
     if (!m || !blend) return;
     const ahead = from(m,turtle,m.yaw).ahead/big, by = smooth(1,4.5,ahead), front = reaches(Math.min(4.4,ahead));
-    const tail = ahead-1+by*(-4.6-ahead+1), shift = Math.min(0,front-5);
-    const holds = this.#outline({...m,roll:0},larger([mouth.map(([a,...rest])=>[a+shift,...rest]),[[tail,1.2+.7*by,0],[tail,-.8,0]]]));
+    const tail = ahead-1+by*(shown-ahead+1), shift = Math.min(0,front-5);
+    const holds = this.#outline({...m,roll:0},larger([mouth.map(([a,...rest])=>[a+shift,...rest]),[[tail,1.2,0],[tail,-.8,0]]]));
     return {yaw:view.yaw(turtle,m,ahead,still),reach:3.8+2.2*narrow+.8*by,blend,m,ahead,arm:view.side,holds};
   }
   // Whether the turtle is swimming beside it.

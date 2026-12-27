@@ -35,7 +35,7 @@ export const offering = {
 // to miss, so from `holds` away, while the turtle is swimming towards one, nothing less important has a box first.
 export const subjects = {
   humpback:{first:0, size:1.7, near:38},
-  whaleshark:{first:0, size:1.2, near:26},
+  whaleshark:{first:0, size:1.6, near:26},
   coral:{first:1, size:1.4, near:17, holds:30},
   submarine:{first:1, size:1.2, near:24},
   sunfish:{first:1, size:1.1, near:22},
