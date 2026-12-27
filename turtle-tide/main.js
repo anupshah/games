@@ -20,7 +20,7 @@ import { Chart, charting, plenty, trial } from './screen/chart.js';
 import { arrow } from './screen/arrow.js';
 import { animalsNear, companion, reefHere, risky } from './screen/nearby.js';
 import { facts, order } from './screen/animal-facts.js';
-import { filled, sample } from './screen/book.js';
+import { all as pages, entries, filled, firsts, sample } from './screen/book.js';
 import { asking, Challenges } from './dive/challenges.js';
 import { challengeCard } from './screen/challenge-card.js';
 import { bleaching } from './sea/bleaching.js';
@@ -131,6 +131,7 @@ const drawTurtles = turtleBodies(scene,sea.solid,player);
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
 // Any kind in curious-fish.js with `what=1`, and `challenge`, are the ones to try "Show me" with.
 // `learn1` has the first dive of a new player, with the welcome and then the lesson in lesson.js. `learn2` and `learn3` are the same.
+// `found` with any of the others starts with that many pages of the ocean book filled, so `found=1` is a new player's.
 // `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, `turtles` a few other turtles, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
 // dive, without the ending. `life` goes to one of the other animals. They all have
@@ -278,20 +279,21 @@ if (values) {
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
   if (teaches) game.update({welcomed:0});
   if (params.get('try')==='net') game.update({nets:0});
-  if (rides.trying || ['litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
+  if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 // The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
 const bests = real ? ridden() : [];
 strengthen();
-const chart = study ? null : new Chart(trying ?? places());
+const stocked = !study && params.has('try') && params.has('found') ? pages.slice(0,Math.max(1,Number(params.get('found')) || 0)) : null;
+const chart = study ? null : new Chart(stocked ? [] : trying ?? places());
 let search = 0;
 const veil = document.getElementById('veil'), retry = document.getElementById('retry');
 const finger = new Finger(), leaning = new Tilt();
 let rested = false; // Whether tilting was resting after a drag when the turtle last swam.
 // The kinds of animal that the player has met, with how many "What is this?" boxes each has had. A link for trying something
 // starts the boxes again and never changes what's saved.
-const known = {turtle:0,...study ? {} : friends()}, curiosity = ['what','bleached'].includes(params.get('try')) || params.has('what');
-if (!real) for (const kind of {animals:order,book:sample}[params.get('try')] ?? Object.keys(known)) known[kind] = 0;
+const known = {turtle:0,...study || stocked ? {} : friends()}, curiosity = ['what','bleached'].includes(params.get('try')) || params.has('what');
+if (!real) for (const kind of stocked ?? {animals:order,book:sample}[params.get('try')] ?? Object.keys(known)) known[kind] = 0;
 wonder = new What(known,curiosity);
 let resuming = false; // Whether the countdown carries on with a dive that was paused for the panel.
 // How the player last steered without tilting, or probably will on this screen.
@@ -1468,18 +1470,47 @@ const unhurried = ()=>!entering && !air.warning && !lesson?.on && !snagged() && 
   && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !risky({encounters,wall},swim);
 // A climb for air comes before the other boxes. Over a sandbank the turtle is near the top all the time.
 const calm = ()=>unhurried() && !pressing() && swim.depth>Math.min(1,deepest(swim)-.2);
-let filed = 0, pages = 0; // How much the book had in it when it was last looked at.
+const inBook = ()=>filled(known,chart.found.keys());
+// Learning to swim is the lesson and then the guide, up to "You've got it!". The book, "What is this?" and the challenges wait for all of it.
+const novice = ()=>!!lesson?.on || game.practice<guiding.enough || praise;
+let filed = 0, filling = study ? [] : novice() ? ['turtle'] : inBook(); // What the book had in it when it was last looked at.
+const fresh = []; // The first few finds, until each has been shown going into the book.
+const settling = 3; // Seconds after that before one is shown, so "You've got it!" has gone.
+let since = settling; // The time since the player learnt to swim.
+icon?.tell(filling.length);
+if (icon) game.watch('phase',phase=>{ if (phase!=='playing') icon.drop(); });
+// What takes one of them off the screen at once. A tired turtle's look back can wait until it's gone.
+const pressed = ()=>air.warning || snagged() || race.busy || rides.busy || current.on || !!visit.state || menaced() || !!hints.text || cheer>0 || leap.busy || risky({encounters,wall},swim);
+const showtime = ()=>!entering && since>=settling && !pressed() && !effort.look && !effort.asks && !wonder.subject && !challenge.now && !gazing();
+// Show the next of the first finds, once nothing matters more.
+function introduce() {
+  if (icon.finding) {
+    if (pressed()) icon.drop();
+    return;
+  }
+  if (!fresh.length || !icon.ready || !showtime()) return;
+  const [kind] = fresh, picture = Object.assign(document.createElement('canvas'),{width:240,height:160});
+  try { drawings.draw(picture,kind); } catch (error) { console.error(error); }
+  icon.find(picture,entries[kind].called,()=>{
+    fresh.shift();
+    icon.tell(filling.length-fresh.length);
+  });
+}
 function curious(dt) {
   const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
-  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),telling:unhurried(),reef:()=>reefHere(swim),shows:showable});
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:since>=settling && (wonder.subject || !fresh.length) && calm() && !challenge.fresh && !challenge.nearly(swim),telling:since>=settling && unhurried(),reef:()=>reefHere(swim),shows:showable});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
   const size = Object.keys(known).length+chart.found.size;
-  if (size>filed && !air.warning && !race.busy && !rides.busy) {
-    if (filed && filled(known,chart.found.keys()).length>pages) icon.bounce();
-    pages = filled(known,chart.found.keys()).length;
-    filed = size;
+  if (size>filed && !novice() && !air.warning && !race.busy && !rides.busy) {
+    const now = inBook(), met = Object.keys(known), added = now.filter(kind=>!filling.includes(kind)).sort((a,b)=>met.indexOf(a)-met.indexOf(b)), first = curiosity ? [] : firsts(filling.length,added); // A link for trying a box brings it straight away.
+    fresh.push(...first);
+    [filling,filed] = [now,size];
+    icon.tell(filling.length-fresh.length);
+    if (added.length>first.length) icon.bounce();
   }
+  since = novice() ? 0 : since+dt;
+  introduce();
   suggest(sea,dt);
   const {x,y,z} = camera.position;
   glance.offer(wonder.subject,whereabouts,swim,{x,z,depth:-y},camera.aspect,dt);
@@ -1490,8 +1521,8 @@ function curious(dt) {
 function suggest(sea,dt) {
   const {current:group} = encounters, fish = shoal.nearby;
   const safe = !entering && !snagged() && !ships.busy && !rides.busy && !current.on && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
-    && !(group && rules[group.kind].danger) && game.practice>=guiding.enough;
-  const event = challenge.advance(swim,dt,{safe,alone:safe && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,fish,
+    && !(group && rules[group.kind].danger) && since>=settling;
+  const event = challenge.advance(swim,dt,{safe,alone:safe && !icon.finding && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,fish,
     find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position)});
   if (event!=='done') return;
   wonder.drop();
@@ -1723,6 +1754,7 @@ function frame(now) {
   if (!study) mark(other ? {target,kind:ships.target ? 'ship' : 'litter',near:0} : threat,
     other ? [{...target.at,radius:littering.radius[target.kind] ?? 1}] : threat.target ? parts(threat.kind,threat.target) : [],
     player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
+  icon?.hush(novice());
   showLesson?.draw(lesson,player.body.position,game.phase==='playing',dt);
   const looks = glance.frame;
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);

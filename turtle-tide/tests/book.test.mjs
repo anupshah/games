@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { facts, order } from '../screen/animal-facts.js';
-import { all, clues, entries, filled, homes, little, pages, places, rules, sample, steers, words } from '../screen/book.js';
+import { all, clues, entries, filled, firsts, goal, goals, homes, little, pages, places, rules, sample, shown, steers, words } from '../screen/book.js';
 import { preferences } from '../dive/preferences.js';
 import { wrecks } from '../sea/wrecks.js';
 
@@ -82,5 +82,35 @@ test('the book can explain itself, and has how to play for each way of steering'
   for (const [icon, text] of [...Object.values(steers), ...rules]) {
     assert.match(icon, /^<(path|circle|rect)/);
     assert.ok(text.split(' ').length <= 16, text);
+  }
+});
+
+test('the count goes up to 50, and then to every page', () => {
+  assert.deepEqual(goals, [15, 30, 40, 50]);
+  assert.equal(all.length, 55);
+  assert.deepEqual(goal(0), {next: 15, left: 15, of: 50});
+  assert.deepEqual(goal(15), {next: 30, left: 15, of: 50});
+  assert.deepEqual(goal(49), {next: 50, left: 1, of: 50});
+  assert.deepEqual(goal(50), {next: 55, left: 5, of: 55});
+  assert.deepEqual(goal(54), {next: 55, left: 1, of: 55});
+  assert.deepEqual(goal(55), {next: 55, left: 0, of: 55});
+  assert.equal(words.next(goal(12)), '3 more to reach 15!');
+  assert.equal(words.next(goal(50)), '5 more to find them all!');
+  assert.equal(words.next(goal(55)), '');
+  assert.equal(words.some(55, goal(55).of), 'You’ve found all 55!');
+});
+
+test('only the first three finds after the turtle are shown going into the book', () => {
+  assert.equal(shown, 3);
+  assert.deepEqual(firsts(1, ['gold']), ['gold']);
+  assert.deepEqual(firsts(3, ['wreck', 'trader']), ['trader']);
+  assert.deepEqual(firsts(1, ['gold', 'clown', 'tang', 'ruby']), ['clown', 'tang', 'ruby']);
+  for (const before of [4, 20, 54]) assert.deepEqual(firsts(before, ['gold']), []); // Someone who has already played.
+});
+
+test('damaged storage starts the count again with the turtle', () => {
+  for (const damaged of ['{', 'null', '{"octopus":"many"}']) {
+    const {animals, places: found} = preferences(() => ({getItem: () => damaged, setItem() {}}));
+    assert.deepEqual(goal(filled({turtle: 0, ...animals()}, found()).length), {next: 15, left: 14, of: 50});
   }
 });

@@ -1,11 +1,16 @@
+import { goal, words } from './book.js';
+import { reading } from './reading.js';
+
 const flight = .7, bounce = .55, lit = 1.2; // Seconds.
 const apart = 6000; // The least time between two bounces for something new, in milliseconds.
+const arrive = .25, between = 1200; // Seconds for a find to appear, and the milliseconds after one before the next.
 
 // The little book on the game screen, which opens the ocean book over a paused dive. A panel that closes flies into it, and
-// it bounces when something new goes into the book. `still` says whether motion is reduced, when it only lights up.
+// it bounces when something new goes into the book. A badge on it says how much has been found. `still` says whether motion is reduced, when it only lights up.
 export function bookIcon(open,still) {
   const button = document.getElementById('book'), card = document.getElementById('flight');
-  let last = -Infinity, moving = null;
+  const badge = button.querySelector('b'), label = card.querySelector('p'), news = document.getElementById('news');
+  let last = -Infinity, moving = null, finding = null;
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
   button.addEventListener('pointerup',event=>{ if (event.button===0) open(); });
@@ -18,25 +23,78 @@ export function bookIcon(open,still) {
     if (!still()) button.animate([{scale:1},{scale:1.4,offset:.3},{scale:.88,offset:.6},{scale:1}],{duration:1000*bounce,easing:'ease-out'});
   }
 
+  function paint(picture) {
+    const canvas = card.querySelector('canvas'), pen = canvas.getContext('2d');
+    pen.clearRect(0,0,canvas.width,canvas.height);
+    try { pen.drawImage(picture,0,0,canvas.width,canvas.height); } catch { /* A photograph that hasn't arrived. */ }
+  }
+  const place = (x,y,width,height,size)=>`translate(${x-width/2}px,${y-height/2}px) scale(${size})`;
+  function drop() {
+    const was = finding;
+    finding = null;
+    if (!was) return;
+    was.cancel();
+    card.hidden = true;
+  }
+
   return {
+    // How many have been found.
+    tell(count) {
+      const {of} = goal(count);
+      badge.textContent = count+'/'+of;
+      button.setAttribute('aria-label',words.icon(count,of));
+    },
+    // Keep the badge off the screen, while the player learns to swim.
+    hush(on) { if (badge.hidden!==on) badge.hidden = on; },
+    get finding() { return !!finding; },
+    get ready() { return !finding && performance.now()-last>=between; },
+    // Show something new near the top of the view for long enough to read, then send it into the book. `called` is its name in a
+    // sentence, and `then` is called as it arrives.
+    find(picture,called,then) {
+      moving?.cancel();
+      moving = null; // Or its `oncancel`, which comes later, would hide this.
+      paint(picture);
+      label.textContent = words.fresh;
+      card.dataset.find = true;
+      card.style.width = card.style.height = '';
+      card.hidden = false;
+      const to = button.getBoundingClientRect(), bars = button.parentElement.getBoundingClientRect(), {offsetWidth:width,offsetHeight:height} = card;
+      const x = innerWidth/2, y = Math.max(Math.max(bars.bottom,to.bottom)+12+height/2,.3*innerHeight), stays = reading(words.fresh)+.4;
+      const quiet = still(), total = arrive+stays+flight, at = size=>place(x,y,width,height,size);
+      finding = card.animate([
+        {transform:at(quiet ? 1 : .5),opacity:0,easing:'ease-out'},
+        {transform:at(quiet ? 1 : 1.08),opacity:1,offset:arrive*.7/total},
+        {transform:at(1),opacity:1,offset:arrive/total},
+        {transform:at(1),opacity:1,offset:(arrive+stays)/total,easing:'ease-in'},
+        {transform:quiet ? at(1) : place(to.left+to.width/2,to.top+to.height/2,width,height,to.width*.6/width),opacity:quiet ? 0 : .7}
+      ],{duration:1000*total,fill:'both'});
+      news.textContent = words.fresh.replace('!',': ')+called+'.';
+      finding.onfinish = ()=>{
+        drop();
+        then();
+        hop();
+      };
+    },
+    // Something more important has come up.
+    drop,
     bounce() { if (performance.now()-last>=apart) hop(); },
     // `from` is how wide and tall the panel was in the middle of the screen, with its `picture`.
     fly(from) {
+      drop();
       if (still() || !from?.width) return hop();
       const to = button.getBoundingClientRect(), {width,height,picture} = from, small = to.width*.6/width;
-      const canvas = card.querySelector('canvas'), pen = canvas.getContext('2d');
-      pen.clearRect(0,0,canvas.width,canvas.height);
-      try { pen.drawImage(picture,0,0,canvas.width,canvas.height); } catch { /* A photograph that hasn't arrived. */ }
+      paint(picture);
+      label.textContent = '';
+      delete card.dataset.find;
       card.style.width = width+'px';
       card.style.height = height+'px';
       card.hidden = false;
       moving?.cancel();
-      const place = (x,y,size)=>`translate(${x-width/2}px,${y-height/2}px) scale(${size})`;
       const x = to.left+to.width/2, y = to.top+to.height/2;
       moving = card.animate([
-        {transform:place(innerWidth/2,innerHeight/2,1),opacity:1},
-        {transform:place(innerWidth/2+(x-innerWidth/2)*.35,innerHeight/2+(y-innerHeight/2)*.2,.45),opacity:1,offset:.5},
-        {transform:place(x,y,small),opacity:.7}
+        {transform:place(innerWidth/2,innerHeight/2,width,height,1),opacity:1},
+        {transform:place(innerWidth/2+(x-innerWidth/2)*.35,innerHeight/2+(y-innerHeight/2)*.2,width,height,.45),opacity:1,offset:.5},
+        {transform:place(x,y,width,height,small),opacity:.7}
       ],{duration:1000*flight,easing:'ease-in'});
       const flown = moving;
       flown.onfinish = ()=>{

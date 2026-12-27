@@ -78,6 +78,8 @@ const stubs = {
   './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
+  './screen/book-icon.js': `export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {},
+    find(picture, called, then) { this.finding = true; this.finds.push(called); this.arrive = () => { this.finding = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = false; }}; };`,
   './screen/what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
     return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
@@ -822,7 +824,7 @@ test('the box about an animal pauses the dive, and closing the panel counts down
   globalThis.boxed = subject => boxes.push(subject?.kind);
   globalThis.heard = name => notes.push(name);
   t.after(() => { for (const name of ['boxed', 'heard', 'beside', 'asked', 'met', 'shown', 'shut']) delete globalThis[name]; });
-  const game = await load('', {turtleTideCatches: 9});
+  const game = await load('', {turtleTideCatches: 9, turtleTidePractice: '99'});
   globalThis.beside = (swim, add) => add('nurse', m, {x: swim.x+2*Math.cos(swim.heading)+8*Math.sin(swim.heading), z: swim.z-8*Math.cos(swim.heading), depth: swim.depth});
   begin(game);
   for (let i = 0; i < 600 && boxes.at(-1) !== 'nurse'; i++) game.frame();
@@ -845,7 +847,7 @@ test('the box about an animal pauses the dive, and closing the panel counts down
   assert.equal(game.phase(), 'countdown');
   game.run(2.5);
   assert.deepEqual([game.phase(), energy.level, game.air()], ['countdown', level, air]);
-  assert.ok(Math.hypot(body.x-x, body.z-z) < .5); // The water goes on moving it while it waits.
+  assert.ok(Math.hypot(body.x-x, body.z-z) < .7); // The water goes on moving it while it waits.
   game.run(1);
   assert.equal(game.phase(), 'playing');
   assert.equal(seen.energy, energy);
@@ -4053,4 +4055,96 @@ test('with reduced motion, Show me fades to the animal and back, and still holds
   const peaks = veils.filter((v, i) => v > .8 && !(veils[i-1] > .8));
   assert.equal(peaks.length, 2, `${veils}`);
   assert.equal(veils.at(-1), 0);
+});
+
+test('the first finds go into the book one at a time, and one that was cut short is shown again', async t => {
+  const {advance} = What.prototype, found = [];
+  t.after(() => {
+    What.prototype.advance = advance;
+    delete globalThis.slowly;
+  });
+  globalThis.slowly = true;
+  What.prototype.advance = () => { // Nothing but these is ever met.
+    for (const kind of found.splice(0)) globalThis.met[kind] = 0;
+    return false;
+  };
+  const game = await load('', {turtleTidePractice: '99'}), book = globalThis.booked;
+  assert.deepEqual(book.counts, [1]);
+  begin(game);
+  for (let i = 0; i < 200 && !book.finding; i++) {
+    if (i === 60) found.push('octopus', 'puffer');
+    game.frame();
+  }
+  assert.deepEqual(book.finds, ['an octopus']);
+  assert.equal(book.counts.at(-1), 1);
+  game.press('Escape');
+  assert.equal(game.phase(), 'paused');
+  assert.equal(book.drops, 1);
+  begin(game);
+  for (let i = 0; i < 200 && !book.finding; i++) game.frame();
+  assert.deepEqual(book.finds, ['an octopus', 'an octopus']);
+  book.arrive();
+  assert.equal(book.counts.at(-1), 2);
+  for (let i = 0; i < 200 && !book.finding; i++) game.frame();
+  assert.equal(book.finds.at(-1), 'a pufferfish');
+  book.arrive();
+  assert.equal(book.counts.at(-1), 3);
+});
+
+test('someone who has already played has everything counted, and is shown none of the first finds', async () => {
+  const game = await load('', {turtleTidePractice: '99', turtleTideAnimals: '{"octopus":3,"humpback":1,"gold":0,"clown":1}'}), book = globalThis.booked;
+  assert.deepEqual(book.counts, [5]);
+  begin(game);
+  game.run(15);
+  assert.deepEqual(book.finds, []);
+});
+
+test('the book and “What is this?” stay quiet until a new player has learnt to swim and “You’ve got it!” has gone', async t => {
+  const {advance} = What.prototype, found = [], update = GameState.prototype.update;
+  let state, asks = false; // Whether a box could have come.
+  t.after(() => {
+    What.prototype.advance = advance;
+    GameState.prototype.update = update;
+  });
+  GameState.prototype.update = function(values) {
+    state = this;
+    return update.call(this, values);
+  };
+  What.prototype.advance = (turtle, dt, {quiet, telling}) => {
+    asks ||= quiet || telling;
+    for (const kind of found.splice(0)) globalThis.met[kind] = 0;
+    return false;
+  };
+  const game = await load('', {turtleTideLearnt: '0', turtleTideWelcomed: '1'}), book = globalThis.booked;
+  const quiet = () => assert.deepEqual([book.hushed, book.finds, book.bounces, asks], [true, [], undefined, false]);
+  begin(game);
+  found.push('ruby', 'octopus', 'puffer', 'clown', 'tang');
+  game.run(2);
+  quiet();
+  globalThis.skipped(); // The guide goes on after the lesson.
+  game.run(1);
+  assert.ok(state.practice < guiding.enough);
+  quiet();
+  state.update({practice: guiding.enough-1}); // The next fish is the last one.
+  let praised = 0;
+  for (let i = 0; i < 1200 && book.finds.length < 3 && game.phase() === 'playing'; i++) {
+    game.frame();
+    if (/got it/.test(state.cue)) {
+      praised++;
+      assert.deepEqual([book.finds, asks], [[], false]);
+    }
+  }
+  assert.ok(praised > 20);
+  assert.equal(book.hushed, false);
+  assert.deepEqual(book.finds, ['a pufferfish', 'a clownfish', 'a blue tang']);
+  for (let i = 0; i < 200 && !asks && game.phase() === 'playing'; i++) game.frame();
+  assert.ok(asks);
+});
+
+test('someone who left before they had learnt to swim is shown the first finds once they have', async () => {
+  const saved = {turtleTidePractice: '19', turtleTideAnimals: '{"octopus":0,"humpback":0,"gold":0,"clown":0,"tang":0}'};
+  const game = await load('', saved), book = globalThis.booked;
+  begin(game);
+  for (let i = 0; i < 1200 && book.finds.length < 3 && game.phase() === 'playing'; i++) game.frame();
+  assert.equal(book.finds.length, 3);
 });

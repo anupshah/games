@@ -34,6 +34,21 @@ export function filled(known,ids=[]) {
   return all.filter(kind=>kind in known || places[kind] && [...seen].some(places[kind].found) || ['wreck','kelp'].includes(kind) && [...seen].some(id=>id.startsWith(kind+'/')));
 }
 
+// How many to find. Each has a mark at the top of the book. Some pages are hard to find, or nobody should have to go near
+// them, so the last goal leaves a few over.
+export const goals = [15,30,40,50];
+const last = goals.at(-1);
+// The next goal, how many are left to find before it, and what the count is out of. After the last goal, that's every page.
+export function goal(count,most=all.length) {
+  const next = goals.find(g=>g>count) ?? most;
+  return {next, left:Math.max(0,next-count), of:count<last ? last : most};
+}
+// The first few finds are shown going into the book, so a new player knows what it's for. The turtle is in it from the start.
+export const shown = 3;
+// Which of the kinds just `added` are among those, when there were `before` in the book. It's the latest ones, because several
+// can be added at once when the player has learnt to swim.
+export const firsts = (before,added)=>added.slice(Math.max(0,added.length-Math.max(0,1+shown-before)));
+
 // Where to look, as a little picture and a few words. A clue never says the name.
 export const homes = {
   reef:['By the coral','<path d="M12 21v-9M12 16 7 12V6M12 14l5-4V5M7 9 4 7M17 8l3-2M12 12V3"/>'],
@@ -104,6 +119,9 @@ export const clues = {
 // The words in the book.
 export const words = {
   some:(found,most)=>found===most ? 'You’ve found all '+most+'!' : 'You’ve found '+found+' of '+most,
+  next:({next,left},most=all.length)=>!left ? '' : next===most ? left+' more to find them all!' : left+' more to reach '+next+'!',
+  icon:(found,of)=>'Ocean book, '+found+' of '+of+' found',
+  fresh:'New in your ocean book!',
   shadow:'What is this?',
   start:'Swim close to an animal and it goes in your book. Tap a shadow for a clue!', // While there's little in it.
   hidden:'Not found yet. Get a clue',

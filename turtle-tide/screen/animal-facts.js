@@ -104,9 +104,10 @@ export const facts = {
     ['I’m bright yellow when I’m young. I turn silver as I grow up.','https://fishesofaustralia.net.au/home/species/4274',wiki('Golden_trevally')],
     ['I swim close to bigger animals to stay safe.','https://fishesofaustralia.net.au/home/species/4274',wiki('Golden_trevally')]
   ]},
-  puffer:{name:'Porcupinefish', called:'a porcupinefish', link:'Long-spine_porcupinefish', says:[
+  puffer:{name:'Pufferfish', called:'a pufferfish', link:'Long-spine_porcupinefish', says:[
     ['When I’m scared I gulp down water and puff up, so I’m too big and prickly to eat.',wiki('Porcupinefish')],
-    ['I crunch snails, urchins and crabs with my hard beak, mostly at night.',wiki('Long-spine_porcupinefish')]
+    ['I crunch snails, urchins and crabs with my hard beak, mostly at night.',wiki('Long-spine_porcupinefish')],
+    ['I’m also called a porcupinefish.',wiki('Long-spine_porcupinefish')]
   ]},
   lionfish:{name:'Lionfish', called:'a lionfish', link:'Pterois', says:[
     ['Look, but don’t touch! My spines have venom, and they hurt.',wiki('Pterois')],

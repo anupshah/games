@@ -78,6 +78,9 @@ export const groups = [
   ]],
   ['Book and map', [
     ['Ocean book, some still to find','try=book'],
+    ['Ocean book, 49 found','try=book&found=49'],
+    ['Ocean book, all found','try=book&found=55'],
+    ['The first three finds','try=life&found=1'],
     ['Every animal in the book','try=animals'],
     ['Map, a few places found','try=map'],
     ['Map, many places found','try=places']
