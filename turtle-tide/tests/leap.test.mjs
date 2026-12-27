@@ -220,3 +220,26 @@ test('the mirror opens before the nose comes through and stays broken until the 
     if (!calm) assert.ok(before && aloft > 1.9 && closed);
   }
 });
+
+test('the surface rolls from two fixed points and the music dips over the landing only', () => {
+  for (const calm of [false, true]) {
+    const leap = new Leap(1, true);
+    let up, down, before = 0, after = 0;
+    run(leap, start(), 14, {calm}, m => {
+      if (!m) return;
+      for (const wave of [m.swell, m.crash]) if (wave) {
+        const point = [wave.x, wave.z];
+        assert.deepEqual(point, wave === m.swell ? up ??= point : down ??= point);
+      }
+      if (m.landing) {
+        if (m.back) after += step;
+        else before += step;
+      }
+    });
+    if (calm) assert.deepEqual([up, down, before, after], [undefined, undefined, 0, 0]);
+    else {
+      assert.ok(up && down && Math.hypot(up[0]-down[0], up[1]-down[1]) > 1);
+      assert.ok(before > .7 && before < 1 && after > 1 && after < 1.5);
+    }
+  }
+});

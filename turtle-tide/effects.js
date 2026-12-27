@@ -61,10 +61,10 @@ export function goldPaint(solid) {
 // Where a leaping whale lands: white water thrown up, a cloud of foam and bubbles driven down under it, and foam that spreads out over the
 // surface. Two draws, and the graphics chip moves everything. Distances are in metres and times in seconds.
 const landing = {
-  many:520, few:190, // How many pieces there are, and how many in low quality.
+  many:650, few:235, // How many pieces there are, and how many in low quality.
   long:8.4, wide:2.7, // Half of the whale's length and width, which is where they start.
-  deep:9.5, // How far down the cloud goes.
-  falls:7.5, // How fast the spray comes back down, in metres a second each second.
+  deep:10.5, // How far down the cloud goes.
+  falls:6.6, // How fast the spray comes back down, in metres a second each second.
   lasts:10, // How long until the last of it has gone,
   thins:[3.6,8.6], // and when each lump of the cloud goes.
   reach:44, // How far out the foam on the surface is drawn.
@@ -79,7 +79,7 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
   const uniforms = {ripple,time,age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
   // Two kinds go down, lumps of foam and bubbles, and two go up, lumps of spray and drops. The kinds are mixed all along the list, so low
   // quality can draw just the start of it.
-  const kinds = [1,0,0,3,0,2,0,0,1,2,0,0,2], seeds = new Float32Array(many*4), random = randomSource(7);
+  const kinds = [1,0,0,3,0,2,0,crest ? 3 : 0,1,2,0,0,2], seeds = new Float32Array(many*4), random = randomSource(7);
   for (let i=0; i<many; i++) seeds.set([random(),random(),random(),kinds[i%kinds.length]],i*4);
   // Stagger some of the drops so that water keeps running off the whale after the first burst.
   if (!crest) for (let i=2; i<many; i+=4) seeds[4*i+3] = 4;

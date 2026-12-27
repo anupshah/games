@@ -1718,7 +1718,7 @@ function frame(now) {
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number));
+  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number),leap.members[0]?.landing);
   if (!study) audio.chorus(faraway.singing.loud,faraway.singing.side,dt,race.on || rides.on || current.on,threat.near+threat.coming>0);
   if (!study) audio.engine(ships.near,ships.side,dt);
   if (!study) audio.current(current.near,current.side,current.inside);

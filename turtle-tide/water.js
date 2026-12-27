@@ -241,16 +241,17 @@ const broad = waves.map(([amp,a,b,rate]) => `
 // The same 320 by 320 cells in one instanced draw. Tile centres and
 // vertices are in whole cells so both sides of a seam use the same point.
 const spacing = .3, cells = 20, across = 16, half = cells*across/2;
-export function surfaceTiles(mesh) {
+export function surfaceTiles(mesh, extraLift=()=>0) {
   const {geometry} = mesh, tile = geometry.attributes.tile;
   const lift = waves.reduce((sum,[amp])=>sum+Math.abs(amp),0)+surge.waves.reduce((sum,w)=>sum+Math.abs(w.high),0);
   const box = new THREE.Box3(), edge = cells*spacing/2+.01;
   return frustum=>{
+    const height = lift+extraLift();
     let count = 0;
     for (let i=cells/2-half; i<half; i+=cells) for (let j=cells/2-half; j<half; j+=cells) {
       const x = mesh.position.x+i*spacing, z = mesh.position.z+j*spacing;
       box.min.set(x-edge,-lift-.01,z-edge);
-      box.max.set(x+edge,lift+.01,z+edge);
+      box.max.set(x+edge,height+.01,z+edge);
       if (frustum.intersectsBox(box)) tile.setXY(count++,i,j);
     }
     geometry.instanceCount = count;
@@ -273,6 +274,24 @@ function surface(uniforms) {
       uniform float time;
       varying vec3 world;
       varying vec2 gradient;
+      uniform vec4 takeoff, impact;
+      varying float crest;
+      // A train of short, steep waves. The leading crest of the landing travels with the wave that rolls the turtle.
+      void rings(vec4 source, float speed, float lengthOfWave) {
+        if (source.w<=0.) return;
+        vec2 d = world.xz-source.xy;
+        float r = length(d), behind = 4.+source.z*speed-r;
+        if (behind<0. || r>38.) return;
+        float strength = source.w*smoothstep(0.,2.,behind)*(1.-smoothstep(18.,38.,r));
+        // Crossing ripples break up the rings, especially where the spray comes back down.
+        float chop = sin(dot(d,vec2(.83,.49))+source.z*2.)+.52*sin(dot(d,vec2(-1.3,1.1))-source.z*3.);
+        float phase = (r-source.z*speed)*lengthOfWave+.83*chop;
+        float h = strength*(.68*sin(phase)+.32*sin(phase*1.73));
+        // Only lift the water. A trough must never expose a camera just below the surface.
+        world.y += .5*(strength+h);
+        gradient += .5*strength*lengthOfWave*(.68*cos(phase)+.554*cos(phase*1.73))*d/max(.1,r);
+        crest += max(0.,h)*(.65+.22*chop);
+      }
       attribute vec2 tile;
       uniform float metre[${half+1}];
       void main() {
@@ -281,6 +300,9 @@ function surface(uniforms) {
         world = (modelMatrix*vec4(grid.x,0.,grid.y,1.)).xyz;
         gradient = vec2(0.);
         ${broad}
+        crest = 0.;
+        rings(takeoff,6.,2.2);
+        rings(impact,11.,1.6);
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: ocean + paddled + `
@@ -288,6 +310,7 @@ function surface(uniforms) {
       uniform mat4 mirrorView;
       uniform float mirrorStrength;
       uniform vec3 contact;
+      varying float crest;
       uniform vec3 breach;
       uniform vec3 opening;
       uniform vec2 travel;
@@ -420,6 +443,10 @@ function surface(uniforms) {
           colour = mix(colour,vec3(.44,.84,.89),.54*sheet);
           colour = mix(colour,vec3(.93,1.,1.),foam);
         }
+        if (crest>.06) {
+          float bubbles = textureLod(ripple,world.xz*.24+time*.09,1.).b;
+          colour = mix(colour,vec3(.78,.96,1.),.62*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));
+        }
         gl_FragColor = vec4(colour,1.);
       }`
   }));
@@ -535,13 +562,15 @@ export function water(scene) {
   const illuminate = lightField(uniforms);
   const {prepare:prepareReflection,reflect} = reflections(scene,uniforms), above = overhead(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };
+  uniforms.takeoff = { value: new THREE.Vector4(0,0,0,0) };
+  uniforms.impact = { value: new THREE.Vector4(0,0,0,0) };
   uniforms.breach = { value: new THREE.Vector3() };
   uniforms.opening = { value: new THREE.Vector3() };
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
   roof.renderOrder = 3;
   roof.frustumCulled = false;
-  const cullSurface = surfaceTiles(roof);
+  const cullSurface = surfaceTiles(roof,()=>uniforms.takeoff.value.w+uniforms.impact.value.w);
   const sea = new THREE.Mesh(new THREE.SphereGeometry(65,32,16), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide,
     vertexShader: `varying vec3 world;
@@ -635,6 +664,12 @@ export function water(scene) {
   }
 
   function update(renderer, camera, player, swim, heading, time, economy, risen = {crafts:[],people:[]}) {
+    const {swell,crash} = risen.whale ?? {};
+    const ramp = THREE.MathUtils.smoothstep;
+    const up = !risen.calm && swell ? .64*ramp(swell.age,0,.28)*(1-ramp(crash?.age ?? 0,0,.9)) : 0;
+    const down = !risen.calm && crash ? 1.05*ramp(crash.age,0,.15)*(1-ramp(crash.age,.65,3.3)) : 0;
+    uniforms.takeoff.value.set(swell?.x ?? 0,swell?.z ?? 0,swell?.age ?? 0,up);
+    uniforms.impact.value.set(crash?.x ?? 0,crash?.z ?? 0,crash?.age ?? 0,down);
     uniforms.economy.value = economy;
     uniforms.time.value = time;
     uniforms.green.value = greenness(camera.position.x,camera.position.z);

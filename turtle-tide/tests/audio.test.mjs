@@ -646,3 +646,38 @@ test('eating a pale jellyfish is two short, pure notes that rise, made in code, 
   audio.slurp();
   assert.equal(playing(), 0);
 });
+
+test('the whale hits lower and longer than a dolphin and leaves no sound behind', async () => {
+  const {audio, game, context} = await setup();
+  function splash(kind) {
+    const before = context.nodes.length;
+    audio.splash(kind, 0, 15);
+    return context.nodes.slice(before);
+  }
+  const dolphin = splash('dolphin'), whale = splash('whale');
+  const length = nodes => Math.max(...nodes.filter(n => n.source).map(n => n.ends));
+  assert.ok(length(whale) > 3 && length(dolphin) < 1);
+  assert.ok(whale.some(n => n.frequency.events.some(([event, hz]) => event === 'exponential' && hz < 100)));
+  assert.ok(whale.some(n => n.source && n.started > .7));
+  context.advance(4);
+  assert.ok(whale.every(n => !n.connected));
+  game.warning = true;
+  assert.equal(splash('whale').length, 0);
+});
+
+test('music dips for the whale impact and comes back, unless the splash is muted', async () => {
+  const {audio, game, context} = await setup();
+  game.music = true;
+  audio.unlock();
+  const play = landing => audio.update(2, 0, .016, false, 0, -1, 0, undefined, 0, landing);
+  play(false);
+  play(true);
+  const dipped = node => node.gain.events.filter(([event, value]) => event === 'target' && value === .38);
+  const output = context.nodes.find(node => dipped(node).length);
+  assert.ok(output);
+  play(false);
+  assert.equal(output.gain.events.at(-1)[1], 1);
+  game.sound = false;
+  play(true);
+  assert.equal(dipped(output).length, 1);
+});

@@ -129,6 +129,14 @@ export class Leap {
     const nose = leaping.nose*m.scale*Math.sin(m.pitch)-m.depth;
     m.breach = m.style===gently ? 0 : smooth(-2,1,Math.max(nose,back-m.depth))*smooth(.55,0,after);
     this.crossing = this.#across(m);
+    // Both sets of waves stay where they started, even as the whale swims away.
+    if (m.breach && !m.swell) {
+      const ahead = leaping.nose*m.scale*Math.cos(m.pitch);
+      m.swell = {x:m.x+ahead*Math.sin(m.yaw),z:m.z-ahead*Math.cos(m.yaw),age:0};
+    }
+    if (m.swell) m.swell.age += step;
+    if (m.crash) m.crash.age += step;
+    m.landing = m.style!==gently && after>-.85 && after<1.3;
     if (!m.up && this.crossing && m.style!==gently) {
       m.up = true;
       on('breach',m);
@@ -140,6 +148,7 @@ export class Leap {
     if (!m.back && after>0) {
       m.back = true;
       if (m.style!==gently) {
+        m.crash = {x:m.x,z:m.z,age:0};
         on('splash',m);
         this.#wave = {x:m.x,z:m.z,age:0,since:0,strong:null,side:0,over:false};
       }

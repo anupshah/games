@@ -545,18 +545,19 @@ export function sounds(game, theme) {
       shocking = undefined;
     }
   }
-  function score(depth, effort, race, drift, danger, ride) {
+  function score(depth, effort, race, drift, danger, ride, landing) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && audible()) {
-      const volume = game.warning ? .5 : game.breathing ? .6 : 1, hush = !!game.warning;
+      // Let the tune fall away as the whale turns on its side. It comes back as the wave passes.
+      const volume = game.warning ? .5 : game.breathing ? .6 : landing && game.sound ? .38 : 1, hush = !!game.warning;
       if (game.phase !== 'playing') music.play(volume, hush, 0, effort);
       // Oxygen and a breath come first.
       else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger, ride);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0) {
-    score(depth, effort, race, drift, danger, ride);
+  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0, landing = false) {
+    score(depth, effort, race, drift, danger, ride, landing);
     if (!enabled()) return;
     if (!shock) charge();
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];
@@ -781,11 +782,21 @@ export function sounds(game, theme) {
       if (kind === 'whale') wash(v, 620, 240, context.currentTime, 1.5, .8, .07, .6);
       else wash(v, 1500, 700, context.currentTime, .45, 1.3, .02, .7);
     },
-    // A dolphin diving back in after a leap.
+    // A whale landing on its side or a dolphin diving back in after a leap.
     splash(kind, side = 0, distance = 30) {
       const v = animal(side, distance);
       if (!v) return;
       const now = context.currentTime;
+      if (kind === 'whale') {
+        // The slap of the flank, then the weight behind it. Keep a higher band for small speakers.
+        tone(v, 152, 43, now, .84, .55, 'sine', .012);
+        wash(v, 1450, 370, now, 1.25, 1.25, .009, .6);
+        wash(v, 340, 78, now + .035, 3.6, 1.65, .09, .65);
+        wash(v, 640, 130, now + .16, 2.7, 1.1, .18, .55);
+        // The spray falls back in several smaller crashes.
+        for (let i = 0; i < 4; i++) wash(v, 2500 - 360*i, 420, now + .22 + .23*i, 1.6, .75 - .12*i, .07, .7);
+        return;
+      }
       wash(v, 900, 300, now, .7, 1.1, .015, .6);
       wash(v, 2600, 900, now + .05, .9, .45, .08, .7);
     },
