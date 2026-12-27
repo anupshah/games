@@ -4,6 +4,8 @@ This is a working plan. Start with the smallest playable experiment that answers
 
 The phases describe our current best guess. As we learn, we can revisit earlier choices, change the order of work, split or combine phases, or retire ideas. Later phases are especially open to revision.
 
+Links to `progress-log/` work only on the owner's computer, because the log isn't published. [AGENTS.md](AGENTS.md) says where it is.
+
 ## Phase checklist
 
 - [x] [1. Prototype the water, swimming route and turtle](progress-log/phase-1.md#phase-1-prototype-the-water-swimming-route-and-turtle)

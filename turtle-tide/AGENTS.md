@@ -4,6 +4,8 @@ A 3D swimming game for children. You're a sea turtle: explore the reef, catch fi
 
 These rules come from comments the player has had to make more than once. "The player" is the repo's owner, who tests the game with children. For what's being built now, read [the plan](PLAN.md) and [the handover](progress-log/handover.md). Read other files in `progress-log/` only when your task needs them.
 
+The progress log is private to the owner's computer. `progress-log/` is a worktree of the local branch `turtle-tide-log`, and this branch ignores it. Commit changes to the log from inside that folder, separately from the game. Never push `turtle-tide-log` or `post-release-plan`, and never add the log to this branch. If the folder is missing in your worktree, read a file with `git show turtle-tide-log:handover.md`.
+
 ## Exciting, not cautious
 
 - Build the bold version first, from the very first dive. The player will say if it's too much. The danger music, waves, great current and first fast rides were all too gentle at first.
