@@ -116,7 +116,7 @@ const drawTurtles = turtleBodies(scene,sea.solid,player);
 
 // `try` brings one kind of animal, or a diver, early in a real dive. A shark is
 // `white`, `tiger` or `shark` for both in turn, and `reefshark` is the harmless one. `whale`
-// and `humpbacks` bring whales and no other big animal. `octopus` starts near one that's out. `farshark` is one that stays far off.
+// and `humpbacks` bring whales and no other big animal, and `alongside` with it starts beside the mother with 1, the calf with 2 or the third whale with 3. `octopus` starts near one that's out. `farshark` is one that stays far off.
 // `puffer` starts near one of the fish in curious-fish.js, and so does the name of any other kind there.
 // `flyingfish` brings a shoal of those.
 // `litter` brings a cup and then a shoe, and `bag` a plastic bag. `people` starts near some people paddling, and in `dropped` one of
@@ -524,7 +524,7 @@ function start() {
     if (paddlers.trying) paddlers.settle(swim,true);
     ships.settle(swim);
     rides.settle(swim,bests);
-    if (params.get('try')==='humpbacks' && params.has('alongside')) faraway.startBeside(swim);
+    if (params.get('try')==='humpbacks' && params.has('alongside')) faraway.startBeside(swim,Number(params.get('alongside')));
     energy.level = begins;
     reefLife.reset(world,params.get('try')==='friends');
     fx.reset();
@@ -901,7 +901,7 @@ function draw(dt) {
   if (showFish) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
-    fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()],harmless.whale.plankton);
+    fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()],[...harmless.whale.plankton,...faraway.bubbles(swim)]);
     rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush,leap.rush)*(air.warning ? .4 : 1),current.on ? current.flows : leap.rush>ships.rush ? leap.flows : ships.rush>race.rush ? ships.flows : undefined);
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
@@ -1737,7 +1737,7 @@ function frame(now) {
   }
   if (air.warning) warn(air.level);
   if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number),leap.members[0]?.landing);
-  if (!study) audio.chorus(faraway.singing.loud,faraway.singing.side,dt,race.on || rides.on || current.on,threat.near+threat.coming>0);
+  if (!study) audio.chorus(faraway.singing.loud,faraway.singing.side,dt,race.on || rides.on || current.on,threat.near+threat.coming>0,faraway.singing.close);
   if (!study) audio.engine(ships.near,ships.side,dt);
   if (!study) audio.current(current.near,current.side,current.inside);
   if (!study) audio.paddlers(paddlers.near,paddlers.side,dt,threat.near+threat.coming>0);

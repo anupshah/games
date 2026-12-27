@@ -14,6 +14,8 @@ export const phrases = [
   [['sweep',[53,72],.8,1.15],['sweep',[53,72],.8,1.15],['sweep',[53,74],.9,1.5],['cry',[69,62],2.8,3.3],['cry',[72,69,65],2.3,2.8],['creak',[45,48],1.3,1.7]],
   [['creak',[48,45],1.2,1.5],['creak',[48,50],1.2,1.6],['moan',[62,57,60],2.6,3],['cry',[65,74],1.5,1.9],['cry',[74,65],2.1,2.6],['moan',[57,50],2.8,3.1]]
 ];
+// What the third whale of a family sings beside the turtle: low, slow moans, and only once.
+export const beside = [['moan',[50,45],3,3.2],['moan',[52,57,50],2.8,3],['moan',[48,45],2.9,3.1]];
 // How strong each overtone is, how loud the call is, and how quickly it comes in, as a share of its length.
 const kinds = {
   moan:{overtones:[1,.7,.45,.25,.14,.08],loud:1,rise:.3},

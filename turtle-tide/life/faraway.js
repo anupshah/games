@@ -1,4 +1,5 @@
 import { Face } from './face.js';
+import { placed, settle, spot } from './family.js';
 import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from '../sea/outcrops.js';
 import { between, hides, turned } from '../sea/sand.js';
@@ -40,14 +41,14 @@ export const horizon = {
   whales:.62 // The share of them that are whales.
 };
 // A mother, her calf beside her, and another whale behind. `size` is a share of a grown one.
-const family = [{ahead:0,side:0,up:0,size:1},{ahead:1.5,side:5,up:1.9,size:.42},{ahead:-15,side:-7,up:-2,size:.93}];
+const family = [{role:'mother',ahead:0,side:0,up:0,size:1},{role:'calf',ahead:1.5,side:5,up:1.9,size:.42},{role:'escort',ahead:-15,side:-7,up:-2,size:.93}];
 
 const open = (x,z,room,depth)=>sandDepth(-z)>=horizon.deep && roomFor({x,z},room,depth+4);
 const hidden = far=>hides[0]*far+hides[1]*far*far; // As `haze` in water.js, which needs a page.
 
 export class Faraway {
   kind = ''; // 'humpbacks', or one of the breeds of shark, while there's a group.
-  singing = {loud:0,side:0}; // How loud a singer beyond the whales is, from 0 to 1, and which side it's on.
+  singing = {loud:0,side:0,close:false}; // How loud a singer beyond the whales is, from 0 to 1, and which side it's on. `close` is true while it's the third whale, beside the turtle.
   members = []; // Each has a `clear` of how much of it shows, from 0 to 1. A whale has a `distance` to its skin too.
   near = Infinity; // How far off the nearest whale is.
   #random; #only; #wait; #group; #sharks; #whales = true;
@@ -55,6 +56,9 @@ export class Faraway {
 
   // What the turtle does as it waves to a whale, for `motion.js`, and the words that lead to one's face.
   get friend() { return this.#face; }
+
+  // The rings that the third whale blows, as effects.js draws them.
+  bubbles(body) { return this.#face.bubbles(body); }
 
   view(body,narrow,still) { return this.#face.view(body,narrow,still); }
 
@@ -74,11 +78,13 @@ export class Faraway {
 
   // Optional preview. Start parallel to the mother, far enough behind
   // for the player to dive to eye level before reaching her shoulder.
-  startBeside(body) {
+  // `which` is 1 for the mother, 2 for the calf, from its outer side, and 3 for the third whale.
+  startBeside(body,which=1) {
     this.#arrive(body,false);
     const g = this.#group;
     if (!g) return;
-    const {x,z} = place(g,-10,-Math.sign(this.members[1].side)*2.9);
+    const mother = -Math.sign(this.members[1].side), m = this.members[which-1] ?? this.members[0];
+    const [back,out] = {2:[-6,-6.5],3:[-10,3.4]}[which] ?? [-10,2.9], {x,z} = place(m,back,mother*out);
     Object.assign(body,{x,z,heading:g.yaw,yaw:g.yaw});
     g.shown = 1;
     for (const m of this.members) m.clear = 1;
@@ -167,6 +173,9 @@ export class Faraway {
     }
     g.yaw += clamp(turned(g.wanted-g.yaw),-horizon.turn*dt,horizon.turn*dt);
     this.#move(g,horizon.speed.humpbacks,dt);
+    // The calf goes round to its mother's far side while the turtle is with her on its side.
+    const {whale,hand} = this.#face, behind = whale?.role==='mother' ? -hand : 0;
+    for (const m of this.members) settle(m,body,dt,behind);
     this.#place(g);
     g.shown = Math.min(1,g.shown+dt/horizon.fades);
     const [faint,lost] = horizon.leave.humpbacks;
@@ -208,10 +217,17 @@ export class Faraway {
   #sing(body,dt) {
     const g = this.kind==='humpbacks' && this.#group, {singing} = this;
     let wanted = 0;
+    singing.close = false;
     if (g) {
       const {side,away} = from(body,g), far = away+horizon.beyond;
       wanted = clamp(horizon.heard/far,0,horizon.most);
       singing.side = side/Math.max(1,away);
+      const {singer} = this.#face;
+      singing.close = !!singer;
+      if (singer) {
+        const near = from(body,singer);
+        [wanted,singing.side] = [1,near.side/Math.max(1,near.away)];
+      }
     }
     singing.loud = closer(singing.loud,wanted,dt,wanted>singing.loud ? 2 : 5);
   }
@@ -219,10 +235,12 @@ export class Faraway {
   #place(g) {
     const sin = Math.sin(g.yaw), cos = Math.cos(g.yaw);
     for (const m of this.members) {
-      m.x = g.x+sin*m.ahead+cos*m.side;
-      m.z = g.z-cos*m.ahead+sin*m.side;
-      m.depth = g.depth-m.up;
-      m.yaw = g.yaw;
+      const [ahead,side,up] = m.moved ? spot(m) : [m.ahead,m.side,m.up];
+      m.x = g.x+sin*ahead+cos*side;
+      m.z = g.z-cos*ahead+sin*side;
+      m.depth = g.depth-up;
+      m.way = g.yaw;
+      m.yaw = g.yaw+(m.moved?.yaw ?? 0);
     }
   }
 
@@ -246,7 +264,7 @@ export class Faraway {
       this.kind = whales ? 'humpbacks' : only && breeds.includes(only) ? only : turnOf(this.#sharks++);
       this.members = (whales ? family : [{ahead:0,side:0,up:0,size:1}]).map(({size,side,...m},i)=>{
         const phase = random()*6.28;
-        return {...m,side:side*-s,scale:size,clear:0,near:0,pitch:0,phase,distance:Infinity,...whales && {beat:phase,quick:size<.5 ? 1.7 : 1}};
+        return {...m,side:side*-s,scale:size,clear:0,near:0,pitch:0,phase,distance:Infinity,...whales && {beat:phase,quick:size<.5 ? 1.7 : 1,roll:0,moved:placed(),over:1,hand:1,pass:0}};
       });
       this.#group = {x,z,yaw,depth,wanted:yaw,look:0,unseen:0,age:0,shown:0,leaving:false,speed,spin:0,stuck:false};
       this.#place(this.#group);

@@ -129,6 +129,7 @@ export function spheres(kind,m,visit,like) {
     if (kind==='whale') {
       if (isFlipper(ahead,side)) [side,up] = raised(side,up,m.face);
       up += bend(ahead,m.beat ?? 0);
+      if (m.moved) [side,up] = [side*Math.cos(m.roll)-up*Math.sin(m.roll),side*Math.sin(m.roll)+up*Math.cos(m.roll)];
     }
     if (kind==='dolphin') up += arching(ahead,m.beat ?? 0,m.effort ?? 1,m.arch ?? 0);
     const far = size*(ahead*flat-up*climb);

@@ -1,4 +1,5 @@
 import { climbs, guided, Looking, looking, reaches, Staying } from './alongside.js';
+import { aim, faceAt, holds, leading, meets, plans, Rings, sideOf, wayOf } from './family.js';
 import { gazeAt } from '../people/meeting.js';
 import { near, turned } from '../sea/sand.js';
 import { clamp, from, place, smooth, step } from '../turtle/swim.js';
@@ -26,7 +27,9 @@ export const watching = {
   rests:6, soon:.6, // The wait before the next one after a whole look, and after anything else. Until then the view stays with a turtle that does.
   aside:4.2, lower:.9, // A turtle that nobody is steering is led out to at least this far from the whale's middle, and to the height of its eye.
   under:2.2, // The whale doesn't look at a turtle that's nearer to its middle line than this, because it's still under or over it.
-  room:{body:[-8,7.5],wide:3.2,at:[2.5,5,7.5]} // Another whale is in the way of the view if any of it is this near to these places on the way to the camera.
+  pause:2.5, // After a whole meeting with the calf, which is out beyond its mother's reach, she doesn't take the view for this long.
+  blocks:2.2, // The mother waits to look while her calf is this near to the line between her eye and the turtle.
+  room:{body:[-8,7.5],wide:3.2,at:[.9,1.7,2.5,5,7.5]} // Another whale is in the way of the view if any of it is this near to these places on the way to the camera.
 };
 // The goodbye, on the same clock. The turtle draws ahead to just past the eye first, so the
 // flipper comes up behind it.
@@ -53,6 +56,9 @@ export const inviting = {
 };
 // Where a whale's eye and the corner of its mouth are.
 const size = m=>m.scale ?? 1, shown = m=>m.clear ?? 1; // One that only crosses has neither, because it's always a grown one.
+const planOf = m=>plans[m.role]; // The calf and the third whale of a family have their own. Any other is met as the mother is.
+const reachOf = m=>planOf(m)?.reach ?? size(m), wholeOf = m=>planOf(m)?.lasts ?? finish;
+const levelled = m=>({...m,yaw:wayOf(m)});
 const faceOf = m=>place(m,2.8*size(m),0,.95*size(m));
 const pulse = (t,start,peak,end)=>smooth(start,peak,t)*(1-smooth(peak,end,t));
 
@@ -61,10 +67,12 @@ export class Face {
   #age = 0; // How long the whale has been looking at the turtle.
   #rests = new Map(); // The whales that aren't ready for another look yet, and how long each has left.
   #side = 0;
+  #course = 0; // The way the whale that blew the rings is going.
   #release = 0;
   #slow = 0; // How much the turtle has slowed down, from 0 to 1.
   #arm = 0; // The side of the whale the turtle is on for the wave.
   #said = 0; #rest = 0; #firm = 0;
+  #pause = 0; #rings = new Rings(); #singer;
   #staying = new Staying(); #coming = 0; // How long the turtle has been beside it without being noticed.
   #looking = new Looking();
   words = '';
@@ -78,20 +86,20 @@ export class Face {
 
   // Swing round the turtle to the side away from the whale, so that the two are in the picture together.
   view(body,narrow,still) {
-    const m = this.#whale;
-    if (!m) return;
-    const t = this.#age, {amount} = this.#looking;
+    if (!this.#whale) return;
+    const m = levelled(this.#whale), plan = planOf(m), t = this.#age, {amount} = this.#looking;
     const blend = smooth(0,1,amount)*(1-smooth(0,.85,this.#release));
     if (!blend) return;
-    const k = size(m), ahead = from(m,body,m.yaw).ahead/k, bye = smooth(shuts,9,t)*(1-smooth(6.95+goodbye,finish+easeOut,t));
-    return {yaw:this.#looking.yaw(body,m,ahead,still,blend),reach:3.45+2.5*narrow,blend,m:{...m,scale:k},bye,ahead,arm:this.#arm || this.#looking.side};
+    const k = size(m), ahead = from(m,body,m.yaw).ahead/k, bye = plan ? 0 : smooth(shuts,9,t)*(1-smooth(6.95+goodbye,finish+easeOut,t));
+    return {yaw:this.#looking.yaw(body,m,ahead,still,blend),reach:3.45+2.5*narrow,blend,m:{...m,scale:k},bye,ahead,arm:this.#arm || this.#looking.side,...plan && {holds:holds(m,body)}};
   }
 
   // Called once per swim step, even when there is no family in view. `across` and `vertical` are what the player steers.
   pace(body,speed,family,cruise,{across=0,vertical,air,urgent,race,divers,danger,still=false}) {
-    if (!family.length && !this.#whale && !this.#rests.size && !this.wave && !this.words) return speed;
+    if (!family.length && !this.#whale && !this.#rests.size && !this.wave && !this.words && !this.#rings.any) return speed;
     const busy = air<20 || urgent || race || divers || danger;
     const now = this.#look(body,speed,family,cruise,busy,across,vertical,still);
+    if (this.#rings.any) this.#rings.advance(body,this.#course,cruise,step);
     this.#answer(body,still);
     this.#invite(body,family,busy);
     return now;
@@ -99,16 +107,26 @@ export class Face {
 
   // What to steer instead of `across` and `down` close to a whale, or undefined.
   steer(body,across,down) {
-    const m = this.#whale, {aside,lower} = watching;
-    if (!m || this.#release || this.#looking.ahead) return;
-    const share = smooth(0,1,this.#slow)*(1-smooth(finish,finish+easeOut,this.#age));
-    return guided(body,m,{aside:aside*size(m),lower:lower*size(m),hand:this.#looking.side,share},across,down);
+    if (!this.#whale || this.#release || this.#looking.ahead) return;
+    const m = levelled(this.#whale), plan = planOf(m), k = size(m), {aside,lower} = watching;
+    const share = smooth(0,1,this.#slow)*(1-smooth(wholeOf(m),wholeOf(m)+easeOut,this.#age));
+    // The third whale sinks away from the turtle, which stays where it is.
+    const sunk = m.role==='escort' ? m.moved.up : 0;
+    const lead = plan && leading(this.#whale);
+    return guided(body,plan ? {...m,...lead.from} : m,{aside:lead?.aside ?? aside*k,lower:lower*k+sunk,hand:this.#looking.side,share},across,down);
   }
 
   // Whether the turtle is close beside a whale.
   get with() { return !!this.#whale && !this.#release; }
   // The same, while the player isn't steering firmly.
   get watching() { return this.with && !this.#looking.ahead; }
+
+  // The whale that the turtle is with, and the side of it that the turtle is on.
+  get whale() { return this.with ? this.#whale : undefined; }
+  get hand() { return this.#looking.side; }
+  // The third whale while it sings, and the bubbles that it blows.
+  get singer() { return this.#singer; }
+  bubbles(body) { return this.#rings.drawn(body); }
 
   // Lead the player to the nearest whale they haven't just seen.
   #invite(body,family,busy) {
@@ -141,7 +159,7 @@ export class Face {
 
   // The turtle waves the flipper on the whale's side, and looks at its eye.
   #answer(body,still) {
-    const m = this.#whale, t = this.#age, [start,end] = waving.answer;
+    const m = this.#whale, t = this.#age, [start,end] = m && planOf(m) ? planOf(m).answer ?? [0,0] : waving.answer;
     const on = !!m && !this.#release && t>start && t<end, resting = this.wave<.001;
     if (on && resting) this.flipper = from(body,faceOf(m),body.yaw).side<0 ? -1 : 1;
     if (m && (on || !resting)) {
@@ -154,19 +172,33 @@ export class Face {
 
   // Whether the turtle is close to a whale, or at most `more` metres further off than that.
   #close(m,body,more=0) {
-    const {ahead,side,down} = from(m,body,m.yaw), k = size(m), {back,front,side:wide,tall} = watching;
-    return ahead>back*k-more && ahead<front*k+more && Math.abs(side)<wide*k+more && Math.abs(down)<tall*k+more;
+    const {ahead,side,down} = from(m,body,wayOf(m)), k = reachOf(m), {back,front,side:wide,tall} = watching;
+    return ahead>-(planOf(m)?.behind ?? -back*k)-more && ahead<front*k+more && Math.abs(side)<wide*k+more && Math.abs(down)<tall*k+more;
   }
 
   // Whether another whale would be between the turtle and the camera.
   #hidden(body,whale,family,still) {
     const {body:[back,front],wide,at} = watching.room, others = family.filter(m=>m!==whale && shown(m)>.3);
     if (!others.length) return false;
-    const yaw = this.#looking.faces(whale,from(whale,body,whale.yaw).ahead/size(whale),still);
-    return others.some(m=>at.some(far=>{
-      const p = from(m,{x:body.x-far*Math.sin(yaw),z:body.z+far*Math.cos(yaw),depth:body.depth-.15*far},m.yaw), k = size(m);
-      return p.ahead>back*k && p.ahead<front*k && Math.hypot(p.side,p.down)<wide*k;
-    }));
+    const ahead = from(whale,body,wayOf(whale)).ahead/size(whale), now = smooth(0,1,this.#looking.amount);
+    // All the way round from where the view is now, because the calf can be on the way there.
+    return [1,.8,.6,.4,.2].filter(share=>share===1 || share>now).some(share=>{
+      const yaw = this.#looking.yaw(body,levelled(whale),ahead,still,share);
+      return others.some(m=>at.some(far=>{
+        const p = from(m,{x:body.x-far*Math.sin(yaw),z:body.z+far*Math.cos(yaw),depth:body.depth-.15*far},m.yaw), k = size(m);
+        return p.ahead>back*k && p.ahead<front*k && Math.hypot(p.side,p.down)<wide*k;
+      }));
+    });
+  }
+
+  // Whether the calf is between its mother's eye and the turtle.
+  #crossed(whale,body,family) {
+    const {ahead,side,down} = from(faceOf(whale),body,whale.yaw), length = ahead**2+side**2+down**2 || 1;
+    return !planOf(whale) && family.some(m=>{
+      if (m.role!=='calf') return false;
+      const p = from(faceOf(whale),m,whale.yaw), t = clamp((p.ahead*ahead+p.side*side+p.down*down)/length,0,1);
+      return Math.hypot(p.ahead-t*ahead,p.side-t*side,p.down-t*down)<watching.blocks;
+    });
   }
 
   #look(body,speed,family,cruise,busy,across,down,still) {
@@ -174,49 +206,66 @@ export class Face {
       if (left<=step || !family.includes(m)) this.#rests.delete(m);
       else this.#rests.set(m,left-step);
     }
-    if (!this.#whale && !busy && !climbs(down)) {
-      const wide = m=>Math.abs(from(m,body,m.yaw).side);
-      this.#whale = family.filter(m=>size(m)>=.9 && shown(m)>.5 && !this.#rests.has(m) && this.#close(m,body)).sort((a,b)=>wide(a)-wide(b))[0];
+    this.#pause -= step;
+    if (!this.#whale && !busy && !climbs(down) && this.#pause<=0) {
+      const wide = m=>Math.abs(from(m,body,wayOf(m)).side);
+      this.#whale = family.filter(m=>(planOf(m) ? meets(m,body) : size(m)>=.9) && shown(m)>.5 && !this.#rests.has(m) && this.#close(m,body)).sort((a,b)=>wide(a)-wide(b))[0];
       if (this.#whale) {
         this.#age = this.#arm = this.#coming = this.#slow = this.#side = 0;
-        this.#looking.begin(Math.sign(from(this.#whale,body,this.#whale.yaw).side) || 1);
+        this.#looking.begin(this.#whale.role==='calf' ? sideOf(this.#whale) : Math.sign(from(this.#whale,body,wayOf(this.#whale)).side) || 1);
         this.#staying.begin();
       }
     }
     const whale = this.#whale, view = this.#looking;
+    this.#singer = undefined;
     if (!whale) {
       view.advance(false,across,step);
       return speed;
     }
-    const k = size(whale), {ahead,side} = from(whale,body,whale.yaw), there = this.#age>0;
+    const plan = planOf(whale), end = wholeOf(whale), k = size(whale), {ahead,side} = from(whale,body,wayOf(whale)), there = this.#age>0;
     const lost = !family.includes(whale) || !shown(whale), over = side*view.side<-looking.over*k;
     // Give back full speed immediately. Let the whale finish settling
     // instead of snapping its jaw shut when the player heads for air.
-    const goes = this.#staying.leaves(0,down) || over || !this.#close(whale,body,watching.loses), whole = this.#age>=finish;
-    if (busy || goes || this.#release) this.#release += step;
+    const goes = this.#staying.leaves(0,down) || over || !this.#close(whale,body,watching.loses), whole = this.#age>=end;
+    // The calf goes back to its mother, and the other two stay in view for as long as the turtle is close.
+    const done = whale.role==='calf' && this.#age>=end+easeOut;
+    if (busy || goes || done || this.#release) this.#release += step;
     view.advance(!this.#release && !this.#hidden(body,whale,family,still),across,step);
     if (lost || this.#release>=.85) {
-      this.#rests.set(whale,whole ? watching.rests : watching.soon);
+      this.#rests.set(whale,whole ? plan?.rests ?? watching.rests : watching.soon);
+      if (whole && whale.role==='calf') this.#pause = watching.pause;
       this.#release = view.amount = 0;
+      this.#singer = undefined;
       whale.face = undefined;
+      if (whale.moved) whale.moved.wanted = undefined;
       this.#whale = undefined;
       return speed;
     }
     if (!this.#release) {
       const {face:[first,last],beside,round,under} = watching;
-      if (!there && !(view.amount>=round && ahead>first*k && ahead<last*k && Math.abs(side)<beside*k && Math.abs(side)>under*k)) this.#coming += step;
-      else if (this.#age>=finish+easeOut+watching.rests) this.#age = this.#arm = this.#coming = 0;
+      if (!there && !(view.amount>=round && ahead>first*k && ahead<last*k && Math.abs(side)<(plan?.apart ? plan.apart+1.2 : beside*k) && Math.abs(side)>under*k && !this.#crossed(whale,body,family))) this.#coming += step;
+      else if (this.#age>=end+easeOut+watching.rests) this.#age = this.#arm = this.#coming = 0;
       else {
+        const was = this.#age, passed = at=>this.#age>=at && was<at;
         this.#age += step;
         if (this.#age>=shuts) this.#arm ||= Math.sign(side) || view.side;
-        if (this.#age>=waving.down[1] && this.#age-step<waving.down[1] && view.amount>=round) this.looks++;
+        for (const at of (still ? plan?.rings?.slice(0,1) : plan?.rings) ?? []) if (passed(at)) this.#rings.blow(whale);
+        if (passed(plan?.counts ?? waving.down[1]) && view.amount>=round) this.looks++;
         this.#side += (clamp(side/1.4,-1,1)-this.#side)*step*3;
       }
     }
     const t = this.#age, amount = 1-smooth(0,.85,this.#release);
     const lifted = amount*(still ? waving.still : 1)*smooth(...waving.up,t)*(1-smooth(...waving.down,t));
     // Let the view settle before the whale lifts its head and looks over.
-    if (t) whale.face = {
+    this.#singer = !this.#release && plan?.sings && t>plan.sings[0] && t<plan.sings[1] ? whale : undefined;
+    this.#course = wayOf(whale);
+    if (plan) {
+      if (this.#release) {
+        whale.moved.wanted = undefined;
+        this.#rings.cut();
+      } else aim(whale,body,t,view.side,still);
+      if (t) whale.face = faceAt(whale,t,view.side,amount,still);
+    } else if (t) whale.face = {
       turn:amount*this.#side*smooth(2,3.55,t)*(1-smooth(5.45,7.4,t)),
       blink:amount*pulse(t,3.55,4.2,4.85),
       gape:amount*pulse(t,4.85,5.95,shuts),
@@ -226,10 +275,10 @@ export class Face {
     const [slows,quickens] = watching.eases;
     this.#slow = clamp(this.#slow+(view.ahead || !t && this.#coming>watching.waits ? -step/quickens : step/slows),0,1);
     if (this.#release || climbs(down)) return speed;
-    const share = smooth(0,1,this.#slow)*(1-smooth(finish,finish+easeOut,t));
-    const place = watching.ahead*k-ahead, bye = smooth(shuts,shuts+.5,t);
+    const share = smooth(0,1,this.#slow)*(1-smooth(end,end+easeOut,t));
+    const place = watching.ahead*k-ahead, bye = plan ? 0 : smooth(shuts,shuts+.5,t);
     const drift = clamp(1.6*(waving.eye*k-ahead),0,waving.drift)*bye+clamp(place,-.8,watching.gains)*(1-bye);
-    const same = smooth(...watching.same,Math.cos(body.heading-whale.yaw)), wanted = watching.slow+(cruise+drift-watching.slow)*same;
+    const same = smooth(...watching.same,Math.cos(body.heading-wayOf(whale))), wanted = watching.slow+(cruise+drift-watching.slow)*same;
     return speed+(Math.min(speed,wanted)-speed)*share;
   }
 }

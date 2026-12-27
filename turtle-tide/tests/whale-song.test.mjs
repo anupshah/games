@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { sounds } from '../sound/audio.js';
 import { hz } from '../sound/instruments.js';
-import { length, level, phraseOf, phrases, repeats } from '../sound/whale-song.js';
+import { plans } from '../life/family.js';
+import { beside, length, level, phraseOf, phrases, repeats } from '../sound/whale-song.js';
 import { Context } from './audio-context.mjs';
 
 // The way it's put together and when it plays. These can't judge how it sounds.
@@ -94,4 +95,22 @@ test('one humpback is enough, so the call from nowhere waits for the song to end
   const before = calls();
   for (let i=0; i<300; i++) { audio.chorus(.6,0,.1,false,false); audio.update(15,0,.1,true); context.advance(.1); }
   assert.equal(calls(),before);
+});
+
+test('the third whale’s own song starts at once beside the turtle, is low, and stops the far one', async () => {
+  for (const [,notes,long,next] of beside) for (const note of notes) assert.ok(next>=long && hz(note)>=100 && hz(note)<360 && [0,2,4,5,7,9,10].includes(note%12));
+  assert.ok(length(beside)<plans.escort.sings[1]-plans.escort.sings[0]);
+  const {audio,game,context,playing} = await setup();
+  const sing = (seconds,close,danger=false)=>{ for (let i=0; i<seconds*10; i++) { audio.chorus(1,0,.1,false,danger,close); context.advance(.1); } };
+  sing(4,false);
+  assert.ok(playing());
+  const before = context.nodes.length;
+  sing(.2,true);
+  assert.ok(context.nodes.length>before);
+  sing(1.8,true);
+  const low = playing();
+  assert.ok(low>0 && low<=beside.length*7,`${low}`);
+  sing(1,true,true);
+  assert.equal(playing(),0);
+  game.phase = 'paused';
 });

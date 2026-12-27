@@ -25,7 +25,9 @@ export const groups = [
   ['Whales', [
     ['Whale crossing','try=whale'],
     ['Humpback family','try=humpbacks'],
-    ['Humpback family alongside','try=humpbacks&alongside=1'],
+    ['Humpback mother, alongside','try=humpbacks&alongside=1'],
+    ['Humpback calf, alongside','try=humpbacks&alongside=2'],
+    ['Third humpback, alongside','try=humpbacks&alongside=3'],
     ['Leaping humpback','try=leap']
   ]],
   ['Sharks', [

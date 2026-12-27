@@ -3,7 +3,7 @@ import { lowAir } from '../turtle/heartbeat.js';
 import { hz } from './instruments.js';
 import { createMusic } from './music.js';
 import { clamp } from '../sea/sand.js';
-import { level as songLevel, phraseOf, rests, sing } from './whale-song.js';
+import { beside as besideTurtle, level as songLevel, phraseOf, rests, sing } from './whale-song.js';
 
 const between = (low, high) => low + Math.random() * (high - low);
 
@@ -49,7 +49,7 @@ export function sounds(game, theme) {
   let context, effects, music, bed, noise, ocean = [], previousStroke, stream, underneath = false;
   let clicksIn = 0, whistleIn = .6, talk, motor, motorSound, torrent, shock, shocking;
   const clicks = [];
-  let whaleIn = between(14, 24), songIn = 0, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
+  let whaleIn = between(14, 24), songIn = 0, closely = false, sung = 0, singer, unlocked = false, asked = false, resumed, resting;
   const voices = new Set(), clips = new Map(), loading = new Set();
   const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
   const enabled = () => context?.state === 'running' && game.sound && audible();
@@ -436,8 +436,8 @@ export function sounds(game, theme) {
     }
   }
   // The humpbacks far off. `loud` is from 0 to 1 and gets less with distance. It stays under
-  // the music, and stops for anything the player has to listen for.
-  function chorus(loud, side, dt, racing, danger) {
+  // the music, and stops for anything the player has to listen for. While one sings right beside the turtle, `close` is true, and the far one is quiet.
+  function chorus(loud, side, dt, racing, danger, close = false) {
     if (!playing() || game.warning || danger || loud < .02) {
       for (const v of live('song')) {
         v.gain.gain.setTargetAtTime(0, context.currentTime, .12);
@@ -451,9 +451,19 @@ export function sounds(game, theme) {
     // One humpback is enough, so the call from nowhere waits.
     whaleIn = Math.max(whaleIn, 12);
     let [v] = live('song');
+    if (close !== closely) {
+      closely = close;
+      if (v) {
+        v.gain.gain.setTargetAtTime(0, now, .3);
+        v.stopped = true;
+        for (const source of v.sources) source.stop(now + 1.5);
+        v = undefined;
+      }
+      songIn = close ? 0 : Math.max(songIn, 1.5);
+    }
     if (!v) {
       if ((songIn -= dt) > 0) return;
-      const phrase = phraseOf(sung++), pan = context.createStereoPanner();
+      const phrase = close ? besideTurtle : phraseOf(sung++), pan = context.createStereoPanner();
       v = voice('song');
       v.gain.gain.value = 0;
       v.gain.disconnect();
