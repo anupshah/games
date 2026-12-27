@@ -11,9 +11,11 @@ const settle = .25; // How often the box looks for a better place.
 const follow = 14, slide = 6; // More keeps the ring closer to the animal, and the box to its place. Less is smoother.
 const ring = 40; // How wide the ring is before it's made larger or smaller, as in style.css.
 const rows = 8; // The most places there are down each side.
+const large = {wide:900,tall:600}; // A screen this big has its edges a long way from where the player is looking.
+const middle = 450, high = .18; // There, the furthest the box goes from the middle in pixels, and how far down it starts as a share of the height.
 
 // A box that asks "What is this?", with a line from it to a ring round the animal. The box keeps still at one side of the
-// screen, where it's easy to press, and the line follows the animal. `open` is called when it's pressed.
+// screen, or of the middle of a large one, where it's easy to press, and the line follows the animal. `open` is called when it's pressed.
 // `show` is called by "Show me", under it.
 export function whatBox(camera,open,show) {
   const element = document.getElementById('what'), pair = element.querySelector('.asks'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
@@ -54,22 +56,30 @@ export function whatBox(camera,open,show) {
     return inSight({x:camera.position.x,depth:-camera.position.y,z:camera.position.z},a);
   }
 
-  // The best place for the box at either side, clear of the turtle, the bars and any message.
+  // The best place for the box at either side, clear of the turtle, the bars and any message. On a large screen the sides
+  // are those of the middle of the picture, and the edges of the screen are only for when there's no room there.
   function choose(p,reach,t,keep) {
-    const {width,height,step} = size, top = under()+margin;
+    const {width,height,step} = size, below = under()+margin;
+    const areas = innerWidth>=large.wide && innerHeight>=large.tall ? [{half:middle,top:Math.max(below,high*innerHeight),inner:true}] : [];
+    areas.push({half:Infinity,top:below});
     const taken = others.map(e=>e?.getBoundingClientRect()).filter(b=>b?.width);
     // While the camera looks at an animal, that's what has to be clear, and the turtle may be behind the camera.
     if (keep) taken.push({left:p.x-keep,right:p.x+keep,top:p.y-keep,bottom:p.y+keep});
     else taken.push({left:t.x-t.wide,right:t.x+t.wide,top:t.y-t.tall,bottom:t.y+t.tall});
-    let best = null, lowest = Infinity;
-    for (const side of ['left','right']) for (let row=0; row<rows; row++) {
-      const x = side==='left' ? margin : innerWidth-margin-width, y = top+row*step, name = side+row;
-      if (y+height>innerHeight-margin || taken.some(b=>x<b.right+6 && x+width>b.left-6 && y<b.bottom+6 && y+height>b.top-6)) continue;
-      const gap = Math.hypot(p.x-clamp(p.x,x,x+width),p.y-clamp(p.y,y,y+height))-reach;
-      const cost = (gap<26 ? 4-gap/26 : gap/300)+.12*row+(!keep && crosses(x+width/2,y+height/2,p,t) ? 1.5 : 0)-(name===spot?.name ? .8 : 0);
-      if (cost<lowest) [best,lowest] = [{name,x,y},cost];
+    for (const {half,top,inner=false} of areas) {
+      let best = null, lowest = Infinity;
+      for (const side of ['left','right']) for (let row=0; row<rows; row++) {
+        const x = side==='left' ? Math.max(margin,innerWidth/2-half) : Math.min(innerWidth-margin,innerWidth/2+half)-width;
+        const y = top+row*step, name = (inner ? 'inner ' : '')+side+row;
+        if (y+height>innerHeight-margin || taken.some(b=>x<b.right+6 && x+width>b.left-6 && y<b.bottom+6 && y+height>b.top-6)) continue;
+        const gap = Math.hypot(p.x-clamp(p.x,x,x+width),p.y-clamp(p.y,y,y+height))-reach;
+        if (inner && gap<0) continue; // It goes out to the edge before it goes over the animal.
+        const cost = (gap<26 ? 4-gap/26 : gap/300)+.12*row+(!keep && crosses(x+width/2,y+height/2,p,t) ? 1.5 : 0)-(name===spot?.name ? .8 : 0);
+        if (cost<lowest) [best,lowest] = [{name,x,y},cost];
+      }
+      if (best) return best;
     }
-    return best;
+    return null;
   }
   const crosses = (x,y,p,t)=>[.2,.35,.5,.65,.8].some(k=>Math.hypot((x+(p.x-x)*k-t.x)/t.wide,(y+(p.y-y)*k-t.y)/t.tall)<1);
 

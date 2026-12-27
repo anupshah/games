@@ -372,6 +372,54 @@ test('a box for a quick animal follows the same rules as the others', () => {
   assert.deepEqual(run(new What({flyingfish: offering.times}), 20, flash).kinds, []);
 });
 
+// Draws the box for an animal that keeps still, and returns where it, the turtle and the animal are, in pixels. The camera
+// looks straight ahead from the middle of the water. `messages` are the places of whatever else is on the screen.
+function placed(width, height, animal, {messages = [], looking = null} = {}) {
+  const parts = new Map(), part = name => {
+    if (!parts.has(name)) parts.set(name, {hidden: true, style: {setProperty() {}}, offsetWidth: 300, offsetHeight: 62, addEventListener() {}, setAttribute() {},
+      querySelector: inner => part(name+inner), getBoundingClientRect: () => name === '.instruments' ? {bottom: 54, width: width} : messages[0]?.for === name ? messages[0] : {width: 0}});
+    return parts.get(name);
+  };
+  globalThis.document = {getElementById: part, querySelector: part};
+  globalThis.window = {addEventListener() {}};
+  [globalThis.innerWidth, globalThis.innerHeight] = [width, height];
+  const camera = {position: {}, projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.3]}, matrixWorldInverse: (x, y, z) => [x, y, z]};
+  const box = whatBox(camera, () => {}), turtle = {x: 0, y: -.6, z: -3}, subject = {kind: 'puffer', size: .4, z: -6, ...animal};
+  for (let i = 0; i < 90; i++) box.draw(subject, turtle, false, 1/60, false, looking);
+  const [x, y] = part('what.asks').style.translate.split(' ').map(parseFloat);
+  const at = (x, y, z) => ({x: width/2+x*1.3*height/2/-z, y: height/2-y*1.3*height/2/-z, scale: 1.3*height/2/-z});
+  const t = at(turtle.x, turtle.y, turtle.z), a = at(subject.x, -subject.depth, subject.z);
+  return {left: x, top: y, right: x+300, bottom: y+62, turtle: {left: t.x-.8*t.scale, right: t.x+.8*t.scale, top: t.y-.55*t.scale, bottom: t.y+.55*t.scale}, animal: a};
+}
+const overlap = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+const places = [{x: -1.5, depth: .5}, {x: 0, depth: -.8}, {x: 1.5, depth: .5}, {x: -3.5, depth: 0}, {x: 3.5, depth: 1}];
+
+test('on a large screen the box is near the middle, clear of the turtle and the animal', () => {
+  for (const [width, height] of [[1440, 900], [1920, 1080], [2560, 1440]]) for (const animal of places) {
+    const box = placed(width, height, animal), where = `${width} x ${height}, ${animal.x} ${animal.depth}`;
+    assert.ok(box.left >= width/2-450 && box.right <= width/2+450, `${where}: ${box.left} to ${box.right}`);
+    assert.ok(box.top >= .18*height, `${where}: ${box.top}`);
+    assert.ok(!overlap(box, box.turtle), where);
+    assert.ok(box.animal.x < box.left || box.animal.x > box.right || box.animal.y < box.top || box.animal.y > box.bottom, where);
+  }
+});
+
+test('on a phone and a narrow window the box is at the edge of the screen', () => {
+  for (const [width, height] of [[375, 812], [812, 375], [890, 800], [1280, 560]]) for (const animal of places.slice(0, 3)) {
+    const box = placed(width, height, animal);
+    assert.ok(Math.abs(box.left-12) < 1 || Math.abs(box.right-width+12) < 1, `${width} x ${height}: ${box.left}`);
+  }
+});
+
+test('the box goes out to the edge of a large screen only when the middle is full', () => {
+  const message = {for: 'notice', left: 600, right: 1960, top: 80, bottom: 1400, width: 1360};
+  const box = placed(2560, 1440, places[1], {messages: [message]});
+  assert.ok(box.left === 12 || box.right === 2548, `${box.left}`);
+  // So does an animal that the camera has brought so near that it fills the middle.
+  const near = placed(1440, 900, places[1], {looking: {x: 0, depth: 0, z: -2, half: .9}});
+  assert.ok(near.left === 12 || near.right === 1428, `${near.left}`);
+});
+
 test('the page has everything that the box, the panel and the list use', () => {
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8'), script = name => readFileSync(new URL('../'+name, import.meta.url), 'utf8');
   for (const name of ['what-box.js', 'what-panel.js']) for (const [, id] of script(name).matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);

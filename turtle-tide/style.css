@@ -759,6 +759,10 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
     &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
   }
 }
+/* The corner of a large screen is a long way from where the player is looking. what-box.js has the same sizes. */
+@media (min-width: 900px) and (min-height: 600px) {
+  #challenge { top: max(var(--top) + 2*var(--tall) + 14px, 18dvh); left: max(var(--left), 50% - 450px); }
+}
 /* A road sign's shape, so it doesn't rely on its colour, with a pointer that goes
    round it. sign.js sets where it is and how big. */
 #danger {
