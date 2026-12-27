@@ -753,8 +753,16 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   &:is([data-short=true], :has([aria-pressed=true])) .words { display: none; }
   &:has(.show:not([hidden])) { max-width: min(92vw, 440px); }
   & .show { flex: none; min-height: 48px; border-radius: 14px; font-size: .9em; }
-  /* On a narrow screen the eye is enough. */
-  @media (width < 480px) { &:not([data-short=true]) .show { padding: .3em .6em; & span { display: none; } } }
+  /* On a narrow screen there's no room for "Show me" beside the words, so it goes under them. */
+  @media (width < 480px) {
+    &:not([data-short=true], :has([aria-pressed=true])):has(.show:not([hidden])) {
+      flex-wrap: wrap;
+      padding-right: 5px;
+      & .words { flex: 1 1 0; }
+      & .way { margin-right: .4em; }
+      & .show { flex-basis: 100%; justify-content: center; }
+    }
+  }
   @media (prefers-reduced-motion: no-preference) {
     &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
   }
