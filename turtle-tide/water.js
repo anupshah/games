@@ -382,27 +382,27 @@ function surface(uniforms) {
         vec3 sky = daylight(air,blur);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
         colour = immerse(colour);
+        float foam = 0., sheet = 0.;
         if (breach.z>0.) {
-          // At a grazing angle even the nose is seen through a patch of mirror much nearer the eye.
-          // Follow the ray out to the whale. Tear the reflection from the waterline up to the nose.
+          // At a shallow angle the eye sees the whale through water much nearer than the whale itself.
+          // Follow the ray to its distance, but keep the wash down at the waterline.
           vec2 away = breach.xy-cameraPosition.xz;
           float along = dot(ray.xz,normalize(away));
           if (along>.25) {
             vec3 p = cameraPosition+ray*(length(away)/along);
             float across = dot(p.xz-breach.xy,normalize(vec2(-away.y,away.x)));
-            // A broad base of churned water narrows towards the head. The lip leans with the whale.
             float high = clamp(p.y/opening.y,0.,1.);
-            across -= opening.z*(high-.38);
-            vec2 q = vec2(across,p.y);
-            float rough = textureLod(ripple,q*.084-time*vec2(.014,-.12),1.).b;
-            float edge = textureLod(ripple,q*.27+time*vec2(.03,.27),1.).b;
-            float r = length(q/vec2(opening.x*(1.3-.52*high),opening.y))+.68*(rough-.5)+.32*(edge-.5);
-            float torn = breach.z*(1.-smoothstep(.76,1.15,r))*smoothstep(-.4,.55,p.y+rough-.5);
-            vec3 light = mix(vec3(.24,.68,.94),vec3(.94,1.,1.),.55*rough+.4*(1.-smoothstep(0.,8.,p.y)));
-            colour = mix(colour,light,torn);
-            float froth = smoothstep(.54,.87,edge+rough*.38)*(1.-smoothstep(.04,.32,abs(r-.98)));
-            froth *= smoothstep(-.6,.2,p.y);
-            colour = mix(colour,vec3(.91,1.,1.),breach.z*froth);
+            vec2 q = vec2(across-opening.z*(high-.38),p.y);
+            float swell = textureLod(ripple,q*vec2(.13,.21)+time*vec2(.04,.17),1.).b;
+            float froth = textureLod(ripple,q*vec2(.38,.68)+time*vec2(-.09,.36),1.).b;
+            // The water climbs the flanks and streams back down in broken sheets.
+            float side = abs(q.x)/opening.x;
+            float lip = .65+4.6*swell*swell+1.6*froth;
+            float wash = breach.z*(1.-smoothstep(.42,1.15,side))*(1.-smoothstep(.1,lip,p.y));
+            wash *= smoothstep(-.8,.1,p.y+.5*(froth-.5));
+            sheet = wash*(.4+.6*swell);
+            foam = wash*smoothstep(.46,.84,froth+.2*swell);
+            colour = mix(colour,vec3(.27,.75,.83),sheet);
           }
         }
         if (aloftOn) {
@@ -414,7 +414,11 @@ function surface(uniforms) {
           // Anything nearer than the surface is under the water, like a leg, and it would show twice.
           float near = aloftReach.x*aloftReach.y/(aloftReach.y-textureLod(aloftDepth,there,0.).r*(aloftReach.y-aloftReach.x));
           vec4 above = textureLod(aloft,near<-(viewMatrix*vec4(world,1.)).z ? here : there,0.);
-          colour = colour*(1.-.94*above.a)+.94*above.rgb;
+          // Some of the rippling reflection stays in front of the airborne whale.
+          float clear = .94-breach.z*(.09+.13*smoothstep(.09,.36,length(slopes)));
+          colour = colour*(1.-clear*above.a)+clear*above.rgb;
+          colour = mix(colour,vec3(.44,.84,.89),.54*sheet);
+          colour = mix(colour,vec3(.93,1.,1.),foam);
         }
         gl_FragColor = vec4(colour,1.);
       }`
