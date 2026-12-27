@@ -73,6 +73,19 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate) - built, waiting for the player to try it on a phone
 
+**After the release** - [The order, models and what can run together](progress-log/after-release.md). None of these has to be done before the game goes live.
+
+- [ ] [7a. A count on the ocean book](progress-log/phase-7a.md)
+- [ ] [7b. Shells to win, and a parade](progress-log/phase-7b.md)
+- [ ] [7c. Challenges that fill the book](progress-log/phase-7c.md)
+- [ ] [7d. A next goal at the break](progress-log/phase-7d.md)
+- [ ] [8a. Stronger water, and rides as training](progress-log/phase-8a.md)
+- [ ] [8b. Fast ride 4: into the dark](progress-log/phase-8b.md)
+- [ ] [8c. Fast ride 5: the storm](progress-log/phase-8c.md)
+- [ ] [8d. Race your best try](progress-log/phase-8d.md)
+- [ ] [9. Another great current](progress-log/phase-9.md)
+- [ ] [10. Night dives](progress-log/phase-10.md)
+
 For what to do next, follow the [handover](progress-log/handover.md#what-to-do-in-order), not the first unticked phase. Most unticked phases are built, and are waiting for the player's review or a check on a phone. The orders below are the ones the phases were built in. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. On 2026-12-25 the player said the reviews and checks for all of Phases 1, 2 and 3 can be taken as done, since any problems would have come up in later comments. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
