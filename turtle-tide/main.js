@@ -538,7 +538,7 @@ function start() {
 
 // The pause screen. The map shows the turtle facing the way the screen and the compass do.
 function rest() {
-  transition('paused',{reason:'',next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time)}});
+  transition('paused',{reason:'',next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time),show:(...what)=>panel?.show(...what),redraw:()=>draw(0)}});
 }
 
 // Pause for the panel about the animal with a box.

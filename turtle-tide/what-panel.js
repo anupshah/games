@@ -45,12 +45,13 @@ export function whatPanel(portraits,known,places=()=>[]) {
   }
   for (const name of ['online','offline']) window.addEventListener(name,online);
 
-  function draw(canvas,kind) {
-    try { portraits.draw(canvas,kind); } catch (error) { console.error(error); } // The words matter more than the picture.
+  function draw(canvas,kind,own) {
+    try { own ? own(canvas) : portraits.draw(canvas,kind); } catch (error) { console.error(error); } // The words matter more than the picture.
   }
   // `then` is called once it closes, with how big it was. `dive` is true in the middle of a dive. A `shadow` has a clue, and never says what it is.
-  function show(kind,{dive=false,then,shadow=false}={}) {
-    const [home,clue] = clues[kind], [where,icon] = homes[home], entry = entries[kind], {link} = entry;
+  // `own` has the words and the picture for something that isn't in the ocean book.
+  function show(kind,{dive=false,then,shadow=false,own}={}) {
+    const [home,clue] = clues[kind] ?? [], [where,icon] = homes[home] ?? [], entry = own ?? entries[kind], {link} = entry;
     const name = shadow ? words.shadow : entry.name, says = shadow ? [[clue]] : entry.says, real = shadow ? null : entry.photo;
     after = then;
     diving = dive;
@@ -61,8 +62,8 @@ export function whatPanel(portraits,known,places=()=>[]) {
       return p;
     }));
     place.hidden = !shadow;
-    place.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg> '+where;
-    more.parentElement.hidden = shadow;
+    place.innerHTML = shadow ? '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg> '+where : '';
+    more.parentElement.hidden = shadow || !link;
     more.href = 'https://en.wikipedia.org/wiki/'+link;
     more.textContent = phrases.more;
     back.textContent = dive ? phrases.swim : phrases.back;
@@ -83,7 +84,7 @@ export function whatPanel(portraits,known,places=()=>[]) {
     // After the panel shows, because the first picture of some animals takes a moment.
     if (!real) {
       picture.getContext('2d').clearRect(0,0,picture.width,picture.height);
-      requestAnimationFrame(()=>requestAnimationFrame(()=>{ if (one.open && one.dataset.kind===kind) draw(picture,kind); }));
+      requestAnimationFrame(()=>requestAnimationFrame(()=>{ if (one.open && one.dataset.kind===kind) draw(picture,kind,own?.draw); }));
     }
   }
 

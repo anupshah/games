@@ -1,6 +1,7 @@
 import { asking } from './effort.js';
 import { plenty, short } from './energy.js';
 import { alarm, throb } from './heartbeat.js';
+import { tappable } from './map-tap.js';
 import { drawMap } from './map.js';
 import { lasts } from './race.js';
 import { words } from './rides.js';
@@ -38,6 +39,7 @@ export function bindHUD(game,study) {
   const controls = element('controls');
   const again = element('again');
   const map = element('map');
+  const chart = ()=>tappable(map,drawMap(map,game.map),game.map);
   const info = element('info');
   const loops = element('loops');
   const score = element('score');
@@ -133,7 +135,7 @@ export function bindHUD(game,study) {
     ].filter(Boolean).join('   ·   ');
     result.hidden = !result.textContent || choice==='sure'; // The question says it.
     // Everything else on the screen is in place by now, so this is all the room there is.
-    if (!map.hidden) drawMap(map,game.map);
+    if (!map.hidden) chart();
     // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
     if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   }
@@ -145,7 +147,7 @@ export function bindHUD(game,study) {
   game.watch('phase',show);
   game.watch('reason',()=>{ if (game.phase==='ready') show('ready'); });
   // The phone was turned round.
-  window.addEventListener('resize',()=>{ if (game.phase==='paused' && !map.hidden) drawMap(map,game.map); });
+  window.addEventListener('resize',()=>{ if (game.phase==='paused' && !map.hidden) chart(); });
   game.watch('score',value=>{
     const award = value>Number(score.value);
     score.value = value;

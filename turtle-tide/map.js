@@ -51,6 +51,7 @@ export function palmBy({width,height,sand,turtle}) {
 
 // Shows the map on the pause screen, as large as fits in its element. `view` works out what's on a
 // map of any size, and `draw` makes the picture of it. The words go over that, so they're always sharp.
+// Returns where everything went.
 export function drawMap(element,{view:chart,draw}) {
   const {clientWidth:across = charting.width,clientHeight:up = charting.height} = element;
   const scale = Math.max(.1,Math.min(across/charting.width,up/charting.height));
@@ -64,4 +65,5 @@ export function drawMap(element,{view:chart,draw}) {
     <g class="here"><path d="M${corners}Z"/><rect x="${n(x-w)}" y="${n(y-h)}" width="${n(2*w)}" height="${n(2*h)}" rx="${n(h*.8)}"/><path class="inside" d="M${corners}Z"/>
     <text x="${n(x)}" y="${n(y+size*.35)}" font-size="${n(size)}">${here.words}</text></g></svg>`;
   draw(element.querySelector('canvas'),view,{x:palm.x,y:palm.foot,size:palm.size},scale);
+  return {view,palm,scale};
 }

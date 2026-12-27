@@ -895,6 +895,45 @@ main[data-phase=paused] {
   }
   & > canvas { box-shadow: 0 0 0 3px #c2faffb3, 0 6px 20px #00274080; }
 }
+/* A button over each thing on the map, and a small sign that they can be tapped. map-tap.js puts them there. */
+.taps {
+  position: relative;
+  cursor: pointer;
+  touch-action: manipulation;
+  & button {
+    position: absolute;
+    translate: -50% -50%;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    cursor: pointer;
+    &:focus-visible { outline: 3px solid white; box-shadow: 0 0 0 6px #002e49; }
+  }
+  /* It hangs over the bottom edge, so it hides hardly any of the map. */
+  & p {
+    position: absolute;
+    bottom: -11px;
+    display: flex;
+    align-items: center;
+    gap: .3em;
+    margin: 0;
+    padding: 0 .7em;
+    border-radius: 12px;
+    background: #fffdf0;
+    color: #14384a;
+    font-size: 13px;
+    font-weight: 850;
+    line-height: 22px;
+    text-shadow: none;
+    white-space: nowrap;
+    pointer-events: none;
+    &[data-side=left] { left: 14px; }
+    &[data-side=right] { right: 14px; }
+  }
+}
 /* It looks like the turtle's own speech bubble. */
 .here {
   fill: #fffdf0;
