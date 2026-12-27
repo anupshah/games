@@ -43,7 +43,7 @@ const effectNames = readFileSync(new URL('../effects.js', import.meta.url), 'utf
 const only = (names, listener) => `Object.fromEntries(${JSON.stringify(names)}.map(name => [name, (...args) => globalThis.${listener}?.(name, ...args)]))`;
 const stubs = {
   three: `
-    class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
+    class Any { layers = {enable() {}}; rotation = {x: 0, y: 0, z: 0}; position = {x: 0, y: -2, z: 0, set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize(...size) { globalThis.sized?.(...size); } render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
   './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
@@ -3860,4 +3860,123 @@ test('the dolphins’ link says that they can be swum with to anyone who hasn’
     }
     assert.deepEqual([said, joined()], [wanted, had]);
   }
+});
+
+// A dive with a seahorse beside it, whose box is up. `globalThis.show` presses "Show me".
+async function besideOne(t, search = '?try=what') {
+  const m = {}, seen = {...watch(t), box: null, card: null, bounds: []}, live = watch(t);
+  t.after(() => { for (const name of ['boxed', 'carded', 'beside', 'asked', 'shown', 'shut', 'met', 'lived', 'reduced']) delete globalThis[name]; });
+  globalThis.boxed = (subject, body, still, dt, shows, looking) => { seen.box = {subject, shows, looking}; };
+  globalThis.lived = (swim, time) => { seen.time = time; };
+  let at;
+  globalThis.beside = (swim, add) => { at ??= {x: swim.x+15*Math.sin(swim.heading), z: swim.z-15*Math.cos(swim.heading), depth: 3}; add('seahorse', m, at); };
+  const game = await load(search);
+  begin(game);
+  for (let i = 0; i < 200 && !seen.box?.shows; i++) game.frame();
+  assert.ok(seen.box.shows && !seen.box.looking);
+  return {game, seen, live};
+}
+
+test('Show me holds the dive while the camera looks at the animal, and then it goes on from the same place', async t => {
+  const {game, seen, live: {energy, body, speeds}} = await besideOne(t), was = {air: game.air(), level: energy.level, x: body.x, z: body.z, steps: speeds.length}, {time} = seen;
+  game.press('KeyV');
+  let looked = 0;
+  for (let i = 0; i < 300 && speeds.length === was.steps; i++) {
+    game.frame();
+    looked += !!seen.box.looking;
+    if (speeds.length === was.steps) assert.deepEqual([energy.level, game.air(), game.phase()], [was.level, was.air, 'playing']);
+  }
+  assert.ok(looked*.05 > 4 && looked*.05 < 8, `${looked*.05}`);
+  assert.ok(seen.time-time > 5); // The water and the animals went on moving.
+  assert.ok(Math.hypot(body.x-was.x, body.z-was.z) < .7);
+  game.run(1);
+  assert.ok(speeds.length > was.steps+100 && Math.hypot(body.x-was.x, body.z-was.z) > 1);
+});
+
+test('steering, Escape or Show me again ends the look early, and none of them pauses the dive', async t => {
+  for (const leave of [game => game.press('ArrowRight'), game => game.press('Escape'), game => game.press('KeyV')]) {
+    const {game, seen, live: {speeds}} = await besideOne(t), steps = speeds.length;
+    game.press('KeyV');
+    game.run(2);
+    assert.ok(seen.box.looking && speeds.length === steps);
+    leave(game);
+    game.run(.3);
+    assert.ok(!seen.box.looking);
+    game.run(1.6);
+    assert.equal(game.phase(), 'playing');
+    assert.ok(speeds.length > steps);
+  }
+});
+
+test('opening the facts, pausing or leaving the game in the middle of a look is safe', async t => {
+  const {game, seen, live: {speeds, energy}} = await besideOne(t);
+  game.press('KeyV');
+  game.run(2);
+  const steps = speeds.length, {level} = energy;
+  asked();
+  assert.deepEqual([game.phase(), shown], ['paused', 'seahorse']);
+  shut();
+  game.run(2.9);
+  assert.deepEqual([game.phase(), speeds.length, energy.level], ['countdown', steps, level]);
+  game.run(.3); // The camera is already back, so nothing is left to wait for.
+  assert.ok(game.phase() === 'playing' && speeds.length > steps);
+  for (const stop of [other => other.get('pause').onclick(), other => other.emit('blur')]) {
+    const {game: other, live} = await besideOne(t);
+    other.press('KeyV');
+    other.run(1.5);
+    stop(other);
+    assert.equal(other.phase(), 'paused');
+    begin(other);
+    other.run(2);
+    assert.ok(other.phase() === 'playing' && live.speeds.at(-1) > 0);
+    const {length} = live.speeds;
+    other.run(.5);
+    assert.ok(live.speeds.length > length);
+    other.get('pause').onclick();
+    other.get('finish').onclick();
+    begin(other);
+    other.run(.5);
+    assert.equal(other.phase(), 'playing');
+  }
+});
+
+test('looking at what a challenge asks for never counts as finding it, and the challenge goes on after the facts', async t => {
+  const m = {}, at = {}, seen = {};
+  t.after(() => { for (const name of ['boxed', 'carded', 'beside', 'asked', 'shown', 'shut', 'met']) delete globalThis[name]; });
+  globalThis.boxed = subject => { seen.subject = subject; };
+  globalThis.carded = (challenge, way, dt, idle, shows, looking) => Object.assign(seen, {challenge, shows, looking});
+  globalThis.beside = (swim, add) => {
+    if (seen.challenge?.now?.kind !== 'stingray' || !seen.placed) Object.assign(at, {x: swim.x+22*Math.sin(swim.heading), z: swim.z-22*Math.cos(swim.heading), depth: 5});
+    seen.placed ||= seen.challenge?.now?.kind === 'stingray';
+    add('stingray', m, at);
+  };
+  const game = await load('?try=challenge&seed=3');
+  begin(game);
+  for (let i = 0; i < 200 && !seen.shows; i++) game.frame();
+  assert.ok(seen.shows && !seen.looking && !seen.subject);
+  const {now} = seen.challenge, {age} = seen.challenge;
+  game.press('KeyV');
+  game.run(3);
+  assert.ok(seen.looking && seen.subject.kind === 'stingray');
+  assert.deepEqual([seen.challenge.now, seen.challenge.done, seen.challenge.age], [now, false, age]);
+  asked();
+  assert.equal(shown, 'stingray');
+  shut();
+  game.run(3.2);
+  assert.equal(game.phase(), 'playing');
+  assert.equal(seen.challenge.now, now);
+  assert.ok(!seen.challenge.done && !seen.looking && !seen.subject);
+});
+
+test('with reduced motion, Show me fades to the animal and back, and still holds the dive', async t => {
+  const {game, live: {speeds}} = await besideOne(t), steps = speeds.length, veils = [];
+  globalThis.reduced = true;
+  game.press('KeyV');
+  for (let i = 0; i < 200 && speeds.length === steps; i++) {
+    game.frame();
+    veils.push(Number(game.get('veil').style.opacity));
+  }
+  const peaks = veils.filter((v, i) => v > .8 && !(veils[i-1] > .8));
+  assert.equal(peaks.length, 2, `${veils}`);
+  assert.equal(veils.at(-1), 0);
 });

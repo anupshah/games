@@ -204,9 +204,9 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
     },
     // Where each diver in the water is, for the turtle to bump into.
     get people() { return people; },
-    // Tells `add` about each animal close enough to ask about, as its kind, the animal, and where it is.
-    near(swim,add,only) {
-      const by = ({x,z})=>Math.abs(x-swim.x)<14 && Math.abs(z-swim.z)<14;
+    // Tells `add` about each animal close enough to ask about, as its kind, the animal, and where it is. The camera can look at one that's further off.
+    near(swim,add,only,far=14) {
+      const by = ({x,z})=>Math.abs(x-swim.x)<far && Math.abs(z-swim.z)<far;
       for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (by(f)) add(h.kind,f);
       for (const f of company.group?.fish ?? []) add('silver',f,{x:f.x,depth:f.depth,z:f.z,quick:!!f.off});
       for (const f of odd.fish) if (by(f)) add(f.kind,f);

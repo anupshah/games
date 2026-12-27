@@ -1,6 +1,7 @@
 import { facts } from './animal-facts.js';
 import { inSight } from './nearby.js';
 import { screen } from './screen.js';
+import { showButton } from './show-button.js';
 import { clamp } from './swim.js';
 
 const margin = 12; // Pixels to leave clear on every side.
@@ -9,15 +10,16 @@ const fade = .18; // Seconds to appear or go.
 const settle = .25; // How often the box looks for a better place.
 const follow = 14, slide = 6; // More keeps the ring closer to the animal, and the box to its place. Less is smoother.
 const ring = 40; // How wide the ring is before it's made larger or smaller, as in style.css.
-const rows = 5; // How many places there are down each side.
+const rows = 8; // The most places there are down each side.
 
 // A box that asks "What is this?", with a line from it to a ring round the animal. The box keeps still at one side of the
 // screen, where it's easy to press, and the line follows the animal. `open` is called when it's pressed.
-export function whatBox(camera,open) {
-  const element = document.getElementById('what'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
+// `show` is called by "Show me", under it.
+export function whatBox(camera,open,show) {
+  const element = document.getElementById('what'), pair = element.querySelector('.asks'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
   const label = button.querySelector('span'), said = document.getElementById('spotted'), bars = document.querySelector('.instruments');
-  const others = ['notice','hint','race','compass','stats','book'].map(id=>document.getElementById(id)), project = screen(camera);
-  let kind = '', alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0}, measured = -Infinity, bottom = 0;
+  const others = ['notice','hint','race','compass','stats','book','challenge'].map(id=>document.getElementById(id)), project = screen(camera), more = showButton(document.getElementById('show'),show);
+  let kind = '', alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0,step:0}, measured = -Infinity, bottom = 0, drawn = '';
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
   button.addEventListener('pointerup',event=>{ if (event.button===0) open(); });
@@ -53,16 +55,18 @@ export function whatBox(camera,open) {
   }
 
   // The best place for the box at either side, clear of the turtle, the bars and any message.
-  function choose(p,reach,t) {
-    const {width,height} = size, top = under()+margin, step = height+margin;
+  function choose(p,reach,t,keep) {
+    const {width,height,step} = size, top = under()+margin;
     const taken = others.map(e=>e?.getBoundingClientRect()).filter(b=>b?.width);
-    taken.push({left:t.x-t.wide,right:t.x+t.wide,top:t.y-t.tall,bottom:t.y+t.tall});
+    // While the camera looks at an animal, that's what has to be clear, and the turtle may be behind the camera.
+    if (keep) taken.push({left:p.x-keep,right:p.x+keep,top:p.y-keep,bottom:p.y+keep});
+    else taken.push({left:t.x-t.wide,right:t.x+t.wide,top:t.y-t.tall,bottom:t.y+t.tall});
     let best = null, lowest = Infinity;
     for (const side of ['left','right']) for (let row=0; row<rows; row++) {
       const x = side==='left' ? margin : innerWidth-margin-width, y = top+row*step, name = side+row;
       if (y+height>innerHeight-margin || taken.some(b=>x<b.right+6 && x+width>b.left-6 && y<b.bottom+6 && y+height>b.top-6)) continue;
       const gap = Math.hypot(p.x-clamp(p.x,x,x+width),p.y-clamp(p.y,y,y+height))-reach;
-      const cost = (gap<26 ? 4-gap/26 : gap/300)+.12*row+(crosses(x+width/2,y+height/2,p,t) ? 1.5 : 0)-(name===spot?.name ? .8 : 0);
+      const cost = (gap<26 ? 4-gap/26 : gap/300)+.12*row+(!keep && crosses(x+width/2,y+height/2,p,t) ? 1.5 : 0)-(name===spot?.name ? .8 : 0);
       if (cost<lowest) [best,lowest] = [{name,x,y},cost];
     }
     return best;
@@ -70,8 +74,9 @@ export function whatBox(camera,open) {
   const crosses = (x,y,p,t)=>[.2,.35,.5,.65,.8].some(k=>Math.hypot((x+(p.x-x)*k-t.x)/t.wide,(y+(p.y-y)*k-t.y)/t.tall)<1);
 
   // `subject` is from what.js, or null. `body` is where the turtle is drawn. `still` is for reduced motion, when the box
-  // says what the animal is in place of the line.
-  function draw(subject,body,still,dt) {
+  // says what the animal is in place of the line. `shows` is whether "Show me" is there, and `looking` is the middle and half the size of an
+  // animal that the camera is looking at.
+  function draw(subject,body,still,dt,shows,looking) {
     alpha = clamp(alpha+(subject ? dt : -dt)/fade,0,1);
     if (!subject) said.textContent = '';
     if (!alpha) {
@@ -94,12 +99,13 @@ export function whatBox(camera,open) {
       }
       const {gone} = subject, t = shape(body);
       if (gone && !still) label.textContent = past;
-      const p = gone && at ? at : project(subject.x,-subject.depth,subject.z), reach = gone && at ? at.reach : round(subject.size,p.scale);
+      if (more(shows,!!looking,called)) look = 0;
+      const p = gone && at ? at : looking ? project(looking.x,-looking.depth,looking.z) : project(subject.x,-subject.depth,subject.z), reach = gone && at ? at.reach : looking ? looking.half*p.scale : round(subject.size,p.scale);
       aim = clamp(aim+(gone ? -dt : dt)/fade,0,1);
       if ((look -= dt)<=0) {
         look = settle;
-        size = {width:button.offsetWidth,height:button.offsetHeight}; // The words and the screen can change.
-        spot = choose(p,reach,t);
+        size = {width:pair.offsetWidth,height:pair.offsetHeight,step:button.offsetHeight+margin}; // The words and the screen can change.
+        spot = looking && choose(p,reach,t,.9*reach) || choose(p,reach,t,looking && 1);
       }
       const near = 1-Math.exp(-follow*dt), move = still ? 1 : 1-Math.exp(-slide*dt);
       if (!at || fresh) at = {x:p.x,y:p.y,reach};
@@ -108,12 +114,15 @@ export function whatBox(camera,open) {
       seen = !!spot;
     }
     element.style.opacity = box && seen ? alpha.toFixed(2) : 0;
-    button.disabled = !subject || !box || !seen;
+    button.disabled = pair.inert = !subject || !box || !seen;
     if (!box) return;
-    button.style.translate = box.x.toFixed(1)+'px '+box.y.toFixed(1)+'px';
+    pair.style.translate = box.x.toFixed(1)+'px '+box.y.toFixed(1)+'px';
     line.hidden = circle.hidden = still;
     if (still) return;
     line.style.opacity = circle.style.opacity = aim.toFixed(2);
+    // Round an animal that fills the picture, a thin line is enough.
+    const thick = Math.min(2.5,Math.round(100*ring/at.reach)/50)+'px';
+    if (thick!==drawn) circle.style.setProperty('--thick',drawn = thick);
     circle.style.transform = `translate(${at.x.toFixed(1)}px,${at.y.toFixed(1)}px) scale(${(2*at.reach/ring).toFixed(3)})`;
     // From the nearest side of the box to the edge of the ring.
     const x = clamp(at.x,box.x+18,box.x+size.width-18), y = clamp(at.y,box.y,box.y+size.height), long = Math.hypot(at.x-x,at.y-y)-at.reach;

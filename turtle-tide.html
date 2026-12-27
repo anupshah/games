@@ -86,16 +86,21 @@ Push forward to dive, pull back to rise.</p>
     </div>
     <div id="what" hidden>
       <i class="line"></i><i class="ring"></i>
-      <button id="ask"><b aria-hidden="true">?</b><span>What is this?</span><kbd aria-hidden="true">Enter</kbd></button>
+      <div class="asks">
+        <button id="ask"><b aria-hidden="true">?</b><span>What is this?</span><kbd aria-hidden="true">Enter</kbd></button>
+        <button id="show" class="show" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12 0 22.5 12 12 24 1.5 12z"/><circle cx="12" cy="12" r="3.6"/></svg><span>Show me</span><kbd aria-hidden="true">V</kbd></button>
+      </div>
     </div>
     <div id="spotted" role="status"></div>
-    <div id="challenge" aria-hidden="true" hidden>
-      <figure><canvas width="180" height="120"></canvas><svg class="floor" viewBox="0 0 60 40"><path class="sea" d="M0 0h60v40H0z"/><path class="ground" d="M0 31q15-6 30 0t30 0v9H0z"/><path class="down" d="M30 5v18m-8-8 8 8 8-8"/></svg><svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="m6.5 12.5 4 4 7.5-8.5"/></svg></figure>
-      <span></span>
-      <svg class="way" viewBox="0 0 24 24"><path d="M12 3 20 20l-8-4-8 4z"/></svg>
-      <b></b>
+    <div id="challenge" hidden>
+      <figure aria-hidden="true"><canvas width="180" height="120"></canvas><svg class="floor" viewBox="0 0 60 40"><path class="sea" d="M0 0h60v40H0z"/><path class="ground" d="M0 31q15-6 30 0t30 0v9H0z"/><path class="down" d="M30 5v18m-8-8 8 8 8-8"/></svg><svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="m6.5 12.5 4 4 7.5-8.5"/></svg></figure>
+      <span class="words" aria-hidden="true"></span>
+      <svg class="way" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 20 20l-8-4-8 4z"/></svg>
+      <b aria-hidden="true"></b>
+      <button id="seek" class="show" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12 0 22.5 12 12 24 1.5 12z"/><circle cx="12" cy="12" r="3.6"/></svg><span>Show me</span><kbd aria-hidden="true">V</kbd></button>
     </div>
     <div id="wanted" role="status"></div>
+    <div id="looking" role="status"></div>
     <div id="race" class="pill" hidden>
       <div class="reading"><strong>Race</strong> <output id="left" aria-label="Seconds left" aria-live="off"></output></div>
       <div class="gauge"><div id="drain"></div></div>

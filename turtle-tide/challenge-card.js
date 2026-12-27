@@ -1,12 +1,15 @@
+import { facts } from './animal-facts.js';
 import { asking, things } from './challenges.js';
+import { showButton } from './show-button.js';
 
 const fade = .25; // Seconds to appear or go.
 const apart = 6; // Frames between drawing one picture and the next, on the start screen.
 const praise = {find:'You found it!', other:'You did it!'};
 
-// The small card with a challenge: a picture, a few words and an arrow to where it is. `portraits` draws the pictures.
-export function challengeCard(portraits) {
-  const element = document.getElementById('challenge'), canvas = element.querySelector('canvas'), label = element.querySelector('span');
+// The small card with a challenge: a picture, a few words and an arrow to where it is. `portraits` draws the pictures. `show`
+// is called by "Show me", for something that's hard to find.
+export function challengeCard(portraits,show) {
+  const element = document.getElementById('challenge'), canvas = element.querySelector('canvas'), label = element.querySelector('.words'), more = showButton(document.getElementById('seek'),show);
   const arrow = element.querySelector('.way'), number = element.querySelector('b'), said = document.getElementById('wanted');
   const pictures = new Map(), waiting = Object.keys(things).filter(kind=>kind!=='sand');
   let alpha = 0, frames = 0, showing = null, told = '';
@@ -29,17 +32,19 @@ export function challengeCard(portraits) {
     said.textContent = text;
   }
 
-  // `way` is where it is, from challenges.js, and `idle` is true on the start screen.
-  return {draw({now,done,age,shown},way,dt,idle) {
+  // `way` is where it is, from challenges.js, and `idle` is true on the start screen. `shows` and `looking` are as for the box in what-box.js.
+  return {draw({now,done,age,shown},way,dt,idle,shows,looking) {
     if (idle && waiting.length && ++frames%apart===0) picture(waiting.shift());
     alpha = Math.min(1,Math.max(0,alpha+(shown ? dt : -dt)/fade));
     if (!now) say('');
     if (!alpha && !shown) {
       if (!element.hidden) element.hidden = true;
+      more(false);
       return;
     }
     element.hidden = false;
     element.style.opacity = alpha.toFixed(2);
+    more(!!now && shown && shows,looking,facts[now?.kind]?.called);
     if (!now) return;
     if (showing!==now) {
       showing = now;

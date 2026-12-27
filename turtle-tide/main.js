@@ -19,13 +19,14 @@ import { compass } from './compass.js';
 import { Chart, charting, plenty, trial } from './chart.js';
 import { arrow } from './arrow.js';
 import { animalsNear, companion, reefHere, risky } from './nearby.js';
-import { order } from './animal-facts.js';
+import { facts, order } from './animal-facts.js';
 import { filled, sample } from './book.js';
 import { asking, Challenges } from './challenges.js';
 import { challengeCard } from './challenge-card.js';
 import { bleaching } from './bleaching.js';
-import { offering, What } from './what.js';
+import { offering, subjects, What } from './what.js';
 import { whatBox } from './what-box.js';
+import { Closer, showable } from './look-closer.js';
 import { whatPanel } from './what-panel.js';
 import { bookIcon } from './book-icon.js';
 import { portraits } from './portraits.js';
@@ -127,6 +128,7 @@ const drawTurtles = turtleBodies(scene,sea.solid,player);
 // `otter` and `urchin` start inside it. `hello` brings the
 // two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
+// Any kind in curious-fish.js with `what=1`, and `challenge`, are the ones to try "Show me" with.
 // `learn1` has the first dive of a new player, with the welcome and then the lesson in lesson.js. `learn2` and `learn3` are the same.
 // `what=1` with any of the others brings its box as soon. `animals` has every kind in the ocean book, and `book` opens it with some of them still to find. `dolphins` brings the pod, `turtles` a few other turtles, and `dolphin` two or three that only cross. `meet` shows an animal swimming in
 // circles in front of a waiting turtle, and `approach` swims towards it as in a
@@ -196,6 +198,7 @@ let leading = !!raced;
 const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined,raced ?? !params.has('rainbow'));
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
+const glance = new Closer(); // Takes the camera to a small animal while the dive waits.
 let showLesson; // Draws the lesson, once there has been one.
 let had = 0; // How many fish there were when the lesson last looked.
 let hello; // Shows the welcome, once there has been one.
@@ -241,6 +244,7 @@ function renew(seed) {
   homeward = new Homeward();
   guide = new Guide();
   wonder?.begin();
+  glance.stop();
   challenge = new Challenges(encounters.seed,params.get('try')==='challenge');
   hints = new Hints();
   invitation = new Invitation();
@@ -297,8 +301,8 @@ window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 if (learning()) showLesson ??= picture(); // Its styles load while the player looks at the start screen.
-const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings);
-const box = study ? null : whatBox(camera,ask), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys()), icon = study ? null : bookIcon(browse,()=>gentle.matches);
+const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings,showMe);
+const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys()), icon = study ? null : bookIcon(browse,()=>gentle.matches);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -412,7 +416,11 @@ function transition(phase,values={}) {
   if (phase!=='playing') {
     clear();
     wonder.drop();
-    challenge.drop();
+    // One that the player stopped to look at goes on afterwards.
+    if (!(glance.on && glance.seeking)) challenge.drop();
+    // The camera is back by the end of the countdown after the panel.
+    if (['paused','countdown'].includes(phase)) glance.leave();
+    else glance.stop();
   }
   if (phase!=='paused') panel?.hide();
   hello?.hide();
@@ -544,6 +552,30 @@ function ask() {
     carryOn();
     if (game.phase==='countdown') icon.fly(size);
   }});
+}
+// Take the camera to the animal with a box, or that a challenge asks for, while the dive waits. Pressed again, it comes back.
+function showMe() {
+  if (game.phase!=='playing') return;
+  if (glance.on) return glance.leave();
+  const {x,y,z} = camera.position, seeking = !wonder.subject, a = wonder.subject ?? glance.sought;
+  if (!showable(a)) return;
+  Object.assign(a,whereabouts(a));
+  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:!seeking,steering:steering(),seeking})) return;
+  // What a challenge asks for has a ring and a box of its own while the camera is there.
+  if (seeking) wonder.subject = Object.assign(a,subjects[a.kind]);
+  cheer = 0;
+  game.update({cue:''});
+  looked.textContent = 'Looking at '+facts[a.kind].called+'.';
+}
+const looked = document.getElementById('looking');
+// Where an animal is now, however far it is from the turtle, or null.
+function whereabouts(a) {
+  let found = null, least = 5;
+  reefLife.near(swim,(kind,m,at=m)=>{
+    const off = kind!==a.kind ? Infinity : m===a.m ? 0 : Math.hypot(at.x-a.x,at.z-a.z);
+    if (off<least) [found,least] = [{m,x:at.x,depth:at.depth,z:at.z},off];
+  },a.kind,60);
+  return found;
 }
 const manner = ()=>habit==='keys' ? 'keys' : game.tilt ? 'tilt' : 'drag';
 // Pause for the ocean book.
@@ -689,8 +721,10 @@ window.addEventListener('keydown',event=>{
       if (!swimming()) start();
       else if (event.key==='Enter' && !study) rides.offering ? rides.retry() : ask();
     }
+    if (event.code==='KeyV') showMe();
     if (!study && ['Escape','KeyP'].includes(event.code)) {
-      if (game.phase==='paused') start();
+      if (glance.on && game.phase==='playing' && event.code==='Escape') glance.leave();
+      else if (game.phase==='paused') start();
       else if (game.reason==='sure') game.update({reason:'back'});
       else pause();
     }
@@ -715,6 +749,7 @@ function lift(id) {
 }
 canvas.addEventListener('pointerdown',event=>{
   if ((!swimming() && game.phase!=='countdown') || event.button!==0) return;
+  glance.leave();
   press(event.pointerId,event.clientX,event.clientY);
   canvas.setPointerCapture(event.pointerId);
 });
@@ -838,6 +873,10 @@ function place(dt) {
     camera.fov = fov;
     camera.updateProjectionMatrix();
   }
+  if (glance.on) {
+    glance.advance(dt,whereabouts(glance.subject));
+    glance.place(camera);
+  }
 }
 
 function draw(dt) {
@@ -867,13 +906,14 @@ function draw(dt) {
   drawLitter.draw(litter.pieces,litter.snag,camera,swim,player.tip,time,gentle.matches);
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
-  if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:world,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus',
-    quiet:game.phase==='playing' && free() && !visit.state,
+  if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:world,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus' || glance.on,
+    quiet:game.phase==='playing' && !glance.on && free() && !visit.state,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});
   renderer.render(scene,camera);
-  if (Number(veil.style.opacity)!==rides.veil) veil.style.opacity = rides.veil;
+  const hidden = Math.max(rides.veil,glance.veil);
+  if (Number(veil.style.opacity)!==hidden) veil.style.opacity = hidden;
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
 }
@@ -1412,6 +1452,8 @@ function curious(dt) {
     filed = size;
   }
   suggest(sea,dt);
+  const {x,y,z} = camera.position;
+  glance.seek(challenge,swim,{x,z,depth:-y},camera.aspect,dt);
 }
 // The small challenges. One never starts, and goes at once, when there's danger about, a race, a diver to meet, a wall of
 // jellyfish or little oxygen, or while a new player is learning.
@@ -1431,6 +1473,17 @@ function suggest(sea,dt) {
     const at = {x:ahead.x+(i-1)*.5*Math.cos(swim.yaw),y:ahead.y,z:ahead.z+(i-1)*.5*Math.sin(swim.yaw)};
     return {f:{id:'gift/'+gifts++,x:at.x,z:at.z,depth:-at.y,phase:i,startled:-Infinity},...at};
   }));
+}
+
+// The dive waits while the camera is away. Only the water and the animals of the reef go on moving.
+function wait(across,down,dt) {
+  time += dt;
+  float(hover);
+  for (; remainder>=step; remainder-=step) fx.advance(swim,player.body.position,time,false);
+  glance.steer(across,down,dt);
+  if (!glance.leaving) return;
+  if (glance.seeking) wonder.drop();
+  if (looked.textContent) looked.textContent = '';
 }
 
 // Climbing to breathe, and anything urgent, always looks as strong as usual.
@@ -1614,14 +1667,16 @@ function frame(now) {
       if (cheer>0 && (cheer -= dt)<=0) game.update({cue:''});
       const [horizontal,vertical] = steering(), before = game.score;
       remainder += dt;
-      while (!held && swimming() && remainder>=step) {
+      const waits = glance.on;
+      if (waits) wait(horizontal,vertical,dt);
+      while (!waits && !held && swimming() && remainder>=step) {
         remainder -= step;
         // Trying a race shows where it goes, until the player steers.
         leading &&= !horizontal && !vertical;
         simulate(...leading && race.left && !air.warning ? pilot(swim,race.shoals) : [horizontal,vertical]);
       }
       if (held) remainder = 0;
-      if (!study && game.phase==='playing' && !zap.holding) curious(dt);
+      if (!study && game.phase==='playing' && !zap.holding && !waits) curious(dt);
       if (real && game.phase==='playing' && ((saveIn -= dt)<=0 || game.score!==before)) keep();
     }
   }
@@ -1637,8 +1692,9 @@ function frame(now) {
     other ? [{...target.at,radius:littering.radius[target.kind] ?? 1}] : threat.target ? parts(threat.kind,threat.target) : [],
     player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
   showLesson?.draw(lesson,player.body.position,game.phase==='playing',dt);
-  if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt);
-  if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1);
+  const looks = glance.frame;
+  if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && showable(wonder.subject) && !(glance.on && glance.leaving),looks);
+  if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
   if (!study) show(homeward,game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {
