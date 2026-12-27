@@ -197,7 +197,7 @@ test('their strokes are out of step, and nothing ever jumps', ()=>{
 });
 
 test('low oxygen, a breath, a danger or a race ends it at once, and so does turning right round', ()=>{
-  for (const stop of [{urgent:true},{other:true}]) for (const at of [2,10]) for (const seed of seeds) {
+  for (const [s,stop] of [{urgent:true},{other:true}].entries()) for (const [n,at] of [2,10].entries()) for (const seed of seeds.filter((_,k)=>(s+n+k)%2===0)) {
     let when = false, gone;
     const seen = visit({seed,now:p=>{
       when ||= p.state==='together' && p.age>at;

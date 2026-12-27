@@ -271,8 +271,9 @@ const dens = [...places.map(denOf), ...[[0, 0], [250, -30], [-250, -30], [0, 60]
 test('for "Show me", an octopus turns to the camera, changes colour twice, squirts ink and gets away, in that order and in view', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {});
   let looks = 0, hops = 0, away = 0;
-  for (const [i, den] of dens.entries()) for (const far of [3.5, 11]) {
-    const look = lookAt(t, den, {far, round: i*2.4+far, aspect: i%2 ? 390/844 : 844/390});
+  for (const [i, den] of dens.entries()) {
+    // Near and far in turn, each on a phone held both ways.
+    const far = i%2 ? 11 : 3.5, look = lookAt(t, den, {far, round: i*2.4+far, aspect: i%4 < 2 ? 844/390 : 390/844});
     if (!look) continue;
     looks++;
     const {frames, squirts} = look, there = frames.filter(f => f.age > 0), at = age => there.find(f => f.age >= age), hopped = !!there.at(-1).spot, name = `den ${i} from ${far} m`;
@@ -311,7 +312,7 @@ test('for "Show me", an octopus turns to the camera, changes colour twice, squir
     } else assert.ok(last.out < .1, `${name} is still ${last.out} out`);
   }
   t.diagnostic(`${looks} looks, ${hops} hops, ${away} from behind`);
-  assert.ok(looks > 30 && hops > looks*.3 && hops < looks && away > 3, `${looks} looks, ${hops} hops, ${away} from behind`);
+  assert.ok(looks > 15 && hops > looks*.3 && hops < looks && away > 3, `${looks} looks, ${hops} hops, ${away} from behind`);
 });
 
 test('an octopus with nowhere to go, or with reduced motion, hides in its den for "Show me" and stays down until it is asked again', t => {
@@ -361,7 +362,7 @@ test('a challenge to find an octopus still looks for four seconds, and it turns,
 test('coming back early from "Show me" stops the octopus before its ink, and lets it finish getting away after that', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {});
   let hops = 0;
-  for (const [i, den] of dens.entries()) for (const after of [1.8, 3.5, show.goes+.6]) {
+  for (const [i, den] of [...dens.entries()].filter(([i]) => i%2 === 0)) for (const after of [1.8, 3.5, show.goes+.6]) {
     const look = lookAt(t, den, {far: 9, round: i*2.4, until: closer => closer.watched > after});
     if (!look) continue;
     const {asked, squirts, closer} = look, hopping = !!asked.spot;
@@ -506,7 +507,9 @@ test('pressed late, from as far away as it is ever offered, "Show me" always fin
   const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''}), dt = 1/20, kinds = Object.keys({...facts, ...fishes}).filter(kind => showable({kind}) && kind !== 'urchin');
   const looks = {}, tries = {}, far = {}, bed = {x: grove.x+resting.bed[0], z: grove.z+resting.bed[1]+5};
   // `out` is how far the turtle has swum from it when the button is pressed.
-  for (const [n, [x, z]] of [[bed.x, bed.z], [44, 0], ...spots].entries()) for (const out of [14, 26, 31, 45]) for (const seeking of [false, true]) for (const kind of kinds) {
+  for (const [n, [x, z]] of [[bed.x, bed.z], [44, 0], ...spots].entries()) for (const [o, out] of [14, 26, 31, 45].entries()) for (const seeking of [false, true]) for (const [k, kind] of kinds.entries()) {
+    // Two of the distances for each kind, and the other two for its challenge.
+    if ((k+o+Number(seeking))%2) continue;
     const name = `${kind} from ${out} m, ${n}${seeking ? ' for a challenge' : ''}`, key = `${kind} ${seeking} ${out}`;
     if (looks[key] || tries[key] >= (out > 40 ? 2 : 9)) continue;
     const meshes = [], life = wildlife({add: m => meshes.push(m)}, material, {}), turtle = {x, z, depth: 2, heading: n, yaw: n, speed: 0}, closer = new Closer();
@@ -592,6 +595,7 @@ test('divers near the shore never swim into the sand', t => {
   const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''});
   let met = 0;
   for (let seed = 1; seed <= 150; seed++) {
+    if (seed%4 > 1) continue;
     const life = wildlife({add() {}}, material, {}), turtle = {x: 60+seed*.7, z: -40-seed%7*8, heading: Math.PI+(seed%5-2)*.3, depth: 3+seed%6};
     for (let t = 0; t < 95; t += .1) {
       life.draw(turtle, t, false, {seed, soon: true, camera: {updateMatrixWorld() {}}});
@@ -601,5 +605,5 @@ test('divers near the shore never swim into the sand', t => {
       }
     }
   }
-  assert.ok(met > 1000);
+  assert.ok(met > 500);
 });

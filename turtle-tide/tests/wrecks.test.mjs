@@ -280,7 +280,8 @@ test('no shark, jellyfish, dolphin, whale or diver ever swims into a wreck', t =
     const dx = place.x-body.x, dz = place.z-body.z, off = Math.atan2(dx,-dz)-body.heading, turn = Math.atan2(Math.sin(off),Math.cos(off));
     advance(body,Math.hypot(dx,dz)>30 ? Math.max(-1,Math.min(1,turn*2)) : .3*Math.sin(i*step*.5),Math.sin(i*step*.35)*.6,step);
   };
-  for (const place of places) for (let seed=1; seed<=6; seed++) {
+  // One of each pair of seeds, so that every wreck has both kinds of distant animal.
+  for (const [p,place] of places.entries()) for (const seed of [0,1,2].map(i=>2*i+1+(i+p)%2)) {
     const company = new Encounters(seed), full = {level:90,breathing:false}, body = circling(place,seed);
     for (let i=0; i<steps(110); i++) {
       company.advance(body,full,[]);

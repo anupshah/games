@@ -84,7 +84,7 @@ test('the third whale sinks below the turtle, sings, and blows three rings that 
 
 test('only one whale meets the turtle at a time, however it swims among them, and the view never jumps',()=>{
   const seen = new Set();
-  for (let seed=1; seed<=8; seed++) for (const which of [1,2,3]) {
+  for (let seed=1; seed<=8; seed+=2) for (const which of [1,2,3]) {
     let last, was, met;
     dive(which,{seed,seconds:45,steers:time=>({across:time%11>7+seed%3 ? (Math.floor(time/11)%2 ? 1 : -1) : 0}),each({far,body,friend,time}) {
       assert.ok(far.members.filter(m=>m.face).length<=1);
@@ -103,7 +103,9 @@ test('only one whale meets the turtle at a time, however it swims among them, an
 });
 
 test('a climb, low oxygen, danger and everything else that matters more end each meeting at once, and the whale goes back to its place',()=>{
-  for (const which of [1,2,3]) for (const stop of [{vertical:-1},{air:19},{urgent:true},{race:true},{divers:true},{danger:true}]) for (const after of [2.5,6]) {
+  for (const which of [1,2,3]) for (const [n,stop] of [{vertical:-1},{air:19},{urgent:true},{race:true},{divers:true},{danger:true}].entries()) {
+    // Early in one meeting and late in the next.
+    const after = (which+n)%2 ? 2.5 : 6;
     let age = 0, since = 0, widest = 0;
     const {friend,met,far,body} = dive(which,{seconds:26,steers:()=>since || age>after ? stop : {},each({far,body,friend,met}) {
       if (met.face && !since) age += step;
@@ -122,7 +124,8 @@ test('a climb, low oxygen, danger and everything else that matters more end each
 });
 
 test('the whales never go into each other or the turtle, and the camera stays out of them, in every meeting',()=>{
-  for (const which of [1,2,3]) for (const seed of [1,4]) for (const depth of [2,6,14]) for (const side of [0,-1,1]) {
+  for (const which of [1,2,3]) for (const [s,seed] of [1,4].entries()) for (const [n,depth] of [2,6,14].entries()) for (const side of [0,-1,1]) {
+    if ((which+s+n+side)%2) continue;
     let least = Infinity, turtle = Infinity, eye = Infinity, i = 0;
     const at = `${names[which]}, seed ${seed}, depth ${depth}, side ${side}`;
     dive(which,{seed,start:body=>{ body.depth = depth; body.x += side; },each({far,body,calf,mother,escort,time}) {

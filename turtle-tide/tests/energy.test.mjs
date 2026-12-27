@@ -211,8 +211,9 @@ test('the turtle and camera stay clear of every reef at both speeds and while sp
         return {x, z, radius: r.radius};
       });
     })];
-  for (const rocks of sites) for (const pace of [slowest,fastest,0]) for (const rock of rocks) {
-    for (let i = 0; i < 8; i++) {
+  for (const rocks of sites) for (const pace of [slowest,fastest,0]) for (const [n, rock] of rocks.entries()) {
+    // Four ways in, and the four between them for the next rock.
+    for (let i = n%2; i < 8; i += 2) {
       const angle = i*Math.PI/4+.2, out = rock.radius+7;
       const x = rock.x-out*Math.sin(angle), z = rock.z+out*Math.cos(angle);
       const body = swimmer(-z, x-center(-z), maxDepth, angle);

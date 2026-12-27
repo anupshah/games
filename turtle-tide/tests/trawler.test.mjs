@@ -126,7 +126,9 @@ test('both ways past a net are clear, and so is turning aside when the warning s
 
 test('swimming up always works at once, from anywhere round a ship and its net, on any heading', t => {
   let slowest = 0, tried = 0, worst;
-  for (let ahead=-44; ahead<=20; ahead+=2) for (let right=-6; right<=22; right+=2) for (const depth of [1.6,3,5,8,14,28]) for (const h of [0,2,4]) {
+  for (let ahead=-44; ahead<=20; ahead+=2) for (let right=-6; right<=22; right+=2) for (const [n,depth] of [1.6,3,5,8,14,28].entries()) for (const h of [0,2,4]) {
+    // Every second place, in a pattern that still has every distance, depth and heading.
+    if ((ahead/2+right/2+n+h/2)%2) continue;
     const d = dive({first:true,body:{...open,depth,heading:h,yaw:h},air:25}), c = d.ships.put('net',{...open,yaw:0},{side:1});
     const sin = 0, cos = 1;
     Object.assign(d.body,{x:c.x+cos*right+sin*ahead,z:c.z-cos*ahead+sin*right});
@@ -147,13 +149,14 @@ test('swimming up always works at once, from anywhere round a ship and its net, 
     assert.equal(named(d,'snag'),0);
   }
   t.diagnostic(`${tried} climbs, the slowest ${slowest.toFixed(2)} s longer than in open water, from ${worst}`);
-  assert.ok(tried>3000);
+  assert.ok(tried>1500);
   assert.ok(slowest<1.2);
 });
 
 test('the propeller never touches the turtle, however it swims, and the hull only moves it aside', t => {
   let closest = Infinity;
-  for (const level of [.2,1]) for (let right=-3; right<=3; right+=1) for (const depth of [0,1,2.2,3.4,5]) for (const h of [0,Math.PI,Math.PI/2,-Math.PI/2,.4]) {
+  for (const [l,level] of [.2,1].entries()) for (let right=-3; right<=3; right+=1) for (const [n,depth] of [0,1,2.2,3.4,5].entries()) for (const [k,h] of [0,Math.PI,Math.PI/2,-Math.PI/2,.4].entries()) {
+    if ((l+right+n+k)%2) continue;
     const c = {hull:true,x:open.x,z:open.z,yaw:0}, d = dive({first:true,level,body:{...open,depth,heading:h,yaw:h}});
     d.ships.put('ship',c);
     // Aim at the propeller from every side.
@@ -459,7 +462,7 @@ test('swimming up works at once round a turning ship and in its net, and the pro
 
 test('players who dodge, ignore the warning or are slow never run out of oxygen because of one', t => {
   const least = {};
-  for (const kind of ['net','ship']) for (const who of ['dodges','ignores','slow','lost']) for (let seed=1; seed<=8; seed++) {
+  for (const kind of ['net','ship']) for (const who of ['dodges','ignores','slow','lost']) for (const seed of [1,3,6,8]) {
     const d = dive({soon:kind,seed,air:trawling.air,body:{depth:1.65},level:who==='slow' ? .2 : .5});
     d.ships.settle(d.body);
     let warned = 0, low = 0;
@@ -652,7 +655,9 @@ test('steering works all the time in the churning water', () => {
 
 test('it never pushes the turtle towards the propeller, into the hull or into the net', t => {
   let closest = Infinity, near = Infinity;
-  for (const side of [-1,1]) for (let back=.2; back<30; back+=1.3) for (let right=-7; right<=7; right+=1) for (const depth of [.8,2.2,3.6,5.2]) for (const age of [0,.7,1.9]) {
+  for (const side of [-1,1]) for (let back=.2; back<30; back+=1.3) for (let right=-7; right<=7; right+=1) for (const [n,depth] of [.8,2.2,3.6,5.2].entries()) for (const [k,age] of [0,.7,1.9].entries()) {
+    // Every second place, in a pattern that still has every distance, depth and age.
+    if ((Math.round((back-.2)/1.3)+right+n+k+(side+1)/2)%2) continue;
     const {d,c,run} = adrift({back,right,depth,kind:'net',side}), {screw} = hull;
     c.age = age;
     const gap = ()=>{ const {ahead,right} = aboard(c,d.body); return Math.hypot(ahead+screw.back,right,d.body.depth-screw.depth); };

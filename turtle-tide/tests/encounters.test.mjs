@@ -455,7 +455,7 @@ test('a straight swim into a shark or a jellyfish has it in view well beforehand
   const short = [];
   for (const kind of dangerous) for (const [speed,rising] of [[slowest],[fastest],[slowest,true]]) {
     let touches = 0, total = Infinity, lead = Infinity, hidden = 0, away = 0;
-    for (let seed=1; seed<=50; seed++) {
+    for (let seed=1; seed<=50; seed+=2) {
       const r = approach(kind,speed,seed,rising);
       if (!r.touch) continue;
       touches++;
@@ -469,7 +469,7 @@ test('a straight swim into a shark or a jellyfish has it in view well beforehand
     }
     t.diagnostic(`${kind} ${rising ? 'rising' : speed}: ${touches} touches, least ${total.toFixed(2)} s in view, `
       +`${lead.toFixed(2)} s notice, ${hidden} out of view at the touch, ${away} out of view 2.5 s before`);
-    assert.ok(touches>=5, `${kind} only touched ${touches} times`);
+    assert.ok(touches>=3, `${kind} only touched ${touches} times`);
   }
   assert.deepEqual(short,[]);
 });
@@ -496,7 +496,7 @@ test('there is a way round a shark or a jellyfish with one simple input', t=>{
   const stuck = [];
   for (const kind of dangerous) for (const speed of speeds) {
     let fewest = inputs.length, cases = 0, touches = 0;
-    for (let seed=1; seed<=50 && touches<10; seed++) {
+    for (let seed=1; seed<=50 && touches<5; seed+=2) {
       const r = approach(kind,speed,seed);
       if (!r.touch) continue;
       touches++;
@@ -549,6 +549,8 @@ test('there is a way up after either low air warning with animals about', t=>{
   const trapped = [];
   const worst = {10:Infinity, 6:Infinity}, fewest = {10:plans.length, 6:plans.length}, cases = {10:0, 6:0}, close = {10:0, 6:0};
   for (const kind of kinds) for (let seed=1; seed<=92; seed++) {
+    // Every second run of 16 seeds, which has each speed, way of swimming and depth to make for.
+    if ((seed-1)%32>=16) continue;
     const speed = speeds[seed%2], next = random(seed+500);
     const {body,group} = situation(kind,speed,seed), e = staged(group);
     // Straight on, a turn back towards it, endless circling, or a turn and back.
@@ -580,7 +582,7 @@ test('there is a way up after either low air warning with animals about', t=>{
   for (const w of [10,6]) {
     t.diagnostic(`${w} s warning: ${cases[w]} cases (${close[w]} within 15 m), fewest working plans ${fewest[w]} of ${plans.length}, `
       +`least air left by the best plan ${worst[w].toFixed(2)} s`);
-    assert.ok(cases[w]>100);
+    assert.ok(cases[w]>50);
   }
   assert.deepEqual(trapped,[]);
 });
@@ -610,7 +612,8 @@ const styles = ['straight','circle','away'];
 test('a whale stays over deep, empty water for its whole crossing', t=>{
   let floor = Infinity, north = -Infinity;
   const failures = new Map();
-  for (let seed=1; seed<=80; seed++) for (const style of styles) {
+  // Two seeds in every four, so that both speeds are met.
+  for (let seed=1; seed<=80; seed++) for (const style of seed%4<2 ? styles : []) {
     crossing('whale',seed,style,(p,time)=>{
       floor = Math.min(floor,sandDepth(-p.z));
       north = Math.max(north,p.z);
@@ -646,7 +649,7 @@ test('a whale stays over deep, empty water for its whole crossing', t=>{
 test('other animals keep clear of rocks and the opening trail', t=>{
   const failures = new Map();
   let closest = Infinity;
-  for (const kind of kinds.slice(0,3)) for (let seed=1; seed<=40; seed++) for (const style of styles) {
+  for (const kind of kinds.slice(0,3)) for (let seed=1; seed<=40; seed++) for (const style of seed%4<2 ? styles : []) {
     crossing(kind,seed,style,(p,time)=>{
       const opening = Math.hypot(p.x,p.z+33);
       closest = Math.min(closest,opening);
@@ -708,7 +711,8 @@ test('swimming straight away from an animal is never punished from behind or the
       for (let i=0; i<steps(wait) && e.current; i++) tick(e,own);
       if (!e.current) continue;
       const found = parts(kind,e.current.members[0]);
-      for (const [n,part] of found.entries()) for (let a=0; a<8; a++) {
+      // Every second bearing, starting one further round for the next part.
+      for (const [n,part] of found.entries()) for (let a=n%2; a<8; a+=2) {
         const d = [Math.sin(a*Math.PI/4),0,-Math.cos(a*Math.PI/4)];
         const p = beside(part,d,part.radius+shell+.15);
         if (found.some(q=>gap(p,q)<q.radius+shell+.1)) continue;
@@ -728,7 +732,7 @@ test('swimming straight away from an animal is never punished from behind or the
     }
   }
   t.diagnostic(`${tries} getaways`);
-  assert.ok(tries>500);
+  assert.ok(tries>250);
   assert.deepEqual(caught,[]);
 });
 

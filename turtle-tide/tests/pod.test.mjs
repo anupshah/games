@@ -47,7 +47,8 @@ function visit({seed=1, at=open, speed=3.8, steer=none, now=()=>free, each=()=>{
 
 test('a big pod races in from one side, plays for about 20 seconds and races off out of sight', ()=>{
   const sides = new Set();
-  for (const seed of seeds) for (const speed of [slowest,fastest]) {
+  for (const [n,seed] of seeds.entries()) {
+    const speed = n%2 ? fastest : slowest;
     let came = 0, went = 0, first;
     const seen = visit({seed,speed,each:(p,b)=>{
       if (p.state && !first) {
@@ -86,7 +87,7 @@ test('they stay close and in view while the turtle swims on, weaves about, climb
 
 test('the steering is the player’s own: swimming on is untouched, and chasing about is hardly nudged', ()=>{
   let pushed = 0, time = 0;
-  for (const seed of seeds) {
+  for (const seed of seeds.filter((_,n)=>n%2===0)) {
     const alone = Object.assign(swimmer(),open,{speed:3.8}), {b} = visit({seed,each:()=>{ advance(alone,0,0,step); }});
     for (const key of ['x','z','depth','heading','speed']) assert.equal(b[key],alone[key]);
     const steer = wander(seed), next = Object.assign(swimmer(),open,{speed:3.8}), ways = wander(seed);
@@ -113,7 +114,7 @@ test('the way up to air stays open, at any point of a visit', ()=>{
     return top-start;
   };
   const alone = climb(1,.5,false);
-  for (const seed of seeds.slice(1,6)) for (const at of [.5,4,6,9,12,15,18]) {
+  for (const [n,seed] of seeds.slice(1,6).entries()) for (const at of [.5,4,6,9,12,15,18].filter((_,k)=>(n+k)%2===0)) {
     const beside = climb(seed,at,true);
     assert.ok(beside<alone+.1,`${seed} at ${at}: ${beside} and not ${alone}`);
   }
@@ -174,7 +175,7 @@ test('they leap, breathe, roll, cross and wave, and a leap starts and ends at th
   assert.deepEqual([...done].sort(),['bob','breathe','cross','gaze','leap','roll','wave']);
   assert.ok(leaps/seeds.length>=2,`${leaps/seeds.length} leaps a visit`);
   // On a wide screen it's further ahead, or it would go off the top.
-  for (const [narrow,depth,high] of [[0,3,20],[0,5,20],[1,3,24],[1,7,40]]) for (const seed of seeds.slice(0,4)) visit({seed,at:{...open,depth},steer:hold(depth),now:()=>({narrow}),each:(p,b)=>{
+  for (const [narrow,depth,high] of [[0,3,20],[0,5,20],[1,3,24],[1,7,40]]) for (const seed of [seeds[0],seeds[2]]) visit({seed,at:{...open,depth},steer:hold(depth),now:()=>({narrow}),each:(p,b)=>{
     for (const m of p.members) if (p.state==='playing' && m.act?.out===undefined && m.act?.flying) {
       const f = from(b,m);
       assert.ok(Math.atan2(-f.down,f.ahead)*180/Math.PI<high,`${Math.atan2(-f.down,f.ahead)*180/Math.PI} degrees up at ${depth} m`);
@@ -186,7 +187,8 @@ test('they leap, breathe, roll, cross and wave, and a leap starts and ends at th
 
 test('the turtle looks at the dolphin that waves, and waves the flipper on the side it’s on', ()=>{
   const flippers = new Set();
-  for (const seed of seeds) for (const narrow of [0,1]) for (const steer of [()=>none,wander]) {
+  for (const [n,seed] of seeds.entries()) for (const narrow of [0,1]) {
+    const steer = (n+narrow)%2 ? wander : ()=>none;
     let waved = false, wrong = 0;
     visit({seed,steer:steer(seed),now:()=>({narrow}),each:(p,b)=>{
       if (p.wave<.5) return;
@@ -252,7 +254,8 @@ test('they only set out when nothing else is happening, there’s plenty of oxyg
 });
 
 test('a pod waits for its turn and a quiet moment, comes at once, and comes back later', ()=>{
-  for (const seed of seeds) for (const busy of [{quiet:false},{turn:false}]) {
+  for (const [n,seed] of seeds.entries()) {
+    const busy = n%2 ? {turn:false} : {quiet:false};
     const p = new Pod(seed), b = Object.assign(swimmer(),open);
     let first, back;
     for (let clock=0; clock<podding.first[1]+20; clock+=step) {

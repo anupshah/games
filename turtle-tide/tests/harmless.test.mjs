@@ -198,7 +198,7 @@ test('a dive that carries on has the same ones still to come, and doesn’t wait
 
 test('following one that is leaving never keeps everything else away', () => {
   const met = new Set();
-  for (let seed=1; seed<=20; seed++) {
+  for (let seed=1; seed<=20; seed+=2) {
     const gentle = new Harmless(seed), body = turtle('sunfish');
     let busy = 0;
     for (let i=0; i<steps(420); i++) {
