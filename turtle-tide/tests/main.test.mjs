@@ -230,14 +230,16 @@ test('running out of oxygen, not energy, ends a dive, and a replay starts afresh
 });
 
 test('finishing gives the next dive fresh energy, and a session break carries on with the same energy', async t => {
-  const seen = watch(t), game = await load();
+  const seen = watch(t), game = await load('',{turtleTidePractice:'20'}); // A player who has learnt to swim.
   begin(game);
   game.run(6);
   assert.ok(game.energy() > starting*100+5);
   game.get('pause').onclick();
   game.get('finish').onclick();
   assert.equal(game.phase(), 'finished');
+  assert.ok(!game.get('aim').hidden && game.get('aim').innerHTML, 'there is something to come back for');
   begin(game);
+  assert.ok(game.get('aim').hidden);
   game.run(6);
   assert.ok(game.energy() > starting*100+5);
   const {level} = seen.energy;

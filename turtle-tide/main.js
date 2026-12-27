@@ -26,6 +26,7 @@ import { asking, Challenges } from './dive/challenges.js';
 import { challengeCard } from './screen/challenge-card.js';
 import { bleaching } from './sea/bleaching.js';
 import { offering, subjects, What } from './screen/what.js';
+import { closest } from './screen/next-goal.js';
 import { whatBox } from './screen/what-box.js';
 import { Closer, showable } from './screen/look-closer.js';
 import { testHost } from './screen/test-host.js';
@@ -1531,6 +1532,15 @@ const settling = 3; // Seconds after that before one is shown, so "You've got it
 let since = settling; // The time since the player learnt to swim.
 icon?.tell(filling.length);
 if (icon) game.watch('phase',phase=>{ if (phase!=='playing') icon.drop(); });
+// The next thing to come back for, once play has stopped. A new player has enough to think about.
+if (!study) game.watch('phase',phase=>{
+  const aim = ['finished','over','met','break','rested'].includes(phase) && !novice() ? closest(inBook().length,game.prizes,bests) : null;
+  if (aim?.shell) {
+    aim.picture = Object.assign(document.createElement('canvas'),{width:240,height:160});
+    try { drawings.draw(aim.picture,'turtle',aim.shell); } catch (error) { console.error(error); }
+  }
+  game.update({aim});
+});
 // What takes one of them off the screen at once. A tired turtle's look back can wait until it's gone.
 const pressed = ()=>air.warning || snagged() || race.busy || rides.busy || current.on || !!visit.state || menaced() || !!hints.text || cheer>0 || leap.busy || risky({encounters,wall},swim);
 const showtime = ()=>!entering && since>=settling && !pressed() && !effort.look && !effort.asks && !wonder.subject && !challenge.now && !gazing();

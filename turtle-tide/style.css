@@ -276,6 +276,32 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   & text { fill: white; stroke: none; text-anchor: middle; font-size: 17px; font-weight: 900; }
   & b { color: #ffe77a; font-weight: 900; line-height: 1.15; white-space: pre-line; }
 }
+/* The next goal, with a picture of it beside the words. */
+#aim {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: .2em .6em;
+  width: fit-content;
+  max-width: calc(100% - 24px);
+  padding: .35em .9em .35em .8em;
+  margin: 0 auto .8em;
+  color: #ffe77a;
+  font-size: clamp(16px, 2.3dvh, 21px);
+  line-height: 1.2;
+  text-wrap: balance;
+  & .pictures { display: flex; flex: none; align-items: center; gap: .2em; }
+  & b { font-size: 1.4em; font-weight: 900; }
+  & svg { width: 1.6em; }
+  & .loop { width: 1.5em; stroke: #ffe04f; stroke-width: 4; }
+  & .bubbles { width: 2em; }
+  & .ride { display: grid; place-items: center; & > * { grid-area: 1 / 1; } & .loop { width: 2.8em; stroke-width: 3; } }
+  /* The words go under the pictures where there isn't room beside them. */
+  & > span:last-child { flex: 1 1 11em; }
+  /* The turtle has water all round it in its picture, so it can be drawn larger than the room it takes. */
+  & canvas { width: 6.3em; height: 4.2em; margin: -.45em -.6em; }
+}
 #nearly { width: fit-content; padding: .4em 1em; margin: 0 auto .9em; color: #ffe77a; font-size: clamp(16px, 2.3dvh, 21px); }
 aside {
   --top: max(10px, env(safe-area-inset-top));

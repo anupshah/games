@@ -165,6 +165,7 @@ const ASSETS = [
   basePath + 'turtle-tide/screen/look-closer.js',
   basePath + 'turtle-tide/screen/map-tap.js',
   basePath + 'turtle-tide/screen/map.js',
+  basePath + 'turtle-tide/screen/next-goal.js',
   basePath + 'turtle-tide/screen/message.js',
   basePath + 'turtle-tide/screen/nearby.js',
   basePath + 'turtle-tide/screen/palm.js',

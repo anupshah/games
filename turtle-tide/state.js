@@ -4,7 +4,7 @@ import { starting } from './turtle/energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -61,6 +61,8 @@ export class GameState {
   get asking() { return this.#values.asking; }
   get map() { return this.#values.map; }
   get next() { return this.#values.next; }
+  // The one thing to come back for, from next-goal.js, while play is stopped.
+  get aim() { return this.#values.aim; }
   get warning() { return this.#values.warning; }
   get snag() { return this.#values.snag; }
   get seconds() { return this.#values.seconds; }

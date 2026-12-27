@@ -18,6 +18,14 @@ const pictures = {
   energy:'<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>'
 };
 const picture = /:(ring|fish|energy): ?/g;
+// The pictures for the next goal, for a player who can't read the words yet.
+const book = '<svg class="pages" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg>';
+const air = '<svg class="bubbles" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><circle cx="18" cy="6" r="3.5"/><path d="M7 12q1-3 4-3"/></svg>';
+const aims = {
+  shell:({left})=>book+'<b>+'+left+'</b>',
+  ride:({n})=>'<span class="ride">'+pictures.ring+'<b>'+n+'</b></span>',
+  rings:({more})=>pictures.ring.repeat(more)+'<b>→</b>'+air
+};
 // A line that starts with a plus is something the player has won.
 const draw = text=>text.split('\n').map(line=>{
   const drawn = line.replace(picture,(_,name)=>pictures[name]+' ');
@@ -42,6 +50,7 @@ export function bindHUD(game,study) {
   const chart = ()=>tappable(map,drawMap(map,game.map),game.map);
   const info = element('info');
   const loops = element('loops');
+  const aim = element('aim');
   const score = element('score');
   const caught = document.querySelector('.catch');
   const cues = element('cue');
@@ -141,6 +150,15 @@ export function bindHUD(game,study) {
     +(rings ? '<circle class="got" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="'+Math.round(100*rings/of)+' 100"/>' : '')+'<text x="22" y="28">'+rings+'</text></svg>').join('')+'</span>'
     +'<span class="said">Most rings: '+all.map(([rings,of],i)=>'ride '+(i+1)+', '+rings+' of '+of).join('; ')+'. </span>'
     +'<b>'+(extra ? '+'+extra+' second'+(extra===1 ? '' : 's')+'\nof oxygen' : 'Rings make\nyou stronger!')+'</b>';
+  // A shell's picture is drawn for it, and goes after how many to find.
+  function aimAt(goal) {
+    aim.hidden = !goal;
+    if (!goal) return aim.replaceChildren();
+    aim.dataset.kind = goal.kind;
+    aim.innerHTML = '<span class="pictures" aria-hidden="true">'+aims[goal.kind](goal)+'</span><span>'+goal.words+'</span>';
+    if (goal.picture) aim.querySelector('.pictures')?.append(goal.picture);
+  }
+  game.watch('aim',aimAt);
   game.watch('phase',show);
   game.watch('reason',()=>{ if (game.phase==='ready') show('ready'); });
   // The phone was turned round.
