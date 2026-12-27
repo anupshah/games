@@ -3,8 +3,9 @@ import test from 'node:test';
 import { Air, capacity } from '../air.js';
 import { Energy, pace, starting } from '../energy.js';
 import { nudge } from '../nudge.js';
-import { advance, carry, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { aboard, churn, churning, edgeAt, floorAt, halfAt, hull, hullParts, inNet, net, netPlace, rough, trawling, Trawler, wash, washing, waysPast, words } from '../trawler.js';
+import { turned } from '../sand.js';
+import { advance, carry, clamp, clearOfRock, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { aboard, churn, churning, edgeAt, floorAt, following, halfAt, hull, hullParts, inNet, net, netPlace, rough, steering, towed, trawling, Trawler, wash, washing, waysPast, words } from '../trawler.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const roomy = {x:-220,z:-580,heading:2,yaw:2};
@@ -283,24 +284,177 @@ test('one that comes by itself has room all round, starts out of sight, and has 
   assert.ok(came>10 && nearest>45);
 });
 
-test('one never comes to meet a turtle at a reef, and goes when rock is in its way', () => {
+test('one never comes to meet a turtle at a reef', () => {
   const d = dive({first:true,body:{...open,depth:6}}), asked = [];
   assert.equal(d.ships.begin(d.body,'net',p=>{ asked.push(p); return 'reef'; }),false);
   assert.ok(asked.length && from(d.body,asked[0]).away>40);
-  let gone = 0;
-  for (let k=0; k<60; k++) {
-    const heading = k*.7, body = {...swimmer(),x:-300+37*k%600,z:-300-61*k%700,depth:6,heading,yaw:heading}, ships = new Trawler(k+1,undefined,true), air = new Air();
-    if (!ships.begin(body,'ship')) continue;
-    // The turtle keeps up with it.
-    for (let i=0; i<steps(80) && ships.busy; i++) {
-      const [c] = ships.crafts;
-      Object.assign(body,place({...c,depth:6},-5,8));
-      ships.advance(body,{air});
-      if (c.shown>.1) assert.ok(roomFor({...c,depth:0},4,6),'over rock');
+});
+
+// Follows one ship from the start. The turtle turns round once it's past, and then waits, keeps up with the ship or swims on.
+function watched(seed,kind,body,who,seconds=100) {
+  const ships = new Trawler(seed), air = new Air(80), seen = {least:Infinity,quickest:0,turned:0,stopped:0,shown:0};
+  body.speed = 3.4;
+  if (!ships.begin(body,kind)) return null;
+  const [c] = ships.crafts;
+  let past = 0, was = {...c};
+  for (let i=0; i<steps(seconds) && ships.busy; i++) {
+    const {ahead} = from(body,c), away = Math.min(from(body,c).away,c.net ? from(body,netPlace(c)).away : Infinity);
+    if (past || ahead<-hull.half) past += step;
+    let across = 0;
+    if (who!=='leaves' && past>3) {
+      const way = turned(Math.atan2(c.x-body.x,body.z-c.z)-body.heading);
+      across = clamp(3*way,-1,1);
+      body.speed = who==='follows' && away>30 ? 3.4 : .01;
     }
-    gone += Number(!ships.busy);
+    advance(body,across,0,step);
+    was = {...c};
+    ships.advance(body,{air,quiet:false});
+    if (c.shown<was.shown || !ships.busy && c.shown) seen.least = Math.min(seen.least,away);
+    seen.shown = Math.max(seen.shown,c.shown);
+    seen.quickest = Math.max(seen.quickest,Math.abs(c.yaw-was.yaw)/step);
+    seen.turned += Math.abs(c.yaw-was.yaw);
+    if (c.ready && c.speed<.2) seen.stopped += step;
+    if (i%120 || !c.shown) continue;
+    for (const p of hullParts(c)) assert.ok(clearOfRock(p,p.radius+1,trawling.rock/2) && sandDepth(-p.z)>20,`${seed}, ${who}: the hull is by rock after ${c.age.toFixed(0)} s`);
+    if (c.net) for (const back of [0,8,16]) for (const side of [-1,1]) assert.ok(clearOfRock(netPlace(c,back,side*halfAt(back)),.5,8),`${seed}, ${who}: the net is by rock`);
+    // Once a waiting turtle is behind it, it never turns to face it.
+    if (who==='waits' && past>8 && away<70) {
+      const {ahead,right} = aboard(c,body);
+      assert.ok(Math.abs(Math.atan2(right,ahead))>1.05,`${seed}: it came back`);
+    }
   }
-  assert.ok(gone>5);
+  return seen.shown>.5 ? {...seen,craft:c} : null;
+}
+
+test('a ship steers round reefs in a wide, slow turn, and never fades where the turtle could see it', t => {
+  let came = 0, turning = 0, stopped = 0, quickest = 0, least = Infinity;
+  for (let k=1; k<=110; k++) {
+    const body = swimmer(80+k*137%900,k*71%400-200,7,k*.9), who = ['waits','follows','leaves'][k%3];
+    const seen = watched(k,k%2 ? 'ship' : 'net',body,who);
+    if (!seen) continue;
+    came++;
+    turning += Number(seen.turned>.1);
+    stopped += Number(seen.stopped>1);
+    quickest = Math.max(quickest,seen.quickest);
+    least = Math.min(least,seen.least);
+  }
+  t.diagnostic(`${came} came, ${turning} turned, ${stopped} had to wait, at most ${(quickest*180/Math.PI).toFixed(1)} degrees a second, and none faded nearer than ${least.toFixed(0)} m`);
+  assert.ok(came>25 && turning>12 && stopped<4);
+  assert.ok(least>62);
+  assert.ok(quickest<=1.001*trawling.speed/steering.radius && quickest<.05);
+});
+
+test('a ship stays for a turtle that keeps near it, in a place with reefs in the way', () => {
+  const body = swimmer(620,20,7,0), ships = new Trawler(1,'ship'), air = new Air(80);
+  body.speed = 3.4;
+  for (let i=0; i<steps(40) && !ships.crafts[0]?.shown; i++) {
+    advance(body,0,0,step);
+    ships.advance(body,{air});
+  }
+  const [c] = ships.crafts;
+  for (let i=0; i<steps(100); i++) {
+    // It keeps the ship in sight.
+    const {ahead,away} = from(body,c), way = turned(Math.atan2(c.x-body.x,body.z-c.z)-body.heading);
+    body.speed = away>25 ? 3.4 : .01;
+    advance(body,ahead<0 || i>steps(20) ? clamp(3*way,-1,1) : 0,0,step);
+    ships.advance(body,{air});
+    assert.ok(ships.crafts[0]===c && c.shown===1,`gone after ${(i*step).toFixed(0)} s, ${away.toFixed(0)} m away`);
+  }
+});
+
+test('with no way round, a ship slows down and waits in plain view, and never goes on into the shallows', () => {
+  const d = dive({soon:'ship',body:{depth:8}});
+  d.ships.settle(d.body);
+  const [c] = d.ships.crafts, start = {x:c.x,z:c.z};
+  // No room anywhere from 60 m on.
+  c.squares.get = key=>Math.hypot(Math.round(key/1e5)*steering.cell-start.x,(key-1e5*Math.round(key/1e5))*steering.cell-start.z)<60;
+  c.squares.has = ()=>true;
+  Object.assign(d.body,place({...c,depth:8},-20,25));
+  d.body.speed = 0;
+  for (let i=0; i<steps(110); i++) d.ships.advance(d.body,{air:d.air});
+  assert.equal(d.ships.crafts[0],c);
+  assert.ok(c.shown===1 && c.speed<.1);
+  assert.ok(Math.hypot(c.x-start.x,c.z-start.z)<60);
+});
+
+// One that's part of the way round a long turn to its right, or its left with a `way` of -1.
+function turningShip(kind='ship',way=1,went=70) {
+  const d = dive({soon:kind,body:{depth:8}});
+  d.ships.settle(d.body);
+  const [c] = d.ships.crafts, course = [c.course[0]];
+  for (let i=1; i<300; i++) {
+    const a = course.at(-1), bend = way*Math.min(1,i/steering.eases)/steering.radius, yaw = a.yaw+bend;
+    course.push({x:a.x+Math.sin(a.yaw+bend/2),z:a.z-Math.cos(a.yaw+bend/2),yaw,bend,all:a.all+Math.abs(bend)});
+  }
+  Object.assign(c,{course,went,limit:299,check:Infinity,search:null,ready:true});
+  // Far away and to the side, until it's put somewhere.
+  d.ships.advance(Object.assign(d.body,place({...course[went],depth:8},0,-way*40)),{air:d.air});
+  return {d,c};
+}
+
+test('the water and the net behind a turning ship follow the way it came', () => {
+  for (const way of [-1,1]) {
+    const {c} = turningShip('net',way);
+    assert.ok(c.bent);
+    // The middle of the churning water is where the propeller was.
+    for (const back of [4,12,20,28]) {
+      const was = c.course[Math.round(c.went)-back], here = churn(c,{...was,depth:2.5});
+      assert.ok(Math.abs(here.right)<.1 && Math.abs(here.back-back)<.6 && here.much>.01,`${back}: ${JSON.stringify(here)}`);
+      const push = wash(c,{...was,depth:2});
+      if (back<8) assert.ok(-(push.x*Math.sin(was.yaw)-push.z*Math.cos(was.yaw))>1,'it goes back along the way that it came');
+      // Straight behind the ship, that far back, there's less.
+      if (back>20) assert.ok(churn(c,place({...c,depth:2.5},-hull.half-back,0)).much<here.much);
+    }
+    // The net keeps its length, and what's caught in it stays in the same part.
+    let long = 0;
+    for (let back=-20; back<=16; back++) {
+      const p = netPlace(c,back,1.2), found = inNet(c,p);
+      assert.ok(Math.abs(found.back-back)<.25 && Math.abs(found.side-1.2)<.1,`${way}, ${back}: ${JSON.stringify(found)}`);
+      if (back>=0 && back<16) { const [a,b] = [netPlace(c,back),netPlace(c,back+1)]; long += Math.hypot(a.x-b.x,a.z-b.z); }
+    }
+    assert.ok(Math.abs(long-net.tail)<.8,`${long}`);
+    const [front,tail] = [following(c,towed(c,0)).yaw,following(c,towed(c,net.tail)).yaw];
+    assert.ok(Math.abs(front-tail)>.2 && Math.abs(c.yaw-front)>.1,'it bends');
+  }
+});
+
+test('a turtle in the way of a turning ship or its net is warned in good time, and can still swim clear', t => {
+  let soonest = Infinity, met = 0;
+  for (const kind of ['ship','net']) for (const way of [-1,1]) for (const ahead of [40,50,60]) for (const dodges of [false,true]) {
+    const {d,c} = turningShip(kind,way);
+    // On the course of the hull or of the net, facing it.
+    const at = c.course[Math.round(c.went)+(kind==='net' ? ahead-20 : ahead)], spot = place({...at,depth:1.65},0,kind==='net' ? c.side*net.at.side : 0);
+    Object.assign(d.body,spot,{heading:at.yaw+Math.PI,yaw:at.yaw+Math.PI});
+    d.steer = ()=>[0,dodges && d.time>warned+1.6 ? Number(d.body.depth<10) : 0];
+    let warned = Infinity;
+    const hit = d.run(20,()=>{
+      if (d.ships.target && warned===Infinity) warned = d.time;
+      return kind==='net' ? d.ships.snag : d.bumps;
+    });
+    if (dodges) assert.ok(!hit,`${kind}, ${way}, ${ahead}`);
+    else if (hit) {
+      met++;
+      soonest = Math.min(soonest,d.time-warned);
+    }
+  }
+  t.diagnostic(`${met} of 12 met it, and the shortest warning was ${soonest.toFixed(1)} s`);
+  assert.ok(met>3 && soonest>3.4);
+});
+
+test('swimming up works at once round a turning ship and in its net, and the propeller never touches the turtle', () => {
+  for (const way of [-1,1]) for (const [back,side] of [[2,0],[6,0],[9,.3],[12,2.4],[3,-7]]) for (const depth of [3,8]) {
+    const {d,c} = turningShip('net',way), at = netPlace(c,back,side,0);
+    Object.assign(d.body,{...at,depth,heading:c.yaw,yaw:c.yaw});
+    d.steer = ()=>[0,-1];
+    assert.ok(d.run(4,()=>d.air.breathing),`${way}, ${back}, ${side}, ${depth}: ${d.body.depth}`);
+  }
+  for (const way of [-1,1]) for (let right=-20; right<=20; right+=5) {
+    const {d,c} = turningShip('ship',way), at = place({...c,depth:2.2},-24,right), aim = place({...c,depth:0},-hull.screw.back,0);
+    const heading = Math.atan2(aim.x-at.x,at.z-aim.z);
+    Object.assign(d.body,at,{heading,yaw:heading});
+    d.run(12);
+    assert.ok(d.closest>hull.screw.radius+.6,`${right}: ${d.closest}`);
+  }
 });
 
 test('players who dodge, ignore the warning or are slow never run out of oxygen because of one', t => {
@@ -688,7 +842,8 @@ test('a turtle that turns round ten seconds after passing the ship still finds t
     body.speed = 3.6;
     for (let i = 0; i < 60 / step && since < 13; i++) {
       const c = ships.crafts[0];
-      first ??= c;
+      // One that finds no way through the reefs goes before it's seen.
+      if (c?.shown) first ??= c;
       const ahead = c && (c.x-body.x)*Math.sin(body.heading)-(c.z-body.z)*Math.cos(body.heading);
       if (first && (since || ahead < -hull.half)) since += step;
       const way = c && since > 10 ? Math.atan2(c.x-body.x, body.z-c.z)-body.heading : 0;

@@ -11,7 +11,7 @@ export const trawling = {
   nets:.6, // and the chance that it's pulling a net.
   first:[40,150], // How far into the dive it comes,
   soon:4, // and how long after one the next comes when trying it.
-  retry:.5, // The wait to look for room again.
+  retry:.5, again:2, // The wait to look for room again, and the wait after one that found no way through the reefs.
   air:50, // The least oxygen for one to come. The turtle is past it about 25 seconds later.
   // Where it starts: how far ahead of the turtle the front of the net, or the middle of a ship without one, is. The first is for
   // most dives, when the haze hides it, and the second is for trying it.
@@ -19,11 +19,10 @@ export const trawling = {
   aside:{net:2.5, ship:2}, // The way the turtle's going meets it at most this far from its middle.
   turns:[0,.2,-.2,.4,-.4,.6,-.6,.8,-.8,1,-1], // The other ways it tries, in radians, when there's no room straight ahead.
   deep:30, rock:14, room:9, way:[-40,50], every:10, // It needs this much water, or this much over any rock, and this much room, all along its way.
-  looks:12, // If it goes on longer, it fades from sight when there's no room this far in front of it.
   // How it goes.
   speed:1.9, slow:.6, // The second is while a turtle is caught.
   short:25, near:45, // It stops for a turtle with less oxygen than this, if it's this near.
-  stays:70, fades:3, // It fades from sight after this long.
+  stays:70, fades:3, haze:70, // After the first, it fades from sight, but only while it's as far away as the last, where the haze hides it.
   far:85, past:72, lost:1.5, // It has gone once it's this far away, or this far behind for this long. By then the haze hides it from a turtle that turns round.
   // The warning comes this long before the turtle would reach it, and stays this long after the turtle has steered clear.
   warns:5.2, holds:.4,
@@ -33,6 +32,19 @@ export const trawling = {
   lifts:3, // rising this fast.
   tires:.1, // How much energy it takes, on a scale of 0 to 1.
   pull:7 // How fast the netting moves a turtle aside, in metres a second.
+};
+// How it steers round reefs and shallow ground. It works out a course a long way ahead, made of parts that each go straight on or turn.
+// The stern goes along the course, and so does the net, out to its side.
+export const steering = {
+  radius:45, eases:18, // The sharpest it turns, and how far it goes while the turn builds up or ends.
+  part:25, parts:6, // How long each part is, and how many it needs to have ready in front of the stern.
+  straight:40, // It never turns before it has gone this far, so the turtle meets it as it came.
+  cell:4, // It looks for room in squares this wide, and remembers each.
+  looks:3, tries:.15, // How many new squares it looks at in one step, so that no step takes long, and how much of that each part that it tries counts as.
+  lead:6, every:1, // A new course starts this far in front of it, and it checks the one it has this often.
+  clear:75, ahead:1.3, // Once it's past the turtle, no part of the course points within this angle of a turtle that's this near.
+  away:.4, // How much it prefers to turn away from the turtle.
+  brakes:14 // With no way round, it slows down over this distance and waits.
 };
 // The ship: from its middle to its bow or stern, half its width, and how deep it goes. The water it pushes along keeps a
 // turtle this much `room` from it, which also keeps the camera out of it. The propeller is under the stern.
@@ -102,12 +114,57 @@ export function aboard({x,z,yaw},p) {
   const dx = p.x-x, dz = p.z-z, sin = Math.sin(yaw), cos = Math.cos(yaw);
   return {ahead:dx*sin-dz*cos,right:dx*cos+dz*sin};
 }
-// Where a point is from the middle of the front of its net: how far back, and to the ship's right.
-export function inNet(craft,p) {
-  const {ahead,right} = aboard(craft,p);
-  return {back:-ahead-net.at.back,side:right-craft.side*net.at.side};
+
+// The course of a ship that steers: where its stern is and which way it faces, for each metre it goes. `all` adds up all its turning so far.
+function onCourse({course},gone) {
+  const k = clamp(Math.floor(gone),0,course.length-2), t = gone-k, a = course[k], b = course[k+1];
+  // It goes straight on past both ends.
+  if (t<0 || t>1) return {...place({...t<0 ? a : b,depth:0},t<0 ? t : t-1,0),yaw:(t<0 ? a : b).yaw};
+  return {x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,yaw:a.yaw+(b.yaw-a.yaw)*t};
 }
-export const netPlace = (craft,back=0,side=0,depth=net.depth)=>place({...craft,depth:0},-net.at.back-back,craft.side*net.at.side+side,depth);
+const turnedBy = ({course},gone)=>course[clamp(Math.round(gone),0,course.length-1)].all;
+// Where the middle of whatever follows the ship is, `behind` metres behind the stern, and which way it faces. The hull itself never bends.
+export function following(craft,behind) {
+  if (!craft.bent || behind<=0) return {...place({...craft,depth:0},-hull.half-behind,0),yaw:craft.yaw};
+  return onCourse(craft,craft.went-behind);
+}
+// Where a point is from a ship, as in `aboard`. Behind the stern it's measured along the way the ship came, which faces `yaw` there.
+export function astern(craft,p) {
+  const here = aboard(craft,p);
+  if (!craft.bent || here.ahead>=-hull.half) return {...here,yaw:craft.yaw};
+  let behind = 0, least = Infinity;
+  for (let b=0; b<=66; b+=6) {
+    const at = following(craft,b), away = Math.hypot(p.x-at.x,p.z-at.z);
+    if (away<least) [behind,least] = [b,away];
+  }
+  let at, off;
+  for (let i=0; i<4; i++) {
+    at = following(craft,behind);
+    off = aboard(at,p);
+    if (i<3) behind = Math.max(0,behind-off.ahead);
+  }
+  return {ahead:-hull.half-behind,right:off.right,yaw:at.yaw};
+}
+// In a turn, the net goes further than the ship on the outside, and less far on the inside. This is how much, so that it keeps its length.
+export function stretch(craft) {
+  const first = net.at.back-hull.half;
+  return craft.bent ? 1-craft.side*net.at.side*(following(craft,first).yaw-following(craft,first+net.tail).yaw)/net.tail : 1;
+}
+// How far behind the stern a part of the net is, by how far behind the net's front it is. Its ropes come together at the ship's arm.
+export const ropes = {bend:7, long:21};
+export function towed(craft,back) {
+  const first = net.at.back-hull.half, {bend,long} = ropes, much = stretch(craft);
+  if (back>=-bend) return first+back/much;
+  if (back<=-long) return first+back;
+  return first-long+(back+long)*(long-bend/much)/(long-bend);
+}
+// Where a point is from the middle of the front of its net: how far back, and to the ship's right. The net faces `yaw` there.
+export function inNet(craft,p) {
+  const {ahead,right,yaw} = astern(craft,p), first = net.at.back-hull.half, {bend,long} = ropes, off = -ahead-hull.half-first, much = stretch(craft);
+  const back = off>=-bend/much ? off*much : off<=-long ? off : (off+long)*(long-bend)/(long-bend/much)-long;
+  return {back,side:right-craft.side*net.at.side,yaw};
+}
+export const netPlace = (craft,back=0,side=0,depth=net.depth)=>place({...following(craft,towed(craft,back)),depth:0},0,craft.side*net.at.side+side,depth);
 // The two ways past a net: beside it, away from the ship, and under it. For the rings of a course, and for tests.
 export const waysPast = craft=>({beside:netPlace(craft,0,craft.side*(net.half[0][1]+3)),under:netPlace(craft,0,0,net.floor[0][1]+2.5)});
 
@@ -131,10 +188,10 @@ function gapTo(craft,p) {
 // The push of the water behind the propeller at a point, in metres a second, east and south. It's away from the ship and to the
 // side, and never up or down.
 export function wash(craft,p) {
-  const {long,wide,spreads,deep,back,aside} = washing, {ahead,right} = aboard(craft,p), behind = -ahead-hull.half+1.5;
+  const {long,wide,spreads,deep,back,aside} = washing, {ahead,right,yaw} = astern(craft,p), behind = -ahead-hull.half+1.5;
   if (!craft.hull || behind<-1 || behind>long || p.depth>deep) return {x:0,z:0};
   const edge = wide+spreads*Math.max(0,behind), much = smooth(edge+1.2,edge-.6,Math.abs(right))*smooth(long,2,behind)*smooth(-1,.2,behind)*smooth(deep,deep-1.4,p.depth);
-  const sin = Math.sin(craft.yaw), cos = Math.cos(craft.yaw), off = (Math.sign(right) || 1)*aside*much*(craft.net ? smooth(churning.net[1],churning.net[0],right*craft.side) : 1);
+  const sin = Math.sin(yaw), cos = Math.cos(yaw), off = (Math.sign(right) || 1)*aside*much*(craft.net ? smooth(churning.net[1],churning.net[0],right*craft.side) : 1);
   return {x:-sin*back*much+cos*off,z:cos*back*much+sin*off};
 }
 
@@ -144,19 +201,19 @@ export const churnAt = back=>({depth:hull.screw.depth+churning.sinks*back,wide:c
 export const working = c=>c.hull ? clamp((c.speed ?? 0)/1.2,0,1)*(c.shown ?? 1) : 0;
 // How strong the churning water is at a point, from 0 to 1, and where the point is from its middle, to the ship's right and down.
 export function churn(craft,p) {
-  const {ahead,right} = aboard(craft,p), back = -ahead-hull.half, [starts,full,weakens,gone] = churning.strong, work = working(craft);
-  if (!work || back<starts || back>gone) return {much:0,right,down:0,wide:1,back};
+  const {ahead,right,yaw} = astern(craft,p), back = -ahead-hull.half, [starts,full,weakens,gone] = churning.strong, work = working(craft);
+  if (!work || back<starts || back>gone) return {much:0,right,down:0,wide:1,back,yaw};
   const {depth,wide} = churnAt(back), down = p.depth-depth;
-  return {much:work*smooth(wide+churning.soft,.55*wide,Math.hypot(right,down))*smooth(starts,full,back)*smooth(gone,weakens,back),right,down,wide,back};
+  return {much:work*smooth(wide+churning.soft,.55*wide,Math.hypot(right,down))*smooth(starts,full,back)*smooth(gone,weakens,back),right,down,wide,back,yaw};
 }
 // How far the edge of the hull is from its middle at the top of the water, or the edge of the wake behind it, `back` metres behind the ship's middle.
 export const edgeAt = back=>along(hull.line,back)+waking.spreads*Math.max(0,back-hull.half);
 // How strong the white water round a ship is at a point, from 0 to 1, how far behind the stern that is, and which side it's on.
 export function rough(craft,p) {
-  const {ahead,right} = aboard(craft,p), back = -ahead-hull.half, work = working(craft), {reach:[full,none],deep,gone} = waking, side = Math.sign(right) || 1;
-  if (!work || ahead>hull.half+waking.ahead || back>gone[1]) return {much:0,back,side};
+  const {ahead,right,yaw} = astern(craft,p), back = -ahead-hull.half, work = working(craft), {reach:[full,none],deep,gone} = waking, side = Math.sign(right) || 1;
+  if (!work || ahead>hull.half+waking.ahead || back>gone[1]) return {much:0,back,side,yaw};
   const off = Math.max(0,Math.abs(right)-edgeAt(-ahead));
-  return {much:work*smooth(none,full,off)*smooth(deep[1],deep[0],p.depth)*smooth(hull.half+waking.ahead,hull.half-1,ahead)*smooth(gone[1],gone[0],back),back,side};
+  return {much:work*smooth(none,full,off)*smooth(deep[1],deep[0],p.depth)*smooth(hull.half+waking.ahead,hull.half-1,ahead)*smooth(gone[1],gone[0],back),back,side,yaw};
 }
 // Uneven to-and-fro movement, from -1 to 1. Each `own` number has a different one.
 const uneven = (time,own)=>(Math.sin(5.3*time+own)+.7*Math.sin(8.9*time+2.3*own)+.5*Math.sin(2.7*time+4.1*own))/2.2;
@@ -182,7 +239,7 @@ export class Trawler {
   lean = 0; // How far the churning water has rolled the turtle, in radians to the left.
   rush = 0; // How strong that water is round the turtle, from 0 to 1, for the view.
   flows = [0,0,-1]; // Which way it goes there.
-  #random; #clock = 0; #look = 0; #at; #kind; #ready = false; #soon; #warned = 0; #slips = null; #spin = 0; #calm = 1; #rested = Infinity; #way = 1;
+  #random; #clock = 0; #look = 0; #at; #kind; #ready = false; #soon; #warned = 0; #slips = null; #spin = 0; #calm = 1; #rested = Infinity; #way = 1; #blocked = [];
 
   // `soon` is 'net' or 'ship' to try one.
   constructor(seed=1,soon) {
@@ -239,7 +296,7 @@ export class Trawler {
     this.near = 0;
   }
   // For trying it: put it there before the dive starts.
-  settle(turtle) { if (this.#soon && !this.busy) this.begin(turtle,this.#soon); }
+  settle(turtle) { if (this.#soon && !this.busy) this.begin(turtle,this.#soon,undefined,true); }
 
   #come(turtle,quiet,air,reef) {
     this.#ready = !this.busy && this.#clock>=this.#at && sandDepth(-turtle.z)>=trawling.deep;
@@ -251,20 +308,25 @@ export class Trawler {
     }
   }
 
-  // Bring one towards the turtle, if there's room all along its way.
-  begin(turtle,kind,reef=()=>null) {
+  // Bring one towards the turtle, if there's room all along its way. `stays` is for one that's there from the start, whatever way on it finds.
+  begin(turtle,kind,reef=()=>null,stays=false) {
     const random = this.#random, trying = Number(this.trying), first = random()<.5 ? -1 : 1, aside = trying ? 0 : trawling.aside[kind]*(2*random()-1);
     const at = place({...turtle,yaw:turtle.heading},trawling.range[kind][trying],aside);
     for (const turn of trawling.turns) for (const side of kind==='net' ? [first,-first] : [first]) {
       // It turns about the place where they'd meet, so it still comes across the turtle's way.
       const meet = place({...turtle,yaw:turtle.heading},.62*trawling.range[kind][trying],aside), yaw = turtle.heading+Math.PI+turn;
       const back = Math.hypot(at.x-meet.x,at.z-meet.z), p = {x:meet.x-Math.sin(yaw)*back,z:meet.z+Math.cos(yaw)*back};
+      // The ways that led nowhere just before.
+      if (this.#blocked.some(was=>Math.abs(turned(was-yaw))<.15)) continue;
       const craft = {side,yaw,...p};
       if (kind==='net') Object.assign(craft,netFrom(craft));
       if (!sails(craft,kind,reef) || !clearLine(turtle,{...p,depth:turtle.depth})) continue;
       const made = this.put(kind,{...p,yaw},{side,stays:trawling.stays});
-      made.placed = false;
-      made.shown = trying;
+      const stern = place({...made,depth:0},-hull.half,0), {yaw:facing} = made;
+      Object.assign(made,{placed:false,went:0,bent:false,ready:false,check:0,limit:steering.straight,starts:[],search:null,squares:new Map(),
+        course:Array.from({length:steering.straight+1},(_,i)=>({...place({...stern,yaw:facing},i,0),yaw:facing,bend:0,all:0}))});
+      made.shown = Number(stays);
+      made.sure = stays;
       return true;
     }
     return false;
@@ -275,22 +337,65 @@ export class Trawler {
     const {ahead,away} = from(turtle,c), netted = c.net ? from(turtle,netPlace(c)) : {ahead,away};
     // It waits for a turtle that has to come up. A turtle that's already past it has nothing to wait for.
     const stops = low && Math.min(away,netted.away)<trawling.near && !this.#passed(c,turtle);
-    c.speed = near(c.speed,stops ? 0 : this.snag?.craft===c ? Math.min(c.cruise,trawling.slow) : c.cruise,step,.7);
-    c.x += Math.sin(c.yaw)*c.speed*step;
-    c.z -= Math.cos(c.yaw)*c.speed*step;
-    c.beat += step*(1.2+2.2*c.speed/trawling.speed);
-    if (!c.placed && this.snag?.craft!==c && c.age<c.stays && (c.look = (c.look ?? 1)-step)<=0) {
-      c.look = 1;
-      const bow = {...c,depth:0}, wide = c.net ? [0,c.side*net.at.side] : [0];
-      if (!wide.every(side=>isOpen(place(bow,hull.half+trawling.looks,side)))) c.stays = c.age;
+    c.speed = near(c.speed,stops ? 0 : (this.snag?.craft===c ? Math.min(c.cruise,trawling.slow) : c.cruise)*(c.course ? clamp((c.limit-c.went)/steering.brakes,0,1) : 1),step,.7);
+    if (c.course) this.#steer(c,turtle);
+    else {
+      c.x += Math.sin(c.yaw)*c.speed*step;
+      c.z -= Math.cos(c.yaw)*c.speed*step;
     }
-    const over = c.age>c.stays && this.snag?.craft!==c;
-    c.shown = clamp(c.shown+(over ? -step : step)/trawling.fades,0,1);
+    c.beat += step*(1.2+2.2*c.speed/trawling.speed);
+    const least = Math.min(away,netted.away), over = c.age>c.stays && this.snag?.craft!==c && (c.placed || least>trawling.haze);
+    // It isn't seen until it has found its way.
+    if (!c.course || c.ready) c.shown = clamp(c.shown+(over ? -step : step)/trawling.fades,0,1);
     if (c.placed) return;
     const behind = Math.max(ahead+hull.half,netted.ahead+(c.net ? 0 : hull.half))<-trawling.past+hull.half;
     c.unseen = behind ? c.unseen+step : 0;
-    c.gone = over && !c.shown || c.unseen>trawling.lost || Math.min(away,netted.away)>trawling.far;
-    if (c.gone && this.#soon) this.#at = this.#clock+trawling.soon;
+    c.gone ||= over && !c.shown || c.unseen>trawling.lost || least>trawling.far;
+    if (c.gone && this.#soon && c.ready) this.#at = this.#clock+trawling.soon;
+  }
+  // Go on along its course, and look for a new one when that's needed, a little in each step.
+  #steer(c,turtle) {
+    const {straight,parts,part,looks,lead,every} = steering;
+    c.went = Math.min(c.went+c.speed*step,c.course.length-1);
+    const at = onCourse(c,c.went), middle = place({...at,depth:0},hull.half,0);
+    Object.assign(c,{x:middle.x,z:middle.z,yaw:at.yaw});
+    c.bent = turnedBy(c,c.went+15)-turnedBy(c,c.went-75)>1e-9;
+    if (!c.search && (c.check -= step)<=0) {
+      c.check = every;
+      c.limit = clearTo(c,turtle);
+      const need = Math.max(straight,c.went)+part*(parts-1);
+      if (!c.ready || c.limit<need) {
+        // From a little way ahead if it can, or by going on from the end of the course that it has.
+        c.starts = c.ready ? [Math.max(straight,Math.ceil(c.went)+lead),Infinity] : [0];
+        c.search = findWay(c,turtle,c.starts.shift());
+      }
+    }
+    for (let spent=0; c.search && spent<looks;) {
+      const {done,value} = c.search.next();
+      if (!done) {
+        spent += value;
+        continue;
+      }
+      const {from,course,whole} = value;
+      c.search = null;
+      // It has gone past where the new one starts. The first starts with the straight part that it's already on.
+      if (c.ready && from<c.went) break;
+      const was = c.course, now = {...c,course:[...was.slice(0,from),...course]}, ends = clearTo(now,turtle);
+      if (whole || ends>c.limit) [c.course,c.limit] = [now.course,ends];
+      if (!whole && c.starts.length) c.search = findWay(c,turtle,c.starts.shift());
+      else if (!c.ready) {
+        // Nobody has seen it yet, so it can try again somewhere else.
+        if (!whole && !c.sure) {
+          c.gone = true;
+          this.#at = this.#clock+trawling.again;
+          this.#blocked = [...this.#blocked.slice(-4),c.yaw];
+          return;
+        }
+        c.ready = true;
+        // Someone who's trying it doesn't wait for it to come into sight.
+        if (this.#soon) c.shown = 1;
+      }
+    }
   }
   #passed(c,turtle) {
     const {ahead} = aboard(c,turtle);
@@ -308,22 +413,22 @@ export class Trawler {
     }
     const full = power*this.#calm, much = full*(still ? k.still : 1), {depth} = turtle, sunk = air.breathing ? 0 : smooth(...k.upright,depth);
     if (best) {
-      const {c,right,down,wide} = best, time = c.age, far = Math.hypot(right,down) || 1, round = k.round*Math.min(1,far/(.5*wide))/far;
+      const {c,right,down,wide,yaw} = best, time = c.age, far = Math.hypot(right,down) || 1, round = k.round*Math.min(1,far/(.5*wide))/far;
       // From behind, the water goes round to the left over the top, as the propeller does.
       let aside = round*down+k.gusts*uneven(time,0), sinks = -round*right+k.gusts*uneven(time,2);
       if (c.net && aside*c.side>0) aside *= smooth(k.net[1],k.net[0],right*c.side);
       if (up || low || air.breathing) sinks = Math.min(0,sinks);
       else if (sinks<0) sinks *= smooth(...k.under,depth);
-      shove(c,turtle,k.back*much*step,aside*much*step);
+      shove(best,turtle,k.back*much*step,aside*much*step);
       turtle.depth = clamp(turtle.depth+sinks*much*step,0,Math.max(depth,deepest(turtle)));
-      const facing = Math.cos(turtle.heading-c.yaw);
+      const facing = Math.cos(turtle.heading-yaw);
       // Straight across it, either way would do, so it doesn't change.
       if (Math.abs(facing)>.25) this.#way = Math.sign(facing);
       if (!still) {
         turtle.heading += k.turns*uneven(time,4)*much*step;
         turtle.pitch += k.tips*uneven(time,1)*much*sunk*(1-Math.exp(-8*step));
       }
-      this.flows = [-Math.sin(c.yaw),0,Math.cos(c.yaw)];
+      this.flows = [-Math.sin(yaw),0,Math.cos(yaw)];
     }
     const rocked = this.#rock(turtle,power,air,up,still,sunk);
     this.rush = near(this.rush,still ? 0 : Math.max(full,waking.rush*rocked*this.#calm),step,k.eases);
@@ -339,7 +444,7 @@ export class Trawler {
       if (here.much>most) [best,most] = [{c,...here},here.much];
     }
     if (!best) return 0;
-    const {c,back,side} = best, time = c.age, {depth} = turtle, rocked = most*(1-power), much = rocked*this.#calm*(still ? churning.still : 1);
+    const {c,back,side,yaw} = best, time = c.age, {depth} = turtle, rocked = most*(1-power), much = rocked*this.#calm*(still ? churning.still : 1);
     let sinks = k.bobs*uneven(time,6);
     if (up || low || air.breathing) sinks = Math.min(0,sinks);
     else if (sinks<0) sinks *= smooth(...churning.under,depth);
@@ -347,13 +452,13 @@ export class Trawler {
     if (back<0 && depth>hull.deep || back<4 && back>-4 && (depth-hull.screw.depth)*sinks<0) sinks = 0;
     // The net is out on one side, so nothing pushes the turtle that way.
     const out = c.net && side===c.side ? 0 : side*k.out*(.65+.35*uneven(time,7));
-    shove(c,turtle,k.back*smooth(0,3,back)*much*step,out*much*step);
+    shove(best,turtle,k.back*smooth(0,3,back)*much*step,out*much*step);
     turtle.depth = clamp(depth+sinks*much*step,0,Math.max(depth,deepest(turtle)));
     if (!still) {
       turtle.heading += k.turns*uneven(time,8)*much*step;
       turtle.pitch += k.tips*uneven(time,9)*much*sunk*(1-Math.exp(-8*step));
     }
-    if (!power) this.flows = [-Math.sin(c.yaw),0,Math.cos(c.yaw)];
+    if (!power) this.flows = [-Math.sin(yaw),0,Math.cos(yaw)];
     return rocked;
   }
   #roll(much,still,sunk,time,on,rocked=0) {
@@ -373,7 +478,7 @@ export class Trawler {
   // The turtle and one net.
   #tangle(c,turtle,air,up,on) {
     if (c.shown<.5 && this.snag?.craft!==c) return void (c.within = false);
-    const {back,side} = inNet(c,turtle), was = c.was;
+    const here = inNet(c,turtle), {back,side} = here, was = c.was;
     c.was = {back,side,depth:turtle.depth};
     if (this.snag?.craft===c || this.#slips?.craft===c) return this.#held(c,turtle,air,up,on);
     const most = trawling.pull*step;
@@ -384,7 +489,7 @@ export class Trawler {
       // Over the roof, in place of under it.
       if (back>net.neck && turtle.depth<net.roof-.35) return void (c.within = false);
       const room = Math.max(.2,halfAt(back)-shell-.15), low = floorAt(back)-shell-.1;
-      if (Math.abs(side)>room) shove(c,turtle,0,-Math.sign(side)*Math.min(4*most,Math.abs(side)-room));
+      if (Math.abs(side)>room) shove(here,turtle,0,-Math.sign(side)*Math.min(4*most,Math.abs(side)-room));
       if (turtle.depth>low) turtle.depth = Math.max(low,turtle.depth-4*most);
       if (back>net.neck && turtle.depth<net.roof+shell) turtle.depth = Math.min(net.roof+shell,turtle.depth+most);
       if (back<net.hold-.5) return;
@@ -401,11 +506,12 @@ export class Trawler {
       c.spent = true;
       return;
     }
-    this.#outside(c,turtle,back,side,up || !!air.warning || air.breathing);
+    this.#outside(here,turtle,up || !!air.warning || air.breathing);
   }
 
   // The outside of the netting is soft, but the turtle can't go through it.
-  #outside(c,turtle,back,side,climbing) {
+  #outside(here,turtle,climbing) {
+    const {back,side} = here;
     const margin = shell+.12;
     if (back<-margin || back>net.tail+margin) return;
     const half = halfAt(clamp(back,0,net.tail)), low = floorAt(clamp(back,0,net.tail)), edge = half+margin-Math.abs(side);
@@ -416,16 +522,16 @@ export class Trawler {
       if (under>9) return;
       const out = [[edge,0,way],[back+margin,-1,0],[net.tail+margin-back,1,0]].sort((a,b)=>a[0]-b[0])[0];
       const quick = Math.min(out[0],clamp(out[0]*10/Math.max(.6,under),under<2 ? trawling.pull : 0,12)*step);
-      shove(c,turtle,out[1]*quick,out[2]*quick);
+      shove(here,turtle,out[1]*quick,out[2]*quick);
       if (under<margin && out[0]>.3) turtle.depth = Math.max(turtle.depth,low+margin);
       return;
     }
     const down = low+margin-turtle.depth;
     if (down<=0) return;
-    const ways = [[edge,()=>shove(c,turtle,0,way*Math.min(2*step*trawling.pull,edge))]];
+    const ways = [[edge,()=>shove(here,turtle,0,way*Math.min(2*step*trawling.pull,edge))]];
     if (!climbing) ways.push([down,()=>{ turtle.depth += Math.min(step*trawling.pull,down); }]);
     if (roofed) ways.push([turtle.depth-net.roof+margin,()=>{ turtle.depth -= clamp(turtle.depth-net.roof+margin,0,step*trawling.pull); }]);
-    ways.push([net.tail+margin-back,()=>shove(c,turtle,Math.min(2*step*trawling.pull,net.tail+margin-back),0)]);
+    ways.push([net.tail+margin-back,()=>shove(here,turtle,Math.min(2*step*trawling.pull,net.tail+margin-back),0)]);
     ways.sort((a,b)=>a[0]-b[0])[0][1]();
   }
 
@@ -439,7 +545,7 @@ export class Trawler {
     off.z *= less;
     shift(turtle,at.x+off.x-turtle.x,at.z+off.z-turtle.z);
     // It can look about, but always has the bars and the hatch in view.
-    const aside = turned(turtle.heading-c.yaw-Math.PI);
+    const aside = turned(turtle.heading-following(c,towed(c,net.hold)).yaw-Math.PI);
     if (Math.abs(aside)>.45) turtle.heading -= Math.sign(aside)*(Math.abs(aside)-.45)*(1-Math.exp(-6*step));
     if (this.snag && !air.breathing) air.drain();
     const slips = !this.snag || held.age>trawling.longest || air.level<trawling.short;
@@ -502,8 +608,84 @@ function sails(craft,kind,reef) {
   }
   return true;
 }
+// Which square of water a place is in.
+const squareOf = n=>Math.round(n/steering.cell);
+// How far a ship can go before it runs out of course, or would turn towards a turtle that it has passed.
+function clearTo(c,turtle) {
+  const {course,went} = c;
+  if (passing(c,turtle)) for (let i=Math.ceil(went); i<course.length; i+=3) if (turnsBack(c,course[i],turtle)) return i;
+  return course.length-1;
+}
+const facing = (at,turtle)=>{ const {ahead,right} = aboard(at,turtle); return Math.abs(Math.atan2(right,ahead)); };
+// Whether the turtle is beside it or behind it. One that swims in front is in its way already.
+const passing = (c,turtle)=>facing(c,turtle)>steering.ahead+.2;
+// Going straight on is never turning back. `at` is a place on its course, which is where the stern would be.
+const turnsBack = (c,at,turtle)=>{
+  if (Math.abs(at.yaw-c.yaw)<.05) return false;
+  const middle = {...place({...at,depth:0},hull.half,0),yaw:at.yaw};
+  return Math.hypot(middle.x-turtle.x,middle.z-turtle.z)<steering.clear && facing(middle,turtle)<steering.ahead;
+};
+// Find the easiest way on from a place on a ship's course, with the least turning. It stops now and then, and gives how much work it has done, as in `looks`. `whole` is
+// whether it goes as far as it should. If not, it's the longest there is.
+function *findWay(c,turtle,from) {
+  from = Math.min(from,c.course.length-1);
+  const {radius,eases,part,parts,straight,cell,away} = steering, start = c.course[from], {squares} = c;
+  const far = Math.max(straight,c.went)+part*parts, count = Math.max(1,Math.ceil((far-from)/part));
+  const behind = passing(c,turtle), towards = Math.sign(aboard(c,turtle).right);
+  const ways = [{cost:0,n:0,at:start,path:null}];
+  let longest = ways[0];
+  while (ways.length) {
+    let k = 0;
+    for (let i=1; i<ways.length; i++) if (ways[i].cost<ways[k].cost || ways[i].cost===ways[k].cost && ways[i].n>ways[k].n) k = i;
+    const [way] = ways.splice(k,1);
+    if (way.n>longest.n) longest = way;
+    if (way.n===count) break;
+    yield steering.tries;
+    for (const turn of from+way.n*part<straight ? [0] : [0,1,-1]) {
+      const path = [];
+      let at = way.at, fits = true;
+      for (let i=1; fits && i<=part; i++) {
+        const bend = at.bend+clamp(turn/radius-at.bend,-1/radius/eases,1/radius/eases), mid = at.yaw+(at.bend+bend)/4;
+        at = {x:at.x+Math.sin(mid),z:at.z-Math.cos(mid),yaw:at.yaw+(at.bend+bend)/2,bend,all:at.all+Math.abs(bend)};
+        path.push(at);
+        if (i%3!==1) continue;
+        if (behind && turnsBack(c,at,turtle)) { fits = false; break; }
+        const on = {...at,depth:0};
+        for (const p of [place(on,0,0),place(on,hull.half,0),place(on,2*hull.half+3,0),...c.net ? [place(on,0,c.side*net.at.side)] : []]) {
+          const i = squareOf(p.x), j = squareOf(p.z), key = i*1e5+j;
+          if (!squares.has(key)) {
+            squares.set(key,isOpen({x:i*cell,z:j*cell}));
+            yield 1;
+          }
+          if (!squares.get(key)) { fits = false; break; }
+        }
+      }
+      // It turns early and not at the last moment, where both would do.
+      if (fits) ways.push({cost:way.cost+Math.abs(turn)*(1+.04*way.n)+(turn && turn===towards ? away : 0)+.1*Math.abs(turn-(way.turn ?? 0)),n:way.n+1,turn,at,path:{path,before:way.path}});
+    }
+  }
+  const course = [];
+  for (let p=longest.path; p; p=p.before) course.unshift(...p.path);
+  return {from,course:[start,...course],whole:longest.n===count};
+}
+// The same as the two below for a ship that's turning: when `hits` is true, trying one moment after another.
+function meets(c,turtle,hits,shallow=true) {
+  let was = NaN;
+  for (let time=0; shallow && time<=trawling.warns; time+=.25) {
+    const went = Math.min(c.went+c.speed*time,c.course.length-1), at = onCourse(c,went), {x,z} = place({...at,depth:0},hull.half,0);
+    const far = turtle.speed*time, p = {x:turtle.x+Math.sin(turtle.heading)*far,z:turtle.z-Math.cos(turtle.heading)*far,depth:turtle.depth};
+    const now = hits({...c,x,z,yaw:at.yaw,went},p,was);
+    if (now===true) return time;
+    was = now;
+  }
+  return Infinity;
+}
 // How soon the turtle would swim into the front of a net or into a hull, going straight on. It's Infinity if it would miss.
 function meetsNet(c,turtle) {
+  if (c.bent) return meets(c,turtle,(now,p,was)=>{
+    const {back,side} = inNet(now,p);
+    return back>0 && was<=0 && Math.abs(side)<net.half[0][1]+.8 || (back<=0 ? back : NaN);
+  },turtle.depth<=net.floor[0][1]+.6);
   const {back,side} = inNet(c,turtle), turn = turtle.heading-c.yaw, closing = -Math.cos(turn)*turtle.speed+c.speed;
   if (back>0 || closing<=0 || turtle.depth>net.floor[0][1]+.6) return Infinity;
   const time = -back/closing;
@@ -511,6 +693,10 @@ function meetsNet(c,turtle) {
 }
 function meetsHull(c,turtle) {
   if (!c.hull || turtle.depth>hull.deep+.7) return Infinity;
+  if (c.bent) return meets(c,turtle,(now,p)=>{
+    const {ahead,right} = aboard(now,p);
+    return Math.abs(ahead)<hull.half+1 && Math.abs(right)<hull.wide+.9;
+  });
   const {ahead,right} = aboard(c,turtle), turn = turtle.heading-c.yaw, along = Math.cos(turn)*turtle.speed-c.speed, across = Math.sin(turn)*turtle.speed;
   for (let time=0; time<=trawling.warns; time+=.25) {
     if (Math.abs(ahead+along*time)<hull.half+1 && Math.abs(right+across*time)<hull.wide+.9) return time;

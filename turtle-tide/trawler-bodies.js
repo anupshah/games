@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { declare, pool, sculpt, surface } from './sculpt.js';
-import { churnAt, churning, edgeAt, floorAt, halfAt, hull, net, waking, working } from './trawler.js';
+import { aboard, churnAt, churning, edgeAt, floorAt, following, halfAt, hull, net, netPlace, ropes, stretch, towed, waking, working } from './trawler.js';
 import { place } from './swim.js';
 import { haze } from './water.js';
 
@@ -17,6 +17,34 @@ const cord = .034; // How big the holes are, and how thick the string is.
 const worn = {uneven:.34, broken:.035, twists:3.5}; // How far the holes are out of shape, in holes, how many of the strings have snapped, and the turns in each.
 // Bands that lean across a rope whichever way it goes, so it looks twisted. `at` is in metres.
 export const twisted = at=>`(.80+.26*sin((${at}.x+${at}.y+${at}.z)*46.))`;
+
+// What follows a ship that's turning bends along the way it came. `path` says where that is and which way it faces, every so often behind the
+// stern, from the ship's own side. `behind` is a place in the ship's own directions, and `turnedAt` the way it faces there.
+const bends = {every:6, count:10};
+const bending = `
+  uniform vec3 path[${bends.count}];
+  float turnedAt(float b) {
+    float k = clamp(b/${bends.every.toFixed(1)},0.,${(bends.count-1).toFixed(1)}), i = min(${(bends.count-2).toFixed(1)},floor(k));
+    return mix(path[int(i)].z,path[int(i)+1].z,k-i);
+  }
+  vec3 behind(vec3 p) {
+    float b = p.z-${hull.half.toFixed(1)};
+    if (b<=0.) return p;
+    float k = min(b/${bends.every.toFixed(1)},${(bends.count-1).toFixed(1)}), i = min(${(bends.count-2).toFixed(1)},floor(k)), t = k-i, a = turnedAt(b);
+    vec3 from = path[int(i)], to = path[int(i)+1];
+    vec2 out_ = vec2(-sin(from.z),cos(from.z))*${bends.every.toFixed(1)}, in_ = vec2(-sin(to.z),cos(to.z))*${bends.every.toFixed(1)};
+    vec2 at = mix(from.xy,to.xy,t*t*(3.-2.*t))+t*(1.-t)*((1.-t)*out_-t*in_);
+    return vec3(at.x+cos(a)*p.x,p.y,at.y+sin(a)*p.x);
+  }
+  vec3 swung(vec3 way,float a) { return vec3(cos(a)*way.x-sin(a)*way.z,way.y,sin(a)*way.x+cos(a)*way.z); }`;
+// For a pool whose places are all in the ship's own directions.
+const trails = `if (bent>.5) p = behind(p);`;
+// For the net, whose places are measured from the middle of its front.
+const tows = `if (bent>.5) {
+      float first = ${(net.at.back-hull.half).toFixed(1)}, bend = ${ropes.bend.toFixed(1)}, long_ = ${ropes.long.toFixed(1)};
+      float b = p.z>=-bend ? first+p.z/tow.y : p.z<=-long_ ? first+p.z : first-long_+(p.z+long_)*(long_-bend/tow.y)/(long_-bend);
+      p = behind(vec3(p.x+tow.x,p.y,b+${hull.half.toFixed(1)}))-vec3(tow.x,0.,${net.at.back.toFixed(1)});
+    }`;
 
 // A round tube along some points.
 function pipe(s,points,r,colour,sides=6) {
@@ -143,7 +171,7 @@ const froth = {
   beside:320, fewBeside:90, // The same, for those that go from the bow along the sides and into the wake.
   far:75 // They aren't drawn from further away than this.
 };
-function frothing(scene,ripple) {
+function frothing(scene,ripple,path) {
   const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2)), seeds = new Float32Array((froth.many+froth.beside)*4);
   // Low quality draws the first of them, so those come first of both kinds. The last number is 1 for foam, and 2 more for one beside the ship.
   const order = [];
@@ -151,12 +179,13 @@ function frothing(scene,ripple) {
   line(0,froth.few,0); line(0,froth.fewBeside,2); line(froth.few,froth.many,0); line(froth.fewBeside,froth.beside,2);
   order.forEach(([i,add],k)=>seeds.set([i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,add+Number(i%froth.puffs===0)],k*4));
   geometry.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
-  const uniforms = {ripple,ship:{value:new THREE.Matrix4()},beat:{value:0},much:{value:0}};
+  const uniforms = {ripple,ship:{value:new THREE.Matrix4()},path,bent:{value:0},beat:{value:0},much:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec4 seed;
       uniform mat4 ship;
-      uniform float beat, much;
+      uniform float beat, much, bent;
+      ${bending}
       varying vec2 v, own;
       varying float bright, puff;
       // Where one is when it's t of the way through its trip. It starts fast, and slows down as the cone gets wider.
@@ -188,6 +217,7 @@ function frothing(scene,ripple) {
         // A ball of foam stays under the top of the water, which would cut it off in a straight line.
         float size = mix(.45,1.05,seed.z)*mix(1.,.72,beside)*mix(.55+1.3*t,.6+.6*t,beside), top = -.1-puff*.8*size;
         from.y = min(top,from.y); to.y = min(top,to.y);
+        if (bent>.5) { from = behind(from); to = behind(to); }
         vec4 a = viewMatrix*ship*vec4(from,1.), b = viewMatrix*ship*vec4(to,1.), p = mix(a,b,.5+.5*position.y);
         float far = length(a.xyz);
         if (puff>.5) {
@@ -226,7 +256,8 @@ function frothing(scene,ripple) {
   scene.add(mesh);
   return {
     hide() { mesh.visible = false; },
-    draw(matrix,beat,much,few) {
+    draw(matrix,beat,much,few,bent) {
+      uniforms.bent.value = bent;
       mesh.visible = much>.01;
       geometry.instanceCount = few ? froth.few+froth.fewBeside : froth.many+froth.beside;
       uniforms.ship.value.copy(matrix);
@@ -378,7 +409,21 @@ export function strung(scene,solid,geometry,size,calm,sway) {
 
 // `above` is for what comes up out of the water.
 export function trawlerBodies(scene,solid,above=scene) {
-  const calm = {value:1};
+  const calm = {value:1}, path = {value:Array.from({length:bends.count},(_,i)=>new THREE.Vector3(0,hull.half+i*bends.every,0))}, tow = {value:new THREE.Vector2(net.at.side,1)};
+  // Lets a pool bend behind a ship. Only one ship turns at a time, and `bent` is 1 for what belongs to it.
+  function bendy(p) {
+    const {geometry,material} = p.mesh;
+    geometry.setAttribute('bent',p.bent = new THREE.InstancedBufferAttribute(new Float32Array(most),1));
+    Object.assign(material.uniforms,{path,tow});
+    material.vertexShader = `attribute float bent; uniform vec2 tow; ${bending}\n`+material.vertexShader;
+    return p;
+  }
+  // Like `add`, for one of those.
+  function tie(p,what,bent) {
+    p.bent.setX(p.mesh.count,bent);
+    p.bent.needsUpdate = true;
+    p.add(what);
+  }
   function made(geometry,haziness,look='colour = lit(tint)+tint*.06;',shown='effort',rises=true) {
     const p = pool(rises ? above : scene,solid,geometry,most,look,`shown = ${shown};`,false), {material} = p.mesh;
     if (rises) material.defines.RISES = 1;
@@ -391,16 +436,17 @@ export function trawlerBodies(scene,solid,above=scene) {
   const hulls = made(ship(),clearing.ship,'colour = raised ? sunlit(tint) : lit(tint)*.55+tint*.06;'), screws = made(blades(),clearing.ship,undefined,undefined,false);
   // The ropes go up to the end of the ship's arm on that side, which `beat` says. With no ship, they'd end in the air, so they're left out.
   const hauled = `raised && abs(beat)<.5 ? 0. : effort;
-    if (raised && p.y>.4) p += (p.y-.4)/2.6*vec3(beat*${(tip[0]-net.at.side).toFixed(2)},${(tip[1]-3).toFixed(2)},${(21-net.at.back+tip[2]).toFixed(2)})`;
-  const rigs = made(rig(),clearing.net,`
+    if (raised && p.y>.4) p += (p.y-.4)/2.6*vec3(beat*${(tip[0]-net.at.side).toFixed(2)},${(tip[1]-3).toFixed(2)},${(21-net.at.back+tip[2]).toFixed(2)});
+    ${tows}`;
+  const rigs = bendy(made(rig(),clearing.net,`
     // Only the ropes are this yellow.
     float ropes = step(.9,tint.r)*step(.8,tint.g)*step(.5,tint.b)*step(tint.b,.75);
     vec3 own = tint*mix(1.,${twisted('local')},ropes);
-    colour = raised ? sunlit(own) : lit(own)+own*.22;`,hauled);
+    colour = raised ? sunlit(own) : lit(own)+own*.22;`,hauled));
 
   // A slow wave goes along it from the front to the tail. It's never so big that the net isn't where the turtle meets it.
   const drift = 'p += knot.z*calm*vec3(.17*sin(time*1.3-p.z*1.1+p.y*.6),.13*sin(time*1.1-p.z*.9+p.x*.7),0.);';
-  const nets = strung(scene,solid,netting(),most,calm,drift), flaps = strung(scene,solid,flap(),most,calm,drift);
+  const nets = bendy(strung(scene,solid,netting(),most,calm,drift+tows)), flaps = strung(scene,solid,flap(),most,calm,drift);
 
   const water = churned(), foam = pool(scene,solid,water.geometry,most,`
     if (reflecting) discard;
@@ -424,7 +470,21 @@ export function trawlerBodies(scene,solid,above=scene) {
     if (marks.z>.5) p.xy += normalize(p.xy+vec2(0.,${hull.screw.depth.toFixed(2)})+1e-4)*(.05+.018*marks.y)*calm*(sin(marks.y*1.3-beat*2.6+marks.x*12.566)+.6*sin(marks.y*2.1-beat*3.7+marks.x*18.85));
     p.y = min(p.y,-.12);
     vec3 eye = (cameraPosition-instanceMatrix[3].xyz)*mat3(instanceMatrix);
-    outside = smoothstep(.8,1.4,length(eye.xy+vec2(0.,${hull.screw.depth.toFixed(2)}))/(${churning.wide.toFixed(2)}+${churning.spreads.toFixed(3)}*max(0.,eye.z-${hull.half.toFixed(1)})));`,false), {material:froths} = foam.mesh;
+    if (bent>.5) {
+      // Where the camera is along the bent water, found in a few steps.
+      vec3 seen = eye;
+      float b = max(0.,eye.z-${hull.half.toFixed(1)});
+      for (int i=0; i<4; i++) {
+        seen = swung(eye-behind(vec3(0.,0.,b+${hull.half.toFixed(1)}+1e-3)),-turnedAt(b));
+        if (i<3) b = clamp(b+seen.z,0.,${((bends.count-1)*bends.every).toFixed(1)});
+      }
+      eye = vec3(seen.xy,b+seen.z+${hull.half.toFixed(1)});
+    }
+    outside = smoothstep(.8,1.4,length(eye.xy+vec2(0.,${hull.screw.depth.toFixed(2)}))/(${churning.wide.toFixed(2)}+${churning.spreads.toFixed(3)}*max(0.,eye.z-${hull.half.toFixed(1)})));
+    ${trails}`,false), {material:froths} = foam.mesh;
+  bendy(foam);
+  // The cone's walls turn with it.
+  froths.vertexShader = froths.vertexShader.replace('gl_Position =',`if (bent>.5) norm = mat3(instanceMatrix)*swung(normal,turnedAt(position.z-${hull.half.toFixed(1)}));\n          gl_Position =`);
   froths.uniforms.calm = calm;
   declare(froths,'attribute vec3 marks; uniform float calm; varying float shown, own, outside; varying vec3 trailing;','varying float shown, own, outside; varying vec3 trailing;');
   froths.fragmentShader = froths.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,min(.95,cover))');
@@ -450,35 +510,51 @@ export function trawlerBodies(scene,solid,above=scene) {
     colour = mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick);`,`shown = effort; trailing = marks; own = beat;
     // The foam hangs down in lumps that go back with the water.
     if (marks.z<0.) p.y -= (.10+.05*max(0.,1.-abs(marks.x)))*(1.+calm*sin(marks.y*1.4-beat*1.5+marks.x)*sin(marks.x*1.7+marks.y*.6));
-    p.y = min(p.y,-.12);`,false), {material:whites} = sides.mesh;
+    p.y = min(p.y,-.12);
+    ${trails}`,false), {material:whites} = sides.mesh;
+  bendy(sides);
   declare(whites,'attribute vec4 marks; uniform float calm; varying float shown, own; varying vec4 trailing;','varying float shown, own; varying vec4 trailing;');
   whites.uniforms.calm = calm;
   whites.fragmentShader = whites.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(colour,min(.95,cover))');
   Object.assign(whites,{transparent:true,depthWrite:false});
   sides.mesh.renderOrder = 2;
   sides.mesh.layers.set(1);
-  const bubbles = frothing(scene,froths.uniforms.ripple);
+  const bubbles = frothing(scene,froths.uniforms.ripple,path);
 
   const pools = [hulls,screws,rigs,nets,flaps,foam,sides], matrix = new THREE.Matrix4(), turn = new THREE.Matrix4(), base = new THREE.Matrix4();
   const green = [.60,.92,.62], pale = [.95,.92,.55];
   // How far on the churning water is. It goes with the propeller, and more slowly with reduced motion.
   const stirred = (c,still)=>c.beat*(still ? .4 : 1);
+  // Where the water and the net behind a turning ship go.
+  function lay(c) {
+    path.value.forEach((v,i)=>{
+      const at = following(c,i*bends.every), {ahead,right} = aboard(c,at);
+      v.set(right,-ahead,at.yaw-c.yaw);
+    });
+    tow.value.set(c.side*net.at.side,stretch(c));
+  }
   // `lift` is for its picture, where there's no water to float in.
   function add(c,time,still,lift=0) {
     base.makeRotationY(-c.yaw).setPosition(c.x,lift,c.z);
+    const bent = Number(!!c.bent);
+    if (bent) lay(c);
     if (c.hull) {
       hulls.add({matrix:base,effort:c.shown});
       turn.makeRotationZ(c.beat*(still ? .5 : 1.6)).setPosition(0,-hull.screw.depth,hull.screw.back);
       screws.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown});
       const much = working(c);
-      if (much>.01) for (const p of [sides,foam]) p.add({matrix:base,effort:much,phase:stirred(c,still)});
+      if (much>.01) for (const p of [sides,foam]) tie(p,{matrix:base,effort:much,phase:stirred(c,still)},bent);
     }
     if (!c.net) return;
     const at = place({...c,depth:0},-net.at.back,c.side*net.at.side), open = c.flap ?? 0;
     base.setPosition(at.x,lift,at.z);
-    rigs.add({matrix:base,effort:c.shown,phase:c.hull ? c.side : 0});
-    nets.add({matrix:base,effort:c.shown,colour:green});
-    turn.makeRotationX(.1+(still ? 0 : .04*Math.sin(time*1.7)*(1-open))+3.02*open).setPosition(0,topAt(door.to)+.1,door.to);
+    tie(rigs,{matrix:base,effort:c.shown,phase:c.hull ? c.side : 0},bent);
+    tie(nets,{matrix:base,effort:c.shown,colour:green},bent);
+    turn.makeRotationX(.1+(still ? 0 : .04*Math.sin(time*1.7)*(1-open))+3.02*open).setPosition(0,topAt(door.to)+.1,bent ? 0 : door.to);
+    if (bent) {
+      const hinge = netPlace(c,door.to,0,0);
+      base.makeRotationY(-following(c,towed(c,door.to)).yaw).setPosition(hinge.x,lift,hinge.z);
+    }
     flaps.add({matrix:matrix.multiplyMatrices(base,turn),effort:c.shown,colour:pale});
   }
   return {
@@ -495,7 +571,7 @@ export function trawlerBodies(scene,solid,above=scene) {
         if (working(c)>.01 && away<least) [near,least] = [c,away];
       }
       for (const p of pools) p.done();
-      if (near) bubbles.draw(base.makeRotationY(-near.yaw).setPosition(near.x,0,near.z),stirred(near,still),working(near),few);
+      if (near) bubbles.draw(base.makeRotationY(-near.yaw).setPosition(near.x,0,near.z),stirred(near,still),working(near),few,Number(!!near.bent));
       else bubbles.hide();
     },
     // Alone, for its picture in "What is this?".
