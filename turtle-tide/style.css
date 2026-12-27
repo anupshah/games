@@ -12,7 +12,7 @@ body {
   touch-action: none;
 }
 body > canvas, main, aside { position: fixed; inset: 0; width: 100%; height: 100%; }
-main { --top: max(env(safe-area-inset-top), 9dvh, 56px); --bottom: max(env(safe-area-inset-bottom), 9dvh); text-shadow: 0 2px 6px #004361; }
+main { --top: max(9dvh, 48px + max(8px, env(safe-area-inset-top))); --bottom: max(env(safe-area-inset-bottom), 9dvh); text-shadow: 0 2px 6px #004361; }
 header { position: absolute; width: 100%; top: var(--top); } /* Clear of the top buttons. */
 h1 {
   margin: 0;
@@ -1219,7 +1219,7 @@ dialog {
   main { --top: max(env(safe-area-inset-top), 3dvh); --bottom: max(env(safe-area-inset-bottom), 4dvh); }
   h1 { font-size: 13dvh; }
   /* Leave room for the top buttons on the right. */
-  #goals { margin-top: .3em; padding-inline: calc(118px + env(safe-area-inset-right)); }
+  #goals { margin-top: .3em; padding-inline: calc(148px + max(12px, env(safe-area-inset-right))); }
   #map { margin: 6px calc(118px + env(safe-area-inset-right)) 10px; }
   p { margin-top: .68em; }
   #play { padding-block: .32em; }
