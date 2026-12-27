@@ -24,6 +24,7 @@ import { shipBody, shipPaint } from '../sea/wreck-bodies.js';
 // How each animal stands for its picture in "What is this?": how much of the sea across it takes, in metres, which way
 // it's turned and how far the camera is above it, in degrees, and how far up the middle of it is.
 const poses = {
+  shell:{wide:2.05, turn:-52, above:48},
   turtle:{wide:2.2, turn:-128, above:24}, ridley:{wide:2.9, turn:-128, above:20}, diver:{wide:3.1, turn:-62, above:6}, paddler:{wide:2.9, turn:-60, above:-2, up:.02}, humpback:{wide:16, turn:-126, above:10}, dolphin:{wide:3.2, turn:-122, above:8},
   whaleshark:{wide:11.5, turn:-125, above:14}, sunfish:{wide:4.6, turn:-114, above:4}, blacktip:{wide:2.3, turn:-126, above:12}, nurse:{wide:3.8, turn:-126, above:8},
   white:{wide:5.8, turn:-128, above:6}, tiger:{wide:6, turn:-128, above:8}, octopus:{wide:3.5, turn:-160, above:20, up:.27}, stingray:{wide:3.2, turn:-140, above:38},
@@ -182,8 +183,9 @@ export function portraits(renderer,sea,landscape,player) {
   // The divers look at whoever is looking at them.
   const eyeAt = ()=>({x:eye.position.x,z:eye.position.z,y:eye.position.y,depth:-eye.position.y});
 
-  function draw(canvas,kind) {
-    const {width,height} = canvas, {wide,turn,above,up=0} = poses[kind] ?? small, home = player.body.parent;
+  // `shell` is for a turtle that wears another one just for the picture.
+  function draw(canvas,kind,shell) {
+    const {width,height} = canvas, {wide,turn,above,up=0} = poses[shell ? 'shell' : kind] ?? small, wears = player.shell, {moment} = player, home = player.body.parent;
     // The smallest ones shrink when a camera is close, so they're seen from further off with a longer lens.
     const tall = wide*height/width/2, far = Math.max(nearest,tall/Math.tan(12*rad));
     eye.fov = 2*Math.atan(tall/far)/rad;
@@ -195,16 +197,20 @@ export function portraits(renderer,sea,landscape,player) {
     const target = new THREE.WebGLRenderTarget(width,height,{samples:4}), pixels = new Uint8Array(4*width*height), image = new ImageData(width,height);
     const was = bleached.value.toArray();
     try {
+      player.moment = [];
       const {scene,put} = kind in fishes ? stage('small',school) : makers[kind](kind);
       put({...alone,yaw:turn*rad},kind);
       if (kind==='coral') bleached.value.set(0,0,9,1);
       uniforms.tank.value = .4;
+      if (shell) player.wear(shell);
       renderer.setRenderTarget(target);
       renderer.setClearColor(0,0);
       renderer.render(scene,eye);
       renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
     } finally {
       home.add(player.body);
+      player.moment = moment;
+      if (shell) player.wear(wears);
       uniforms.tank.value = 0;
       bleached.value.fromArray(was);
       renderer.setRenderTarget(null);

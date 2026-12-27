@@ -1,11 +1,13 @@
 import { phrases } from './animal-facts.js';
+import { owned, shells, words as prizes } from '../turtle/shells.js';
 import { all as everything, clues, entries, filled, goal, goals, homes, little, pages, rules, steers, words } from './book.js';
 
 const wary = 450; // Milliseconds before a tap counts, so the one that opened the panel can't also press what's under it.
 
 // The panel with a few words about one animal, and the ocean book. `portraits` draws them, `known` has the kinds that the
-// player has met, and `places` gives the ids of the places on the map.
-export function whatPanel(portraits,known,places=()=>[]) {
+// player has met, and `places` gives the ids of the places on the map. `wardrobe` has the shell that's `worn`, how many `prizes` have
+// been given, a way to `wear` another, whether the parade has been seen (`paraded`) and a way to have the `parade` again.
+export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   const one = document.getElementById('animal'), all = document.getElementById('animals'), book = all.querySelector('.pages');
   const start = all.querySelector('.intro'), playing = all.querySelector('details'), guide = all.querySelector('.rules'), found = all.querySelector('.found');
   const title = one.querySelector('h2'), picture = one.querySelector('canvas'), photo = one.querySelector('img'), credit = one.querySelector('figcaption');
@@ -45,8 +47,8 @@ export function whatPanel(portraits,known,places=()=>[]) {
   }
   for (const name of ['online','offline']) window.addEventListener(name,online);
 
-  function draw(canvas,kind,own) {
-    try { own ? own(canvas) : portraits.draw(canvas,kind); } catch (error) { console.error(error); } // The words matter more than the picture.
+  function draw(canvas,kind,own,shell) {
+    try { own ? own(canvas) : portraits.draw(canvas,kind,shell); } catch (error) { console.error(error); } // The words matter more than the picture.
   }
   // `then` is called once it closes, with how big it was. `dive` is true in the middle of a dive. A `shadow` has a clue, and never says what it is.
   // `own` has the words and the picture for something that isn't in the ocean book.
@@ -119,7 +121,8 @@ export function whatPanel(portraits,known,places=()=>[]) {
       item.lastChild.textContent = text;
       return item;
     }));
-    found.replaceChildren(...pages.map(([title,kinds])=>{
+    for (const canvas of pictures.values()) if (canvas.dataset.kind==='turtle' && canvas.dataset.shell!==wardrobe.worn) delete canvas.dataset.drawn;
+    found.replaceChildren(shelf(met.size),...pages.map(([title,kinds])=>{
       const section = document.createElement('section'), heading = document.createElement('h3'), list = document.createElement('ul');
       heading.textContent = title;
       list.replaceChildren(...kinds.map(kind=>tile(kind,met.has(kind))));
@@ -143,12 +146,65 @@ export function whatPanel(portraits,known,places=()=>[]) {
         if (!all.open || mine!==turn) return near.disconnect();
         const canvas = !one.open && waiting.shift();
         if (canvas) {
-          draw(canvas,canvas.dataset.kind);
+          const {kind,shell} = canvas.dataset;
+          kind==='turtle' ? draw(canvas,kind,null) : draw(canvas,kind ?? 'turtle',null,shell);
+          if (kind==='turtle') canvas.dataset.shell = wardrobe.worn;
           canvas.dataset.drawn = true;
         }
         next();
       });
     })();
+  }
+  // The shells to wear. One that hasn't been won is a shadow, with how many to find for it.
+  function shelf(found) {
+    const section = document.createElement('section'), heading = document.createElement('h3'), list = document.createElement('ul'), mine = owned(found,wardrobe.prizes);
+    heading.textContent = prizes.title;
+    section.className = 'shells';
+    list.replaceChildren(...shells.filter(s=>mine.includes(s) || !s.secret).map(({name,at,called})=>{
+      const item = document.createElement('li'), button = document.createElement('button'), label = document.createElement('span'), key = 'shell/'+name;
+      let small = pictures.get(key);
+      if (!small) {
+        pictures.set(key,small = document.createElement('canvas'));
+        [small.width,small.height] = [240,160];
+        small.dataset.shell = name;
+        small.setAttribute('aria-hidden',true);
+      }
+      if (mine.some(s=>s.name===name)) {
+        label.textContent = called;
+        button.setAttribute('aria-label',prizes.picture(called));
+        button.setAttribute('aria-pressed',name===wardrobe.worn);
+        button.addEventListener('click',()=>{
+          wardrobe.wear(name);
+          for (const b of list.querySelectorAll('[aria-pressed]')) b.setAttribute('aria-pressed',b===button);
+          const turtle = pictures.get('turtle');
+          if (turtle) {
+            draw(turtle,'turtle');
+            turtle.dataset.shell = name;
+          }
+        });
+      } else {
+        button.className = 'shadow';
+        button.disabled = true;
+        label.textContent = prizes.locked(at);
+        button.setAttribute('aria-label',prizes.hidden(at));
+      }
+      button.append(small,label);
+      item.append(button);
+      return item;
+    }));
+    section.append(heading,list);
+    if (wardrobe.paraded) {
+      const more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'parade';
+      more.textContent = prizes.parade;
+      more.addEventListener('click',()=>{
+        wardrobe.parade();
+        all.close();
+      });
+      section.append(more);
+    }
+    return section;
   }
   function tile(kind,met) {
     const item = document.createElement('li'), button = document.createElement('button'), name = document.createElement('span'), [where,icon] = homes[clues[kind][0]];

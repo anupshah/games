@@ -75,7 +75,7 @@ export class Turtles {
   flipper = 1;
   gaze = 0;
   #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #friend = null; #urgent = false; #narrow = 0;
-  #bye = Infinity; #breather = null;
+  #bye = Infinity; #breather = null; #parade = false;
 
   // `soon` brings them early, for trying it.
   constructor(seed=1,soon=false) {
@@ -91,6 +91,20 @@ export class Turtles {
   get due() { return !this.state && this.#clock>=this.#due; }
   get wait() { return this.busy ? gathering.again[0] : Math.max(0,this.#due-this.#clock); }
   set wait(seconds) { this.#due = this.#clock+seconds; }
+
+  // Come now for a parade, if there's room, and stay until `part`. With a `turtle` they go at once, and without one they wave goodbye first.
+  call(turtle,few) {
+    if (this.state) return;
+    this.#parade = true;
+    this.#begin(turtle,few);
+    this.#parade = !!this.state;
+  }
+  part(turtle) {
+    if (!this.busy) return;
+    if (turtle || this.state==='coming') this.#parade = false;
+    if (turtle) this.#leave(turtle);
+    else if (this.#bye===Infinity) this.#bye = this.age+step;
+  }
 
   // `quiet`, `turn`, `urgent`, `other`, `air`, `few` and `narrow` are as they are for the Pod. `on` hears about
   // breaths. Call this on every step of a dive.
@@ -116,13 +130,14 @@ export class Turtles {
         this.met++;
         this.#go('together');
         this.members.forEach((m,i)=>{ m.waves = .4+i*gathering.hello; });
-        this.#bye = .4+this.members.length*gathering.hello+gathering.swims;
+        this.#bye = this.#parade ? Infinity : .4+this.members.length*gathering.hello+gathering.swims;
         this.#breather = this.members[1+Math.floor(this.#random()*(this.members.length-1))];
       }
     } else if (this.state==='together') this.#swim(turtle);
     for (const m of this.members) this.#move(m,turtle,on);
     if (this.state==='leaving' && this.members.every(m=>m.distance>gathering.range)) {
       this.members = [];
+      this.#parade = false;
       this.#go('');
     }
     this.#settle(turtle);
@@ -142,7 +157,7 @@ export class Turtles {
     const first = random()<.5 ? -1 : 1, [ahead,side] = gathering.start;
     const way = [first,-first].find(way=>[.25,.5,.75,1].every(t=>open(place(here,ahead-6*(1-t),way*side*t),2.5)));
     if (!way) return;
-    const [least,most] = gathering.many, count = few ? gathering.few : least+Math.floor(random()*(most-least+1)), yaw = turtle.heading-way*1.2;
+    const [least,most] = gathering.many, count = few ? gathering.few : this.#parade ? most : least+Math.floor(random()*(most-least+1)), yaw = turtle.heading-way*1.2;
     this.#frame = {...here,busy:0};
     this.#course = turtle.heading;
     this.#apart = this.#tight = this.#check = 0;
@@ -177,14 +192,14 @@ export class Turtles {
     this.#rocks = rocksAround(turtle,30);
     const tight = turtle.avoid || !roomFor(turtle,gathering.tight) || sandDepth(-turtle.z)<gathering.sand-2;
     this.#tight = tight ? this.#tight+1 : 0;
-    if (this.busy && this.#tight>7) this.#leave(turtle);
+    if (this.busy && this.#tight>(this.#parade ? 14 : 7)) this.#leave(turtle);
   }
 
   #swim(turtle) {
     // Turning after a fish is fine. Turning right round means that the turtle would rather go.
     this.#course = near(this.#course,turtle.heading,step,6);
     this.#apart = Math.abs(turtle.heading-this.#course)>gathering.away[0] ? this.#apart+step*(Math.abs(turtle.turn)>staying.hard) : 0;
-    if (this.#apart>gathering.away[1]) return this.#leave(turtle);
+    if (!this.#parade && this.#apart>gathering.away[1]) return this.#leave(turtle);
     if (this.age-step<this.#bye && this.age>=this.#bye) this.members.forEach((m,i)=>{ m.waves = this.age+i*gathering.bye; });
     if (this.age>=this.#bye+(this.members.length-1)*gathering.bye+gathering.waving) return this.#leave(turtle);
     const m = this.#breather;

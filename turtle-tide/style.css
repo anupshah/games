@@ -527,6 +527,7 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   z-index: 1;
   &:is([data-from=guide], [data-from=play], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
+  &[data-from=parade] { border: 3px solid #ffd34d; background: linear-gradient(#0a5a80, #063a5c); color: #fff3b0; }
   &:is([data-from=danger], [data-from=bite], [data-from=litter], [data-from=ship]) {
     font-size: min(clamp(24px, 3.8dvh, 34px), 7.6vw);
     font-weight: 1000;
@@ -1147,6 +1148,8 @@ dialog {
   }
   & h3 { margin: 14px 0 8px; font-size: 18px; font-weight: 900; }
   & ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(116px, 28vw), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+  & .shells ul { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); } /* In as few rows as will fit, because the animals come after them. */
+  & .parade { display: block; min-height: 50px; margin: 14px auto 0; padding: 0 24px; font-size: 18px; background: #ffd34d; border-color: #fff6b8; color: #124455; }
   & li { display: grid; }
   & li button {
     flex-direction: column;
@@ -1162,6 +1165,8 @@ dialog {
     &:focus-visible { outline-offset: 1px; }
     & canvas { width: 100%; aspect-ratio: 3 / 2; background: linear-gradient(#5fdbe6, #0f7fae); }
     & span { padding: 0 6px; }
+    /* The shell that the turtle has on. */
+    &[aria-pressed=true] { box-shadow: inset 0 0 0 4px #ffe77a; background: #ffe77a; color: #124455; }
     /* Not found yet. Its picture is all dark, with where to look for it under that. */
     &.shadow {
       background: linear-gradient(#3f93b0, #1b5b7a);
@@ -1302,13 +1307,13 @@ dialog {
   #info { max-width: 80ch; font-size: 15px; }
   /* The rainbow fish, the ball of fish and any animal come from straight ahead,
      so leave the middle clear for them. */
-  #race, #ride, #hint:is([data-from=play], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite], [data-from=friend], [data-from=whale]) {
+  #race, #ride, #hint:is([data-from=play], [data-from=parade], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite], [data-from=friend], [data-from=whale]) {
     position: absolute;
     top: calc(var(--top) + var(--tall) + 8px);
     margin: 0;
   }
   #race, #ride#ride { right: var(--right); width: min(200px, 26vw); }
-  #hint:is([data-from=play], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite]) { left: var(--left); max-width: 46vw; }
+  #hint:is([data-from=play], [data-from=parade], [data-from=treat], [data-from=ride], [data-from=stars], [data-from=current], [data-from=wall], [data-from=litter], [data-from=ship], [data-from=danger], [data-from=bite]) { left: var(--left); max-width: 46vw; }
   /* The divers' question goes in the corner above the open hand. The other diver is on the
      other side. The words about a whale go in the corner away from it. */
   #hint:is([data-from=friend], [data-from=whale]) {

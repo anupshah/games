@@ -26,6 +26,7 @@ import { randomSource } from '../sea/outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../rides/race.js';
 import { Meeting } from '../people/meeting.js';
 import { Paddlers } from '../people/paddlers.js';
+import { Parade } from '../life/parade.js';
 import { Pod } from '../life/pod.js';
 import { reading, timing } from '../screen/reading.js';
 import { reefTop } from '../sea/reef-places.js';
@@ -52,9 +53,9 @@ const stubs = {
   './sea/reef.js': 'export const reef = () => () => {};',
   './turtle/turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
-    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
+    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0, shell: 'olive', wear(name) { globalThis.wore = this.shell = name; }};
   };`,
-  './screen/tank.js': 'export const tank = () => ({draw() { globalThis.mapped?.(); }, prepare() {}});',
+  './screen/tank.js': 'export const tank = () => ({draw() { globalThis.mapped?.(); }, prepare() {}, above() {}});',
   './screen/compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
   './screen/arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './screen/speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
@@ -79,7 +80,7 @@ const stubs = {
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './screen/book-icon.js': `export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {},
-    find(picture, called, then) { this.finding = true; this.finds.push(called); this.arrive = () => { this.finding = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = false; }}; };`,
+    find(picture, called, then, says) { this.finding = true; this.finds.push(called || says); this.arrive = () => { this.finding = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = false; }}; };`,
   './screen/what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
     return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
@@ -98,7 +99,7 @@ registerHooks({
 
 // The tests below replace methods of these to watch them or to hold something still. Each test starts
 // with the real ones, even when one before it replaced the same method twice.
-const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Pod, Race, ReefShark, Rides, Shoal, Trawler, Turtles]
+const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, Harmless, JellyWall, Leap, Litter, Meeting, Parade, Pod, Race, ReefShark, Rides, Shoal, Trawler, Turtles]
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
@@ -4139,6 +4140,68 @@ test('the book and “What is this?” stay quiet until a new player has learnt 
   assert.deepEqual(book.finds, ['a pufferfish', 'a clownfish', 'a blue tang']);
   for (let i = 0; i < 200 && !asks && game.phase() === 'playing'; i++) game.frame();
   assert.ok(asks);
+});
+
+test('the page that reaches a goal wins a shell, once the find has gone into the book, and it’s still on after a reload', async t => {
+  const {advance} = What.prototype, found = [], kinds = order, saved = new Map(Object.entries({...played, turtleTidePractice: '99', turtleTideAnimals: JSON.stringify(Object.fromEntries(kinds.slice(0, 14).map(k => [k, 1])))}));
+  const storage = {getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)), removeItem: k => saved.delete(k)};
+  t.after(() => { What.prototype.advance = advance; });
+  What.prototype.advance = () => {
+    for (const kind of found.splice(0)) globalThis.met[kind] = 0;
+    return false;
+  };
+  const game = await load('', storage), book = globalThis.booked;
+  assert.equal(globalThis.wore, 'olive');
+  begin(game);
+  game.run(8);
+  assert.deepEqual(book.finds, []);
+  found.push(kinds[14]);
+  for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
+  assert.deepEqual([book.finds, globalThis.wore, saved.get('turtleTideShell'), saved.get('turtleTidePrizes')], [['You won a new shell!'], 'clown', 'clown', '15']);
+  game.run(5);
+  assert.equal(book.finds.length, 1);
+  globalThis.wore = '';
+  await load('', storage);
+  assert.equal(globalThis.wore, 'clown');
+});
+
+test('someone who passed goals before there were shells gets the best of them at the start of the next dive', async () => {
+  const animals = Object.fromEntries(order.slice(0, 41).map(k => [k, 1]));
+  const game = await load('', {turtleTidePractice: '99', turtleTideAnimals: JSON.stringify(animals)}), book = globalThis.booked;
+  assert.equal(globalThis.wore, 'olive');
+  begin(game);
+  for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
+  assert.deepEqual([book.finds, globalThis.wore], [['You won 3 new shells!'], 'rainbow']);
+});
+
+test('a new player with enough pages gets a shell only after “You’ve got it!” and the first finds', async () => {
+  const animals = Object.fromEntries(order.slice(0, 20).map(k => [k, 0]));
+  const game = await load('', {turtleTidePractice: '19', turtleTideAnimals: JSON.stringify(animals)}), book = globalThis.booked;
+  begin(game);
+  for (let i = 0; i < 1600 && book.finds.length < 4 && game.phase() === 'playing'; i++) {
+    game.frame();
+    if (book.finds.length < 4) assert.equal(globalThis.wore, 'olive');
+  }
+  assert.deepEqual([book.finds[3], globalThis.wore], ['You won a new shell!', 'clown']);
+});
+
+test('the golden shell brings one parade, which waits for “You’ve got it!” and is saved once it has been seen', async () => {
+  const saved = new Map(Object.entries({...played, turtleTidePractice: '19', turtleTidePrizes: '50', turtleTideShell: 'gold'}));
+  const storage = {getItem: k => saved.get(k) ?? null, setItem: (k, v) => saved.set(k, String(v)), removeItem: k => saved.delete(k)};
+  let due, seen;
+  Parade.prototype.advance = (body, pod, mates, now, on) => {
+    due = now.due;
+    if (due && seen) on('seen');
+  };
+  const game = await load('', storage);
+  begin(game);
+  game.run(1);
+  assert.equal(due, false);
+  for (let i = 0; i < 1200 && !due && game.phase() === 'playing'; i++) game.frame();
+  assert.deepEqual([due, saved.get('turtleTidePractice'), saved.get('turtleTideParaded')], [true, '20', undefined]);
+  seen = true;
+  game.run(1);
+  assert.deepEqual([due, saved.get('turtleTideParaded')], [false, '1']);
 });
 
 test('someone who left before they had learnt to swim is shown the first finds once they have', async () => {

@@ -5,12 +5,13 @@ import { warning } from '../life/danger.js';
 import { inviting } from '../life/face.js';
 import { crowding } from '../life/jelly-wall.js';
 import { finished } from './lesson.js';
+import { shells } from '../turtle/shells.js';
 import { rides as ways } from '../rides/rides.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', nets:'turtleTideNets', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined',
-  tilting:'turtleTideTilting'}; // An older version saved another choice as turtleTideTilt.
+  tilting:'turtleTideTilting', shell:'turtleTideShell', prizes:'turtleTidePrizes', paraded:'turtleTideParaded'}; // An older version saved another choice as turtleTideTilt.
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
@@ -21,7 +22,7 @@ function list(text) {
 // Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
 // hasn't ended yet, if there is one. It joins the list when it ends.
 export function preferences(storage = () => localStorage, open) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:0, welcomed:0, joined:0, sound:true, music:true, tilting:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:0, welcomed:0, joined:0, sound:true, music:true, tilting:true, shell:shells[0].name, prizes:0, paraded:0};
   let dives = [];
   function save(key,value) {
     try {
@@ -88,6 +89,9 @@ export function preferences(storage = () => localStorage, open) {
     // Someone who has started learning to swim doesn't need the welcome.
     values.welcomed = values.learnt || values.practice || values.best || open!==undefined ? 1 : count('welcomed',1);
     values.joined = count('joined',1);
+    values.prizes = count('prizes',shells.at(-1).at);
+    values.paraded = count('paraded',1);
+    values.shell = (shells.find(s=>s.name===storage().getItem(keys.shell)) ?? shells[0]).name;
     values.tilting = storage().getItem(keys.tilting)!=='false';
     values.sound = storage().getItem(keys.sound)!=='false';
     const music = storage().getItem(keys.music);

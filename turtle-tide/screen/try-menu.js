@@ -81,6 +81,12 @@ export const groups = [
     ['Ocean book, 49 found','try=book&found=49'],
     ['Ocean book, all found','try=book&found=55'],
     ['The first three finds','try=life&found=1'],
+    ['Win the clownfish shell','try=shells'],
+    ['Win the glowing shell','try=shells&found=29'],
+    ['Win the rainbow shell','try=shells&found=39'],
+    ['Win the golden shell','try=shells&found=49'],
+    ['The parade','try=parade'],
+    ['Win the golden star','try=shells&found=54'],
     ['Every animal in the book','try=animals'],
     ['Map, a few places found','try=map'],
     ['Map, many places found','try=places']

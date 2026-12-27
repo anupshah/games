@@ -466,12 +466,14 @@ export function tank(renderer,sea,landscape,player) {
 
   // The turtle from straight above, facing up.
   function above(canvas,swim) {
-    const {body} = player, home = body.parent, alone = new THREE.Scene(), eye = new THREE.PerspectiveCamera(12,1,1,30);
+    const {body,moment} = player, home = body.parent, alone = new THREE.Scene(), eye = new THREE.PerspectiveCamera(12,1,1,30);
     eye.up.set(0,0,-1);
     eye.position.set(0,10,0);
     eye.lookAt(0,0,0);
     alone.add(body);
+    player.moment = [];
     player.pose({...swim,x:0,z:-400,depth:8,heading:0,yaw:0,turn:0,pitch:0},0,0,0,calm);
+    player.moment = moment;
     body.position.set(0,0,0);
     picture(canvas,alone,eye);
     home.add(body);
@@ -485,5 +487,5 @@ export function tank(renderer,sea,landscape,player) {
     const {width,height} = charting, spots = looks.map((look,i)=>({look,x:40+48*(i%6),y:40+45*Math.floor(i/6)}));
     draw(document.createElement('canvas'),{width,height,sand:charting.sand,size:1,spots,river:Array.from({length:bends},(_,i)=>({x:20+6*i,y:180-i})),turtle:{x:width/2,y:height/2,turn:0},shallows:150},{x:60,y:height-10,size:1},1,swim,0);
   }
-  return {draw,prepare};
+  return {draw,prepare,above};
 }

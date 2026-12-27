@@ -44,6 +44,9 @@ const clear = {round:1.75, behind:-4.6, front:1.9, side:1.8, ahead:8.5};
 // small pod is still all round the turtle. The third has her calf beside her.
 const places = [[3.7,2.1,-.1],[4.9,-2.3,.15],[6.4,3.3,.6],[0,0,0],[7.4,-1.0,1.1],[9.2,1.5,-.4],[5.4,-3.7,-.7],[10.4,-2.7,.4],[8.0,4.4,-1.0],[11.4,2.6,1.2],[3.0,-3.1,1.1],[12.6,-.4,.3]];
 const mother = 2, baby = 3, small = .53;
+// Where they swim in a parade: higher and further out, because other turtles are beside the turtle. They leap as often as they can.
+const marching = [[5.5,4.4,-1.1],[6.6,-4.6,-.9],[9,4,-1.7],[0,0,0],[10.5,-3.5,-1.5],[12.5,1.7,-2],[8,-5.6,.2],[14,-1.7,-1.3],[11.5,5.4,.4]];
+const tricks = [[.4,'leap'],[1.2,'roll'],[2.2,'leap'],[3.4,'bob'],[4.4,'leap'],[5.3,'cross'],[6.4,'roll'],[7.4,'leap'],[8.5,'bob']], round = 9.5;
 // Where they swim in a race, which is out to the sides, so the way ahead and the fish are clear. They come from behind.
 const under = {down:1.9, behind:-3, front:9, wide:2.2, near:1.5}; // Where one that's about to cross the way ahead goes.
 const lanes = [[3.4,3.3,.1],[4.6,-3.5,.3],[6.8,4.6,-.3],[8,-4.9,-.2],[1.2,-4.6,.8],[.6,4.9,.9]], behind = 15;
@@ -68,7 +71,8 @@ export class Pod {
   wave = 0;
   flipper = 1;
   gaze = 0;
-  #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #acts = []; #friend = null; #waved = null; #exit = 0; #urgent = false; #narrow = 0; #trick = 0;
+  company = []; // Any other animals to keep clear of.
+  #parade = false; #random; #clock = 0; #due; #look = 0; #soon; #frame = null; #course = 0; #apart = 0; #tight = 0; #rocks = []; #check = 0; #acts = []; #friend = null; #waved = null; #exit = 0; #urgent = false; #narrow = 0; #trick = 0;
 
   // `soon` brings them early, for trying it.
   constructor(seed=1,soon=false) {
@@ -85,6 +89,14 @@ export class Pod {
   // Seconds until the next visit is due.
   get wait() { return this.busy ? podding.again[0] : Math.max(0,this.#due-this.#clock); }
   set wait(seconds) { this.#due = this.#clock+seconds; }
+
+  // Come now for a parade, if there's room, and stay until `part`. Returns whether they're on their way.
+  call(body,few) {
+    if (this.state) return false;
+    this.#parade = true;
+    return this.#parade = !!this.#begin(body,few);
+  }
+  part(body) { if (this.busy) this.#leave(body); }
 
   // `quiet` is true when nothing else is going on, `turn` when it's this pod's turn to look for room, `urgent` when the turtle needs air or is
   // breathing, `other` when something that matters more has started, and `air` is how much it
@@ -111,9 +123,9 @@ export class Pod {
     if (this.state==='coming') {
       const close = this.members.filter(m=>m.distance<podding.joined).length;
       if (close>.7*this.members.length || this.age>podding.late) {
-        this.#acts = acts.map(([at,kind])=>[at+.5*this.#random(),kind]);
+        this.#acts = (this.#parade ? Array.from({length:6*tricks.length},(_,i)=>[tricks[i%tricks.length][0]+round*Math.floor(i/tricks.length),tricks[i%tricks.length][1]]) : acts).map(([at,kind])=>[at+.5*this.#random(),kind]);
         // One of them always waves, and sometimes another does later.
-        if (this.#random()<.4) this.#acts = this.#acts.filter(([at,kind])=>kind!=='wave' || at<8);
+        if (!this.#parade && this.#random()<.4) this.#acts = this.#acts.filter(([at,kind])=>kind!=='wave' || at<8);
         this.#go('playing');
       }
     } else if (this.state==='playing') this.#play(body,calm);
@@ -125,6 +137,7 @@ export class Pod {
     for (const m of this.members) this.#move(m,body,on);
     if (this.state==='leaving' && this.members.every(m=>m.distance>podding.range)) {
       this.members = [];
+      this.#parade = false;
       this.#go('');
     }
     this.#settle(body);
@@ -146,7 +159,7 @@ export class Pod {
     if (!way) return false;
     const count = Math.round(between(few ? podding.few : podding.many,random()));
     this.side = way;
-    this.#gather(here,places.slice(0,count),0,()=>place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)),body.heading-way*2);
+    this.#gather(here,(this.#parade ? marching : places).slice(0,count),0,()=>place(here,ahead+7*(random()-.5),way*(side+6*random()),3*(random()-.5)),body.heading-way*2);
     this.#go('coming');
     return true;
   }
@@ -202,14 +215,14 @@ export class Pod {
     this.#rocks = rocksAround(body,40);
     const tight = body.avoid || !roomFor(body,podding.tight) || sandDepth(-body.z)<podding.sand-2;
     this.#tight = tight ? this.#tight+1 : 0;
-    if ((this.busy || this.state==='racing') && this.#tight>7) this.#leave(body);
+    if ((this.busy || this.state==='racing') && this.#tight>(this.#parade ? 14 : 7)) this.#leave(body);
   }
 
   #play(body,calm) {
     // Turning after a fish is fine. Turning right round means that the turtle would rather go.
     this.#course = near(this.#course,body.heading,step,6);
     this.#apart = Math.abs(body.heading-this.#course)>podding.away[0] ? this.#apart+step*(Math.abs(body.turn)>staying.hard) : 0;
-    if (this.#apart>podding.away[1] || this.age>=podding.plays) return this.#leave(body);
+    if (!this.#parade && (this.#apart>podding.away[1] || this.age>=podding.plays)) return this.#leave(body);
     while (this.#acts.length && this.age>=this.#acts[0][0]) this.#start(this.#acts.shift()[1],body,calm);
     // Any of them near the surface comes up for a breath now and then.
     if (body.depth<6 && this.#random()<step*.3 && !this.members.some(m=>m.act?.kind==='breathe')) this.#start('breathe',body,calm);
@@ -384,9 +397,9 @@ export class Pod {
       vx += dx/d*close*5;
       vz += dz/d*close*5;
     }
-    for (const o of this.members) {
+    for (const o of [...this.members,...this.company]) {
       if (o===m || m.own===baby && o.own===mother || m.own===mother && o.own===baby) continue;
-      const dx = m.x-o.x, dz = m.z-o.z, down = m.level-o.level, d = Math.hypot(dx,dz,1.6*down) || 1;
+      const dx = m.x-o.x, dz = m.z-o.z, down = m.level-(o.level ?? o.depth), d = Math.hypot(dx,dz,1.6*down) || 1;
       if (d>1.5) continue;
       vx += dx/d*(1.5-d)*4;
       vz += dz/d*(1.5-d)*4;

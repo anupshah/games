@@ -1,79 +1,10 @@
 import { exhaleDuration } from './air.js';
 import * as THREE from 'three';
 import { bill, chin, floor, hinge, lower, palate, smile, upper, widest } from './beak.js';
+import { carapace } from './carapace.js';
 import { gliding, held, motion, strokeSeconds } from './motion.js';
-import { surface } from '../sculpt.js';
+import { declare, surface } from '../sculpt.js';
 import { smooth } from './swim.js';
-
-// Paint the vertebral, side and marginal scutes in plan view. A pale growth
-// line inside each seam keeps the pattern legible when the shell is small.
-function carapace() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 768;
-  const c = canvas.getContext('2d');
-  c.translate(384,384);
-  c.scale(380,380);
-  c.fillStyle = '#e7d796';
-  c.fillRect(-1.1,-1.1,2.2,2.2);
-  c.lineJoin = 'round';
-  let index = 0;
-  function scute(points) {
-    const x = points.reduce((sum,p) => sum+p[0],0)/points.length;
-    const y = points.reduce((sum,p) => sum+p[1],0)/points.length;
-    const g = c.createRadialGradient(x-.04,y-.04,.01,x,y,.44);
-    g.addColorStop(0, ['#99a849','#afad51','#8e9b41','#adb352'][index++ % 4]);
-    g.addColorStop(.63,'#74853b');
-    g.addColorStop(1,'#435f39');
-    const path = new Path2D();
-    for (const [u,v] of points) path.lineTo(u,v);
-    path.closePath();
-    c.fillStyle = g;
-    c.fill(path);
-    c.save();
-    c.clip(path);
-    // A soft shadow just inside the raised lip of each plate.
-    c.strokeStyle = 'rgba(47,61,23,.32)';
-    c.lineWidth = .08;
-    c.stroke(path);
-    c.translate(x,y);
-    for (const scale of [.78,.57,.38]) {
-      c.save();
-      c.scale(scale,scale);
-      c.translate(-x,-y);
-      c.strokeStyle = 'rgba(245,217,123,.25)';
-      c.lineWidth = .012/scale;
-      c.stroke(path);
-      c.restore();
-    }
-    c.restore();
-    for (const [width,col] of [[.045,'#babe68'],[.023,'#465d36']]) {
-      c.lineWidth = width;
-      c.strokeStyle = col;
-      c.stroke(path);
-    }
-  }
-  const ring = (a,r) => [r*Math.sin(a),-r*Math.cos(a)];
-  for (let i=0; i<24; i++) {
-    const a = i*Math.PI/12, b = (i+1)*Math.PI/12;
-    scute([ring(a,.77),ring(a,.949),ring(b,.949),ring(b,.77)]);
-  }
-  const rows = [-.83,-.54,-.19,.17,.52,.83];
-  const widths = [0,.235,.29,.275,.21,0];
-  for (let i=0; i<5; i++) {
-    const y = rows[i], next = rows[i+1], mid = (y+next)*.5;
-    const w = widths[i], v = widths[i+1], corner = (w+v)*.5+.107;
-    for (const side of [-1,1]) {
-      const a = Math.acos(-y/.83), b = Math.acos(-next/.83);
-      const arc = Array.from({length: 9}, (_,k) => ring(side*(a+(b-a)*k/8),.83));
-      scute([[w*side,y], ...arc, [v*side,next], [corner*side,mid]]);
-    }
-    scute([[-w,y],[w,y],[corner,mid],[v,next],[-v,next],[-corner,mid]]);
-  }
-  const map = new THREE.CanvasTexture(canvas);
-  map.flipY = false;
-  map.anisotropy = 4;
-  return map;
-}
 
 // Every smooth shape here is a sphere, bent by `shape`. `light` makes the same one with fewer corners, for the other turtles.
 function rounded(across, down, shape) {
@@ -145,20 +76,23 @@ export function turtle(scene, solid) {
   `, extra));
   const cream = paint('#ffeda9');
   const dark = paint('#263c32');
+  const plain = carapace('olive');
   const shell = cover(`
     vec2 uv = vec2(local.x/(1.-.23*local.z),local.z)*.495+.5;
     vec3 plate = texture2D(pattern,uv).rgb;
     float mottle = texture2D(ripple,uv*.91).b;
-    plate = mix(plate,vec3(.94,.63,.22),.23*smoothstep(.49,.63,mottle));
-    plate = mix(plate,vec3(.26,.36,.17),.24*(1.-smoothstep(.31,.48,mottle)));
+    plate = mix(plate,vec3(.94,.63,.22),finish.x*.23*smoothstep(.49,.63,mottle));
+    plate = mix(plate,vec3(.26,.36,.17),finish.x*.24*(1.-smoothstep(.31,.48,mottle)));
     // Sample the static, mipmapped field in shell coordinates. Fade before the rim.
     float grain = texture2D(ripple,uv*4.3).b - .5;
-    plate += vec3(.22,.13,.025)*grain*(1.-smoothstep(.8,.94,length(uv-.5)*2.));
+    plate += finish.x*vec3(.22,.13,.025)*grain*(1.-smoothstep(.8,.94,length(uv-.5)*2.));
     vec3 halfLight = normalize(normalize(sun)+normalize(cameraPosition-world));
     float satin = pow(max(0.,dot(normalize(norm),halfLight)),14.);
-    plate += .09*satin*exp(min(0.,world.y)*.11);
-    colour = lit(mix(vec3(.97,.88,.58),plate,smoothstep(.03,.22,local.y)));
-  `, { pattern: { value: carapace() } });
+    plate += (.09+.3*finish.z)*satin*exp(min(0.,world.y)*.11);
+    float top = smoothstep(.03,.22,local.y);
+    colour = lit(mix(edge,plate,top))+finish.y*top*plate*plate;
+  `, { pattern: { value: plain.map }, finish: { value: new THREE.Vector3(...plain.finish) }, edge: { value: new THREE.Vector3(...plain.edge) } });
+  declare(shell,'','uniform vec3 finish, edge;');
   wearing('shell',shell);
   const dome = rounded(80,48, (x,y,z) =>
     [x*(1-.23*z), y < 0 ? y*.48 : y*(1-.16*z), z]);
@@ -360,7 +294,19 @@ export function turtle(scene, solid) {
     }
     return p.bob;
   }
-  return { body, coat, flex, joints, hidden, pattern: shell.uniforms.pattern, pose, nose, get stroke() { return phase; },
+  // Wear another shell, by its name in shells.js.
+  let worn = 'olive';
+  function wear(name) {
+    worn = name;
+    const {map,finish,edge} = carapace(name);
+    shell.uniforms.pattern.value = map;
+    shell.uniforms.finish.value.set(...finish);
+    shell.uniforms.edge.value.set(...edge);
+  }
+  return { body, coat, flex, joints, hidden, wear, get shell() { return worn; }, pattern: {value:plain.map}, pose, nose, get stroke() { return phase; },
+    // Where it is in its stroke. A picture of it starts from none, then puts this back, so the dive's own strokes don't jump.
+    get moment() { return [phase,lastTime]; },
+    set moment(at) { [phase,lastTime] = at; },
     // A point near the end of a front flipper, for what gets caught on it.
     tip: side => fins.find(f=>!f.rear && f.side===side).fin.localToWorld(end.set(.43*side,0,.13)),
     // A little to one side, so bubbles don't cover its face when it looks back.

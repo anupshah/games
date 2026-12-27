@@ -13,11 +13,11 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './sea/water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
+  './sea/water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}, above() {}});',
   './sea/reef.js': 'export const reef = () => () => {};',
   './turtle/turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
-    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, pose: () => 0, mouth: () => ({x: 0, y: 0, z: 0})};
+    return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, shell: 'olive', wear() {}, pose: () => 0, mouth: () => ({x: 0, y: 0, z: 0})};
   };`,
   './screen/tank.js': 'export const tank = () => ({draw() {}, prepare() {}});',
   './screen/compass.js': 'export const compass = () => () => {};',

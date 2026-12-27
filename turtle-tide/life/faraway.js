@@ -46,6 +46,16 @@ const family = [{role:'mother',ahead:0,side:0,up:0,size:1},{role:'calf',ahead:1.
 const open = (x,z,room,depth)=>sandDepth(-z)>=horizon.deep && roomFor({x,z},room,depth+4);
 const hidden = far=>hides[0]*far+hides[1]*far*far; // As `haze` in water.js, which needs a page.
 
+// Whales as they should be drawn, seen from the turtle. One that's further off than the
+// sea's own colour is brought in and made smaller, so it looks the right size and stays behind
+// everything near.
+export const pictured = (body,members)=>members.map(m=>{
+  const {away} = from(body,m), share = horizon.drawn/away;
+  if (share>=1) return m;
+  return {...m,x:body.x+(m.x-body.x)*share,z:body.z+(m.z-body.z)*share,depth:body.depth+(m.depth-body.depth)*share,
+    scale:m.scale*share,clear:m.clear*Math.exp(clearing*(hidden(horizon.drawn)-hidden(away)))};
+});
+
 export class Faraway {
   kind = ''; // 'humpbacks', or one of the breeds of shark, while there's a group.
   singing = {loud:0,side:0,close:false}; // How loud a singer beyond the whales is, from 0 to 1, and which side it's on. `close` is true while it's the third whale, beside the turtle.
@@ -200,17 +210,7 @@ export class Faraway {
     if (g.unseen>horizon.lost || g.age>horizon.fades && !furthest) this.#end();
   }
 
-  // The whales as they should be drawn, seen from the turtle. One that's further off than the
-  // sea's own colour is brought in and made smaller, so it looks the right size and stays behind
-  // everything near.
-  pictured(body) {
-    return this.members.map(m=>{
-      const {away} = from(body,m), share = horizon.drawn/away;
-      if (share>=1) return m;
-      return {...m,x:body.x+(m.x-body.x)*share,z:body.z+(m.z-body.z)*share,depth:body.depth+(m.depth-body.depth)*share,
-        scale:m.scale*share,clear:m.clear*Math.exp(clearing*(hidden(horizon.drawn)-hidden(away)))};
-    });
-  }
+  pictured(body) { return pictured(body,this.members); }
 
   // It's the males that sing, alone, so the singer is out of sight beyond the group. The song carries
   // on for a little after they've gone.

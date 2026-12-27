@@ -78,13 +78,13 @@ export function turtleBodies(scene,solid,player,size=most) {
     kind = part.y;
   `;
   const bodies = Array.from({length:size},()=>{
-    const uniforms = {pattern:player.pattern, turns:{value:Array.from({length:5},()=>new THREE.Matrix3())}, headAt:{value:new THREE.Vector3()}, roots, bent:{value:0},
+    const uniforms = {pattern:player.pattern, finish:{value:new THREE.Vector3(1,0,0)}, edge:{value:new THREE.Vector3(.97,.88,.58)}, turns:{value:Array.from({length:5},()=>new THREE.Matrix3())}, headAt:{value:new THREE.Vector3()}, roots, bent:{value:0},
       shell:{value:new THREE.Vector3(1,1,1)}, skin:{value:new THREE.Vector3(1,1,1)}};
     const material = solid(paint,uniforms,sway);
     material.defines.CREATURE = 1;
     material.vertexShader = 'attribute vec3 seat, dye; attribute vec2 part; uniform mat3 turns[5]; uniform vec3 headAt, roots[4]; uniform float bent; varying vec3 dyed; varying float kind;\n'
       +material.vertexShader.replace('normal/vec3(','facing/vec3(');
-    material.fragmentShader = 'varying vec3 dyed; varying float kind; uniform vec3 shell, skin; const float flush = 0., shut = 1.;\n'+material.fragmentShader;
+    material.fragmentShader = 'varying vec3 dyed; varying float kind; uniform vec3 shell, skin, finish, edge; const float flush = 0., shut = 1.;\n'+material.fragmentShader;
     const mesh = new THREE.Mesh(geometry,material);
     mesh.rotation.order = 'YXZ';
     mesh.visible = false;

@@ -49,17 +49,18 @@ export function bookIcon(open,still) {
     get finding() { return !!finding; },
     get ready() { return !finding && performance.now()-last>=between; },
     // Show something new near the top of the view for long enough to read, then send it into the book. `called` is its name in a
-    // sentence, and `then` is called as it arrives.
-    find(picture,called,then) {
+    // sentence, and `then` is called as it arrives. `says` has other words to show,
+    // for something on the turtle itself. On a wide screen that goes to one side, so it doesn't cover the turtle.
+    find(picture,called,then,says=words.fresh) {
       moving?.cancel();
       moving = null; // Or its `oncancel`, which comes later, would hide this.
       paint(picture);
-      label.textContent = words.fresh;
+      label.textContent = says;
       card.dataset.find = true;
       card.style.width = card.style.height = '';
       card.hidden = false;
       const to = button.getBoundingClientRect(), bars = button.parentElement.getBoundingClientRect(), {offsetWidth:width,offsetHeight:height} = card;
-      const x = innerWidth/2, y = Math.max(Math.max(bars.bottom,to.bottom)+12+height/2,.3*innerHeight), stays = reading(words.fresh)+.4;
+      const x = innerWidth*(says!==words.fresh && innerWidth>innerHeight ? .24 : .5), y = Math.max(Math.max(bars.bottom,to.bottom)+12+height/2,.3*innerHeight), stays = reading(says)+.4;
       const quiet = still(), total = arrive+stays+flight, at = size=>place(x,y,width,height,size);
       finding = card.animate([
         {transform:at(quiet ? 1 : .5),opacity:0,easing:'ease-out'},
@@ -68,7 +69,7 @@ export function bookIcon(open,still) {
         {transform:at(1),opacity:1,offset:(arrive+stays)/total,easing:'ease-in'},
         {transform:quiet ? at(1) : place(to.left+to.width/2,to.top+to.height/2,width,height,to.width*.6/width),opacity:quiet ? 0 : .7}
       ],{duration:1000*total,fill:'both'});
-      news.textContent = words.fresh.replace('!',': ')+called+'.';
+      news.textContent = called ? says.replace('!',': ')+called+'.' : says;
       finding.onfinish = ()=>{
         drop();
         then();
