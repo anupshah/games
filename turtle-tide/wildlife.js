@@ -10,12 +10,13 @@ import { Otter } from './otter.js';
 import { diverBodies } from './diver-bodies.js';
 import { breath, breathing, diversNear, diving, greet } from './divers.js';
 import { fishBodies } from './fish-bodies.js';
-import { hiding, Lookout, octopus, paint as disguise, sway as curl } from './octopus.js';
+import { visible } from './look-closer.js';
+import { dress, hiding, Lookout, octopus, paint as disguise, sway as curl } from './octopus.js';
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
 import { chanceOn, perch, reefsInSight, reefTop } from './reef-places.js';
 import { between } from './sand.js';
-import { declare, mix, pool, sculpt } from './sculpt.js';
+import { mix, pool, sculpt } from './sculpt.js';
 import { afloat, surge } from './surge.js';
 import { clamp, roomFor, sandDepth, sandHeight, speed } from './swim.js';
 import { haze } from './water.js';
@@ -149,12 +150,12 @@ export function reefDen(place) {
 }
 
 // `breathe` hears the nearest diver breathe: whether it's 'in' or 'out', then where they are. `present` hears where the otter's shell has
-// just reached the turtle.
-export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},present=()=>{}) {
+// just reached the turtle. `squirt` draws an octopus's ink.
+export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},present=()=>{},squirt=()=>{}) {
   const small = new ReefFish(), lookout = new Lookout(), fish = fishBodies(scene,solid,fishes,living.shape), odd = new CuriousFish(), oddities = curiousBodies(scene,solid);
   const rays = pool(scene,solid,stingray(),5,speckled,flapping);
   const den = pool(scene,solid,octopus(),1,disguise,curl);
-  declare(den.mesh.material,'varying float mood;','varying float mood;');
+  const tone = dress(den.mesh.material);
   const crabs = pool(scene,solid,crab(),4,'colour = mix(lit(tint),tint,.35);',scurry,false);
   const buddies = diverBodies(scene,solid,diving.most+4);
   const shade = shadows(scene,uniforms);
@@ -177,6 +178,11 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       return {x,z,yaw,depth,pair,force};
     }
     return null;
+  }
+
+  function watching({x,y,z},age,still) {
+    const eye = {x,z,depth:-y};
+    return {eye,age,still,sees:at=>visible(eye,{x:at.x,z:at.z,depth:-at.y-.3},'octopus')};
   }
 
   return {
@@ -211,16 +217,18 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       for (const f of company.group?.fish ?? []) add('silver',f,{x:f.x,depth:f.depth,z:f.z,quick:!!f.off});
       for (const f of odd.fish) if (by(f)) add(f.kind,f);
       if (seen && by(otter)) add('otter',otter);
-      if (lookout.home && (lookout.out>.7 || kept)) {
-        const {x,y,z} = kept ? lookout.rest : lookout.pose;
-        add('octopus',lookout,{x,depth:-y-.3,z,quick:!!lookout.spot}); // It swims off when it's startled.
+      if (lookout.home && (lookout.out>.7 || kept>1 || kept && !lookout.hidden)) {
+        const {x,y,z} = kept ? lookout.rest : lookout.pose, {yaw,scale} = lookout.pose, back = lookout.flees ? .5*scale*lookout.jet : 0;
+        // As it jets, its body is stretched out ahead of its arms, and that's what the camera follows.
+        add('octopus',lookout,{x:x-back*Math.sin(yaw),depth:-y-.3,z:z+back*Math.cos(yaw),quick:!!lookout.spot}); // It swims off when it's startled.
       }
       for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
       for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});
     },
     reset(seed,soon) { small.reset(); odd.reset(); otter = new Otter(); seen = false; company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
     // `asked` is the animal with a box, which stays out for as long as it has one, and `looks` is true while the camera looks at it.
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[],asked=null,looks=false}={}) {
+    // `watched` is how long the camera of "Show me" has been looking, or null.
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[],asked=null,looks=false,watched=null}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
@@ -286,7 +294,12 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       lookout.advance(home,swim,dt,({x,z,phase})=>{
         const cycle = (time+phase)%26;
         return look==='octopus' ? cycle<21 : (bold || cycle<15) && Math.hypot(x-swim.x,z-swim.z)>=hiding.shy;
-      },kept);
+      },kept,watched===null || kept<2 ? null : watching(camera.position,watched,still));
+      tone.value = lookout.tone;
+      if (lookout.ink) {
+        squirt(lookout.ink);
+        lookout.ink = null;
+      }
       if (lookout.out>.02) den.add(lookout.pose);
       den.done();
 

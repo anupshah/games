@@ -1,5 +1,5 @@
 import { clamp, near, smooth, turned } from './sand.js';
-import { mix, sculpt } from './sculpt.js';
+import { declare, mix, sculpt } from './sculpt.js';
 
 // How an octopus sits, hides and gets away. It never changes size: it curls its arms in,
 // changes colour to match the coral and sinks down into a gap, or pushes off and jets away
@@ -16,6 +16,16 @@ export const hiding = {
   arch:.16, // How far over the coral it rises, as a share of the way.
   touches:1.5, // While it has a box it only ducks for a turtle that's this close.
   gathers:.3 // How long its arms take to stream out behind, or to come back.
+};
+// What it does for the camera of "Show me". The times are from when the camera gets there, which looks for as long as look-closer.js says.
+export const show = {
+  turns:[.2,1.6], // It turns to face the camera,
+  pales:[1.6,2.5,3.2,4], // goes blue-green, stays so and comes back,
+  darkens:[3.6,4.5,5.2,6], // then goes dark with pale blotches in the same way.
+  inks:5.2, // It squirts ink,
+  goes:5.45, // and gets away.
+  hop:[3.5,12], // How far it can jet for the camera, so that it's nearly there before the camera leaves.
+  clear:1.8 // How far it keeps from the turtle and the camera on its way.
 };
 
 const dark = [.04,.06,.08], arms = 8;
@@ -87,33 +97,56 @@ export const paint = `
   coral = mix(coral,vec3(.62,.50,.42),.7*smoothstep(.62,.80,blotch));
   vec3 skin = mix(tint,vec3(.98,.80,.72)*(.75+.25*tint),.45*jet)*(.72+.56*blotch);
   skin = mix(skin,coral*(.35+.65*smoothstep(.0,.3,dot(tint,vec3(.33)))),hidden);
+  // A new colour starts at its head and spreads down its arms.
+  float spread = smoothstep(0.,1.,abs(tone)*1.7-.7*smoothstep(.1,.9,length(local.xz))), eyes = 1.-smoothstep(.05,.2,dot(tint,vec3(.33)));
+  eyes = max(eyes,step(length(vec3(abs(local.x)-.115,local.y-.35,local.z+.06)),.075)*step(.6,tint.g));
+  float spots = smoothstep(.52,.66,texture2D(ripple,local.xz*1.3+local.yy*.9).b);
+  vec3 other = tone>0. ? mix(vec3(.28,.80,.76),vec3(.74,1.,.90),spots) : mix(vec3(.20,.06,.13),vec3(.90,.74,.60),spots);
+  skin = mix(skin,other,spread*(1.-hidden)*(1.-eyes));
   colour = mix(lit(skin),skin,.4*(1.-hidden));
 `;
+// Give the material of one what both of those need. `tone` is its colour for the camera, from -1 to 1, as in `Lookout`.
+export function dress(material) {
+  declare(material,'varying float mood;','varying float mood; uniform float tone;');
+  return material.uniforms.tone = {value:0};
+}
+
+// Where it is part of the way from one coral to another.
+const arc = (a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,y:a.y+(b.y-a.y)*t+4*hiding.arch*Math.hypot(b.x-a.x,b.z-a.z)*t*(1-t)});
 
 // Only the octopus at the nearest den is drawn, and `out` is how far out it is, from 0 to 1.
 // A den can have `perches`, which are other places it can jet to and hide in.
 export class Lookout {
   home = null; out = 0; jet = 0; beat = 0;
   spot = null; // Where it is when that isn't its den.
-  #hop = null;
+  tone = 0; // Its colour for the camera: up to 1 for blue-green, and down to -1 for dark.
+  ink = null; // Where it has just squirted ink, until that's drawn.
+  #hop = null; #turn = 0; #turning = null; #age = 0; #inked = false; #fled = '';
 
-  // Whether it's out and has stopped, so there's something to look at.
-  get there() { return !this.#hop && this.out>.9; }
+  // Whether it's out and has stopped, or is getting away from the camera, so there's something to look at.
+  get there() { return !!this.#fled || !this.#hop && this.out>.9; }
+  // Whether it's on its way to another coral in front of the camera.
+  get flees() { return !!this.#hop?.shown; }
+  // Whether it has hidden from the camera. It stays down until the camera comes again, or its box goes.
+  get hidden() { return this.#fled==='hides'; }
   // Where it is once it's out, or where it's on its way to.
   get rest() {
     const {home,spot} = this, h = this.#hop;
-    return h ? {x:home.x+h.x,y:home.y+h.y,z:home.z+h.z} : spot ?? home;
+    return h && !h.shown ? h.to : spot ?? home;
   }
 
   // `wants` says whether an octopus would be out at a den. `kept` is 1 while it has a box and 2 while the camera looks at it, so that
-  // it stays out, or comes back up where it is.
-  advance(nearest,swim,dt,wants,kept=0) {
+  // it stays out, or comes back up where it is. `watch` is for the camera of "Show me": its `age` is how long it has been looking, `eye` is where it is,
+  // and `sees` says whether it can see a place. With `still` the octopus always hides, so the camera needn't go after it.
+  advance(nearest,swim,dt,wants,kept=0,watch=null) {
     const stays = kept && this.home;
+    this.#perform(stays ? watch : null,dt);
+    if (!stays) this.#fled = '';
     if (!stays && (!nearest || !this.home || Math.hypot(this.home.x-swim.x,this.home.z-swim.z)>=hiding.seen && !this.#hop)) {
       this.home = nearest;
       this.out = Number(!!nearest && wants(nearest));
       this.#hop = this.spot = null;
-      this.jet = 0;
+      this.jet = this.tone = this.#turn = 0;
       return;
     }
     if (this.#hop) return this.#swim(dt);
@@ -123,8 +156,13 @@ export class Lookout {
     if (this.out<=.02 && !stays) {
       this.home = nearest;
       this.spot = null;
+      this.#turn = 0;
     }
-    const want = Number(stays ? kept>1 || !this.#touched(swim) : this.home===nearest && !this.spot && wants(this.home));
+    if (stays && watch?.age>=show.goes && !this.#fled && this.out>.9) {
+      this.#fled = !watch.still && this.#leave(swim,watch) ? 'hops' : 'hides';
+      if (this.#hop) return;
+    }
+    const want = Number(stays ? !this.hidden && (kept>1 || !this.#touched(swim)) : this.home===nearest && !this.spot && wants(this.home));
     if (!want && !stays && this.out>.9 && !this.spot && this.#startle(swim)) return;
     this.out += clamp(want-this.out,-dt/hiding.hides,dt/hiding.emerges);
   }
@@ -132,6 +170,60 @@ export class Lookout {
   #touched(swim) {
     const {x,y,z} = this.rest;
     return Math.hypot(x-swim.x,z-swim.z,y+.5+swim.depth)<hiding.touches;
+  }
+
+  // Turn to the camera, change colour twice and squirt ink.
+  #perform(watch,dt) {
+    if (watch) {
+      // The camera has come again.
+      if (watch.age<show.turns[0] && !this.#hop) this.#fled = '';
+      this.#age = watch.age;
+    } else this.#age += dt;
+    const age = this.#age, on = !!watch || !!this.#fled, over = ([a,b,c,d])=>smooth(a,b,age)*smooth(d,c,age);
+    this.tone = near(this.tone,on ? over(show.pales)-over(show.darkens) : 0,dt,.1);
+    if (!watch || age<show.turns[0]) {
+      this.#turning = null;
+      this.#inked = false;
+      return;
+    }
+    if (this.#fled) return;
+    const at = this.spot ?? this.home, {eye} = watch;
+    this.#turning ??= {from:this.#turn,by:turned(Math.atan2(eye.x-at.x,at.z-eye.z)-at.yaw-this.#turn)};
+    this.#turn = this.#turning.from+this.#turning.by*smooth(...show.turns,age);
+    if (age<show.inks || this.#inked) return;
+    this.#inked = true;
+    const yaw = at.yaw+this.#turn;
+    this.ink = {x:at.x+.2*at.scale*Math.sin(yaw),y:at.y+.3*at.scale,z:at.z-.2*at.scale*Math.cos(yaw),scale:at.scale};
+  }
+
+  // Jet to the perch that the camera can best see it go to, or return false.
+  #leave(swim,{eye,sees}) {
+    const from = this.spot ?? this.home, out = {x:from.x-eye.x,z:from.z-eye.z}, gap = Math.hypot(out.x,out.z) || 1, found = [];
+    const y = -swim.depth, over = -eye.depth;
+    // At a wreck only the ways between its den and the others are sure to be clear of the ship.
+    for (const p of this.spot ? [this.home] : this.home.perches ?? []) {
+      const x = p.x-from.x, z = p.z-from.z, long = Math.hypot(x,z);
+      if (long<show.hop[0] || long>show.hop[1]) continue;
+      // To the side and a little away, so its ink isn't between it and the camera.
+      const away = (x*out.x+z*out.z)/long/gap;
+      if (away>-.5) found.push([Math.abs(away-.35)+.05*long,p]);
+    }
+    const to = found.sort((a,b)=>a[0]-b[0]).find(([,p])=>[.2,.4,.6,.8,1].every(t=>{
+      const at = arc(from,p,t), body = at.y+.4*from.scale;
+      return Math.hypot(at.x-swim.x,at.z-swim.z,body-y)>show.clear && Math.hypot(at.x-eye.x,at.z-eye.z,body-over)>show.clear && sees(at);
+    }))?.[1];
+    if (to) this.#push(to,true);
+    return !!to;
+  }
+
+  #push(to,shown=false) {
+    const from = {...this.spot ?? this.home}, x = to.x-from.x, z = to.z-from.z;
+    from.yaw += this.#turn;
+    this.#turn = 0;
+    this.#hop = {from,to:{x:to.x,y:to.y,z:to.z},long:Math.hypot(x,z),gone:0,age:0,yaw:Math.atan2(-x,z),shown};
+    this.beat = 2*Math.PI*Math.ceil(this.beat/2/Math.PI);
+    this.spot = {...from};
+    this.out = 1;
   }
 
   // Push off for a perch that's away from the turtle and off to one side, where a player can see it go.
@@ -146,16 +238,12 @@ export class Lookout {
       if (fits>best) [to,best] = [p,fits];
     }
     if (!to) return false;
-    const x = to.x-home.x, y = to.y-home.y, z = to.z-home.z;
-    this.#hop = {x,y,z,long:Math.hypot(x,z),gone:0,age:0,yaw:Math.atan2(-x,z)};
-    this.beat = 2*Math.PI*Math.ceil(this.beat/2/Math.PI);
-    this.spot = {...home};
-    this.out = 1;
+    this.#push(to);
     return true;
   }
 
   #swim(dt) {
-    const h = this.#hop, {home,spot} = this, [fast,slow] = hiding.thrust;
+    const h = this.#hop, {spot} = this, [fast,slow] = hiding.thrust;
     h.age += dt;
     const stroke = h.age/hiding.pulse%1, left = h.long-h.gone;
     this.beat += 2*Math.PI*dt/hiding.pulse;
@@ -163,8 +251,8 @@ export class Lookout {
     h.gone = Math.min(h.long,h.gone+(slow+(fast-slow)*Math.exp(-3*stroke))*Math.min(1,.25+left/2)*smooth(0,.25,h.age+.1)*dt);
     const t = h.gone/h.long, landing = smooth(1.6,.3,left);
     this.jet = near(this.jet,1-landing,dt,hiding.gathers);
-    Object.assign(spot,{x:home.x+h.x*t,z:home.z+h.z*t,y:home.y+h.y*t+4*hiding.arch*h.long*t*(1-t)});
-    spot.yaw += turned(h.yaw-spot.yaw)*(1-Math.exp(-7*dt));
+    Object.assign(spot,arc(h.from,h.to,t));
+    spot.yaw += turned(h.yaw-spot.yaw)*(1-Math.exp(-(h.shown ? 7*smooth(0,.5,h.age) : 7)*dt));
     if (left<.03) this.#hop = null;
   }
 
@@ -173,7 +261,7 @@ export class Lookout {
     const {out,jet} = this, at = this.spot ?? this.home;
     // It curls up as it starts to go, and sinks only once its arms are in.
     const hide = smooth(1,.38,out), down = smooth(.62,.02,out);
-    return {x:at.x,z:at.z,y:at.y-hiding.deep*at.scale*down,yaw:at.yaw+.25*Math.sin(this.beat*.13)*(1-hide)*(1-jet),
+    return {x:at.x,z:at.z,y:at.y-hiding.deep*at.scale*down,yaw:at.yaw+this.#turn+.25*Math.sin(this.beat*.13)*(1-hide)*(1-jet),
       pitch:1.25*jet,phase:this.beat,effort:hide-jet*(1-hide),scale:at.scale};
   }
 }

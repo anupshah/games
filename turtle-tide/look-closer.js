@@ -7,6 +7,7 @@ import { turned } from './sand.js';
 // Every value about it is here. Distances are in metres and times in seconds.
 export const closeup = {
   stays:4, // How long the camera looks,
+  longer:{octopus:8}, // except at one that has more to show. octopus.js has what it does. A challenge looks for as long as at any other,
   creeps:.1, // and how much bigger the animal grows meanwhile.
   glide:[1,.055,.25], // The way there takes this long, and this much more for each metre and for each radian that it turns,
   most:3, // up to this.
@@ -26,7 +27,8 @@ export const closeup = {
   arcs:[0,1.5,3,5], // How far over whatever is in the way it can go,
   sides:[0,3,-3,7,-7], // and how far round it.
   tries:8, // How many places it looks for a way to.
-  follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself.
+  follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself,
+  chases:[.07,.7], // and one that's getting away.
   far:29, // The furthest that it goes back to an animal the turtle has swum past.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
   steers:[.7,.15], // Steering changed by this much, for this long, brings the camera back.
@@ -78,6 +80,8 @@ function seen(eye,at,half,things) {
     return true;
   });
 }
+// Whether an animal of a kind would be in sight at `at`.
+export const visible = (eye,at,kind)=>seen(eye,middle({kind,...at}),sizeOf(kind)[0],solids(eye,at));
 const along = (a,b,t)=>({x:a.x+(b.x-a.x)*t,z:a.z+(b.z-a.z)*t,depth:a.depth+(b.depth-a.depth)*t});
 // A smooth way from one point to the other that goes `over` and to the `side` of the straight line half way along.
 function onWay(a,b,{over,side},t) {
@@ -138,12 +142,15 @@ export class Closer {
   veil = 0; // How much the picture is hidden, with reduced motion.
   sought = null; // What a challenge asks for, once there's a way to show it.
   offered = false; // Whether the animal with a box can be shown now.
-  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #again = 0; #waited = 0;
+  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #stays = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #again = 0; #waited = 0;
 
   // The dive waits for as long as this is true.
   get on() { return !!this.subject; }
   // The animal's middle and half its size while the camera is looking or on its way there, for the ring.
   get frame() { return this.on && !this.leaving ? {...this.#at,half:sizeOf(this.subject.kind)[0]} : null; }
+
+  // How long the camera has been looking at an animal by its box, or null once it's leaving and for a challenge.
+  get watched() { return this.on && !this.leaving && !this.seeking ? this.#held : null; }
 
   // `eye` is where the camera is now, and `steering` what the player's hand is doing. `see` is as for viewOf().
   begin(subject,{eye,yaw=0},turtle,aspect,{still=false,see=false,steering=[0,0],seeking=false}={}) {
@@ -154,6 +161,7 @@ export class Closer {
     this.#still = still || !!view.eye && !view.way;
     Object.assign(this,{subject,seeking,leaving:false,sought:null});
     this.#view = view;
+    this.#stays = !seeking && closeup.longer[subject.kind] || closeup.stays;
     this.#at = at;
     this.#eye = this.#first = {...at};
     this.#times = this.#still ? {there:fades,back:fades,soon:fades} : {there,back:back*there,soon:clamp(.5*there,...leaves)};
@@ -184,7 +192,7 @@ export class Closer {
   advance(dt,now) {
     if (!this.on) return;
     if (now) Object.assign(this.subject,now);
-    const {stays,follows:[view,camera]} = closeup, at = middle(this.subject), {there,back,soon} = this.#times;
+    const [view,camera] = this.subject.m?.flees ? closeup.chases : closeup.follows, stays = this.#stays, at = middle(this.subject), {there,back,soon} = this.#times;
     for (const k of ['x','z','depth']) this.#at[k] = near(this.#at[k],at[k],dt,view);
     if (this.#view.eye) this.#follow(at,dt,camera);
     const want = this.leaving ? -1/(this.#held>=stays ? back : soon) : 1/there;
@@ -216,11 +224,11 @@ export class Closer {
   // The picture now, from the one that the game has without this: {x, y, z, yaw, pitch, roll, tight}, where `tight` is the tangent
   // from the middle to the top. It's just the same at both ends, so nothing jumps.
   picture(home) {
-    const t = this.#still ? Number(this.#part>=.5) : this.#part, go = glide((t-.06)/.94), turn = glide(t/.55), eye = {x:home.x,z:home.z,depth:-home.y}, {stays,creeps} = closeup;
+    const t = this.#still ? Number(this.#part>=.5) : this.#part, go = glide((t-.06)/.94), turn = glide(t/.55), eye = {x:home.x,z:home.z,depth:-home.y}, {creeps} = closeup;
     const p = this.#view.eye ? onWay(eye,this.#place(this.#eye),this.#view.way ?? {over:0,side:0},go) : eye, at = this.#at;
     // Always on round the same way, even past straight behind.
     this.#turn += turned(Math.atan2(at.x-p.x,p.z-at.z)-home.yaw-this.#turn);
-    const pitch = Math.atan2(p.depth-at.depth,Math.hypot(at.x-p.x,at.z-p.z)), tight = this.#view.tight*(1-creeps*smooth(0,1,this.#held/stays));
+    const pitch = Math.atan2(p.depth-at.depth,Math.hypot(at.x-p.x,at.z-p.z)), tight = this.#view.tight*(1-creeps*smooth(0,1,this.#held/this.#stays));
     return {x:p.x,y:-p.depth,z:p.z,yaw:home.yaw+turn*this.#turn,pitch:home.pitch+turn*(pitch-home.pitch),roll:home.roll*(1-turn),tight:home.tight*(tight/home.tight)**go};
   }
 

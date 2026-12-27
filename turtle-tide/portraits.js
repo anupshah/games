@@ -10,8 +10,8 @@ import { goldBody, goldPaint } from './effects.js';
 import { kelpPicture } from './kelp-bodies.js';
 import { litterBodies } from './litter-bodies.js';
 import { fishBodies } from './fish-bodies.js';
-import { octopus, paint as disguise, sway as curl } from './octopus.js';
-import { declare, pool } from './sculpt.js';
+import { dress, octopus, paint as disguise, sway as curl } from './octopus.js';
+import { pool } from './sculpt.js';
 import { submarineBody } from './submarine-body.js';
 import { flapping, speckled, stingray } from './wildlife.js';
 import { pictured, wrecks } from './wrecks.js';
@@ -99,7 +99,7 @@ export function portraits(renderer,sea,landscape,player) {
     puffer:curious, lionfish:curious, boxfish:curious, seahorse:curious, moray:curious, flyingfish:curious, garibaldi:curious, otter:curious,
     octopus:pooled('octopus',scene=>{
       const den = pool(scene,solid,octopus(),1,disguise,curl);
-      declare(den.mesh.material,'varying float mood;','varying float mood;');
+      dress(den.mesh.material);
       return {...den,add:m=>den.add({...m,effort:0,scale:1.5,phase:3})};
     }),
     stingray:pooled('stingray',scene=>pool(scene,solid,stingray(),1,speckled,flapping)),

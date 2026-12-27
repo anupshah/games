@@ -262,7 +262,12 @@ export function effects(scene,solid) {
       varying float alpha, star;
       void main() {
         float r = length(v);
-        if (star<-.5) {
+        if (star<-2.5) {
+          // A soft cloud of ink, with ragged edges.
+          vec2 q = v+.20*sin(v.yx*5.2+star*vec2(23.,31.));
+          float lump = .5+.5*sin(q.x*5.+star*17.)*sin(q.y*5.7-star*11.);
+          gl_FragColor = vec4(mix(vec3(.02,.02,.07),vec3(.13,.09,.20),lump),alpha*(1.-smoothstep(.05,.9,length(q)))*(.6+.4*lump));
+        } else if (star<-.5) {
           // A soft, uneven cloud of sand.
           vec2 q = v+.16*sin(v.yx*4.6+star*vec2(23.,31.));
           float lump = .5+.5*sin(q.x*4.+star*17.)*sin(q.y*4.7-star*11.);
@@ -325,6 +330,13 @@ export function effects(scene,solid) {
       const a = Math.random()*6.283, out = .3+.6*Math.random();
       const p = emit(x+.13*Math.cos(a),y+.07,z+.13*Math.sin(a),Math.cos(a)*out,.2+.4*Math.random(),Math.sin(a)*out,false);
       Object.assign(p,{star:-1-Math.random(),life:1.5+.7*Math.random(),size:.17+.1*Math.random(),grows:.16+.12*Math.random(),dim:.6*strong});
+    }
+  }
+  // An octopus squirts ink, which spreads out into a cloud and thins away.
+  function ink({x,y,z,scale}) {
+    for (let i=0; i<24; i++) {
+      const a = Math.random()*6.283, out = 1.3*scale*Math.random(), p = emit(x,y,z,Math.cos(a)*out,(.2+.8*Math.random())*.7*scale,Math.sin(a)*out,false);
+      Object.assign(p,{star:-3-Math.random(),life:1.3+1.1*Math.random(),size:.10*scale,grows:(.10+.10*Math.random())*scale,dim:.5});
     }
   }
   // Somebody's leg pushing through the top of the water, or a hand going in: a small ring, and air pulled down.
@@ -532,5 +544,5 @@ export function effects(scene,solid) {
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,froth,sand,dip,blow,splash,breach,follow,flick,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,froth,sand,ink,dip,blow,splash,breach,follow,flick,wake,reset};
 }
