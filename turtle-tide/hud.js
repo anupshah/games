@@ -78,10 +78,7 @@ export function bindHUD(game,study) {
   element('energy').hidden = study;
   document.querySelector('.audio').hidden = study;
 
-  for (const [name,label] of [['music','Music'],['sound','Sound'],['tilting','Tilt']]) game.watch(name,on=>{
-    element(name).setAttribute('aria-pressed',on);
-    element(name).textContent = label+(on ? ' on' : ' off');
-  });
+  for (const name of ['music','sound','tilting']) game.watch(name,on=>element(name).setAttribute('aria-checked',on));
   game.watch('tiltable',can=>{ element('tilting').hidden = !can; });
   // The other way to steer shows only where the phone can feel it and the player hasn't turned it off.
   game.watch('tilt',on=>{

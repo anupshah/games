@@ -6,7 +6,7 @@ import { animals, breeds } from '../encounters.js';
 import { kinds as harmless } from '../harmless.js';
 import { links } from '../lesson.js';
 import { testHost } from '../test-host.js';
-import { current, modes } from '../try-menu.js';
+import { current, modes, tryMenu } from '../try-menu.js';
 
 // The values of `try` that the game does something with.
 function recognised() {
@@ -43,4 +43,20 @@ test('the running mode is the one that matches the most of the address', () => {
   assert.equal(current('?try=humpbacks&seed=1&alongside=1'), 'try=humpbacks&alongside=1');
   assert.equal(current('?try=waves&waves=0'), 'try=waves&waves=0');
   assert.equal(current('?stats'), undefined);
+});
+
+test('the button that opens the menu goes in the settings panel', () => {
+  const added = {};
+  const element = () => ({append() {}, setAttribute() {}, addEventListener() {}});
+  globalThis.document = {createElement: element, head: element(), body: element(),
+    querySelector: name => ({append: child => { added[name] = child; }})};
+  tryMenu({search: ''});
+  assert.equal(added['#settings .rows'].textContent, 'Try');
+});
+
+test('the settings panel has a switch for each setting, and the screens have only two buttons above them', () => {
+  const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
+  const ids = from => [...html.match(from)[0].matchAll(/<button id="(\w+)"/g)].map(found => found[1]);
+  assert.deepEqual(ids(/<div class="audio">[\s\S]*?<\/div>/), ['met', 'cog']);
+  assert.deepEqual(ids(/<dialog id="settings"[\s\S]*?<\/dialog>/), ['music', 'sound', 'tilting']);
 });

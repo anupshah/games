@@ -247,9 +247,9 @@ test('the main button takes focus when a dive stops, but never from another cont
   game.update({phase: 'paused'});
   assert.equal(document.activeElement, get('play'));
   game.update({phase: 'break'});
-  document.activeElement = get('music');
+  document.activeElement = get('cog');
   game.update({phase: 'rested'});
-  assert.equal(document.activeElement, get('music'));
+  assert.equal(document.activeElement, get('cog'));
 });
 
 test('the title takes focus for a break, so that it is read out, and the button does afterwards', () => {

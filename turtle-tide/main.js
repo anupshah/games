@@ -688,6 +688,8 @@ if (testHost(location.hostname)) import('./try-menu.js').then(({tryMenu})=>tryMe
 retry.onclick = ()=>rides.retry();
 retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
 document.querySelector('#met').onclick = ()=>panel.choose({how:manner()});
+const settings = document.querySelector('#settings');
+document.querySelector('#cog').onclick = ()=>settings.showModal();
 if (params.get('try')==='book' && !study) panel.choose({how:manner()});
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
@@ -698,7 +700,7 @@ document.getElementById('tilting').onclick = ()=>{
   if (motion?.asks) motion.ask();
 };
 function welcomeAudio(event) {
-  if (!study && game.phase==='ready' && !event.target.closest?.('.audio')) audio.unlock();
+  if (!study && game.phase==='ready' && !event.target.closest?.('.audio, #settings')) audio.unlock();
 }
 if (!study) audio.unlock();
 // A phone only lets sound start as a finger lifts.
@@ -706,7 +708,7 @@ for (const name of ['pointerdown','pointerup','keydown']) window.addEventListene
 if (!study) for (const name of ['pointerup','click','keydown']) window.addEventListener(name,()=>audio.wake());
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
-  if (panel?.open || hello?.open) return; // They have their own buttons, and Escape closes them.
+  if (panel?.open || hello?.open || settings.open) return; // They have their own buttons, and Escape closes them.
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();

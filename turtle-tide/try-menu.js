@@ -96,15 +96,6 @@ export function current(search) {
 }
 
 const styles = `
-#try { min-width: 56px; min-height: 44px; padding: 0 12px; font-size: 14px; }
-main[data-phase=countdown] #try { display: none; }
-/* One more button than the row has room for on a phone. */
-@media (max-width: 480px) {
-  .audio { gap: 6px; }
-  #met { text-transform: capitalize; }
-  #met .ocean { display: none; }
-  #met, #music, #sound, #tilting { min-width: 0; padding: 0 10px; white-space: nowrap; }
-}
 #tries {
   & header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 16px; background: #06455f; }
   & h3 { margin: 16px 16px 6px; font-size: 16px; color: #a5fff2; }
@@ -148,6 +139,6 @@ export function tryMenu(page=location) {
   }});
   open.setAttribute('aria-haspopup','dialog');
   document.head.append(make('style',{textContent:styles}));
-  document.querySelector('.audio').append(open);
+  document.querySelector('#settings .rows').append(open);
   document.body.append(dialog);
 }

@@ -236,7 +236,7 @@ test('tilting can be turned off, and then only dragging steers and only dragging
   const game = await load({saved: {turtleTideTilting: 'false'}});
   game.run(.1);
   // The switch is there because the phone can tilt, and nothing goes on listening to it.
-  assert.deepEqual([game.get('tilting').hidden, game.get('tilting').textContent, game.offered(), game.listening()], [false, 'Tilt off', 'Drag', false]);
+  assert.deepEqual([game.get('tilting').hidden, game.get('tilting').attributes['aria-checked'], game.offered(), game.listening()], [false, 'false', 'Drag', false]);
   assert.match(game.get('way').textContent, /^Slide sideways to turn.\nPush forward to dive/);
   await game.begin();
   still(game.moved(1, {right: 25, away: 20}));
@@ -250,15 +250,15 @@ test('tilting can be turned off, and then only dragging steers and only dragging
   assert.deepEqual(game.warning(), ['Swim up for air', 'Drag down']);
 });
 
-test('tilting turned off and on in the pause menu works at once, starts level, and is remembered', async () => {
+test('tilting turned off and on from the pause screen works at once, starts level, and is remembered', async () => {
   const game = await load();
   game.run(.1);
-  assert.equal(game.get('tilting').textContent, 'Tilt on');
+  assert.equal(game.get('tilting').attributes['aria-checked'], 'true');
   await game.begin();
   assert.ok(game.moved(1, {right: 20})[0] > .8);
   await game.tap('pause');
   await game.tap('tilting');
-  assert.deepEqual([game.saved('turtleTideTilting'), game.offered(), game.get('tilting').attributes['aria-pressed']], ['false', 'Drag', 'false']);
+  assert.deepEqual([game.saved('turtleTideTilting'), game.offered(), game.get('tilting').attributes['aria-checked']], ['false', 'Drag', 'false']);
   await game.tap('play');
   while (game.phase() === 'countdown') game.frame();
   still(game.moved(1));

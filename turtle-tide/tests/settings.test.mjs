@@ -139,7 +139,7 @@ async function load({search = '', saved = {}} = {}) {
     gesture = true;
     try { run(); } finally { gesture = false; }
   };
-  const target = button => ({closest: name => name === '.audio' && button ? {} : null});
+  const target = button => ({closest: name => name.includes('.audio') && button ? {} : null});
   const frame = (ms = 50) => {
     now += ms;
     wall += ms;
@@ -168,7 +168,7 @@ async function load({search = '', saved = {}} = {}) {
     // A click on a button. Its pointer goes down on the window first.
     tap(id) {
       act(() => {
-        emit('pointerdown', {target: target(['music', 'sound'].includes(id))});
+        emit('pointerdown', {target: target(['cog', 'music', 'sound'].includes(id))});
         get(id).onclick();
       });
     },
@@ -226,8 +226,8 @@ for (const phase in phases) {
       ['music', true, true], ['music', true, false], ['sound', false, false], ['music', false, true], ['sound', true, true]]) {
       game.tap(button);
       assert.equal(game.hear(), expected(phase, sound, music), `after ${button}: sound ${sound}, music ${music}`);
-      assert.equal(game.get('sound').textContent, sound ? 'Sound on' : 'Sound off');
-      assert.equal(game.get('music').attributes['aria-pressed'], String(music));
+      assert.equal(game.get('sound').attributes['aria-checked'], String(sound));
+      assert.equal(game.get('music').attributes['aria-checked'], String(music));
       assert.equal(game.saved('turtleTideSound') ?? 'true', String(sound));
       assert.equal(game.saved('turtleTideMusic'), String(music));
     }
@@ -318,6 +318,29 @@ test('a first tap on an audio button is enough to start the other one', async ()
   }
 });
 
+test('the Settings button opens the panel, and keys pressed while it’s open leave the dive alone', async () => {
+  const game = await load();
+  let shown = 0;
+  game.get('settings').showModal = () => { game.get('settings').open = true; shown++; };
+  for (const [reach, phase] of [[() => {}, 'ready'], [() => { game.begin(); game.tap('pause'); }, 'paused']]) {
+    reach();
+    game.tap('cog');
+    for (const key of ['Escape', 'Enter', ' ', 'KeyP', 'ArrowUp']) game.press(key);
+    game.run(.2);
+    assert.equal(game.phase() ?? 'ready', phase);
+    game.get('settings').open = false;
+  }
+  assert.equal(shown, 2);
+  game.press('Escape');
+  assert.notEqual(game.phase(), 'paused');
+});
+
+test('a first tap in the settings panel is left to the switch', async () => {
+  const game = await load();
+  game.act(() => game.emit('pointerdown', {target: {closest: name => name.includes('#settings') ? {} : null}}));
+  assert.equal(game.hear(), '');
+});
+
 test('with both off there is no audio at all until one is turned on', async () => {
   const game = await load({saved: {turtleTideSound: 'false', turtleTideMusic: 'false'}});
   game.touch();
@@ -332,7 +355,7 @@ test('with both off there is no audio at all until one is turned on', async () =
 
 test('a player who muted Sound before music existed starts with Music off', async () => {
   const game = await load({saved: {turtleTideSound: 'false'}});
-  assert.deepEqual([game.get('sound').textContent, game.get('music').textContent], ['Sound off', 'Music off']);
+  assert.deepEqual([game.get('sound').attributes['aria-checked'], game.get('music').attributes['aria-checked']], ['false', 'false']);
   assert.equal(game.saved('turtleTideMusic'), 'false');
   game.touch();
   assert.equal(game.hear(), '');
@@ -445,8 +468,8 @@ test('a setting changed only in the state is saved, shown on its button and hear
     game.state().update({sound, music});
     gesture = false;
     assert.equal(game.hear(), expected('playing', sound, music));
-    assert.deepEqual([game.get('sound').textContent, game.get('music').textContent],
-      [`Sound ${sound ? 'on' : 'off'}`, `Music ${music ? 'on' : 'off'}`]);
+    assert.deepEqual([game.get('sound').attributes['aria-checked'], game.get('music').attributes['aria-checked']],
+      [String(sound), String(music)]);
     assert.deepEqual([game.saved('turtleTideSound'), game.saved('turtleTideMusic')], [String(sound), String(music)]);
   }
   game.tap('pause');
