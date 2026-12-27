@@ -238,10 +238,11 @@ export function effects(scene,solid) {
   scene.add(school);
   const transform = new THREE.Object3D();
 
+  const motes = 120; // Specks of plankton.
   const glows = 12; // Soft discs behind the turtle, the rainbow fish and each group in a race.
   // Screen-facing discs stay small and depth-tested. Gold stars and
   // transparent air rings share the pool and one chase-camera draw.
-  const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows;
+  const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows+motes;
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
     transparent:true, depthWrite:false,
@@ -475,8 +476,8 @@ export function effects(scene,solid) {
     transform.matrix.setPosition(x,y,z);
     sparks.setMatrixAt(sparks.count++,transform.matrix);
   }
-  // `racing` are a race's fish, and `glowing` lists soft discs to draw.
-  function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
+  // `racing` are a race's fish, `glowing` lists soft discs to draw, and `plankton` is what a whale shark is about to swallow.
+  function draw(shoal,swim,time,streams,racing=[],glowing=[],plankton=[]) {
     crash.draw(time);
     burstOut.draw(time);
     school.count = 0;
@@ -503,6 +504,7 @@ export function effects(scene,solid) {
       if (p.life>0) disc(p.x,p.y,p.z,p.size,p.star<0 ? p.dim*smooth(0,1.3,p.life) : smooth(0,.32,p.life),Number(p.star));
     }
     for (const {x,y,z,size,alpha} of glowing.slice(0,glows)) disc(x,y,z,size,alpha,2);
+    for (const {x,y,z,size,alpha,star} of plankton.slice(0,motes)) disc(x,y,z,size,alpha,star);
     if (streams) eachBubble(swim,time,(x,y,z,size,alpha)=>{
       if (sparks.count<discs) disc(x,y,z,size,alpha,0);
     });

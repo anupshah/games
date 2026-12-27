@@ -302,9 +302,9 @@ export function creatures(scene,solid) {
     if (!pools.has(key)) {
       const made = pool(scene,solid,shape(),many,paint,sway,false), {material} = made.mesh;
       material.defines.FAINT = 1;
-      Object.assign(material.uniforms,{clearing:{value:clearing}},names ? {act:{value:0}} : {stroke:{value:stroke},lag:{value:lag}});
+      Object.assign(material.uniforms,{clearing:{value:clearing}},names ? {act:{value:0},towards:{value:0}} : {stroke:{value:stroke},lag:{value:lag}});
       const parts = 'varying float shown'+(names ? ', '+names : '')+';';
-      declare(material,parts+(names ? 'attribute vec2 marks; uniform float act;' : ' uniform vec3 stroke; uniform float lag;'),parts+' uniform float clearing;'+extra);
+      declare(material,parts+(names ? 'attribute vec2 marks; uniform float act, towards;' : ' uniform vec3 stroke; uniform float lag;'),parts+' uniform float clearing;'+extra);
       if (!reflects) made.mesh.layers.set(1); // Too far off, or too deep, to look for in the reflection.
       pools.set(key,made);
     }
@@ -317,7 +317,10 @@ export function creatures(scene,solid) {
     const animals = faintOf(name);
     animals.clear();
     for (const m of members) if (m.clear!==0) {
-      if (faint[name].names) animals.mesh.material.uniforms.act.value = m.act;
+      if (faint[name].names) {
+        const {act,towards} = animals.mesh.material.uniforms;
+        [act.value,towards.value] = [m.act,m.towards ?? 0];
+      }
       animals.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.phase+(m.beat ?? time*faint[name].rate),effort:m.clear,scale:m.scale});
     }
     animals.done();

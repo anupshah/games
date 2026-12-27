@@ -230,6 +230,7 @@ const least = .3; // Never closer in than this, in radians from the middle to th
 // the usual clearance checks. Aim halfway between the shell and the snout, or the nearest part of the whale from further back.
 // For the goodbye, make room for the lifted flipper instead of the end of the snout.
 export function frameFace(camera,view,body,zoom,fov) {
+  if (view.holds) return frameAll(camera,view,body,zoom,fov);
   const {m,blend,yaw,bye=0,arm=1,ahead=0} = view;
   const {x,y,z} = camera.position;
   const beside = (ahead,side)=>[m.x+m.scale*(ahead*Math.sin(m.yaw)+side*Math.cos(m.yaw)),m.z+m.scale*(side*Math.sin(m.yaw)-ahead*Math.cos(m.yaw))];
@@ -257,4 +258,23 @@ export function frameFace(camera,view,body,zoom,fov) {
   tall += bye*(Math.tan((high-low)*.55)-tall);
   const fit = Math.tan(fov*Math.PI/360)*Math.min(camera.aspect/width,1/tall);
   return zoom+blend*(fit-zoom);
+}
+
+// Aim at the middle of the turtle and every place in `holds`, and zoom until they all fit with a margin.
+function frameAll(camera,{holds,blend,yaw},body,zoom,fov) {
+  const {x,y,z} = camera.position, margin = {across:1.14,up:1.3};
+  const all = [...holds,...[-1,1.1].map(ahead=>place(body,ahead,0,.35)),place(body,0,.9,-.3),place(body,0,-.9,-.3)].map(p=>[p.x-x,-p.depth-y,p.z-z]);
+  const middle = list=>(Math.min(...list)+Math.max(...list))/2;
+  const way = yaw+middle(all.map(([a,,c])=>turned(Math.atan2(a,-c)-yaw))), sin = Math.sin(way), cos = Math.cos(way);
+  const level = all.map(([a,b,c])=>[a*cos+c*sin,b,a*sin-c*cos]);
+  const pitch = middle(level.map(([,b,far])=>Math.atan2(b,far))), climb = Math.sin(pitch), flat = Math.cos(pitch);
+  let wide = least, tall = least/2;
+  for (const [across,up,far] of level) {
+    const off = Math.max(.3,far*flat+up*climb);
+    wide = Math.max(wide,margin.across*Math.abs(across)/off);
+    tall = Math.max(tall,margin.up*Math.abs(up*flat-far*climb)/off);
+  }
+  camera.rotation.y -= blend*(way-yaw);
+  camera.rotation.x += blend*(pitch-camera.rotation.x);
+  return zoom+blend*(Math.tan(fov*Math.PI/360)*Math.min(camera.aspect/wide,1/tall)-zoom);
 }

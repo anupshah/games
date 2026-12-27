@@ -795,7 +795,7 @@ function pose() {
   const {x,z} = swim;
   const body = player.body;
   body.position.set(x,0,z);
-  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : mates.wave ? mates : faraway.friend.wave ? faraway.friend : visit,ships.flipper.hold ? ships.flipper : litter.flipper);
+  const bob = player.pose(swim,time,greeting,inhaling || air.age,effort,pod.wave ? pod : mates.wave ? mates : faraway.friend.wave ? faraway.friend : harmless.friend.wave ? harmless.friend : visit,ships.flipper.hold ? ships.flipper : litter.flipper);
   const y = bodyHeight(swim.depth,time,player.nose,bob);
   // It leans in to the diver's hand, and where it swims stays the same.
   const [east,up,south] = visit.lean.map(n=>n*visit.nuzzle);
@@ -846,7 +846,7 @@ function draw(dt) {
   if (showFish) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
-    fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()]);
+    fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()],harmless.whale.plankton);
     rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush,leap.rush)*(air.warning ? .4 : 1),current.on ? current.flows : leap.rush>ships.rush ? leap.flows : ships.rush>race.rush ? ships.flows : undefined);
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
@@ -1476,7 +1476,7 @@ function simulate(horizontal,vertical) {
     const {friend} = faraway, {looks} = friend;
     swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on,
       crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches});
-    swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || visited(),horizontal,vertical);
+    swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || visited(),horizontal,vertical,gentle.matches);
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.speed = current.speed(rides.speed(swim.speed));
     swim.agile = rides.on ? rides.agility : current.on ? current.agility : race.agility;

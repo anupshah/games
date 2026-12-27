@@ -37,15 +37,16 @@ export function arrival(body,how,random,soon) {
 }
 const visitor = (p,own)=>({pitch:0,roll:0,phase:own*6.28,beat:0,act:0,own,...p,cruise:p.depth,wanted:p.yaw,look:0,age:0,shown:0,clear:0,unseen:0,leaving:false,distance:Infinity});
 
-// Swim on for one step at `speed`, keeping to open water. `depth` is where it would like to be.
-export function roam(m,body,how,speed,depth,dt) {
+// Swim on for one step at `speed`, keeping to open water. `depth` is where it would like to be, and `along`
+// is the way it would like to go, if there's one.
+export function roam(m,body,how,speed,depth,dt,along) {
   m.age += dt;
   if ((m.look -= dt)<=0) {
     m.look = shared.look;
     // How far each way is open. The nearest thing in the way is what counts.
     const count = yaw=>{ const i = how.ahead.findIndex(far=>!free(onward(m,yaw,far),m.depth,how)); return i<0 ? how.ahead.length : i; };
     // One that's leaving turns away from the turtle.
-    const way = m.leaving ? Math.atan2(m.x-body.x,body.z-m.z) : m.yaw;
+    const way = m.leaving ? Math.atan2(m.x-body.x,body.z-m.z) : along ?? m.yaw;
     let best = count(way);
     m.wanted = way;
     for (const a of best<how.ahead.length ? shared.turns : []) {

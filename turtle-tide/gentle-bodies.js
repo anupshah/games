@@ -1,7 +1,7 @@
 import { smooth } from './sand.js';
 import { mix, sculpt, through } from './sculpt.js';
 import { flapping, reach } from './sunfish.js';
-import { feeding, swimming } from './whale-shark.js';
+import { facing, feeding, swimming } from './whale-shark.js';
 
 // Two giants that do no harm: a whale shark and an ocean sunfish, facing -Z. Their outlines were
 // checked against photographs from the side, the front and below. Colours are on the corners,
@@ -149,9 +149,10 @@ export const spotted = `
   } else if (part<2.5) hide = tint;
   else if (part<3.5) hide = mix(slate,pale,.35+.5*smoothstep(.45,.55,way));
   colour = lit(hide);
-  if (part>1.9 && part<2.5) colour = tint*.75;
+  // Rows of pads across its throat, which strain the food out of the water.
+  if (part>1.9 && part<2.5) colour = tint*(.75+1.7*smoothstep(.62,.38,abs(fract(local.y*9.)-.5)*2.)*smoothstep(-4.9,-4.2,z));
 `;
-// `act` is how wide its mouth is open, from 0 to 1. Its tail swings as `swing` in whale-shark.js does.
+// `act` is how wide its mouth is open, from 0 to 1 and up to `wide` in whale-shark.js, and `towards` is how far its head is turned, from -1 to 1. Its tail swings as `swing` in whale-shark.js does.
 const n = value=>value.toFixed(3);
 export const swinging = `
   shown = effort;
@@ -159,8 +160,13 @@ export const swinging = `
   part = marks.y;
   if (part<.5 || part>1.9 && part<3.9) {
     float drop = act*smoothstep(${n(feeding.hinge)},-4.9,p.z);
-    p.y += drop*(around>.5 ? -${n(feeding.drop)}*smoothstep(.5,.72,around) : ${n(feeding.lift)}*smoothstep(.5,.25,around));
+    p.y += drop*(around>.5 ? -${n(feeding.drop)}*smoothstep(.5,.86,around) : ${n(feeding.lift)}*smoothstep(.5,.16,around));
   }
+  // Its head turns towards the turtle, about its shoulders.
+  float turning = ${n(facing.turn)}*towards*smoothstep(${n(facing.from)},${n(facing.to)},p.z);
+  p.z -= ${n(facing.joint)};
+  p.xz = cos(turning)*p.xz+sin(turning)*vec2(-p.z,p.x);
+  p.z += ${n(facing.joint)};
   p.x += ${n(swimming.swing)}*smoothstep(${n(swimming.from)},${n(swimming.to)},p.z)*sin(beat-${n(swimming.lag)}*p.z)-${n(swimming.nod)}*sin(beat)*smoothstep(-1.5,-5.,p.z);
 `;
 

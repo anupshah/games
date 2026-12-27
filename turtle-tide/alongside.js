@@ -53,7 +53,10 @@ export class Looking {
   amount = 0; // How far round the view is, from 0 to 1.
   ahead = false; // Whether the player is steering so firmly that they need to see the way ahead.
   side = 1; // The side of the animal that the turtle is on: 1 is the right.
-  #steered = 0; #swing;
+  #steered = 0; #swing; #angles;
+
+  // `angles` has another animal's own in place of the ones in `looking`.
+  constructor(angles=looking) { this.#angles = angles; }
 
   begin(side) {
     this.side = side;
@@ -72,9 +75,9 @@ export class Looking {
 
   // Which way the view faces once it's all the way round, for a turtle that's `along` metres in front of the animal's middle.
   faces(m,along,still) {
-    const [tail,beside,past,front] = looking.along;
-    const round = looking.tail+(looking.face-looking.tail)*smooth(tail,beside,along)+(looking.front-looking.face)*smooth(past,front,along);
-    return m.yaw-this.side*round*(still ? looking.calm : 1);
+    const angles = this.#angles, [tail,beside,past,front] = angles.along;
+    const round = angles.tail+(angles.face-angles.tail)*smooth(tail,beside,along)+(angles.front-angles.face)*smooth(past,front,along);
+    return m.yaw-this.side*round*(still ? angles.calm : 1);
   }
 
   // The same with only `share` of the way round from straight ahead.

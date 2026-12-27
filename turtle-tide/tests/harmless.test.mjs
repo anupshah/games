@@ -3,13 +3,14 @@ import test from 'node:test';
 import { Danger } from '../danger.js';
 import { animals, inView, shell } from '../encounters.js';
 import { Harmless, kinds, sharing } from '../harmless.js';
-import { nudge } from '../nudge.js';
+import { clearTrail, nudge } from '../nudge.js';
 import { hovering } from '../nurse-shark.js';
 import { craft, cruising, waving } from '../submarine.js';
 import { basking, drifting, reach } from '../sunfish.js';
 import { looking } from '../alongside.js';
+import { frameFace } from '../face.js';
 import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { beside, gliding } from '../whale-shark.js';
+import { beside, big, facing, feeding, gliding, meeting } from '../whale-shark.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const start = {nurse:{x:-79,z:-35,heading:0}, whaleshark:{x:-220,z:-580,heading:2}, sunfish:{x:-220,z:-580,heading:2}, submarine:{x:-220,z:-580,heading:2}};
@@ -59,7 +60,7 @@ test('they never appear, vanish or change size where the turtle could see it', (
     let last, clear = 0;
     const {gentle} = swim(name,130,(body,m,time)=>[Math.sin(time*.11+seed)*.5,Math.sin(time*.3)*.3],m=>{
       assert.ok(Math.abs(m.clear-(m===last ? clear : 0))<step*1.2,`${name}: ${clear} to ${m.clear}`);
-      assert.ok(m.scale===undefined);
+      assert.equal(m.scale,name==='whaleshark' ? big : undefined);
       [last,clear] = [m,m.clear];
     },seed);
     assert.ok(gentle);
@@ -259,7 +260,7 @@ test('a climb ends a look at a whale shark, a firm turn shows the way ahead, and
       const [across,down] = since===undefined ? [0,0] : way;
       gentle.advance(body,{climbing:down<0});
       body.speed = gentle.pace(body,3.8,false,across,down);
-      if (since===undefined) { if (time>body.set+looking.comes+.2) assert.ok(gentle.gazing && gentle.view(body,1,false).blend>.99 && body.speed<2.5); continue; }
+      if (since===undefined) { if (time>body.set+looking.comes+.2) assert.ok(gentle.gazing && gentle.view(body,1,false).blend>.99 && body.speed<gliding.speed+beside.pass+.1); continue; }
       if (way[1]===-1) assert.equal(body.speed,3.8); // At once.
       done ||= !gentle.gazing;
       ahead ||= !gentle.view(body,1,false);
@@ -282,6 +283,92 @@ test('nothing about a whale shark turns the turtle or moves it up or down', () =
     });
     assert.ok(gazed,`side ${side}, from ${ahead}, turned ${off}`);
   }
+});
+
+// Swim beside a whale shark's face from its middle, and call `visit` in each step of the meeting.
+function meet(side,{off=0,wide=4.6,deeper=1,still=false,drive=()=>[0,0]}={},visit) {
+  const gentle = new Harmless(3,'whaleshark'), body = turtle('whaleshark');
+  let set = false;
+  for (let i=0; i<steps(34); i++) {
+    const [across,down] = drive(gentle,body);
+    gentle.advance(body,{climbing:down<0});
+    const m = gentle.whale.shark;
+    if (!set && m?.clear===1) {
+      set = true;
+      Object.assign(body,place(m,0,side*wide),{depth:m.depth+deeper,heading:m.yaw+off,yaw:m.yaw+off});
+    }
+    body.speed = gentle.pace(body,3.8,false,across,down,still);
+    advance(body,across,down,step);
+    nudge(body,gentle.touching().flat(),down<0,step);
+    if (set && m) visit(gentle.whale,body,gentle);
+  }
+}
+
+test('by a whale shark’s face its open mouth and the turtle are well inside the picture on both kinds of screen, and the camera is out of its body', () => {
+  for (const side of [-1,1]) for (const narrow of [0,1]) for (const how of [{},{off:side*.3,wide:6},{off:-side*.2},{deeper:-2.5},{wide:3.6},{still:true}]) {
+    const at = `side ${side}, narrow ${narrow}, ${JSON.stringify(how)}`, aspect = narrow ? 390/844 : 844/390, fov = narrow ? 81 : 59;
+    let wide = 0, i = 0;
+    meet(side,how,(whale,body)=>{
+      const m = whale.shark;
+      if (m.act<1.2 || i++%8) return;
+      wide = Math.max(wide,m.act);
+      const shot = whale.view(body,narrow,how.still), slope = .18, found = whale.parts();
+      assert.ok(shot.blend>.9,`${at}: the mouth opened before the view was round`);
+      const back = clearTrail({...body,yaw:shot.yaw},found,shot.reach,slope);
+      const position = {x:body.x-back*Math.sin(shot.yaw),y:-body.depth+slope*back,z:body.z+back*Math.cos(shot.yaw)};
+      for (const p of found) assert.ok(Math.hypot(p.x-position.x,p.depth+position.y,p.z-position.z)-p.radius>.3,`${at}: the camera is in its body`);
+      const camera = {position,rotation:{y:-shot.yaw,x:0},aspect}, zoom = frameFace(camera,shot,body,1,fov), half = Math.tan(fov*Math.PI/360)/zoom;
+      const {y,x} = camera.rotation;
+      const inside = (p,edge)=>{
+        const a = p.x-position.x, b = -p.depth-position.y, c = p.z-position.z;
+        const across = a*Math.cos(y)-c*Math.sin(y), level = -a*Math.sin(y)-c*Math.cos(y), far = level*Math.cos(x)+b*Math.sin(x), up = b*Math.cos(x)-level*Math.sin(x);
+        assert.ok(far>0 && Math.abs(across/far)<edge*half*aspect && Math.abs(up/far)<edge*half,`${at}: ${(across/far/half/aspect).toFixed(2)}, ${(up/far/half).toFixed(2)}`);
+      };
+      // The lips at each corner, as far apart as they get, with its head turned as it is.
+      const k = big, turn = facing.turn*m.towards, drop = feeding.drop*m.act;
+      for (const [ahead,right,down] of [[5,0,.17+drop],[5,0,-.2-feeding.lift*m.act],[4.6,.85,.1],[4.6,-.85,.1],[4.8,.5,drop],[4.8,-.5,drop]]) {
+        const d = ahead+facing.joint;
+        inside(place(m,k*(-facing.joint+d*Math.cos(turn)-right*Math.sin(turn)),k*(d*Math.sin(turn)+right*Math.cos(turn)),k*down),.97);
+      }
+      for (const ahead of [-1,1]) inside(place({...body},ahead,0),.97);
+    });
+    assert.ok(wide>feeding.wide*.95,`${at}: ${wide}`);
+  }
+});
+
+test('a whale shark looks at the turtle, sends its fish round it and swallows two mouthfuls of plankton, while the turtle waves', () => {
+  for (const still of [false,true]) for (const side of [-1,1]) {
+    let gulps = 0, open = false, waved = 0, round = 0, most = 0, leaned = 0, before = 0;
+    meet(side,{still},(whale,body)=>{
+      const m = whale.shark, wide = m.act>1.6;
+      if (wide && !open) gulps++;
+      if (!gulps) before = Math.max(before,whale.friend.wave);
+      open = wide;
+      waved = Math.max(waved,whale.friend.wave);
+      most = Math.max(most,whale.plankton.length);
+      leaned = Math.max(leaned,m.towards*side);
+      round = Math.max(round,whale.fish.filter(f=>from(body,f).away<2.3).length);
+      for (const p of whale.plankton) assert.ok(Number.isFinite(p.x+p.y+p.z+p.size+p.alpha) && p.alpha<=1);
+    });
+    assert.equal(gulps,2);
+    assert.ok(before>.5 && round>=4 && most===meeting.motes*(still ? meeting.calm : 1),`${before} ${round} ${most}`);
+    assert.ok(still ? leaned>.3 && leaned<.6 : leaned>.7,`${leaned}`);
+  }
+});
+
+test('a climb in the middle of a whale shark’s meeting ends it at once, and everything it was doing eases away', () => {
+  let since = 0, clear = 0;
+  meet(1,{drive:gentle=>gentle.whale.shark?.act>1.5 || since ? [0,-1] : [0,0]},(whale,body)=>{
+    if (!since && whale.shark.act<=1.5) return;
+    since += step;
+    if (since>step) assert.equal(body.speed,3.8);
+    if (since>1) assert.ok(!whale.gazing);
+    if (since>3 && since<4) {
+      clear++;
+      assert.ok(whale.shark.act<.9 && Math.abs(whale.shark.towards)<.05 && !whale.friend.wave && !whale.plankton.length);
+    }
+  });
+  assert.ok(clear>10);
 });
 
 test('the turtle can swim all the way round a sunfish', () => {

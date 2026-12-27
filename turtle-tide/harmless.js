@@ -82,6 +82,8 @@ export class Harmless {
   #rest(time) { for (const t of this.#turns) t.at = Math.max(t.at,this.#clock+time); }
 
   // How fast the turtle goes beside a whale shark, and the view of the two.
-  pace(turtle,speed,blocked,across,down) { return this.whale.pace(turtle,speed,blocked,step,across,down); }
+  pace(turtle,speed,blocked,across,down,still) { return this.whale.pace(turtle,speed,blocked,step,across,down,still); }
+  // What the turtle does as it waves to one, for motion.js.
+  get friend() { return this.whale.friend; }
   view(turtle,narrow,still) { return this.whale.view(turtle,narrow,still); }
 }
