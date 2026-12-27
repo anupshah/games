@@ -10,6 +10,7 @@ import { send, surface } from './sculpt.js';
 import { flow } from './surge.js';
 import { smooth, step, swell, waves } from './swim.js';
 import { breakers, haze } from './water.js';
+import { meeting } from './whale-shark.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
 export function goldBody() {

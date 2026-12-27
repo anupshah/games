@@ -932,7 +932,8 @@ function draw(dt) {
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches,whale:leap.members[0],crossing:leap.crossing});
   renderer.render(scene,camera);
   player.body.position.y = height;
-  if (Number(veil.style.opacity)!==rides.veil) veil.style.opacity = rides.veil;
+  const hidden = Math.max(rides.veil,glance.veil);
+  if (Number(veil.style.opacity)!==hidden) veil.style.opacity = hidden;
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
 }
