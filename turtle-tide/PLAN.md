@@ -86,7 +86,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [ ] [9. Another great current](progress-log/phase-9.md)
 - [ ] [10. Night dives](progress-log/phase-10.md)
 
-For what to do next, follow the [handover](progress-log/handover.md#what-to-do-in-order), not the first unticked phase. Most unticked phases are built, and are waiting for the player's review or a check on a phone. The orders below are the ones the phases were built in. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. On 2026-12-25 the player said the reviews and checks for all of Phases 1, 2 and 3 can be taken as done, since any problems would have come up in later comments. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
+For what to do next, follow the [handover](progress-log/handover.md#what-to-do-next), not the first unticked phase. Most unticked phases are built, and are waiting for the player's review or a check on a phone. The orders below are the ones the phases were built in. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. On 2026-12-25 the player said the reviews and checks for all of Phases 1, 2 and 3 can be taken as done, since any problems would have come up in later comments. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
 **Refinement order** — Run 1.1, 1.2, 1.2a, 1.3, 1.3a, 1.4, 1.4a, 1.4b and 1.4c in separate top-level sessions, starting with the first unchecked refinement. These refinements can proceed while the original Phase 1 playtest checks are open. Revisit those checks with the final look and route before starting Phase 2.
 
@@ -98,7 +98,7 @@ For what to do next, follow the [handover](progress-log/handover.md#what-to-do-i
 
 **Ideas added on 2026-12-22** - [3j](progress-log/phase-3j.md) saves a dive so it can be continued another day. [3k](progress-log/phase-3k.md) explains the animals, and should follow 3j. They run after 3i.
 
-Start a fresh top-level session for each phase on `codex/turtle-tide`. See [Running a phase](#running-a-phase) for model choices and handoff instructions. Keep feedback and refinements in the same session until the phase is ready for handoff.
+Work on `codex/turtle-tide`. Give each phase to a child session when the player is around, or to a subagent when they're away. See [Running a phase](#running-a-phase). Keep feedback and refinements in the same session until the phase is ready for handoff.
 
 ## The swim
 
@@ -153,11 +153,11 @@ Use Three.js 0.180.0 and WebGLRenderer. Both games share one copy, in `third-par
 
 ## Running a phase
 
-Aim for one commit per phase, including a separate commit for each subphase such as 1.2a. Include implementation, tests, plan updates and playtest refinements in that phase's commit. If the phase is already committed and feedback leads to more changes, amend its existing commit instead of adding another. If later commits follow it, fold the changes into the correct phase while preserving subsequent work. Keep unrelated planning, repository guidance and standalone fixes separate when they do not fit a phase.
+Aim for one commit when a phase is first finished, including a separate commit for each subphase such as 1.2a. Include implementation, tests, plan updates and playtest refinements in that phase's commit. If feedback leads to more changes after that, add a new commit with the same phase number. Keep unrelated planning, repository guidance and standalone fixes separate when they do not fit a phase.
 
 Use a single line for every commit message, with no body or trailers. Start phase commits with `Phase <number>:` followed by a short imperative summary, such as `Phase 1.2a: Swim freely in any direction` or `Phase 2.4: Add energy from fish`. Standalone commits need no phase prefix.
 
-Select the lead model when opening each session. Model and collaboration recommendations are in each phase file. The prompt conveys the intended split of work, and the session's model selector determines the lead. Use GPT-6.3 Astra for visual judgement and tightly coupled simulation work, and GPT-6.2 Sol for well-defined rules, state transitions and regression tests.
+Choose the model and effort for each piece of work. Phase files recommend them. Use high effort only for hard gameplay, medium for ordinary work and reviews, and Sonnet for simple, well-defined changes. The player sometimes gives work to a second LLM in its own worktree, such as GPT-6.3 Astra for visuals.
 
 ### Phase handoff
 
@@ -167,13 +167,13 @@ If using a child agent, give it the agreed interface, files, constraints and tes
 
 Keep the overview checklist and next phase in this file. Keep each phase’s current tasks, acceptance checks and next steps at the top of its phase file, with detailed decisions and evidence under Progress log, so a fresh session can resume without the previous conversation. Mark only verified items complete. Record the date, changes, tests, preview views and devices, unverified checks and any decisions affecting later phases. For visual work include a reproducible scene or camera position so the next session can compare the result.
 
-After major changes, serve an isolated snapshot on its own LAN port following [AGENTS.md](../AGENTS.md#wi-fi-previews) and verify the change in a new integrated browser tab before sharing the link. The browser can retain older modules after a reload. Share the computer’s Wi-Fi IP and port so the player can open the game on a phone on the same network. Include a direct link to the changed stretch. Keep one origin for tests of persistence or cache upgrades.
+After major changes, open the game in a new integrated browser tab and check the change before sharing a link. [Previews](../AGENTS.md#previews) says which address to use. Link straight to the changed part. Keep one address for tests of persistence or cache upgrades.
 
 ### Phase files
 
-The checklist links to one temporary file per phase or subphase in `progress-log/phase-<number>.md`. Each contains the detailed plan, copyable session prompt, tasks and acceptance checks first, then any reference views, then a separate **Progress log** section. All phase files and PLAN.md will be deleted when the project is finished; they are not runtime assets.
+The checklist links to one temporary file per phase or subphase in `progress-log/phase-<number>.md`. Each contains the detailed plan, copyable session prompt, tasks and acceptance checks first, then any reference views, then a separate **Progress log** section. All phase files and PLAN.md will be deleted when the project is finished; they are not runtime assets. Before deleting them, copy the technical choices and the list of what the player has approved into [AGENTS.md](AGENTS.md).
 
-Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
+[AGENTS.md](AGENTS.md) has the rules for every phase. Start here for the overview, phase order and shared handoff. Follow the checklist link for the selected phase and read its Plan section and relevant reference views. Read dated progress entries only when resuming unfinished work or needing prior feedback, evidence or test details. Open another phase file only for a named baseline, unresolved dependency or historical decision needed for the task. Do not load every phase or the full history by default. Reference views and comparison recipes live with their named phase.
 
 Next: the list in [the handover](progress-log/handover.md). Everything up to 5i has been reviewed, most recently [5i and the newest parts of 5f](progress-log/review-5i-5f.md). The whales, the great white and the rainbow fish have changed since then, after [the player's comments](progress-log/phase-5i.md#after-the-players-comments-2026-12-26). 4a, 4c, 5, 5c, 5d, 5e, 5f, 5g, 5i and 6 are built and waiting for the player. The player chose the picture (`learn1`) for 3n, and it's now in a new player's first dive. 3k keeps the pictures drawn by the game, and the player may think about photographs later. [3m, choosing where to go](progress-log/phase-3m.md), and [3o, help and settings](progress-log/phase-3o.md), are only ideas for later. The player's words and the rules for the run are in [the review file](progress-log/review-after-3d.md).
 
@@ -181,7 +181,7 @@ Update the detailed tasks, acceptance checks and prompt in the phase file; updat
 
 ## Merge and deployment
 
-1. Keep one commit per phase or subphase where possible on `codex/turtle-tide`, following the phase commit convention above. Keep unrelated changes separate. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
+1. Commit on `codex/turtle-tide`, following the phase commit convention above. Keep unrelated changes separate. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
 2. Fetch `origin` and rebase the feature branch onto the latest `origin/main`. Preserve each commit in order. Resolve worker conflicts by keeping main’s latest assets and behaviour plus Turtle Tide’s additions.
 3. Read `CACHE_NAME` from the updated main branch. For a deployment changing cached files, set the final value to **main’s version plus one**. Replace any stale feature-branch bump, even if Git reports no conflict. For example, if main advanced from v43 to v45, ship v46. Verify the final diff against main contains a single version change.
 4. Rerun the regression suites and offline upgrade checks after rebasing. Once approved for release, fast-forward main to the rebased tip with `git merge --ff-only codex/turtle-tide` from an up-to-date main. Preserve individual commits without squashing or creating a merge commit. If main advances again, repeat the rebase, version check and verification before publishing.
