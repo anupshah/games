@@ -56,11 +56,14 @@ The progress log is private to the owner's computer. `progress-log/` is a worktr
 - [Technical choices](PLAN.md#technical-choices) says which folder each script goes in.
 - Add each new file that the game loads to `ASSETS` in `worker.js`, and each new `try` mode to `screen/try-menu.js`. Tests fail if one is missing.
 - If several agents are working at once, only the coordinating session changes `worker.js`. The others list their new files in their report.
-- While you work, run only the test files you need. Run them all once at the end, from the repo root:
+- While you work, run only the test files you need, such as `node turtle-tide/tests/run.mjs book main`. Once at the end, and again after a rebase, run it without names:
 
 ```sh
-node --test turtle-tide/tests/*.test.mjs
+node turtle-tide/tests/run.mjs
 ```
+
+- Without names it leaves out each test file that has already passed with exactly the same code, in any worktree. That counts as running all the tests, so don't use `--all` to be sure. Changing something that most of the game uses, such as `turtle/swim.js`, still takes about 3 minutes.
+- Give a new test no more cases than it needs to catch the fault it's for. If it takes more than about 3 seconds by itself, use fewer.
 
 - The tests don't load the files that draw, so also open the game after changing one. Check it upright and on its side, at 390 x 844 and 844 x 390.
 - If you add something that's drawn, compare the frame time before and after.

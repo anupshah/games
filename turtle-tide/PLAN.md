@@ -140,7 +140,7 @@ Use Three.js 0.180.0 and WebGLRenderer. Both games share one copy, in `third-par
 - Follow [Meadow Hop's state pattern](../meadow-hop/state.js). Let `main.js` coordinate the loop. Publish phase, score, displayed air, urgent cue, snag status, end reason, session seconds and audio preferences through a local `GameState`. Apply a whole update before notifying watchers. Bind the HUD once.
 - Keep precise air, movement, collision and current timers in testable simulation modules. Advance in bounded fixed steps during play only. Reset elapsed time on resume. Keep mesh transforms and shader time out of reactive state.
 - Mirror [session timing](../meadow-hop/session.js) with game-specific storage keys. Keep the 10-minute session across replay and same-tab reload, exclude paused time and enforce a 1-minute break. Store the best score, the ten best dives and sound preferences separately in localStorage.
-- Run `node --test turtle-tide/tests/*.test.mjs` from the repo root once tests exist. Add tests alongside each phase. Use browser checks for visuals, input and frame pacing.
+- Run `node turtle-tide/tests/run.mjs` from the repo root. It leaves out the tests that a change can't affect. Add tests alongside each phase. Use browser checks for visuals, input and frame pacing.
 
 ## Running a phase
 

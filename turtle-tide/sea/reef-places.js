@@ -71,14 +71,15 @@ const wreck = i=>sites[i] ? {k:mount+1+i,...sites[i]} : null;
 // lives on a reef.
 const kelp = i=>i ? null : {k:mount+1+sites.length,...forest.at};
 
-const known = new Map();
+// This is looked up many times a frame, and a number is much quicker to find than a string.
+const known = {};
 function remember(group,i,j,make) {
-  const key = group+'/'+i+'/'+j;
-  if (known.has(key)) return known.get(key);
-  if (known.size>4000) known.clear();
+  const places = known[group] ??= new Map(), key = i*65536+j, had = places.get(key);
+  if (had!==undefined) return had;
+  if (places.size>4000) places.clear();
   const place = make(i,j);
-  if (place) Object.assign(place,{id:key,reach:reach[place.k]});
-  known.set(key,place);
+  if (place) Object.assign(place,{id:group+'/'+i+'/'+j,reach:reach[place.k]});
+  places.set(key,place);
   return place;
 }
 

@@ -163,10 +163,10 @@ export function inView(body,x,depth,z,sight=Infinity,tilt=0) {
 
 // How near a part of an animal came to the turtle on its way from one place to the next. This is the
 // whole path since the last step, not only where it ended.
-export function swept(old,now) {
-  const move = now.map((v,k)=>v-old[k]), length = move[0]**2+move[1]**2+move[2]**2;
-  const t = length ? clamp(-(old[0]*move[0]+old[1]*move[1]+old[2]*move[2])/length,0,1) : 0;
-  return Math.hypot(...old.map((v,k)=>v+t*move[k]));
+export function swept([a,b,c],now) {
+  const x = now[0]-a, y = now[1]-b, z = now[2]-c, length = x**2+y**2+z**2;
+  const t = length ? clamp(-(a*x+b*y+c*z)/length,0,1) : 0;
+  return Math.hypot(a+t*x,b+t*y,c+t*z);
 }
 
 export class Encounters {
