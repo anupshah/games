@@ -135,6 +135,18 @@ test('the seahorse holds on to its plant, and turns to look and bows', () => {
   assert.ok(front > .1 && front < .5, `${front}`);
 });
 
+test('a moray eel with a box stays out with the turtle close by, and comes out for the camera with the turtle right beside it', () => {
+  const {home, body, life, fish} = alone('moray');
+  const wait = (away, looks) => {
+    Object.assign(body, {x: home.x, z: home.z+away});
+    for (let i = 0; i < 240; i++) life.advance(body, 1/60, false, () => {}, i/60, fish, looks);
+    return fish.there;
+  };
+  assert.ok(wait(peeping.shy-.5, false));
+  assert.ok(!wait(peeping.touches-.4, false));
+  assert.ok(wait(peeping.touches-.4, true));
+});
+
 test('the moray eel leans out, slips back in when the turtle is very close, and looks out again', () => {
   const {home, body, life, fish} = alone('moray');
   run(life, body, 3);

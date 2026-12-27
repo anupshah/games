@@ -18,6 +18,7 @@ export const offering = {
   steady:.5, // An animal has to be easy to see for this long first,
   lost:.6, // and the line to it goes once it hasn't been for this long.
   lingers:3, // The box stays for this long after that, asking "What was that?", because the turtle soon swims past.
+  helps:8, // One that "Show me" can go back to has this long, because a small animal on a reef is easy to swim past.
   // An animal that goes past quickly. This much of a clear look is enough, and its box can still come this long after that. It asks
   // "What was that?" from the start, with no line, and stays for this long.
   glimpse:.25,
@@ -101,13 +102,13 @@ export class What {
     this.#reef = {id:null,kinds:new Set(),away:0};
   }
 
-  // `find` lists the animals about as {kind,m,x,depth,z,quick}, `easy` says whether the player has a clear view of one, and
+  // `find` lists the animals about as {kind,m,x,depth,z,quick}, `shows` says whether "Show me" could go to one, `easy` says whether the player has a clear view of one, and
   // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more, and `telling` is the same for something from recall(). Returns whether what's known
   // has changed, so that it can be saved.
-  advance(turtle,dt,{find,easy,quiet,telling=quiet,reef=()=>null}) {
+  advance(turtle,dt,{find,easy,quiet,telling=quiet,reef=()=>null,shows=()=>false}) {
     this.#wait -= dt;
     this.#since += dt;
-    if (this.subject) return this.#follow(turtle,dt,find,easy,this.subject.told ? telling : quiet);
+    if (this.subject) return this.#follow(turtle,dt,find,easy,this.subject.told ? telling : quiet,shows(this.subject));
     if (this.#told && (this.#told.left -= dt)<=0) this.#told = null;
     if (this.#told && telling) {
       this.subject = {...this.#told,gone:true};
@@ -197,11 +198,11 @@ export class What {
   }
 
   // Keep to the same animal. The divers are made again each frame, so theirs is the nearest one to where it was.
-  #follow(turtle,dt,find,easy,quiet) {
+  #follow(turtle,dt,find,easy,quiet,shows) {
     const s = this.subject;
     if (s.quick) {
       this.age += dt;
-      return quiet && this.age<(s.told ? offering.tells : offering.quick) ? false : this.#end();
+      return quiet && this.age<(s.told ? offering.tells : shows ? offering.helps : offering.quick) ? false : this.#end();
     }
     const same = find(s.kind).filter(a=>a.kind===s.kind), off = a=>Math.hypot(a.x-s.x,a.z-s.z,a.depth-s.depth);
     const now = same.find(a=>a.m===s.m) ?? same.filter(a=>off(a)<1.5).sort((a,b)=>off(a)-off(b))[0];
@@ -211,7 +212,8 @@ export class What {
     this.#lost = good && !s.gone ? 0 : this.#lost+dt;
     if (this.#lost>=offering.lost) s.gone = true;
     this.age += dt;
-    if (quiet && this.#lost<offering.lost+offering.lingers && this.age<offering.stays) return false;
+    // The time after it's out of view isn't cut short by how long the box was there before.
+    if (quiet && this.#lost<offering.lost+(shows ? offering.helps : offering.lingers) && (this.age<offering.stays || shows && s.gone)) return false;
     return this.#end();
   }
 

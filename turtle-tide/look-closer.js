@@ -27,6 +27,8 @@ export const closeup = {
   sides:[0,3,-3,7,-7], // and how far round it.
   tries:8, // How many places it looks for a way to.
   follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself.
+  far:29, // The furthest that it goes back to an animal the turtle has swum past.
+  waits:6, // The longest it looks at a place for an animal that's still coming out.
   steers:[.7,.15], // Steering changed by this much, for this long, brings the camera back.
   asks:3, // A challenge's button comes this long after its words,
   checks:1.5 // and is checked this often, because the turtle swims on.
@@ -39,8 +41,9 @@ const sizes = {
 };
 // The small fish of a reef never keep still, so they're shown from a little further off.
 const sizeOf = kind=>sizes[kind] ?? (kind!=='silver' && fishes[kind] ? [Math.max(.42,fishes[kind].long[1]*.8),0] : null);
-// Whether an animal, as in nearby.js, is one that a child could need help to find, and still there to look at.
-export const showable = a=>!!a && !a.gone && !a.quick && !!sizeOf(a.kind);
+// Whether an animal, as in nearby.js, is one that a child could need help to find. One that only dashes past isn't, but an octopus
+// that jets away stops at another coral.
+export const showable = a=>!!a && (!a.quick || a.kind==='octopus') && !!sizeOf(a.kind);
 
 const glide = t=>{ t = clamp(t,0,1); return t*t*t*(t*(6*t-15)+10); };
 // The way that one with a place of its own looks out, or undefined.
@@ -134,7 +137,8 @@ export class Closer {
   seeking = false; // It's for a challenge.
   veil = 0; // How much the picture is hidden, with reduced motion.
   sought = null; // What a challenge asks for, once there's a way to show it.
-  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #turn = 0; #was; #firm = 0; #since = 0;
+  offered = false; // Whether the animal with a box can be shown now.
+  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #again = 0; #waited = 0;
 
   // The dive waits for as long as this is true.
   get on() { return !!this.subject; }
@@ -153,7 +157,7 @@ export class Closer {
     this.#at = at;
     this.#eye = this.#first = {...at};
     this.#times = this.#still ? {there:fades,back:fades,soon:fades} : {there,back:back*there,soon:clamp(.5*there,...leaves)};
-    this.#part = this.#rate = this.#held = this.#turn = this.#firm = 0;
+    this.#waited = this.#part = this.#rate = this.#held = this.#turn = this.#firm = 0;
     this.#was = steering;
     return true;
   }
@@ -188,7 +192,8 @@ export class Closer {
     this.#part = clamp(this.#part+this.#rate*dt,0,1);
     if (this.#part===1 && !this.leaving) {
       this.#rate = 0;
-      this.#held += dt;
+      // One that hides says when it's out, and the look only counts from then.
+      if (this.subject.m?.there!==false || (this.#waited += dt)>closeup.waits) this.#held += dt;
       if (this.#held>=stays) this.leaving = true;
     }
     this.veil = this.#still ? smooth(1,.1,Math.abs(2*this.#part-1)) : 0;
@@ -228,6 +233,19 @@ export class Closer {
     Object.assign(r,{x:pitch,y:-yaw,z:roll});
     camera.zoom = half/tight;
     camera.updateProjectionMatrix();
+  }
+
+  // Whether the button of a box can show now. Once the turtle has gone past, there has to be a clear way back to the animal, and that's
+  // checked now and then. `find` says where it is.
+  offer(a,find,turtle,eye,aspect,dt) {
+    if (!showable(a) || !a.gone) {
+      this.#asked = null;
+      return this.offered = showable(a);
+    }
+    if (this.#asked===a && (this.#again -= dt)>0) return this.offered;
+    [this.#asked,this.#again] = [a,closeup.checks];
+    const now = find(a);
+    return this.offered = !!now && from(turtle,now).away<closeup.far && !!viewOf(eye,turtle,{...a,...now},aspect);
   }
 
   // Whether the button of a challenge can show now. It stays away until there's a clear way to what the challenge is about.

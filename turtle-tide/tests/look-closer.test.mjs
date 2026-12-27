@@ -127,10 +127,10 @@ test('the view follows an animal that swims off, and stays where it was once the
   assert.equal(closer.subject.x, x);
 });
 
-test('it is offered for small animals that are still there, and not for big ones, quick ones or things with no place', () => {
+test('it is offered for small animals, and not for big ones, ones that only dash past or things with no place', () => {
   for (const kind of ['seahorse', 'moray', 'puffer', 'octopus', 'clown', 'garibaldi', 'stingray', 'urchin']) assert.ok(showable({kind}), kind);
   for (const kind of ['humpback', 'whaleshark', 'wreck', 'ship', 'white', 'silver', 'gold', 'sand', 'coral']) assert.ok(!showable({kind}), kind);
-  assert.ok(!showable({kind: 'octopus', quick: true}) && !showable({kind: 'puffer', gone: true}) && !showable(null));
+  assert.ok(!showable({kind: 'puffer', quick: true}) && !showable({kind: 'flyingfish', quick: true}) && showable({kind: 'octopus', quick: true}) && !showable(null));
   const h = [...homes.values()].find(h => h.kind === 'seahorse'), [{turtle, eye}] = places(h, [12, 30]), closer = new Closer();
   const now = {kind: 'seahorse', at: h}, seek = values => { closer.seek({now, done: false, shown: true, age: 5, ...values}, turtle, eye, 1, 2); return closer.sought; };
   assert.equal(seek({age: 1}), null);
@@ -139,6 +139,34 @@ test('it is offered for small animals that are still there, and not for big ones
   assert.equal(seek({done: true}), null);
   assert.equal(seek({now: {kind: 'gold', at: null}}), null);
   assert.equal(seek({now: {kind: 'humpback', at: h}}), null);
+});
+
+test('after the turtle has swum past, it is offered while the animal is near enough and there is a clear way back to it', () => {
+  const h = [...homes.values()].find(h => h.kind === 'seahorse');
+  let behind = 0;
+  for (const {turtle, eye} of places(h, [8, 28])) {
+    turtle.yaw = turtle.heading += Math.PI; // The animal is behind the turtle now.
+    const closer = new Closer(), a = {kind: 'seahorse', gone: true, ...h}, ask = (find, animal = a) => closer.offer(animal, find, turtle, eye, 1, dt);
+    assert.ok(ask(() => h) && closer.offered);
+    assert.ok(closer.begin({...a}, {eye, yaw: turtle.yaw}, turtle, 1));
+    behind++;
+    assert.ok(!ask(() => null, {...a}) && !closer.offered); // It isn't there any more.
+    assert.ok(!ask(() => ({...h, x: turtle.x+closeup.far+1, z: turtle.z}), {...a}));
+    assert.ok(!ask(() => h, null) && !ask(() => h, {...a, kind: 'dolphin'}) && ask(() => null, {...a, gone: false}));
+  }
+  assert.ok(behind > 3);
+});
+
+test('the four seconds only start once an animal that hides is out, and the camera never waits for ever', () => {
+  const h = [...homes.values()].find(h => h.kind === 'moray'), [place] = places(h, [8, 20]), home = pictureOf(place);
+  const look = comes => {
+    const closer = new Closer(), m = {there: false};
+    closer.begin({...h, m}, {eye: place.eye, yaw: 0}, place.turtle, 1);
+    return whole(closer, home, time => { m.there = time > comes; }).length*dt;
+  };
+  const usual = look(0);
+  assert.ok(Math.abs(look(6)-usual-6) < 3 && look(6) > 6+closeup.stays);
+  assert.ok(Math.abs(look(99)-usual-closeup.waits) < .1);
 });
 
 test('the page has both buttons, with words for a screen reader', () => {

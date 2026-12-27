@@ -160,7 +160,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
   let otter = new Otter(), seen = false; // Whether the turtle is near enough to the otter to see it.
-  let company = new Companions(), last = 0, sighting = null, nextDivers, dive, people = [], settled = [], heard;
+  let company = new Companions(), last = 0, kept = 0, sighting = null, nextDivers, dive, people = [], settled = [], heard;
 
   function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
@@ -207,19 +207,20 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
     // Tells `add` about each animal close enough to ask about, as its kind, the animal, and where it is. The camera can look at one that's further off.
     near(swim,add,only,far=14) {
       const by = ({x,z})=>Math.abs(x-swim.x)<far && Math.abs(z-swim.z)<far;
-      for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (by(f)) add(h.kind,f);
+      for (const h of small.groups) if (h.seen>.6 && (!only || h.kind===only)) for (const f of h.fish) if (f.shown && by(f)) add(h.kind,f);
       for (const f of company.group?.fish ?? []) add('silver',f,{x:f.x,depth:f.depth,z:f.z,quick:!!f.off});
       for (const f of odd.fish) if (by(f)) add(f.kind,f);
       if (seen && by(otter)) add('otter',otter);
-      if (lookout.home && lookout.out>.7) {
-        const {x,y,z} = lookout.pose;
+      if (lookout.home && (lookout.out>.7 || kept)) {
+        const {x,y,z} = kept ? lookout.rest : lookout.pose;
         add('octopus',lookout,{x,depth:-y-.3,z,quick:!!lookout.spot}); // It swims off when it's startled.
       }
       for (const {ray,at} of settled) add('stingray',ray,{x:at.x,depth:-at.y,z:at.z});
       for (const p of people) add('diver',p,{x:p.x,depth:-p.y,z:p.z});
     },
     reset(seed,soon) { small.reset(); odd.reset(); otter = new Otter(); seen = false; company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[]}={}) {
+    // `asked` is the animal with a box, which stays out for as long as it has one, and `looks` is true while the camera looks at it.
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[],asked=null,looks=false}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
@@ -229,7 +230,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       company.advance(swim,dt,{clear,calm,gold,time},fish.add);
       fish.done();
       oddities.clear();
-      odd.advance(swim,dt,still,oddities.add,time);
+      odd.advance(swim,dt,still,oddities.add,time,asked,looks);
       for (const f of flyers) oddities.add(f,1);
       seen = otter.advance(swim,dt,time,still,clear);
       if (seen) {
@@ -281,10 +282,11 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
 
       // It sits out for a while, then slips down among the coral, or sooner if the turtle
       // comes close.
+      kept = asked===lookout ? looks ? 2 : 1 : 0;
       lookout.advance(home,swim,dt,({x,z,phase})=>{
         const cycle = (time+phase)%26;
         return look==='octopus' ? cycle<21 : (bold || cycle<15) && Math.hypot(x-swim.x,z-swim.z)>=hiding.shy;
-      });
+      },kept);
       if (lookout.out>.02) den.add(lookout.pose);
       den.done();
 

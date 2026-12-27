@@ -3917,6 +3917,24 @@ test('Show me holds the dive while the camera looks at the animal, and then it g
   assert.ok(speeds.length > was.steps+100 && Math.hypot(body.x-was.x, body.z-was.z) > 1);
 });
 
+test('Show me goes back to an animal that the turtle has swum past, for as long as its box is there', async t => {
+  const {game, seen, live: {body, speeds}} = await besideOne(t), at = {depth: 3}, look = beside;
+  let far = 20;
+  globalThis.beside = (swim, add) => { look(swim, (kind, first) => { Object.assign(at, {x: body.x-far*Math.sin(body.heading), z: body.z+far*Math.cos(body.heading)}); add(kind, first, at); }); };
+  game.run(5);
+  assert.ok(seen.box.subject.gone && seen.box.shows && !seen.box.looking);
+  far = 40;
+  game.run(2);
+  assert.ok(seen.box.subject.gone && !seen.box.shows);
+  far = 20;
+  game.run(1.6);
+  assert.ok(seen.box.shows);
+  const steps = speeds.length;
+  game.press('KeyV');
+  game.run(3);
+  assert.ok(seen.box.looking && speeds.length === steps);
+});
+
 test('steering, Escape or Show me again ends the look early, and none of them pauses the dive', async t => {
   for (const leave of [game => game.press('ArrowRight'), game => game.press('Escape'), game => game.press('KeyV')]) {
     const {game, seen, live: {speeds}} = await besideOne(t), steps = speeds.length;

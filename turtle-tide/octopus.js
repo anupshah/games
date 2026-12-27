@@ -14,6 +14,7 @@ export const hiding = {
   pulse:.85, // Each squeeze of its body lasts this long,
   thrust:[7.4,2.8], // and takes it from the first of these to the second, in metres a second.
   arch:.16, // How far over the coral it rises, as a share of the way.
+  touches:1.5, // While it has a box it only ducks for a turtle that's this close.
   gathers:.3 // How long its arms take to stream out behind, or to come back.
 };
 
@@ -96,9 +97,19 @@ export class Lookout {
   spot = null; // Where it is when that isn't its den.
   #hop = null;
 
-  // `wants` says whether an octopus would be out at a den.
-  advance(nearest,swim,dt,wants) {
-    if (!nearest || !this.home || Math.hypot(this.home.x-swim.x,this.home.z-swim.z)>=hiding.seen && !this.#hop) {
+  // Whether it's out and has stopped, so there's something to look at.
+  get there() { return !this.#hop && this.out>.9; }
+  // Where it is once it's out, or where it's on its way to.
+  get rest() {
+    const {home,spot} = this, h = this.#hop;
+    return h ? {x:home.x+h.x,y:home.y+h.y,z:home.z+h.z} : spot ?? home;
+  }
+
+  // `wants` says whether an octopus would be out at a den. `kept` is 1 while it has a box and 2 while the camera looks at it, so that
+  // it stays out, or comes back up where it is.
+  advance(nearest,swim,dt,wants,kept=0) {
+    const stays = kept && this.home;
+    if (!stays && (!nearest || !this.home || Math.hypot(this.home.x-swim.x,this.home.z-swim.z)>=hiding.seen && !this.#hop)) {
       this.home = nearest;
       this.out = Number(!!nearest && wants(nearest));
       this.#hop = this.spot = null;
@@ -109,13 +120,18 @@ export class Lookout {
     this.beat += 1.5*dt;
     this.jet = near(this.jet,0,dt,hiding.gathers);
     // One that's out slips down before another comes up.
-    if (this.out<=.02) {
+    if (this.out<=.02 && !stays) {
       this.home = nearest;
       this.spot = null;
     }
-    const want = Number(this.home===nearest && !this.spot && wants(this.home));
-    if (!want && this.out>.9 && !this.spot && this.#startle(swim)) return;
+    const want = Number(stays ? kept>1 || !this.#touched(swim) : this.home===nearest && !this.spot && wants(this.home));
+    if (!want && !stays && this.out>.9 && !this.spot && this.#startle(swim)) return;
     this.out += clamp(want-this.out,-dt/hiding.hides,dt/hiding.emerges);
+  }
+
+  #touched(swim) {
+    const {x,y,z} = this.rest;
+    return Math.hypot(x-swim.x,z-swim.z,y+.5+swim.depth)<hiding.touches;
   }
 
   // Push off for a perch that's away from the turtle and off to one side, where a player can see it go.

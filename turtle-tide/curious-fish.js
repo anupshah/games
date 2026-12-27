@@ -45,8 +45,8 @@ export const fanning = {near:7.5, rest:.35, time:.5};
 export const spinning = {near:7, turns:2, lasts:1.7, again:3.2, rests:[1.2,2.6], hop:[1,2.4]};
 // The seahorse turns to look when the turtle is `near`, and bows.
 export const bowing = {near:8.5, bows:2, lasts:2.2, again:7, droop:.5};
-// The moray eel leans out of its hole, looks at the turtle, and slips back in when it's very close.
-export const peeping = {near:10, shy:2.7, safe:1.3, inside:.28, hides:.35, emerges:.9, breath:.42};
+// The moray eel leans out of its hole, looks at the turtle, and slips back in when it's very close, or only when it `touches` while it has a box.
+export const peeping = {near:10, shy:2.7, safe:1.3, inside:.28, touches:1.2, hides:.35, emerges:.9, breath:.42};
 // The garibaldi in the kelp forest guards its own rock. It comes out to meet the turtle when it's `near`, stops this far in front, shakes its
 // tail, and goes with it until it's `far` enough from the rock. In between it tidies its nest.
 export const guarding = {near:9.5, far:7.5, front:2.5, pace:1.9, shakes:.8, again:3.4, tidies:2.2, every:7};
@@ -271,10 +271,11 @@ const lives = {
   moray:{
     begin(f) { Object.assign(f,{look:0,hiding:false,effort:1,aim:[0,0]}); },
     live(f,turtle,seen,dt,still) {
-      const {near:close,shy,safe,inside,hides,emerges,breath} = peeping;
-      f.hiding = seen.away<shy+(f.hiding ? safe : 0);
+      const {near:close,shy,safe,inside,touches,hides,emerges,breath} = peeping;
+      f.hiding = f.kept<2 && seen.away<(f.kept ? touches : shy)+(f.hiding ? safe : 0);
       const about = .88+.12*Math.sin(f.age*.37);
       f.effort = near(f.effort,f.hiding ? inside : about,dt,f.hiding ? hides : emerges);
+      f.there = f.effort>.7;
       const want = seen.away<close ? clamp(turned(facing(seen)-f.home.yaw),-.8,.8) : .5*Math.sin(f.age*.29);
       f.look = near(f.look,want,dt,.5);
       f.beat += dt*2*Math.PI*(still ? .12 : .36);
@@ -368,7 +369,7 @@ function aside(f,turtle,dt) {
 
 function wake(home) {
   const f = {home,kind:home.kind,seed:home.seed,x:home.x,z:home.z,depth:home.depth,yaw:home.yaw,pitch:0,roll:0,vx:0,vy:0,vz:0,sx:0,sz:0,side:0,turns:1,spin:0,aim:[0,0],
-    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0,water:{x:0,z:0}};
+    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0,kept:0,water:{x:0,z:0}};
   if (!home.fixed) {
     f.x += home.wide*Math.sin(f.turn);
     f.z += home.wide*Math.cos(f.turn*1.31+1);
@@ -386,8 +387,8 @@ export class CuriousFish {
     this.#look = 0;
   }
 
-  // `still` is for reduced motion. `visit` hears about each one, and how big it looks from 0 to 1.
-  advance(turtle,dt,still=false,visit=()=>{},time=0) {
+  // `still` is for reduced motion. `asked` is the one with a box, and `looks` is true while the camera looks at it. `visit` hears about each one, and how big it looks from 0 to 1.
+  advance(turtle,dt,still=false,visit=()=>{},time=0,asked=null,looks=false) {
     const [clear,gone] = curious.sight;
     if ((this.#look -= dt)<=0 || !dt && !this.fish.length) {
       this.#look = curious.look;
@@ -395,6 +396,7 @@ export class CuriousFish {
       this.fish = homesNear(turtle).filter(h=>Math.hypot(h.x-turtle.x,h.z-turtle.z)<gone+(had.has(h) ? 5 : 3)).map(h=>had.get(h) ?? wake(h));
     }
     for (const f of this.fish) {
+      f.kept = f===asked ? looks ? 2 : 1 : 0;
       // The ones that swim move with the water. The others hold on.
       if (!f.home.fixed) {
         const water = flow(f.home.x,f.home.z,f.home.depth,time);

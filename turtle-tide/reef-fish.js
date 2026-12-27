@@ -445,6 +445,7 @@ export class ReefFish {
         const f = h.fish[n];
         if (go) this.#move(h,f,time,go,close,swim,speed,sin,cos);
         const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = h.seen*smooth(sight,sight*.8,away);
+        f.shown = size>.5; // Big enough to pick out.
         if (size) visit(f,size);
       }
     }

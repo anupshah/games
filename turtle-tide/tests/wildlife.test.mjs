@@ -183,6 +183,47 @@ test('an octopus that has somewhere to go jets away from the turtle, and otherwi
   assert.ok(still.at(-1).out === 0 && still.at(-1).y < home.y-1);
 });
 
+test('an octopus with a box stays out with the turtle closer than it likes, and comes back up for the camera', () => {
+  const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: [{x: 0, z: -9, y: -10}]};
+  const turtle = {x: 0, z: 4, depth: 6}, life = new Lookout(), wants = () => Math.hypot(turtle.x, turtle.z) > hiding.shy;
+  const run = (seconds, kept) => { for (let i = 0; i < seconds/dt; i++) life.advance(home, turtle, dt, wants, kept); };
+  life.advance(home, {...turtle, z: 12}, dt, () => true);
+  run(12, 1);
+  assert.ok(life.there && !life.spot);
+  // Once the box has gone, it jets off as usual. A box that comes then finds it on the other coral, where it stays.
+  run(.5, 0);
+  assert.ok(!life.there && life.spot);
+  assert.deepEqual([life.rest.x, life.rest.z], [0, -9]);
+  run(9, 1);
+  assert.ok(life.there && Math.hypot(life.pose.x, life.pose.z+9) < .1);
+  run(9, 0);
+  assert.equal(life.out, 0);
+  // It's all the way down, with the turtle right on top of it.
+  Object.assign(turtle, {z: 0, depth: 7.5});
+  run(3.4, 1);
+  assert.equal(life.out, 0);
+  run(hiding.emerges+.1, 2);
+  assert.ok(life.there);
+});
+
+test('the turtle and the camera find a real octopus where it is, 4 m away', t => {
+  t.mock.method(ReefFish.prototype, 'advance', () => {});
+  const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''}), scenes = {add() {}}, den = places.map(denOf).find(Boolean), life = wildlife(scenes, material, {}), turtle = {x: den.x, z: den.z+14, depth: 3, heading: 0, yaw: 0, speed: 0};
+  const camera = {updateMatrixWorld() {}};
+  let time = 60-den.phase%26, asked, looks = false;
+  const run = seconds => { for (let i = 0; i < seconds*60; i++) life.draw(turtle, time += 1/60, false, {asked, looks, quiet: false, camera}); }, find = () => { let found = null; life.near(turtle, (kind, m, at) => { if (kind === 'octopus') found = {m, ...at}; }, 'octopus', 60); return found; };
+  life.draw(turtle, time, false, {quiet: false, camera});
+  for (let i = 0; i < 26 && !find()?.m.there; i++) run(1);
+  asked = find().m;
+  assert.ok(asked.there);
+  turtle.z = den.z+4;
+  run(30); // Longer than all the times it sits out and hides by itself.
+  assert.ok(find() && Math.hypot(find().x-den.x, find().z-den.z) < .1 && asked.there);
+  asked = null;
+  run(10);
+  assert.equal(find(), null);
+});
+
 test('divers near the shore never swim into the sand', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {}); // The small fish take a while, and don't matter here.
   const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''});

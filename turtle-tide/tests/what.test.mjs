@@ -104,6 +104,19 @@ test('once the turtle has swum past, there are a few seconds left to ask what th
   assert.ok(Math.abs(gone/60-offering.lingers) < .1 && about > gone);
 });
 
+test('a small animal that Show me can go back to has a box for longer after the turtle has swum past, however long it had one before', () => {
+  for (const seen of [180, 560]) for (const quick of [false, true]) {
+    const what = new What({}, true);
+    let gone = 0;
+    for (let i = 0; i < 1500; i++) {
+      const easy = i < seen;
+      what.advance(turtle, 1/60, {find: () => easy ? [{...at('octopus'), quick}] : [], easy: () => easy, quiet: true, shows: () => true});
+      if (what.subject?.gone) gone++;
+    }
+    assert.ok(Math.abs(gone/60-offering.helps) < .1, `${gone/60}`);
+  }
+});
+
 test('dangerous sharks and the jellyfish that sting have a box only from far off', () => {
   for (const [kind, near] of [['white', 20], ['tiger', 25], ['mauve', 8]]) {
     assert.ok(subjects[kind].least > near);

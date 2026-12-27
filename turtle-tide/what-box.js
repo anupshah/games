@@ -98,10 +98,10 @@ export function whatBox(camera,open,show) {
         aim = Number(!subject.quick);
       }
       const {gone} = subject, t = shape(body);
-      if (gone && !still) label.textContent = past;
+      if (gone && !still) label.textContent = looking ? here : past;
       if (more(shows,!!looking,called)) look = 0;
-      const p = gone && at ? at : looking ? project(looking.x,-looking.depth,looking.z) : project(subject.x,-subject.depth,subject.z), reach = gone && at ? at.reach : looking ? looking.half*p.scale : round(subject.size,p.scale);
-      aim = clamp(aim+(gone ? -dt : dt)/fade,0,1);
+      const left = gone && at && !looking, p = left ? at : looking ? project(looking.x,-looking.depth,looking.z) : project(subject.x,-subject.depth,subject.z), reach = left ? at.reach : looking ? looking.half*p.scale : round(subject.size,p.scale);
+      aim = clamp(aim+(gone && !looking ? -dt : dt)/fade,0,1);
       if ((look -= dt)<=0) {
         look = settle;
         size = {width:pair.offsetWidth,height:pair.offsetHeight,step:button.offsetHeight+margin}; // The words and the screen can change.

@@ -560,9 +560,9 @@ function showMe() {
   if (game.phase!=='playing') return;
   if (glance.on) return glance.leave();
   const {x,y,z} = camera.position, seeking = !wonder.subject, a = wonder.subject ?? glance.sought;
-  if (!showable(a)) return;
+  if (seeking ? !showable(a) : !glance.offered) return;
   Object.assign(a,whereabouts(a));
-  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:!seeking,steering:steering(),seeking})) return;
+  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:!seeking && !a.gone,steering:steering(),seeking})) return;
   // What a challenge asks for has a ring and a box of its own while the camera is there.
   if (seeking) wonder.subject = Object.assign(a,subjects[a.kind]);
   cheer = 0;
@@ -910,7 +910,7 @@ function draw(dt) {
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:world,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus' || glance.on,
-    quiet:game.phase==='playing' && !glance.on && free() && !visit.state,
+    quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});
@@ -1448,7 +1448,7 @@ const calm = ()=>unhurried() && !pressing() && swim.depth>Math.min(1,deepest(swi
 let filed = 0, pages = 0; // How much the book had in it when it was last looked at.
 function curious(dt) {
   const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
-  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),telling:unhurried(),reef:()=>reefHere(swim)});
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),telling:unhurried(),reef:()=>reefHere(swim),shows:showable});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
   const size = Object.keys(known).length+chart.found.size;
@@ -1459,6 +1459,7 @@ function curious(dt) {
   }
   suggest(sea,dt);
   const {x,y,z} = camera.position;
+  glance.offer(wonder.subject,whereabouts,swim,{x,z,depth:-y},camera.aspect,dt);
   glance.seek(challenge,swim,{x,z,depth:-y},camera.aspect,dt);
 }
 // The small challenges. One never starts, and goes at once, when there's danger about, a race, a diver to meet, a wall of
@@ -1699,7 +1700,7 @@ function frame(now) {
     player.mouth(0),!!air.warning,gentle.matches,game.phase==='countdown' ? 1 : dt);
   showLesson?.draw(lesson,player.body.position,game.phase==='playing',dt);
   const looks = glance.frame;
-  if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && showable(wonder.subject) && !(glance.on && glance.leaving),looks);
+  if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
   if (!study) show(homeward,game.phase==='countdown' ? 1 : dt);
