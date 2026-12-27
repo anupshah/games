@@ -9,8 +9,7 @@ import { ball } from './race.js';
 import { send, surface } from './sculpt.js';
 import { flow } from './surge.js';
 import { smooth, step, swell, waves } from './swim.js';
-import { haze } from './water.js';
-import { meeting } from './whale-shark.js';
+import { breakers, haze } from './water.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
 export function goldBody() {
@@ -75,16 +74,22 @@ const landing = {
 // nothing shows which part of it is out of the water.
 const rising = {many:420, few:168, long:2.7, wide:2.5, deep:4.5, falls:5.3, lasts:6.5, thins:[1.6,3.8], reach:22, grows:[2.6,3], ring:[2.4,6], crest:0};
 const f = n=>n.toFixed(2);
-function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thins,reach,grows,ring:[near,out],crest}) {
-  const uniforms = {ripple,time,age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
+function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,falls,lasts,thins,reach,grows,ring:[near,out],crest}) {
+  const uniforms = {ripple,time,takeoff,impact,lens:{value:0},age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
   // Two kinds go down, lumps of foam and bubbles, and two go up, lumps of spray and drops. The kinds are mixed all along the list, so low
   // quality can draw just the start of it.
-  const kinds = [1,0,0,3,0,2,0,crest ? 3 : 0,1,2,0,0,2], seeds = new Float32Array(many*4), random = randomSource(7);
+  const drops = crest ? 48 : 0;
+  const kinds = [1,0,0,3,0,2,0,crest ? 3 : 0,1,2,0,0,2], seeds = new Float32Array((many+drops)*4), random = randomSource(7);
   for (let i=0; i<many; i++) seeds.set([random(),random(),random(),kinds[i%kinds.length]],i*4);
+  // Put the spray that hits the lens just after the first batch, so both qualities get it.
+  if (drops) {
+    seeds.copyWithin(4*(few+drops),4*few,4*many);
+    for (let i=0; i<drops; i++) seeds.set([random(),random(),random(),5],4*(few+i));
+  }
   // Stagger some of the drops so that water keeps running off the whale after the first burst.
   if (!crest) for (let i=2; i<many; i+=4) seeds[4*i+3] = 4;
   const pieces = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
-  pieces.instanceCount = many;
+  pieces.instanceCount = many+drops;
   pieces.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
   const place = `
     uniform vec3 at;
@@ -93,7 +98,7 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
   const cloud = new THREE.Mesh(pieces,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:place+`
       attribute vec4 seed;
-      uniform float age;
+      uniform float age, lens;
       varying vec2 v, own;
       varying float bright, lump, worn, low;
       vec3 down(float t,float size) {
@@ -113,6 +118,28 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
         return vec3(ends*(${f(long)}*(.55+.45*seed.y)+out_*t),.3*lump+quick*t-${f(falls/2)}*t*t,sin(a)*(${f(wide)}*(.6+.5*seed.y)+out_*1.25*t));
       }
       void main() {
+        // A few drops strike the glass, cling briefly and start to run. Keep them on the
+        // screen as the camera dips and the turtle rolls beneath them.
+        if (seed.w>4.5) {
+          float t = age-.22-.24*fract(seed.y*6.);
+          bright = lens*smoothstep(0.,.055,t)*(1.-smoothstep(1.05,1.85,t));
+          if (bright<.01) { gl_Position = vec4(0.,0.,2.,1.); return; }
+          float run = max(0.,t-.26*fract(seed.x*9.));
+          float fall = run*run*(.23+1.16*seed.z);
+          float aspect = projectionMatrix[0][0]/projectionMatrix[1][1];
+          // On contact the spray spreads into a splash before it gathers into beads.
+          low = 1.-smoothstep(0.,.28,t);
+          float radius = (.014+.064*seed.z*seed.z)*(1.+2.15*low);
+          vec2 scale = radius*min(vec2(aspect,1.),vec2(1.,1./aspect));
+          vec2 hit = vec2(2.*seed.x-1.,1.-1.48*seed.y);
+          worn = min(10.,fall/scale.y);
+          own = vec2(seed.x*33.,fall/scale.y);
+          v = position.xy;
+          v.y += .5*(1.+v.y)*worn;
+          lump = 2.;
+          gl_Position = vec4(hit+v*scale-vec2(0.,fall),-.99,1.);
+          return;
+        }
         float rises = step(1.5,seed.w), t = age-.22*seed.y*rises-.12*seed.x;
         if (seed.w>3.5) t -= 3.1*seed.z;
         lump = mod(seed.w,2.);
@@ -147,6 +174,24 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
       varying vec2 v, own;
       varying float bright, lump, worn, low;
       void main() {
+        if (lump>1.5) {
+          // A narrow wet trail follows the round, bright foot of each drop.
+          vec2 p = v;
+          p.x += .17*sin(own.x+.74*(own.y-p.y));
+          float trail = smoothstep(.1,1.4,p.y);
+          float width = mix(.81,.34,trail)*(1.-.48*smoothstep(0.,1.,p.y/(1.+worn)));
+          vec2 q = vec2(p.x/width,p.y-clamp(p.y,0.,worn));
+          float r = length(q);
+          if (low>0.) r += low*.85*(texture2D(ripple,v*.23+own.x).b-.4);
+          if (r>1.) discard;
+          float glint = 1.-smoothstep(.08,.31,length(p-vec2(-.28,.4)));
+          float light = glint+.87*smoothstep(.42,.91,-p.y)+.28*smoothstep(.65,1.,r);
+          float shade = smoothstep(.3,.83,r)*(1.-smoothstep(.83,1.,r));
+          vec3 tint = mix(vec3(.43,.88,.97),vec3(.015,.19,.26),shade);
+          float alpha = (.16+.38*shade+light)*(1.-.49*trail)*(1.-smoothstep(.84-.45*trail,1.,r));
+          gl_FragColor = vec4(mix(tint,vec3(.96,1.,1.),min(1.,light+.44*low)),bright*min(.92,alpha));
+          return;
+        }
         float r = dot(v,v), shape;
         if (r>1.) discard;
         if (lump>.5) {
@@ -159,7 +204,7 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
         gl_FragColor = vec4(mix(vec3(.96,1.,1.),vec3(.60,.88,.95),low*(.35+.65*lump)),min(.96,shape*bright));
       }`}));
   // The foam on the surface: a wide patch that breaks up, a ring that spreads out and slows down, and the crest of the wave that reaches the turtle.
-  const spokes = 48, rings = 20, points = [], faces = [];
+  const spokes = 80, rings = 40, points = [], faces = [];
   for (let i=0; i<=rings; i++) for (let k=0; k<=spokes; k++) {
     points.push(2*Math.PI*k/spokes,(i/rings)**1.5*reach,0);
     if (i && k) {
@@ -173,12 +218,18 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
   const foam = new THREE.Mesh(disc,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:place+`
       uniform float time;
+      ${breakers}
       varying vec2 v;
       varying float far;
       void main() {
         v = position.y*vec2(cos(position.x),sin(position.x));
         vec3 p = around(vec3(v.x,0.,v.y));
         p.y = -.10${waves.map(([high,a,b,rate])=>`+${f(high*100)}*.01*sin(${f(a)}*p.x+${f(b)}*p.z+${f(rate)}*time)`).join('')};
+        vec2 slope = vec2(0.);
+        float crest = 0.;
+        breakers(p,slope,crest);
+        // Bubbles churn below the tips of the breakers.
+        p.y -= .38*crest;
         vec4 q = viewMatrix*vec4(p,1.);
         far = length(q.xyz);
         gl_Position = projectionMatrix*q;
@@ -195,8 +246,8 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
         float patch_ = smoothstep(1.15,.45,length(v/vec2(${f(long)}+${f(grows[0])}*grown,${f(wide)}+${f(grows[1])}*grown))*(1.+.7*(rough-.5)))*smoothstep(1.,.35,gone);
         float out_ = ${f(near)}+${f(out)}*grown, ring = smoothstep(1.4+3.6*grown,.3,abs(edge-out_))*smoothstep(.75,.1,gone);
         float crest = (r-${f(wave.from)}-${f(wave.speed)}*age)/.9, front = exp(-crest*crest)*smoothstep(${f(reach-2)},14.,r)*${f(crest)};
-        // It starts as a solid sheet, and holes open in it.
-        float much = max(max(patch_,ring)*(1.-.42*smoothstep(1.2,4.5,age)),.8*front), thick = smoothstep(.80-.55*much,.95-.55*much,rough+.13*much);
+        // The foam breaks into smaller patches as it spreads.
+        float much = max(max(patch_,ring)*(1.-.42*smoothstep(1.2,4.5,age)),.8*front), thick = smoothstep(.80-.40*much,.95-.36*much,rough+.045*much);
         float cover = (thick*.95+.16*much)*smoothstep(0.,.25,much)*smoothstep(0.,.12,age)*smoothstep(1.5,5.,far)*exp(-.32*(${haze('far')}));
         if (cover<.01) discard;
         gl_FragColor = vec4(mix(vec3(.55,.88,.97),vec3(.96,1.,1.),thick),min(.95,cover));
@@ -210,9 +261,10 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
   });
   const show = on=>both.forEach(mesh=>{ mesh.visible = on; });
   return {
-    start({x,z,yaw},less) {
+    start({x,z,yaw,surface=0},less) {
       uniforms.at.value.set(x,z,yaw);
-      pieces.instanceCount = less ? few : many;
+      uniforms.lens.value = smooth(.5,1,surface);
+      pieces.instanceCount = (less ? few : many)+drops;
       born = -1;
     },
     move({x,z}) { uniforms.at.value.set(x,z,uniforms.at.value.z); },
@@ -369,9 +421,10 @@ export function effects(scene,solid) {
   }
   // A dolphin diving back in after a leap pulls a trail of bubbles down with it, and leaves rings
   // of foam on the waterline. A whale's is much bigger, and has `few` pieces in low quality.
-  function splash({x,z,yaw},kind,few=false) {
+  function splash(body,kind,few=false) {
+    if (kind==='whale') return crash.start(body,few);
+    const {x,z,yaw} = body;
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    if (kind==='whale') return crash.start({x,z,yaw},few);
     for (let i=0; i<26; i++) {
       const along = 1.5*Math.random(), side = (Math.random()-.5)*.7;
       emit(x+sin*along+cos*side,-.15-.75*along,z-cos*along+sin*side,sin*(1+3*Math.random())+(Math.random()-.5)*1.4,-1.8*Math.random(),-cos*(1+3*Math.random())+(Math.random()-.5)*1.4,false).size *= 1.6+2.2*Math.random();

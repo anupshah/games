@@ -238,6 +238,30 @@ const broad = waves.map(([amp,a,b,rate]) => `
     gradient += ${amp} * k * cos(phase);
   }`).join('')+liftShader;
 
+// Move the foam and the surface together when the whale leaps.
+export const breakers = `
+      uniform vec4 takeoff, impact;
+      // A train of short, steep waves. The leading crest of the landing travels with the wave that rolls the turtle.
+      void rings(inout vec3 world, inout vec2 gradient, inout float crest, vec4 source, float speed, float lengthOfWave) {
+        if (source.w<=0.) return;
+        vec2 d = world.xz-source.xy;
+        float r = length(d), behind = 4.+source.z*speed-r;
+        if (behind<0. || r>38.) return;
+        float strength = source.w*smoothstep(0.,2.,behind)*(1.-smoothstep(18.,38.,r));
+        // Crossing ripples break up the rings, especially where the spray comes back down.
+        float chop = sin(dot(d,vec2(.83,.49))+source.z*2.)+.52*sin(dot(d,vec2(-1.3,1.1))-source.z*3.);
+        float phase = (r-source.z*speed)*lengthOfWave+.83*chop;
+        float h = strength*(.68*sin(phase)+.32*sin(phase*1.73));
+        // Only lift the water. A trough must never expose a camera just below the surface.
+        world.y += .5*(strength+h);
+        gradient += .5*strength*lengthOfWave*(.68*cos(phase)+.554*cos(phase*1.73))*d/max(.1,r);
+        crest += max(0.,h)*(.65+.22*chop);
+      }
+      void breakers(inout vec3 world, inout vec2 gradient, inout float crest) {
+        rings(world,gradient,crest,takeoff,6.,2.2);
+        rings(world,gradient,crest,impact,11.,1.6);
+      }`;
+
 // The same 320 by 320 cells in one instanced draw. Tile centres and
 // vertices are in whole cells so both sides of a seam use the same point.
 const spacing = .3, cells = 20, across = 16, half = cells*across/2;
@@ -274,24 +298,8 @@ function surface(uniforms) {
       uniform float time;
       varying vec3 world;
       varying vec2 gradient;
-      uniform vec4 takeoff, impact;
       varying float crest;
-      // A train of short, steep waves. The leading crest of the landing travels with the wave that rolls the turtle.
-      void rings(vec4 source, float speed, float lengthOfWave) {
-        if (source.w<=0.) return;
-        vec2 d = world.xz-source.xy;
-        float r = length(d), behind = 4.+source.z*speed-r;
-        if (behind<0. || r>38.) return;
-        float strength = source.w*smoothstep(0.,2.,behind)*(1.-smoothstep(18.,38.,r));
-        // Crossing ripples break up the rings, especially where the spray comes back down.
-        float chop = sin(dot(d,vec2(.83,.49))+source.z*2.)+.52*sin(dot(d,vec2(-1.3,1.1))-source.z*3.);
-        float phase = (r-source.z*speed)*lengthOfWave+.83*chop;
-        float h = strength*(.68*sin(phase)+.32*sin(phase*1.73));
-        // Only lift the water. A trough must never expose a camera just below the surface.
-        world.y += .5*(strength+h);
-        gradient += .5*strength*lengthOfWave*(.68*cos(phase)+.554*cos(phase*1.73))*d/max(.1,r);
-        crest += max(0.,h)*(.65+.22*chop);
-      }
+      ${breakers}
       attribute vec2 tile;
       uniform float metre[${half+1}];
       void main() {
@@ -301,8 +309,7 @@ function surface(uniforms) {
         gradient = vec2(0.);
         ${broad}
         crest = 0.;
-        rings(takeoff,6.,2.2);
-        rings(impact,11.,1.6);
+        breakers(world,gradient,crest);
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: ocean + paddled + `
@@ -312,6 +319,7 @@ function surface(uniforms) {
       uniform vec3 contact;
       varying float crest;
       uniform vec3 surfaceView;
+      uniform vec4 takeoff, impact;
       uniform vec3 breach;
       uniform vec3 opening;
       uniform vec2 travel;
@@ -369,6 +377,18 @@ function surface(uniforms) {
         float width = .0013 + blur*blur*.08;
         float sparkle = exp((glare-1.)/width)*.0013/width;
         return sky + vec3(1.,.86,.61)*(.32*pow(glare,13.)+.32*pow(glare,110.)+2.5*sparkle);
+      }
+
+      // The near edge of the split view cuts through the rings. Measure sideways from each splash
+      // in metres, so the crests run out from the whale even when the player turns.
+      float breaker(vec4 source, vec2 right, float side, float chop, float speed) {
+        if (source.w<=0.) return 0.;
+        vec2 away = source.xy-cameraPosition.xz;
+        float x = side*length(away)-dot(away,right);
+        float behind = 4.+source.z*speed-abs(x);
+        float phase = behind*.89+.32*sin(1.55*x+source.z*4.)+1.45*chop+.55*sin(.71*x);
+        float peak = .5+.34*sin(phase)+.16*sin(phase*1.68);
+        return source.w*smoothstep(0.,2.,behind)*(.05+.8*peak+.32*chop);
       }
 
       // On the far side of the breaking waves the sea flattens into a thin strip at the horizon.
@@ -435,13 +455,20 @@ function surface(uniforms) {
         if (surfaceView.z>0.) {
           vec2 toSea = surfaceView.xy-cameraPosition.xz;
           float level = -cameraPosition.y*dot(ray.xz,toSea)/max(1.,dot(toSea,toSea));
-          float side = dot(ray.xz,vec2(viewMatrix[0][0],viewMatrix[2][0]));
+          vec2 right = vec2(viewMatrix[0][0],viewMatrix[2][0]);
+          float side = dot(ray.xz,right);
           float chop = textureLod(ripple,vec2(side*1.6,time*.13),1.).b-.5;
-          float rim = level+.004+.009*sin(17.*side+time*3.)+.028*chop;
+          float wake = breaker(takeoff,right,side,chop,6.);
+          float crash = breaker(impact,right,side,chop,11.);
+          float rim = level+.004+.009*sin(17.*side+time*3.)+.028*chop+.092*wake+.14*crash;
           float line = rim+1.14*pow(1.-surfaceView.z,2.);
           float edge = ray.y-line;
           dry = smoothstep(-.008,.004,edge);
-          lipLight = 1.-smoothstep(.001,.009,abs(edge));
+          // White caps spill down the face of a breaking wave.
+          float froth = textureLod(ripple,vec2(side*6.,edge*8.+time*.8),1.).b;
+          float spill = (wake+crash)*(.018+.072*froth);
+          lipLight = (1.-smoothstep(.001,.009+spill,abs(edge)))*(.86+froth);
+          lipLight += smoothstep(.46,.76,froth)*smoothstep(.25,.7,crash)*(1.-smoothstep(.01,.085,abs(edge)));
           if (dry>0.) colour = mix(colour,beyondWaves(ray,side,chop,level),dry);
         }
         float foam = 0., sheet = 0.;
@@ -482,7 +509,7 @@ function surface(uniforms) {
           colour = mix(colour,vec3(.44,.84,.89),.54*sheet);
           colour = mix(colour,vec3(.93,1.,1.),foam);
         }
-        colour = mix(colour,vec3(.64,.94,1.),.62*lipLight);
+        colour = mix(colour,vec3(.64,.94,1.),min(1.,.62*lipLight));
         if (crest>.06 && dry<1.) {
           float bubbles = textureLod(ripple,world.xz*.24+time*.09,1.).b;
           colour = mix(colour,vec3(.78,.96,1.),.62*(1.-dry)*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));

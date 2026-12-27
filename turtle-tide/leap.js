@@ -139,7 +139,7 @@ export class Leap {
     // Let the top of the lens clear the water as the whale comes up, then let the splash cover it again.
     const watching = smooth(1.12,.52,Math.abs(turned(body.yaw-this.#way)));
     const emerging = m.up ? 1 : smooth(-6.4,-1,nose);
-    m.surface = m.style===gently || calm ? 0 : watching*emerging*smooth(1.05,.03,after);
+    m.surface = m.style===gently || calm ? 0 : watching*emerging*smooth(1.24,.22,after);
     m.landing = m.style!==gently && after>-.85 && after<1.3;
     if (!m.up && this.crossing && m.style!==gently) {
       m.up = true;
