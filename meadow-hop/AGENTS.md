@@ -4,9 +4,9 @@
 
 - Use vanilla HTML, CSS and JavaScript modules, with `meadow-hop.html` at the repo root and styles and modules under `meadow-hop/`.
 - Prefer the existing reactive `GameState` in `state.js` for shared state that needs to keep UI and game behavior synchronized.
-- Load Three.js 0.180.0 via the pinned CDN import map in `meadow-hop.html`. Do NOT use npm, Vite, Webpack, or external build tools.
+- Load Three.js 0.180.0 through the import map in `meadow-hop.html`, which points at the copy in `third-party/three-0.180.0/`. Turtle Tide uses the same copy, so check both games if it changes. Do NOT use npm, Vite, Webpack, or external build tools.
 - Zero external assets: build all 3D models (rabbit, carrots, rocks, mushrooms, hedgehogs, bees, hills, trees, clouds) using procedural Three.js geometries and generate all sounds via the Web Audio API.
-- Keep the local assets and the full pinned Three.js module graph in the root `worker.js` cache list. Bump `CACHE_NAME` in `worker.js` only once per deployment that changes cached files or dependencies, even if you make several changes before pushing. If CDN precaching fails, an online load under worker control fills the missing modules for offline play.
+- Keep the local assets and both Three.js files in the root `worker.js` cache list. `node --test turtle-tide/tests/offline.test.mjs` fails if one is missing. Bump `CACHE_NAME` in `worker.js` only once per deployment that changes cached files or dependencies, even if you make several changes before pushing.
 
 ## Token & Context Efficiency Rules
 
@@ -34,7 +34,7 @@ node --test meadow-hop/tests/*.test.mjs
 
 Keep tests in `meadow-hop/tests/`. They cover session timing and storage failures, keyboard and pointer controls, and reactive state updates. For rendering and accessibility changes, also check the browser preview in portrait and short landscape. Verify keyboard focus, the menu, pause and replay, and confirm the session countdown survives a same-tab reload.
 
-For offline changes, test both the root preview and the `/games/` path by serving the repo's parent directory. On a fresh origin, let the launcher install the worker before opening Meadow Hop offline for the first time. For a cache upgrade, also block the CDN during installation, check the other games offline, then restore the CDN and verify that an online Meadow Hop load repairs its offline cache.
+For offline changes, test both the root preview and the `/games/` path by serving the repo's parent directory. On a fresh origin, let the launcher install the worker before opening Meadow Hop offline for the first time. For a cache upgrade, start with the previous release at the same address, replace its files, then check that every game opens offline.
 
 ## Play Meadow Hop locally
 

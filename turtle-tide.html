@@ -8,7 +8,7 @@
   <meta name="theme-color" content="#045675">
   <link rel="stylesheet" href="./turtle-tide/style.css">
   <script type="importmap">
-    {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js"}}
+    {"imports":{"three":"./third-party/three-0.180.0/three.module.min.js"}}
   </script>
 </head>
 <body>
@@ -184,7 +184,9 @@ Push forward to dive, pull back to rise.</p>
     const bar = document.querySelector('#loading progress');
     const arrivals = new PerformanceObserver(list => { bar.value += list.getEntries().filter(({name}) => name.endsWith('.js')).length; });
     arrivals.observe({type:'resource', buffered:true});
-    import('./turtle-tide/main.js').then(() => arrivals.disconnect()).catch(error => {
+    // Saves every game for playing offline. It waits for the scripts, so that its downloads don't slow this page down.
+    const saveOffline = () => navigator.serviceWorker?.register('./worker.js').catch(error => console.warn('Offline setup could not start', error));
+    import('./turtle-tide/main.js').then(() => arrivals.disconnect()).finally(saveOffline).catch(error => {
       console.error(error);
       document.querySelector('#controls').hidden = document.querySelector('#steering').hidden = true;
       const info = document.querySelector('#info');

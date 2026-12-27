@@ -52,11 +52,33 @@ Works on desktop, tablet and mobile - best with the phone turned sideways.
 
 Switch lanes and jump over obstacles to collect carrots in a 3D meadow. Use Left and Right to steer and Space or Up to jump. On a touchscreen, drag left or right to steer and tap or swipe up to jump. The ten-minute break timer continues across runs and reloads in the same tab.
 
-The game uses Three.js 0.180.0 from jsDelivr. Mini Games caches both Three.js modules during offline setup. If the CDN is unreachable during setup, open Meadow Hop online with offline setup already complete to cache the modules for future play.
+The game uses [Three.js 0.180.0](#threejs), which is saved with the other files for playing offline.
 
 [**Play Meadow Hop**](https://anupshah.github.io/games/meadow-hop.html)
 
 [![Meadow Hop gameplay](./screenshots/meadow-hop/meadow-hop.webp)](./screenshots/meadow-hop/meadow-hop.webp)
+
+## Turtle Tide
+
+Be a sea turtle in a big 3D ocean. Swim wherever you like, catch golden fish for energy and speed, and come up for air before your oxygen runs out. There are reefs, a kelp forest and shipwrecks to explore, and whales, dolphins and other animals to meet. Watch out for sharks and purple jellyfish! Catching a rainbow fish starts a race.
+
+The turtle always swims forward, and carries on the way it's facing when you let go:
+
+| | Turn | Dive | Rise |
+| --- | --- | --- | --- |
+| Keyboard | Left and Right | Up | Down |
+| Touchscreen | Slide a finger sideways | Slide forward (up the screen) | Pull back (down the screen) |
+| Tilting a phone or tablet | Tilt sideways | Tilt the top away from you | Tilt the top towards you |
+
+Press Esc or the pause button for the map. Settings has switches for music, sound and tilting. A dive is saved when you leave, so you can carry on with it later.
+
+Like the other games, it asks you to take a break after ten minutes of play.
+
+The game uses [Three.js 0.180.0](#threejs). Everything it loads is saved for playing offline, including the sounds. Opening either the home page or the game once is enough to set that up.
+
+[**Play Turtle Tide**](https://anupshah.github.io/games/turtle-tide.html)
+
+[![Turtle Tide gameplay](./screenshots/turtle-tide/turtle-tide.webp)](./screenshots/turtle-tide/turtle-tide.webp)
 
 ---
 
@@ -72,6 +94,18 @@ Some follow-up prompts were used to improve game play and provide some technical
 The intent was to see what it could build with browser APIs and few dependencies, while providing some games for my kids away from online distractions and dark patterns.
 
 I am not experienced in creating games or using `canvas`, so I mostly let it do what it needed in terms of rendering.
+
+#### Offline play
+
+`worker.js` saves every file in its `ASSETS` list the first time you open the home page, Meadow Hop or Turtle Tide. After that, the games work without a connection. If you add, rename or remove a file that a game loads, change the list too. This test fails if Meadow Hop or Turtle Tide has a file that isn't in it:
+
+```sh
+node --test turtle-tide/tests/offline.test.mjs
+```
+
+#### Three.js
+
+Meadow Hop and Turtle Tide share one copy of [Three.js](https://threejs.org/) 0.180.0, in `third-party/three-0.180.0/` with its MIT licence. The two minified files are unchanged from the `build` folder of the npm package. Each game's import map points at them, so nothing is loaded from another site.
 
 ---
 <small>Emoji graphic for favicon and app icon by [Twemoji](https://github.com/jdecked/twemoji), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)</small>
