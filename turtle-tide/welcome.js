@@ -4,7 +4,7 @@ import { drawMap } from './map.js';
 export const pages = [
   {name:'explore', title:'Explore the sea!', says:'Meet sea animals and take on challenges.', also:['Eat fish for energy','Come up for air']},
   {name:'map', title:'Pause to see your map', says:'It shows the places you’ve found.'},
-  {name:'book', title:'Your ocean book', says:'Every animal you meet goes in it.'}
+  {name:'book', title:'Your ocean book', says:'Every animal you meet goes in it. Tap each one to learn more about it.'}
 ];
 export const buttons = {next:'Next', last:'Swim!', skip:'Skip'};
 export const wary = 400; // Milliseconds before a tap counts, so a double tap doesn't miss a page.

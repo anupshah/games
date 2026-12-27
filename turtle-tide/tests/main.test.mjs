@@ -28,7 +28,7 @@ import { Paddlers } from '../paddlers.js';
 import { Pod } from '../pod.js';
 import { reading, timing } from '../reading.js';
 import { reefTop } from '../reef-places.js';
-import { longest, teaching, titles, words as steering } from '../lesson.js';
+import { titles } from '../lesson.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
@@ -2614,24 +2614,26 @@ test('skipping counts as done, and the ordinary dive carries on', async t => {
   assert.ok(!seen.now.on && !seen.now.help && game.phase() === 'playing' && guided.clear.some(Boolean));
 });
 
-test('someone partway through the older, longer lesson gets the new one without the welcome, and keeps their dive', async t => {
-  const seen = taught(t), welcomes = greeting(t), first = await load('', {turtleTideDives: '[9]'}), keep = {};
-  begin(first);
-  first.run(12);
-  first.emit('pagehide');
-  const score = Number(first.get('score').value);
-  assert.ok(score > 0);
-  for (const step of ['1','2','3']) {
-    for (const key of ['turtleTideDives', 'turtleTideDive', 'turtleTidePractice']) keep[key] = localStorage.getItem(key);
-    const later = await load('', {...keep, turtleTideLearnt: step}, 3_600_000);
-    assert.deepEqual([later.phase(), later.air(), learnt()], ['ready', capacity, step]);
-    begin(later);
-    later.run(2);
-    assert.ok(seen.now.help && !welcomes.length && Number(later.get('score').value) >= score);
-    later.press('ArrowRight');
-    while (seen.now.on) later.frame();
-    assert.equal(learnt(), '4');
-  }
+test('leaving partway carries on from there another day, with full oxygen and no welcome', async t => {
+  const seen = taught(t), game = await load('', nobodyYet), keep = {};
+  begin(game);
+  game.press('ArrowRight');
+  while (seen.now.step === 'turn') game.frame();
+  assert.equal(learnt(), '1');
+  game.run(4);
+  game.emit('pagehide');
+  for (const key of ['turtleTideLearnt', 'turtleTideDive']) keep[key] = localStorage.getItem(key);
+  seen.steps.length = 0;
+  const later = await load('', keep, 3_600_000), welcomes = greeting(t);
+  assert.deepEqual([later.phase(), later.air()], ['ready', capacity]);
+  begin(later);
+  later.run(3);
+  assert.deepEqual([seen.steps, welcomes.length], [['dive'], 0]);
+  // A pause leaves it where it was.
+  later.get('pause').onclick();
+  begin(later);
+  later.run(1);
+  assert.ok(seen.now.step === 'dive' && seen.now.help);
 });
 
 // Holds the welcome open. Each one that shows is a function that closes it.
@@ -2642,7 +2644,7 @@ function greeting(t) {
   return shown;
 }
 
-test('a new player has the welcome once, before the countdown, and then hears how to swim within two seconds', async t => {
+test('a new player has the welcome once, before the countdown, and then hears how to swim within three seconds', async t => {
   const seen = taught(t), welcomes = greeting(t), game = await load('', nobodyYet), saved = () => localStorage.getItem('turtleTideWelcomed');
   game.get('play').onclick();
   game.run(3);
@@ -2650,17 +2652,16 @@ test('a new player has the welcome once, before the countdown, and then hears ho
   welcomes[0]();
   assert.deepEqual([game.phase(), saved()], ['countdown', '1']);
   while (game.phase() === 'countdown') game.frame();
-  game.run(2);
+  game.run(3);
   assert.ok(seen.now.help && seen.now.title === titles.first);
-  game.run(longest(1));
-  assert.ok(!seen.now.on);
+  while (seen.now.on && game.phase() === 'playing') game.frame();
   // Leaving in the countdown, or another day, doesn't bring it back.
   game.get('pause').onclick();
   game.get('finish').onclick();
   begin(game);
   const again = await load('', {turtleTideLearnt: '0', turtleTideWelcomed: '1'});
   begin(again);
-  again.run(2);
+  again.run(3);
   assert.ok(welcomes.length === 1 && seen.now.help);
 });
 
@@ -2677,31 +2678,6 @@ test('a new player who never closed the welcome gets it again, and nobody who ha
     assert.equal(old.phase(), 'playing');
   }
   assert.equal(welcomes.length, 2);
-});
-
-test('after how to swim there are gold fish to catch, and one reminder to come up for air', async t => {
-  // Nothing dangerous and no ring comes in this one, because they have their own words.
-  for (const {prototype} of [Encounters, Rides]) {
-    const move = prototype.advance;
-    prototype.advance = function(...args) { if (!this.busy) this.wait = 99; return move.apply(this, args); };
-    t.after(() => { prototype.advance = move; });
-  }
-  const seen = taught(t), said = [], game = await load('', nobodyYet);
-  let treats = 0;
-  begin(game);
-  for (let i = 0; i < 20*70 && game.phase() === 'playing'; i++) {
-    game.frame();
-    const {textContent: text} = game.get('hint');
-    if (text && text !== said.at(-1)?.text) said.push({text, air: game.air(), frames: 0});
-    if (text) said.at(-1).frames++;
-    treats = Math.max(treats, seen.now.treats.length);
-    if (seen.now.on) assert.ok(!text);
-  }
-  // Something more important can end it early, and then it comes again.
-  const reminders = said.filter(s => Object.values(steering.rise).includes(s.text) && s.frames > 20*reading(s.text));
-  assert.equal(treats, teaching.fish);
-  assert.equal(reminders.length, 1, JSON.stringify(said));
-  assert.ok(reminders[0].air > 20 && reminders[0].air <= teaching.air);
 });
 
 test('a link for trying something goes straight to it, even for someone who has never played', async t => {
@@ -2732,7 +2708,7 @@ test('Show me how has the welcome and then how to swim again in the same dive, w
   assert.ok(Number(game.get('score').value) >= score && game.air() > 85);
   while (seen.now.on && game.phase() === 'playing') game.frame();
   assert.equal(game.phase(), 'playing');
-  assert.deepEqual([seen.steps.slice(0, 3), learnt()], [['turn', 'dive', 'rise'], '4']);
+  assert.deepEqual([seen.steps.slice(0, 2), learnt()], [['turn', 'dive'], '4']);
 });
 
 test('the links for the lesson show it and the welcome to anyone, all in the same way, and save nothing', async t => {
@@ -2744,7 +2720,7 @@ test('the links for the lesson show it and the welcome to anyone, all in the sam
     assert.equal(game.phase(), 'ready');
     welcomes.pop()();
     while (game.phase() === 'countdown') game.frame();
-    game.run(2);
+    game.run(3);
     assert.ok(seen.now.on && seen.now.help && seen.now.step === 'turn', way);
     while (seen.now.on && game.phase()==='playing') game.frame();
     assert.equal(game.phase(), 'playing');

@@ -23,11 +23,11 @@ function page() {
   }};
 }
 
-test('there are three pictures at most, and all their words take about 15 seconds', () => {
+test('there are three pictures at most, and all their words take under 20 seconds', () => {
   assert.ok(pages.length<=3);
   const said = pages.flatMap(p=>[p.title,p.says,...p.also ?? []]).join(' ').split(' ');
-  assert.ok(said.length/2.6<=16,said.length+' words');
-  for (const p of pages) assert.ok(p.title.split(' ').length<=5 && p.says.split(' ').length<=8);
+  assert.ok(said.length/2.6<=20,said.length+' words');
+  for (const p of pages) assert.ok(p.title.split(' ').length<=5 && p.says.split('. ').every(s=>s.split(' ').length<=8));
   const html = readFileSync(new URL('../../turtle-tide.html',import.meta.url),'utf8').match(/<dialog id="hello".*?<\/dialog>/s)[0];
   for (const words of pages[0].also) assert.ok(html.includes(words),words);
   // The buttons in the pictures are the real ones.

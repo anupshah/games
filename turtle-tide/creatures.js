@@ -170,8 +170,10 @@ const looks = {
       hide = mix(hide,mix(lining,gum,smoothstep(.84,1.,inside.y)),inside.x);
     }
     colour = lit(hide);
-    // Wet skin in the sun, for one that leaps.
-    colour = mix(colour,hide*1.5+.05,.45*smoothstep(-.1,.4,world.y));
+    // Out of the water it's wet skin in full sun, with the ripples between it and the eye glinting across it.
+    float over = smoothstep(.2,1.,world.y);
+    colour = mix(colour,hide*mix(1.5,1.9,over)+mix(.05,.12,over),mix(.45*smoothstep(-.1,.4,world.y),.85,over));
+    colour = mix(colour,vec3(.80,.97,1.),.55*over*smoothstep(.60,.80,texture2D(ripple,vec2(world.x+world.z,1.6*world.y)*.10+time*vec2(.03,-.05)).b));
     if (reflecting && world.y>.05) discard;
   `,`
     shown = effort;
@@ -275,7 +277,12 @@ export function creatures(scene,solid) {
         const parts = 'varying float shown, own, around, side_of; varying vec2 inside;';
         // The surface is drawn as a solid mirror. One that leaps shows through it, as the flying fish do.
         const last = 'gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);';
-        material.vertexShader = material.vertexShader.replace(last,last+leapt);
+        // Water makes whatever is above it look taller, and its ripples bend it. That also shows where the surface is.
+        const bent = `float over = smoothstep(.3,2.6,world.y);
+          world.y += .14*max(0.,world.y-.3);
+          world.xz += over*vec2(.13*sin(time*3.1+1.9*world.y+.7*world.z),.13*sin(time*2.6+2.3*world.y+.6*world.x));
+          `;
+        material.vertexShader = material.vertexShader.replace(last,bent+last+leapt);
         declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');

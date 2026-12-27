@@ -37,7 +37,7 @@ import { reading, timing } from './reading.js';
 import { speech } from './speech.js';
 import { message } from './message.js';
 import { Hints, Invitation, befriending } from './hints.js';
-import { finished, Lesson, links } from './lesson.js';
+import { finished, Lesson, links, steps } from './lesson.js';
 import { lessonView } from './lesson-view.js';
 import { welcome } from './welcome.js';
 import { bindHUD } from './hud.js';
@@ -197,6 +197,7 @@ const treat = ()=>new Race(encounters.seed,params.get('rainbow') ?? undefined,ra
 const distant = whales ? 'humpbacks' : params.get('try')==='farshark' ? 'shark' : undefined;
 let wonder, challenge, gifts = 0; // Which animal asks "What is this?"
 let showLesson; // Draws the lesson, once there has been one.
+let had = 0; // How many fish there were when the lesson last looked.
 let hello; // Shows the welcome, once there has been one.
 let world; // The seed for what lives around the reefs.
 let strength = 0; // How many rings make the turtle stronger, out of the best try of each fast ride.
@@ -243,8 +244,9 @@ function renew(seed) {
   challenge = new Challenges(encounters.seed,params.get('try')==='challenge');
   hints = new Hints();
   invitation = new Invitation();
-  lesson = learning() ? new Lesson() : null;
+  lesson = learning() ? new Lesson({from:replaying || teaches ? 0 : game.learnt,all:replaying}) : null;
   if (lesson) showLesson ??= picture();
+  had = 0;
   praise = false;
   threat = new Danger();
   taught = null;
@@ -369,6 +371,7 @@ function bringBack(dive) {
   air = freshAir(from.air);
   energy = new Energy(from.energy,lasting(strength));
   shoal = new Shoal(from.collected);
+  had = shoal.collected.size;
   if (lesson) air = freshAir(); // The low oxygen warning mustn't come in the middle of it.
   encounters.resume(dive.lasted,false);
   waitOn(dive.waits ?? {});
@@ -824,7 +827,7 @@ function place(dt) {
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
   camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
-  camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
+  camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting)+leap.look;
   // Maintain the shell's apparent size as the camera clears a ledge.
   let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race or a fast ride look faster.
@@ -1061,9 +1064,11 @@ function astonish(up) {
       return fx.froth(player.body.position,leap.flows,Math.round((economy ? 14 : 30)*m.strong),.6);
     }
     const side = clamp(from(swim,m).side/12,-1,1);
+    if (event==='breach') return fx.breach(leap.crossing,economy);
     fx[event==='breath' ? 'blow' : 'splash'](m,'whale',economy);
     audio[event==='breath' ? 'blow' : 'splash']('whale',side,m.distance);
   });
+  if (leap.crossing) fx.follow(leap.crossing);
   if (leap.rush>.1 && Math.random()<step*(economy ? 14 : 34)*leap.rush) fx.froth(player.body.position,leap.flows,1,leap.rush);
 }
 
@@ -1311,12 +1316,17 @@ function skip() {
 }
 function instruct(across,down) {
   if (showLesson.failed) return lesson.skip(); // There's no picture to show.
-  lesson.advance(swim,{across,down,breathing:air.breathing,air:air.level,time,how:game.steering,tilts:game.tilt,
+  const caught = shoal.collected.size-had;
+  had = shoal.collected.size;
+  lesson.advance(swim,{across,down,entering,caught,breathing:air.breathing,time,how:game.steering,tilts:game.tilt,
     clear:!air.warning && !(air.breathing && air.age<1) && !menaced() && showLesson.ready},step,(event,p)=>{
     if (event==='catch') return catchFish(p.f,p.x,p.y,p.z);
-    if (event==='done') return audio.sparkle();
+    if (event==='done') {
+      guide.told ||= lesson.step==='fish';
+      return audio.sparkle();
+    }
     // Someone who hasn't touched anything may not be there, so they get it again.
-    if (lesson.steered) game.update({learnt:finished});
+    if (lesson.steered) game.update({learnt:Math.max(game.learnt,event==='end' ? finished : steps.indexOf(lesson.step))});
   });
 }
 
@@ -1356,7 +1366,6 @@ function teach() {
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited(),step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
-  hints.say('air',!lesson || pressing() || menaced() || race.busy || rides.busy || current.on ? '' : lesson.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
   invite();
@@ -1369,7 +1378,6 @@ function teach() {
   hints.say('ship',ships.words);
   beware();
   hints.advance(step,vital() || lesson?.on && !menaced() || effort.asks || cheer>0 && !race.on && !rides.on);
-  if (hints.from==='air' && hints.age>=timing.arrive+reading(hints.text)) lesson.reminded = true;
   game.update({hint:hints.text,hinting:hints.from});
 }
 

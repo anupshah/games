@@ -4,197 +4,293 @@ import test from 'node:test';
 import { Air, capacity } from '../air.js';
 import { steers } from '../book.js';
 import { ease } from '../catching.js';
+import { Shoal } from '../fish.js';
 import { lowAir } from '../heartbeat.js';
-import { reading } from '../reading.js';
-import { Lesson, longest, steps, teaching, titles, words } from '../lesson.js';
+import { did, finished, least, Lesson, steps, teaching, titles, words } from '../lesson.js';
 import { advance, deepest, from, plunge, step, swimmer } from '../swim.js';
 
-// Swims a first dive, as main.js does. `player` gets what's on the screen and returns [across, down].
-function dive(player,{seconds=70,start=[],low,how='drag',each,reads=true}={}) {
-  const lesson = new Lesson(), body = swimmer(), air = new Air(low), seen = [], pictures = [], said = [];
+// Swims a first dive with a lesson, as main.js does. `player` gets what's on the screen and returns [across, down].
+function dive(player,{seconds=100,start=[],low,given,how='drag',each}={}) {
+  const lesson = new Lesson(given), body = swimmer(), air = new Air(low), shoal = new Shoal(), seen = [], shown = {}, pictures = {}, ticks = {};
   Object.assign(body,{depth:0},...start);
-  let entering = true, over, first, caught = 0, time = 0, was = '';
-  for (; time<seconds; time+=step) {
+  let entering = true, caught = 0, over, left, breaths = 0, time = 0, lowest = Infinity;
+  for (; time<seconds && over===undefined; time+=step) {
     const [across,down] = player({lesson,body,air,time}), entry = entering ? plunge(body,down) : undefined;
     entering = entry!==undefined;
     advance(body,across,entry ?? ease(body,down,air.warning,step),step);
+    const was = air.breathing, by = typeof how==='function' ? how({lesson,across,down}) : how;
     if (!entering) air.advance(body.depth ? -body.depth : .062);
-    if (!air.level) break;
-    const by = typeof how==='function' ? how({lesson,across,down}) : how, quiet = !!air.warning || air.breathing && air.age<1;
-    lesson.advance(body,{across,down,breathing:air.breathing,air:air.level,time,how:by,clear:!quiet},step,event=>{
+    if (air.breathing && !was) breaths++;
+    lowest = Math.min(lowest,air.level);
+    let fish = caught;
+    caught = 0;
+    shoal.advance(body,time,()=>{ caught++; });
+    const before = lesson.step;
+    lesson.advance(body,{across,down,entering,caught:fish,breathing:air.breathing,time,how:by,clear:!air.warning && !(air.breathing && air.age<1)},step,event=>{
       if (event==='catch') caught++;
-      if (event==='end') over = time;
+      if (event==='end') [over,left] = [time,air.level];
       seen.push(event);
     });
-    assert.ok(!(lesson.help && lesson.done) && !(quiet && (lesson.help || lesson.done)),'low oxygen and a breath come first');
+    if (lesson.step!==before) seen.push(before);
+    if (lesson.help) shown[lesson.step] = (shown[lesson.step] ?? 0)+step;
+    if (lesson.help || lesson.done) pictures[lesson.step] = (pictures[lesson.step] ?? 0)+step;
+    if (lesson.done) ticks[lesson.step] = (ticks[lesson.step] ?? 0)+step;
+    assert.ok(!(lesson.help && lesson.done) && !((air.warning || air.breathing && air.age<1) && (lesson.help || lesson.done)),'low oxygen and a breath come first');
     assert.ok(body.depth<=deepest(body)+1e-6);
-    if (lesson.help) {
-      first ??= time;
-      const now = lesson.second+lesson.way;
-      if (now!==was) pictures.push({way:lesson.way,second:lesson.second,from:time,shows:[]});
-      was = now;
-      const last = pictures.at(-1);
-      last.to = time;
-      if (last.shows.at(-1)!==lesson.step) last.shows.push(lesson.step);
-    }
-    if (lesson.words && !said.length) said.push({words:lesson.words,time,air:air.level});
-    if (lesson.words && reads && time>said[0].time+reading(lesson.words)) lesson.reminded = true;
-    each?.({lesson,time,body,air});
+    each?.({lesson,time});
   }
-  return {lesson,seen,pictures,said,over,first,caught,time};
+  return {lesson,body,air,seen,shown,pictures,ticks,over,left,lowest,breaths,time};
 }
-const press = {turn:[1,0],dive:[0,1],rise:[0,-1]};
-// Does what the picture shows, a while after it shows it.
-function learner(slow=.6) {
+const did4 = seen=>seen.filter(s=>steps.includes(s));
+
+// Does what's asked, a while after it's shown, and lets go in between. `slow` is how long that is.
+function learner(slow=.9) {
   let since = 0, was = '';
-  return ({lesson})=>{
-    const key = lesson.step+lesson.second+lesson.help;
+  return ({lesson,body})=>{
+    const key = lesson.step+lesson.help;
     since = key===was ? since+step : 0;
     was = key;
-    return since<slow || !lesson.help ? [0,0] : press[lesson.step];
-  };
-}
-const nobody = ()=>[0,0];
-const tilts = ({lesson,across,down})=>lesson.second && (across || down) ? 'drag' : 'tilt';
-
-test('it starts within two seconds, and is over in about 15 to 20 for someone who touches nothing', () => {
-  for (const [how,most] of [['keys',9],['drag',9],['tilt',17]]) {
-    const {first,over,pictures,seen,lesson} = dive(nobody,{how});
-    assert.ok(first<2,how+' at '+first);
-    assert.ok(over<most,how+' took '+over);
-    assert.ok(!seen.includes('done') && !lesson.steered);
-    // Each picture shows all three before it goes.
-    for (const p of pictures) assert.deepEqual(p.shows.slice(0,3),steps);
-  }
-  assert.ok(longest(2)<=20 && longest(1)<=10);
-});
-
-test('it goes on as soon as the player has done all three, with a tick for each', () => {
-  for (const [how,most] of [['keys',7],['drag',7],[tilts,12]]) for (const slow of [0,.2,.6]) {
-    const {over,seen,pictures} = dive(learner(slow),{how});
-    assert.ok(over<most,how+' took '+over);
-    assert.equal(seen.filter(s=>s==='done').length,pictures.length);
-    for (const p of pictures) assert.ok(p.to-p.from>=teaching.least-2*step,'it stayed '+(p.to-p.from));
-  }
-  // The order doesn't matter, and it shows only what's left.
-  let shown = new Set();
-  dive(({lesson,time})=>time<2 ? [0,0] : time<2.6 ? [0,-1] : time<3.2 ? [1,0] : [0,0],{each:({lesson,time})=>{
-    if (time>3.3 && lesson.help) shown.add(lesson.step);
-  }});
-  assert.deepEqual([...shown],['dive']);
-});
-
-test('someone who does only some of it gets a little longer, no "You did it!", and is never stuck', () => {
-  const {over,seen,lesson} = dive(({lesson})=>lesson.step==='turn' ? [1,0] : [0,0],{how:tilts});
-  assert.ok(over>teaching.wait+2*teaching.most && over<=longest(2)+.1,'took '+over);
-  assert.ok(!seen.includes('done') && lesson.steered);
-});
-
-test('a phone that tilts is shown tilting and then dragging, one at a time, and nobody else sees a second picture', () => {
-  const ways = result=>result.pictures.map(p=>p.way);
-  assert.deepEqual(ways(dive(learner(),{how:tilts})),['tilt','drag']);
-  assert.deepEqual(ways(dive(nobody,{how:'tilt'})),['tilt','drag']);
-  for (const how of ['keys','drag']) for (const player of [learner(),nobody]) assert.deepEqual(ways(dive(player,{how})),[how]);
-  // A thumb that brushes the screen doesn't change the picture of tilting.
-  let brushes = 0;
-  assert.deepEqual(ways(dive(nobody,{how:()=>++brushes%5 ? 'tilt' : 'drag',seconds:8})),['tilt']);
-  // Someone who does it all with a finger in the first one has found dragging for themselves.
-  assert.deepEqual(ways(dive(({time})=>time<1.5 ? [0,0] : press[steps[Math.floor(time)%3]],{how:({across,down})=>across || down ? 'drag' : 'tilt'})),['tilt']);
-});
-
-test('tilting doesn’t count for the picture of dragging, and only a firm press counts', () => {
-  const {lesson,seen} = dive(({lesson})=>lesson.help ? press[lesson.step] : [0,0],{how:'tilt',each:({lesson})=>{
-    if (lesson.second) assert.ok(!steps.some(s=>lesson.has(s)));
-  }});
-  assert.ok(!lesson.on && seen.filter(s=>s==='done').length===1);
-  // As when a phone is held a little off level.
-  const {seen:faint} = dive(()=>[.1,-.2],{how:'tilt'});
-  assert.ok(!faint.includes('done'));
-});
-
-test('skipping ends it at once, in either picture', () => {
-  for (const at of [1.5,5,9.5,14]) {
-    const {lesson,pictures,over} = dive(({lesson,time})=>{
-      if (time>at && lesson.on) lesson.skip();
-      return [0,0];
-    },{how:'tilt'});
-    assert.ok(!lesson.on && !lesson.help && !lesson.done && over===undefined,'at '+at);
-    assert.ok(pictures.at(-1).to<=at+2*step && pictures.length===(at<8.6 ? 1 : 2),'at '+at);
-  }
-});
-
-test('a pause gives time to see the picture again, and keeps the ticks', () => {
-  let paused = false;
-  const {pictures,over} = dive(({time})=>time>2 && time<2.6 ? [1,0] : [0,0],{each:({lesson,time})=>{
-    if (paused || time<6) return;
-    paused = true;
-    lesson.again();
-    assert.ok(!lesson.help && lesson.has('turn'));
-  }});
-  assert.ok(over>6+teaching.most && over<6+teaching.most+teaching.more+1 && pictures.length===1);
-});
-
-test('low oxygen hides it, and it carries on after the breath', () => {
-  let hushed = false;
-  const {over} = dive(({lesson,air})=>{
-    if (air.warning) hushed ||= !lesson.help;
-    return air.warning ? [0,-1] : [0,0];
-  },{low:12});
-  assert.ok(hushed && over);
-});
-
-test('a couple of gold fish come just after it, also after skipping, and not for ever', () => {
-  for (let heading=0; heading<6.2; heading+=.8) for (const how of ['drag','tilt']) {
-    let bait = 0;
-    const {caught,lesson} = dive(({lesson,body})=>{
-      if (lesson.on) assert.ok(!lesson.treats.length);
-      const fish = lesson.treats.find(f=>from(body,f).ahead>0);
-      bait = Math.max(bait,lesson.treats.length);
-      if (!fish) return [0,0];
+    if (since<slow || !lesson.help) return [0,0];
+    const fish = lesson.step==='fish' && lesson.treats.find(f=>from(body,f).ahead>0);
+    if (fish) {
       const {side,down} = from(body,fish);
       return [Math.abs(side)>.5 ? Math.sign(side) : 0,Math.abs(down)>.5 ? Math.sign(down) : 0];
-    },{start:[{heading,yaw:heading}],how,seconds:35});
-    assert.ok(caught>=1 && bait<=teaching.fish && !lesson.treats.length,'heading '+heading);
+    }
+    return {turn:[1,0],dive:[0,1],rise:[0,-1]}[lesson.step] ?? [0,0];
+  };
+}
+// Turns, dives and climbs about, as anyone does who follows the fish.
+const able = ({time,body,lesson})=>{
+  const f = lesson.treats.find(f=>from(body,f).ahead>0);
+  if (lesson.step==='rise' && time>8) return [0,-1];
+  if (time<1) return [1,1];
+  if (time<2) return [0,1];
+  if (time<3) return [0,-1];
+  return f ? [Math.sign(from(body,f).side)*(Math.abs(from(body,f).side)>.4),Math.sign(from(body,f).down)*(Math.abs(from(body,f).down)>.4)] : [0,0];
+};
+
+test('someone who does what is shown learns all four, with a tick for each, well before oxygen is low', () => {
+  for (const slow of [.2,.9,3,8]) {
+    const {over,seen,breaths,ticks,lowest} = dive(learner(slow));
+    assert.ok(over<65,slow+' took '+over);
+    assert.deepEqual(did4(seen),steps);
+    assert.equal(seen.filter(s=>s==='done').length,4,'slow '+slow);
+    for (const s of steps) assert.ok(ticks[s]>=teaching.praise-.02,s+' '+ticks[s]);
+    assert.ok(breaths>0 && lowest>lowAir);
   }
-  const ids = new Set();
-  dive(({lesson,time})=>{ if (time>2 && lesson.on) lesson.skip(); return [time>2 ? 1 : 0,0]; },{each:({lesson})=>lesson.treats.forEach(f=>ids.add(f.id))});
-  assert.ok(ids.size>0 && ids.size<=teaching.fish*teaching.tries);
 });
 
-test('it says once how to come up for air, well before oxygen is low, but not to someone who already has', () => {
-  for (const [how,said] of [['keys',words.rise.keys],['drag',words.rise.drag],['tilt',words.rise.tilt]]) {
-    const result = dive(nobody,{how});
-    assert.equal(result.said[0].words,said);
-    assert.ok(result.said[0].air>3*lowAir && result.said[0].air<capacity*.7 && result.said[0].time>result.over+5);
-    assert.ok(!result.lesson.words);
+test('each picture stays long enough to read and to see its movement twice, however soon the player does it', () => {
+  for (const how of ['keys','drag','tilt']) for (const slow of [0,.3]) {
+    const {shown,pictures} = dive(learner(slow),{how});
+    for (const s of steps) {
+      const reads = words[s][how].split(' ').length/teaching.rate, moves = 2*teaching.cycle[s];
+      assert.ok(least(s,how)>=Math.max(reads,moves));
+      // Coming up is quick here and a breath hides the picture, so the rest of its time is with the tick.
+      assert.ok((s==='rise' ? pictures : shown)[s]>=least(s,how)-.02,s+' '+shown[s]);
+    }
   }
-  // Trying it out in the first few seconds doesn't count, and a proper breath does.
-  assert.equal(dive(learner(),{how:'drag'}).said.length,1);
-  assert.equal(dive(({air,time})=>time>17 && air.level<72 ? [0,-1] : [0,0]).said.length,0);
 });
+
+test('only starting to do it isn’t enough', () => {
+  // A quick press every second never adds up in time for a tick to come early.
+  const {shown} = dive(({lesson,time})=>lesson.step==='turn' && lesson.help ? [Number(time%1<.12),0] : [0,0],{seconds:30});
+  assert.ok(shown.turn>9,'it stayed '+shown.turn);
+  // Nor does a knock before the picture.
+  const {lesson} = dive(({time})=>[Number(time>.5 && time<.8),0],{seconds:4});
+  assert.ok(lesson.help && lesson.step==='turn');
+});
+
+test('someone who does nothing gets every picture, is never stuck, isn’t told they did it, and still has oxygen', () => {
+  const {over,shown,seen,left,lesson,lowest} = dive(()=>[0,0],{seconds:120});
+  assert.ok(over<=65,'took '+over);
+  assert.deepEqual(Object.keys(shown).filter(s=>s!=='fish'),['turn','dive','rise']);
+  assert.ok(seen.filter(s=>s==='done').length<=1); // A fish can swim into the way.
+  assert.ok(left>lowAir+5 && lowest===left && !lesson.steered);
+});
+
+test('going the wrong way brings help at once, and coming up by mistake isn’t learning to', () => {
+  let first;
+  dive(({lesson,time})=>{
+    if (lesson.step==='turn') return [1,0];
+    if (lesson.wrong) first ??= time;
+    return [0,lesson.step==='dive' ? -1 : 0];
+  },{seconds:20,start:[{depth:3}]});
+  assert.ok(first<6,'at '+first);
+  const {seen} = dive(({lesson,time})=>lesson.step==='dive' && time<14 ? [0,-1] : {turn:[1,0],dive:[0,1],fish:[0,0],rise:[0,-1]}[lesson.step] ?? [0,0]);
+  assert.deepEqual(did4(seen),steps);
+  const {lesson} = dive(({lesson})=>({turn:[1,0],dive:[0,1],fish:[0,0],rise:[0,1]})[lesson.step] ?? [0,0],{seconds:60});
+  assert.ok(lesson.helped);
+});
+
+test('someone who can already play sees no pictures', () => {
+  const {lesson,over} = dive(able,{seconds:40});
+  assert.equal(lesson.helped,false);
+  assert.ok(over<15,'took '+over);
+});
+
+test('someone who can play but starts late sees one picture for its shortest time, and no more', () => {
+  const {shown,over} = dive(({time,lesson})=>time<2.6 ? [0,0] : lesson.on ? [Math.sin(time*2)>0 ? 1 : -1,time%2.4<1.4 ? 1 : -1] : [0,0],{seconds:60,start:[{z:-300}]});
+  assert.deepEqual(Object.keys(shown),['turn']);
+  assert.ok(over<12,'took '+over);
+});
+
+test('low oxygen hides the lesson, and it carries on after the breath', () => {
+  let hushed = false;
+  const {over,seen} = dive(({lesson,air})=>{
+    if (air.warning) hushed ||= !lesson.help;
+    return air.warning ? [0,-1] : [0,0];
+  },{low:20,seconds:130});
+  assert.ok(hushed && over && did4(seen).length);
+});
+
+test('there is always a fish to catch, wherever the player has turned', () => {
+  for (let heading=0; heading<6.2; heading+=.5) {
+    const {seen} = dive(learner(),{start:[{heading,yaw:heading}]});
+    assert.equal(seen.filter(s=>s==='done').length,4,'heading '+heading);
+  }
+});
+
+test('skipping ends it at once, and it brings nothing more', () => {
+  const {lesson,shown} = dive(({lesson,time})=>{
+    if (time>4 && lesson.on) lesson.skip();
+    return [0,0];
+  },{seconds:12});
+  assert.ok(!lesson.on && !lesson.help && !lesson.treats.length);
+  assert.deepEqual(Object.keys(shown),['turn']);
+});
+
+test('someone who left partway carries on from there', () => {
+  const {seen} = dive(learner(),{given:{from:2}});
+  assert.deepEqual(did4(seen),['fish','rise']);
+  assert.ok(!new Lesson({from:finished}).on);
+});
+
+test('a picture starts its time again after a pause, but not once the player has done it', () => {
+  let paused, back;
+  const {shown} = dive(learner(.2),{each:({lesson,time})=>{
+    if (!paused && lesson.step==='dive' && lesson.help) back ??= time+3;
+    if (!paused && time>back) { paused = true; lesson.again(); assert.ok(!lesson.help); }
+  }});
+  assert.ok(paused && shown.dive>=1);
+  // It's seen for a while, and then for its whole time again.
+  let stopped = false, before = 0;
+  const {shown:late} = dive(({lesson,time})=>{
+    if (!stopped && time>7) { stopped = true; lesson.again(); }
+    if (lesson.help && !stopped) before += step;
+    return lesson.step==='turn' && stopped && lesson.help ? [1,0] : [0,0];
+  },{seconds:20});
+  assert.ok(before>3 && late.turn>=before+least('turn','drag')-.02,'it stayed '+late.turn);
+});
+
+test('seeing it again shows every picture, even to someone who can play', () => {
+  const {seen,shown} = dive(state=>state.lesson.help ? learnerNow(state) : state.lesson.step==='rise' ? [0,0] : able(state),{given:{all:true}});
+  assert.deepEqual(did4(seen),steps);
+  for (const s of steps) assert.ok(shown[s]>0,s);
+});
+const learnerNow = ({lesson})=>({turn:[1,0],dive:[0,1],fish:[0,0],rise:[0,-1]})[lesson.step] ?? [0,0];
 
 test('each way to steer has its own words, none are long, and the start screen and the book use the same ones', () => {
   for (const s of steps) for (const how of ['keys','drag','tilt']) assert.ok(words[s][how].split(' ').length<=7);
-  for (const s of steps) assert.equal(new Set(Object.values(words[s])).size,3);
-  for (const title of Object.values(titles)) assert.ok(title.split(' ').length<=4);
-  // Up dives and down rises.
-  assert.match(words.dive.keys,/↑/);
-  assert.match(words.rise.keys,/↓/);
+  for (const s of ['turn','dive','rise']) assert.equal(new Set(Object.values(words[s])).size,3);
+  for (const s of steps) assert.ok(did[s].split(' ').length<=4);
   const html = readFileSync(new URL('../../turtle-tide.html',import.meta.url),'utf8').match(/<p id="way".*?<\/p>/s)[0];
   for (const text of [html,steers.drag[1]]) for (const said of [words.turn.drag,words.dive.drag,'pull back to rise']) assert.ok(text.includes(said),said);
+  // Coming up is asked for in time, even if every step before it ran out.
+  const {wait,most,again,rest}=teaching;
+  assert.ok(wait+Object.values(most).reduce((a,b)=>a+b)+2*again+order.length*rest<capacity-lowAir);
 });
 
-test('turning tilting off in the middle of it leaves only the picture of dragging, under the first title', () => {
+// A phone that tilts is steered by tilting, unless a finger is doing what a picture of dragging asks.
+const tilts = ({lesson,across,down})=>lesson.drag && (across || down) ? 'drag' : 'tilt';
+const order = ['turn tilt','dive tilt','fish tilt','turn drag','dive drag','rise'];
+const pictured = (options={},player=learner()) => {
+  const found = [];
+  const result = dive(player,{how:tilts,...options,each:state=>{
+    const {lesson} = state, now = lesson.step==='rise' ? 'rise' : lesson.step+' '+lesson.way;
+    if (lesson.help && found.at(-1)!==now) found.push(now);
+    options.each?.(state);
+  }});
+  return {...result,found};
+};
+
+test('a phone that tilts is taught tilting, then dragging, and comes up for air well before oxygen is low', () => {
+  for (const slow of [.2,.9,3,5,8]) {
+    const {found,seen,over,breaths,lowest} = pictured({},learner(slow));
+    assert.deepEqual(found,order,'slow '+slow);
+    // Someone very slow to start dragging gets no tick for it, because coming up can't wait.
+    assert.equal(seen.filter(s=>s==='done').length,slow<8 ? 6 : 4,'slow '+slow);
+    assert.ok(breaths>0 && lowest>lowAir && over<75,slow+' took '+over);
+  }
+});
+
+test('only one of tilting and dragging is shown at a time, whatever the finger is doing', () => {
+  // A thumb that brushes the screen while tilting is taught doesn't change the picture.
+  const ways = {false:new Set(),true:new Set()};
+  dive(learner(),{how:({lesson})=>lesson.step==='turn' && lesson.help!==lesson.drag ? 'drag' : 'tilt',each:({lesson})=>{
+    if (lesson.help && lesson.step!=='rise') ways[lesson.drag].add(lesson.way);
+  }});
+  assert.deepEqual([[...ways.false],[...ways.true]],[['tilt'],['drag']]);
+});
+
+test('tilting doesn’t count while dragging is taught, and it goes on in good time without it', () => {
+  const {found,seen,over,left} = pictured({how:'tilt'});
+  assert.deepEqual(found,order);
+  assert.equal(seen.filter(s=>s==='done').length,4);
+  assert.ok(over<75 && left>lowAir,'took '+over);
+});
+
+test('someone who tilts nothing still sees every picture, and is asked to come up with oxygen to spare', () => {
+  let asked;
+  const {found,lowest} = pictured({seconds:120,each:({lesson,time})=>{ if (lesson.step==='rise' && lesson.help) asked ??= time; }},()=>[0,0]);
+  assert.deepEqual(found.filter(s=>!s.startsWith('fish')),order.filter(s=>!s.startsWith('fish')));
+  assert.ok(asked<capacity-lowAir-12 && lowest>lowAir,'asked at '+asked);
+});
+
+test('without tilting there’s no second lesson, and none for someone who has found dragging or can already play', () => {
+  for (const how of ['drag','keys']) dive(learner(),{how,each:({lesson})=>assert.ok(!lesson.drag && (!lesson.help || lesson.way===how))});
+  // Turns and dives with a finger first, and tilts for the rest.
+  const dragger = pictured({how:({lesson})=>lesson.step==='fish' || lesson.step==='rise' ? 'tilt' : lesson.help ? 'drag' : 'tilt'});
+  assert.ok(!dragger.found.some(s=>s.endsWith('drag') && !s.startsWith('turn tilt')),String(dragger.found));
+  assert.equal(pictured({seconds:40},able).found.length,0);
+});
+
+test('seeing it again on a phone that tilts shows all six', () => {
+  const {found} = pictured({given:{all:true}},state=>state.lesson.help ? learnerNow(state) : [0,0]);
+  assert.deepEqual(found,order);
+});
+
+test('skip ends it at any step of either way, and someone who left while dragging sees it after the fish', () => {
+  for (const [n] of order.entries()) {
+    let count = 0, was = '';
+    const {lesson} = pictured({seconds:80,each:({lesson})=>{
+      const now = lesson.step+lesson.drag;
+      if (lesson.help && now!==was) { was = now; if (count++===n) lesson.skip(); }
+    }});
+    assert.ok(count===n+1 && !lesson.on && !lesson.drag && !lesson.treats.length,'step '+n);
+  }
+  // Two steps are saved as done all the while dragging is taught.
+  assert.deepEqual(pictured({given:{from:2}}).found,order.slice(2));
+  assert.deepEqual(pictured({given:{from:3}}).found,['rise']);
+});
+
+test('the title says how to swim first, and then to use a finger', () => {
+  const said = new Set();
+  pictured({each:({lesson})=>{ if (lesson.help && lesson.step!=='rise') said.add(lesson.way+': '+lesson.title); }});
+  assert.deepEqual([...said],['tilt: '+titles.first,'drag: '+titles.next]);
+});
+
+test('turning tilting off leaves only pictures of dragging, taught once', () => {
   for (const off of [2,10]) {
-    const {pictures,lesson} = dive(nobody,{how:()=>'drag'}), seen = new Set();
-    assert.deepEqual([pictures.length,lesson.on],[1,false]);
-    const turned = new Lesson(), body = swimmer();
-    for (let time=0; time<30; time+=step) {
+    const lesson = new Lesson(), body = swimmer(), seen = [];
+    for (let time=0; time<70; time+=step) {
       const tilts = time<off;
-      turned.advance(body,{how:tilts ? 'tilt' : 'drag',tilts,time},step);
-      if (!tilts && turned.help) seen.add(turned.way+': '+turned.title);
+      lesson.advance(body,{how:tilts ? 'tilt' : 'drag',tilts,time},step);
+      const now = lesson.step+' '+lesson.way+' '+lesson.title;
+      if (!tilts && lesson.help && seen.at(-1)!==now) seen.push(now);
     }
-    assert.deepEqual([...seen],['drag: '+titles.first]);
-    assert.ok(!turned.on);
+    assert.ok(seen.length && seen.every(s=>s.includes(' drag ') && s.endsWith(titles.first)),String(seen));
+    assert.equal(new Set(seen).size,seen.length);
+    assert.ok(!lesson.on);
   }
 });

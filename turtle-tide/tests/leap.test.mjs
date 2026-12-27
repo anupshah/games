@@ -17,7 +17,8 @@ function run(leap, body, seconds, values = {}, each = () => {}) {
 // How far the turtle is from the line through the middle of the whale, from its nose to its tail.
 function gap(m, body) {
   let least = Infinity;
-  for (let a = -7; a <= 7; a += .5) {
+  const long = leaping.nose*leaping.scale;
+  for (let a = -long; a <= long; a += .5) {
     const p = {x: m.x+Math.sin(m.yaw)*Math.cos(m.pitch)*a, z: m.z-Math.cos(m.yaw)*Math.cos(m.pitch)*a, depth: m.depth-Math.sin(m.pitch)*a};
     least = Math.min(least, from(body, p).away);
   }
@@ -35,22 +36,21 @@ test('it comes up well ahead, leaves the water once, falls back with a splash an
       if (m.back) landed ??= from(body, m);
       assert.ok(m.depth < 24 && Number.isFinite(m.pitch+m.roll+m.yaw));
     });
-    assert.deepEqual(heard.slice(0, 3), ['breath', 'splash', 'wave']);
+    assert.deepEqual(heard.slice(0, 4), ['breach', 'breath', 'splash', 'wave']);
     assert.ok(Math.abs(top+leaping.high) < .1, top);
-    assert.ok(near > 6.5, near);
+    assert.ok(near > 6.2, String(near));
     assert.ok(at.ahead > 13 && Math.abs(at.side) < .35*at.ahead, JSON.stringify(at));
     // When it's tried, it always lands as near as it ever does, in the middle of the view.
     assert.ok(Math.abs(landed.ahead-leaping.meets.upright[0]) < 1 && Math.abs(landed.side) < 2, JSON.stringify(landed));
   }
 });
 
-test('on a wide screen most of the whale stays below the top row', () => {
+test('on a wide screen most of the whale stays below the top row, with the view tipped up to watch it', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const leap = new Leap(seed, true), body = start({depth: 2});
     let top = 0;
     run(leap, body, 14, {narrow: 0}, m => {
-      // About 13 m from nose to tail.
-      if (m && m.depth < 0) top = Math.max(top, (6.5*Math.abs(Math.sin(m.pitch))-m.depth+.8)/from(body, m).ahead);
+      if (m && m.depth < 0) top = Math.max(top, Math.atan((leaping.nose*m.scale*Math.abs(Math.sin(m.pitch))-m.depth+.8)/from(body, m).ahead)-leap.look);
     });
     assert.ok(top > .05 && top < .24, String(top));
   }
@@ -106,7 +106,7 @@ test('its body never reaches a turtle that swims after it, speeds up or dives', 
       leap.advance(body, {quiet: true, narrow});
       if (leap.members[0]?.clear > .02) near = Math.min(near, gap(leap.members[0], body));
     }
-    // Its longest fin is about 4.5 m.
+    // Its longest fin is about 6 m.
     assert.ok(leap.leaps && near > 6, `${narrow} ${dives} ${seed} ${near}`);
   }
 });
@@ -184,4 +184,19 @@ test('the push starts fast, dies away and draws back a little', () => {
 test('with reduced motion there is no splash and no wave', () => {
   const leap = new Leap(1, true), body = start(), heard = run(leap, body, 14, {calm: true}, () => assert.deepEqual([leap.lean, leap.rush], [0, 0]));
   assert.deepEqual(heard.filter((event, i) => heard.indexOf(event) === i), ['breath']);
+});
+
+test('well over half of it comes out of the water, and the foam round it keeps to where it goes through the surface', () => {
+  for (const narrow of [0, 1]) {
+    const leap = new Leap(1, true), body = start(), long = leaping.nose*leaping.scale;
+    let most = 0, looked = 0;
+    run(leap, body, 14, {narrow}, m => {
+      looked = Math.max(looked, leap.look);
+      if (!m) return assert.equal(leap.crossing, null);
+      if (!m.back && m.depth < 0) most = Math.max(most, Math.min(1, .5-m.depth/Math.sin(Math.abs(m.pitch))/(2*long)));
+      if (leap.crossing) assert.ok(Math.hypot(leap.crossing.x-m.x, leap.crossing.z-m.z) <= long);
+    });
+    assert.ok(most > .75, `${narrow} ${most}`);
+    assert.ok(looked > .1 && leap.look < .01, `${looked} ${leap.look}`);
+  }
 });

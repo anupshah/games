@@ -43,7 +43,7 @@ export class GameState {
   get walls() { return this.#values.walls; }
   // Whether the player has met a plastic bag before.
   get bags() { return this.#values.bags; }
-  // 4 once "Here's how to swim" is over. An older, longer lesson saved each of its steps.
+  // How many steps of "Here's how to swim" are finished.
   get learnt() { return this.#values.learnt; }
   // Whether the player has had the welcome.
   get welcomed() { return this.#values.welcomed; }

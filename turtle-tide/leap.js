@@ -16,14 +16,16 @@ export const leaping = {
   deepest:[9,5.5], // The turtle has to be higher than this to see it, on an upright screen and on a wide one.
   // How far ahead its middle is as it lands, on a wide screen and on an upright one. It's anywhere between the two, and
   // always at the first of them when trying it.
-  meets:{wide:[18,25], upright:[14,21]},
+  meets:{wide:[18.5,25], upright:[15,21]},
   follows:1.7, // If the turtle speeds up or slows down before then, the whale does too, by up to this much, so it still lands as far away.
   least:10, // It goes sooner if the turtle is ever this near its middle.
   sand:24, // How deep the sea has to be there.
   room:9,
   from:13, // How deep it starts,
   rises:2.1, // how long it takes to come up,
-  high:3.4, // and how high its middle goes, which is most of its body.
+  high:4.8, // and how high its middle goes. All but its tail is out by then.
+  scale:1.3, // How big it is beside the others, so that it looks enormous from this far off.
+  nose:7, // How far its nose is from its middle, before that.
   weight:6.2, // It falls like this, in metres a second each second. Less than the real thing looks heavier.
   across:3.1, // How fast it goes along,
   offs:6, // and how fast it swims off.
@@ -54,7 +56,10 @@ export function shove(t) {
 }
 const uneven = (time,own)=>(Math.sin(5.3*time+own)+.7*Math.sin(8.9*time+2.3*own)+.5*Math.sin(2.7*time+4.1*own))/2.2;
 // A wide screen shows less of what's above, so the leap is longer and lower there and isn't hidden by the top row.
-const low = {high:1.3, steep:.38};
+const low = {high:3, steep:.8};
+// The view tips up by this many radians while it's out, on a wide screen and on an upright one, or its nose would be out of the picture.
+const tips = [.21,.15];
+const looks = {up:.55, down:.9}; // How long the view takes to tip up, and to come back.
 const back = .8; // How deep its middle is as its back comes through the surface.
 // With reduced motion its back comes up to breathe, and that's all.
 const gently = {high:-.7, steep:.3, rolls:0};
@@ -62,10 +67,12 @@ const gently = {high:-.7, steep:.3, rolls:0};
 export class Leap {
   members = []; // The whale, while there is one.
   leaps = 0;
+  look = 0; // How far the view tips up to watch it, in radians.
+  crossing = null; // Where its body goes through the surface, while it does.
   lean = 0; // How far the wave has rolled the turtle, in radians to the left.
   rush = 0; // How strong it is round the turtle, from 0 to 1, for the view.
   flows = [0,0,-1]; // Which way it goes there.
-  #random; #clock = 0; #due; #look = 0; #soon; #age = 0; #way; #wave = null; #spin = 0;
+  #random; #clock = 0; #due; #look = 0; #soon; #age = 0; #way; #wave = null; #spin = 0; #high = false;
 
   // `soon` brings it early, for trying it.
   constructor(seed=1,soon=false) {
@@ -83,9 +90,10 @@ export class Leap {
 
   // `quiet` is true when nothing else is going on, `turn` when it can look for room, `narrow` is how narrow the screen is and `calm` is for reduced motion.
   // `up` is true while the player holds up, `low` when oxygen is low and `breathing` while the turtle takes a breath.
-  // `on` hears of its 'breath' as it comes out, its 'splash', and the 'wave' as it gets to the turtle. Call this on every step of a dive.
+  // `on` hears of its 'breach' as its nose comes through the surface, its 'breath' once its back is out, its 'splash', and the 'wave' as it gets to the turtle. Call this on every step of a dive.
   advance(body,{quiet,turn=true,air=90,narrow=0,up=false,low=false,breathing=false,calm=false},on=()=>{}) {
     this.#clock += step;
+    this.look = near(this.look,this.#high && !calm ? between(tips,narrow) : 0,step,this.#high ? looks.up : looks.down);
     if (this.#wave) this.#toss(body,{up,low,breathing,calm},on);
     if (!this.members.length) {
       if (!this.due || !turn || !quiet || this.#clock<this.#look) return;
@@ -113,6 +121,12 @@ export class Leap {
       m.roll = near(m.roll,0,step,.8);
       m.yaw += clamp(turned(this.#way+.5*m.side-m.yaw),-.9*step,.9*step);
     }
+    this.#high = !!m.up && after<.25;
+    this.crossing = this.#across(m);
+    if (!m.up && this.crossing && m.style!==gently) {
+      m.up = true;
+      on('breach',m);
+    }
     if (!m.out && since>0) {
       m.out = true;
       on('breath',m);
@@ -139,8 +153,15 @@ export class Leap {
     m.clear = smooth(0,1,m.shown);
     if (after>0 && !m.shown) {
       this.members = [];
+      this.crossing = null;
       this.#due = this.#clock+(this.#soon ? 6 : between(leaping.again,this.#random()));
     }
+  }
+
+  // Where the line from its tail to its nose goes through the surface, or null.
+  #across(m) {
+    const long = leaping.nose*m.scale, rise = Math.sin(m.pitch), along = Math.abs(rise)>.02 ? m.depth/rise : Infinity;
+    return Math.abs(along)<=long ? {x:m.x+Math.sin(m.yaw)*Math.cos(m.pitch)*along,z:m.z-Math.cos(m.yaw)*Math.cos(m.pitch)*along,yaw:m.yaw} : null;
   }
 
   // The wave spreads out, and then moves the turtle about. It never pushes it down on its way up, and steering works as usual.
@@ -208,7 +229,7 @@ export class Leap {
       this.leaps++;
       this.#age = 0;
       this.#way = body.heading;
-      this.members = [{...start,depth:leaping.from,yaw,pitch:style.steep*.7,roll:0,side,style,speed:across,paced:body.speed,beat:0,scale:1,shown:0,clear:0,distance:Infinity}];
+      this.members = [{...start,depth:leaping.from,yaw,pitch:style.steep*.7,roll:0,side,style,speed:across,paced:body.speed,beat:0,scale:leaping.scale,shown:0,clear:0,distance:Infinity}];
       return;
     }
   }

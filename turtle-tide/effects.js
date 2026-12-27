@@ -61,16 +61,20 @@ export function goldPaint(solid) {
 // surface. Two draws, and the graphics chip moves everything. Distances are in metres and times in seconds.
 const landing = {
   many:520, few:190, // How many pieces there are, and how many in low quality.
-  long:6.6, wide:2.1, // Half of the whale's length and width, which is where they start.
+  long:8.4, wide:2.7, // Half of the whale's length and width, which is where they start.
   deep:9.5, // How far down the cloud goes.
   falls:7.5, // How fast the spray comes back down, in metres a second each second.
   lasts:10, // How long until the last of it has gone,
   thins:[3.6,8.6], // and when each lump of the cloud goes.
-  reach:44 // How far out the foam on the surface is drawn.
+  reach:44, // How far out the foam on the surface is drawn.
+  grows:[4.5,7], ring:[4,13], // How much longer and wider the patch gets, and where the ring starts and how far out it goes.
+  crest:1 // Whether the wave that reaches the turtle comes from it.
 };
+// Where it comes up: white water thrown up all round it, and foam that keeps to where its body goes through the surface. Without that,
+// nothing shows which part of it is out of the water.
+const rising = {many:300, few:120, long:2.7, wide:2.5, deep:4.5, falls:7.5, lasts:6.5, thins:[1.6,3.8], reach:22, grows:[2.6,3], ring:[2.4,6], crest:0};
 const f = n=>n.toFixed(2);
-function landings(scene,{ripple,time}) {
-  const {many,few,long,wide,deep,falls,lasts,thins,reach} = landing;
+function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thins,reach,grows,ring:[near,out],crest}) {
   const uniforms = {ripple,time,age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
   // Two kinds go down, lumps of foam and bubbles, and two go up, lumps of spray and drops. The kinds are mixed all along the list, so low
   // quality can draw just the start of it.
@@ -184,9 +188,9 @@ function landings(scene,{ripple,time}) {
         float grown = 1.-exp(-.75*age), r = length(v), gone = age/${f(lasts)};
         float rough = texture2D(ripple,v*.031+.2).b*.5+texture2D(ripple,v*.083+vec2(.3,.1)).b*.3+texture2D(ripple,v*.21).b*.2;
         float edge = r*(1.+.5*(rough-.5));
-        float patch_ = smoothstep(1.15,.45,length(v/vec2(${f(long)}+4.5*grown,${f(wide)}+7.*grown))*(1.+.7*(rough-.5)))*smoothstep(1.,.35,gone);
-        float out_ = 4.+13.*grown, ring = smoothstep(1.4+3.6*grown,.3,abs(edge-out_))*smoothstep(.75,.1,gone);
-        float crest = (r-${f(wave.from)}-${f(wave.speed)}*age)/.9, front = exp(-crest*crest)*smoothstep(${f(reach-2)},14.,r);
+        float patch_ = smoothstep(1.15,.45,length(v/vec2(${f(long)}+${f(grows[0])}*grown,${f(wide)}+${f(grows[1])}*grown))*(1.+.7*(rough-.5)))*smoothstep(1.,.35,gone);
+        float out_ = ${f(near)}+${f(out)}*grown, ring = smoothstep(1.4+3.6*grown,.3,abs(edge-out_))*smoothstep(.75,.1,gone);
+        float crest = (r-${f(wave.from)}-${f(wave.speed)}*age)/.9, front = exp(-crest*crest)*smoothstep(${f(reach-2)},14.,r)*${f(crest)};
         // It starts as a solid sheet, and holes open in it.
         float much = max(max(patch_,ring)*(1.-.42*smoothstep(1.2,4.5,age)),.8*front), thick = smoothstep(.80-.55*much,.95-.55*much,rough+.13*much);
         float cover = (thick*.95+.16*much)*smoothstep(0.,.25,much)*smoothstep(0.,.12,age)*smoothstep(1.5,5.,far)*exp(-.32*(${haze('far')}));
@@ -207,6 +211,7 @@ function landings(scene,{ripple,time}) {
       pieces.instanceCount = less ? few : many;
       born = -1;
     },
+    move({x,z}) { uniforms.at.value.set(x,z,uniforms.at.value.z); },
     draw(now) {
       if (born===null) {
         uniforms.age.value = -1;
@@ -225,7 +230,7 @@ function landings(scene,{ripple,time}) {
 }
 
 export function effects(scene,solid) {
-  const gold = goldPaint(solid), crash = landings(scene,gold.uniforms);
+  const gold = goldPaint(solid), crash = whiteWater(scene,gold.uniforms,landing), burstOut = whiteWater(scene,gold.uniforms,rising);
   // In a race, two balls of fish can still be leaving when a third arrives.
   const most = 256+3*ball.fish, school = new THREE.InstancedMesh(goldBody(),gold,most);
   school.frustumCulled = false;
@@ -346,6 +351,8 @@ export function effects(scene,solid) {
       p.size *= 3.4;
     }
   }
+  // A leaping whale comes up through the surface at `where`, and later its body goes through it somewhere else.
+  const breach = (where,few=false)=>burstOut.start(where,few), follow = where=>burstOut.move(where);
   // A flying fish going through the surface leaves a small ring, and a few bubbles.
   function flick({x,z}) {
     for (let i=0; i<5; i++) {
@@ -471,6 +478,7 @@ export function effects(scene,solid) {
   // `racing` are a race's fish, and `glowing` lists soft discs to draw.
   function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
     crash.draw(time);
+    burstOut.draw(time);
     school.count = 0;
     for (const f of [...shoal.nearby,...racing]) {
       if (school.count>=most-eaten.length) break;
@@ -503,8 +511,9 @@ export function effects(scene,solid) {
   function reset() {
     trail = breath = 0;
     crash.stop();
+    burstOut.stop();
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
-  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,froth,sand,dip,blow,splash,flick,wake,reset};
+  return {draw,advance,breatheOut,sigh,burst,swallowed,shimmer,catchFish,bubble,froth,sand,dip,blow,splash,breach,follow,flick,wake,reset};
 }
