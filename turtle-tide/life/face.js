@@ -1,4 +1,4 @@
-import { climbs, Looking, looking, reaches, Staying } from './alongside.js';
+import { climbs, guided, Looking, looking, reaches, Staying } from './alongside.js';
 import { gazeAt } from '../people/meeting.js';
 import { near, turned } from '../sea/sand.js';
 import { clamp, from, place, smooth, step } from '../turtle/swim.js';
@@ -9,13 +9,13 @@ const easeIn = .75, together = 7, easeOut = 1.2;
 const shuts = 7.15; // The mouth has closed by here, and the goodbye begins.
 const goodbye = 5.8; // How much longer the view and the slow swim last for it.
 const finish = easeIn+together+goodbye;
-// A turtle anywhere beside a grown whale, going any way, sees the two of them together. It slows down to have time to look, and
-// nothing changes the way it swims. The whale looks at it, blinks and waves once it's near enough to the face. These are for the
+// A turtle anywhere beside a grown whale, going any way, sees the two of them together. It slows down to have time to look, and if
+// nobody is steering it's led to beside the whale's eye. The whale looks at it, blinks and waves once it's near enough to the face. These are for the
 // largest, from its middle: how far back and forward, to the side, and above or below.
 export const watching = {
   back:-10, front:9, side:10, tall:8,
   loses:2.5, // It goes on until the turtle is this much further off than that.
-  face:[-2.5,8], beside:7.5, // The whale notices a turtle between these, along it, and this far to the side.
+  face:[-2.5,8], beside:9, // The whale notices a turtle between these, along it, and this far to the side.
   round:.5, // The view has to be at least this far round first, or nobody would see it.
   ahead:2.2, // Where the turtle slows right down, just in front of the whale's middle.
   same:[-.1,.5], // The cosine of the angle between them. Below the first, the turtle isn't going the whale's way at all, and by the second it is.
@@ -24,6 +24,8 @@ export const watching = {
   eases:[.9,.35], // How long it takes to slow down, and to get its speed back when the player steers firmly.
   waits:16, // It swims on at its own speed if the whale hasn't noticed it in this long. The view stays as it is.
   rests:6, soon:.6, // The wait before the next one after a whole look, and after anything else. Until then the view stays with a turtle that does.
+  aside:4.2, lower:.9, // A turtle that nobody is steering is led out to at least this far from the whale's middle, and to the height of its eye.
+  under:2.2, // The whale doesn't look at a turtle that's nearer to its middle line than this, because it's still under or over it.
   room:{body:[-8,7.5],wide:3.2,at:[2.5,5,7.5]} // Another whale is in the way of the view if any of it is this near to these places on the way to the camera.
 };
 // The goodbye, on the same clock. The turtle draws ahead to just past the eye first, so the
@@ -93,6 +95,14 @@ export class Face {
     this.#answer(body,still);
     this.#invite(body,family,busy);
     return now;
+  }
+
+  // What to steer instead of `across` and `down` close to a whale, or undefined.
+  steer(body,across,down) {
+    const m = this.#whale, {aside,lower} = watching;
+    if (!m || this.#release || this.#looking.ahead) return;
+    const share = smooth(0,1,this.#slow)*(1-smooth(finish,finish+easeOut,this.#age));
+    return guided(body,m,{aside:aside*size(m),lower:lower*size(m),hand:this.#looking.side,share},across,down);
   }
 
   // Whether the turtle is close beside a whale.
@@ -193,8 +203,8 @@ export class Face {
       return speed;
     }
     if (!this.#release) {
-      const {face:[first,last],beside,round} = watching;
-      if (!there && !(view.amount>=round && ahead>first*k && ahead<last*k && Math.abs(side)<beside*k)) this.#coming += step;
+      const {face:[first,last],beside,round,under} = watching;
+      if (!there && !(view.amount>=round && ahead>first*k && ahead<last*k && Math.abs(side)<beside*k && Math.abs(side)>under*k)) this.#coming += step;
       else if (this.#age>=finish+easeOut+watching.rests) this.#age = this.#arm = this.#coming = 0;
       else {
         this.#age += step;

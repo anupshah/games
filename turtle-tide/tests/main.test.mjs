@@ -11,6 +11,7 @@ import { carrying, Current, river, way } from '../rides/current.js';
 import { Danger } from '../life/danger.js';
 import { asking, drifting, Effort } from '../turtle/effort.js';
 import { Energy, fastest, slowest, starting } from '../turtle/energy.js';
+import { Face } from '../life/face.js';
 import { Faraway } from '../life/faraway.js';
 import { Shoal } from '../life/fish.js';
 import { GameState } from '../state.js';
@@ -473,6 +474,10 @@ for (const kind of ['dolphin', 'whale']) {
     Shoal.prototype.advance = function(turtle, ...rest) { body = turtle; return advance.call(this, turtle, ...rest); };
     globalThis.heard = (name, side) => { if (name === 'nudge') sounds.push(side); };
     t.after(() => { Shoal.prototype.advance = advance; delete globalThis.heard; });
+    // A turtle that nobody steers is led clear of a whale, so this is as if somebody steers.
+    const {steer} = Face.prototype;
+    Face.prototype.steer = () => undefined;
+    t.after(() => { Face.prototype.steer = steer; });
     const game = await load('?seed=5', {turtleTidePractice: String(guiding.enough)});
     begin(game);
     let nearest = Infinity;
@@ -691,6 +696,33 @@ test('a great white is in view early in a first dive and in a later one, and a r
     assert.ok(whites.filter(n => n >= 10 && n <= 60).length >= 5, `${whites}`);
     assert.ok(rings.filter(n => n <= 120).length >= 5, `${rings}`);
   }
+});
+
+test('ships, whales and whale sharks come one at a time, and dolphins and other turtles finish before a whale can be met', async t => {
+  const live = {};
+  for (const [name, type] of [['far', Faraway], ['ship', Trawler], ['gentle', Harmless], ['pod', Pod], ['mates', Turtles], ['leap', Leap]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) { live[name] = this; return advance.apply(this, args); };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  const {random: usual} = Math, count = {whales: 0, ship: 0, shark: 0, friends: 0, met: 0};
+  t.after(() => { Math.random = usual; });
+  for (const seed of [6, 11]) {
+    Math.random = randomSource(seed*9973);
+    for (const name in live) delete live[name];
+    let out = false;
+    await swims(t, 420, {turtleTideDives: '[12]', turtleTidePractice: '9', turtleTideLearnt: '99'}, ({near, body}, time) => {
+      if (!out && time > 12) { out = true; Object.assign(body, {x: -220, z: -580, heading: 2, yaw: 2}); }
+      if (!live.far || !live.ship || !live.leap) return;
+      const shark = live.gentle.whale.shark, friends = live.pod.busy || live.mates.busy, met = live.far.friend.with || live.gentle.gazing;
+      const big = {whales: live.far.kind === 'humpbacks' || near.current?.kind === 'whale', ship: live.ship.busy, shark: !!shark && !shark.leaving, leap: !!live.leap.members.length};
+      assert.ok(Object.values(big).filter(Boolean).length < 2, JSON.stringify(big));
+      assert.ok(!friends || !met && !live.far.friend.words, 'a whale got in the way of friends');
+      for (const [name, on] of Object.entries({...big, friends, met})) if (on && name in count) count[name]++;
+    });
+  }
+  t.diagnostic(JSON.stringify(count));
+  assert.ok(count.whales && count.friends && count.met);
 });
 
 test('a dive that goes on after the break doesn’t start its waits again', async t => {

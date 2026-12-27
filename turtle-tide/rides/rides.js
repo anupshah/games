@@ -40,7 +40,7 @@ export const riding = {
   // After a ride the player can try it again. The offer stays this long, and only while there's this much of the ten minutes left, which is more
   // than the ring needs. The turtle goes back to this far in front of the ring, while the water hides the picture for a moment: how long that
   // takes to come, to stay and to go.
-  offers:8, spare:85, before:10, veil:[.22,.1,.45],
+  offers:12, spare:85, before:10, veil:[.22,.1,.45],
   shows:8 // How many fish swim to the turtle at the end, at most. The rest of the bonus only counts.
 };
 export const stream = {

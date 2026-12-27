@@ -19,7 +19,7 @@ export const sharing = {
 export const kinds = ['nurse','whaleshark','sunfish','submarine'];
 
 export class Harmless {
-  #random; #clock = 0; #look = 0; #turns; #now = null; #only; #ready = false;
+  #random; #clock = 0; #look = 0; #turns; #now = null; #only; #ready = false; #shark = false;
 
   // `only` brings just one kind, soon, for trying it.
   constructor(seed=1,only) {
@@ -37,6 +37,8 @@ export class Harmless {
 
   // Whether it's time for one of these and the water here is deep enough.
   get due() { return !this.#now && this.#ready; }
+  // Whether the whale shark is due. It comes once in a dive at most, so it goes ahead of what comes more often.
+  get waiting() { return !this.#now && this.#shark; }
   // How long until each one is due, and null for one that has been or never comes.
   get waits() { return this.#turns.map(t=>t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
@@ -53,8 +55,8 @@ export class Harmless {
   }
 
   // `quiet` is true when nothing else is about, `turn` when one of these can look for room, `hurry` when something that matters more has started,
-  // `urgent` when the turtle needs air, and `climbing` when it's on its way up.
-  advance(turtle,{quiet=true,turn=true,hurry=false,urgent=false,climbing=false,air=90}={}) {
+  // `alone` is false while something else is about that's as big as a whale shark, `urgent` when the turtle needs air, and `climbing` when it's on its way up.
+  advance(turtle,{quiet=true,turn=true,alone=true,hurry=false,urgent=false,climbing=false,air=90}={}) {
     if (!this.#only || this.#only==='nurse') this.nurse.advance(turtle,step,{quiet:quiet && !this.#now,hurry});
     this.#clock += step;
     const now = this.#now;
@@ -67,7 +69,8 @@ export class Harmless {
       return;
     }
     // Over shallow sand it waits until the turtle is back in deep water.
-    const can = this.#turns.filter(t=>this.#clock>=t.at && sandDepth(-turtle.z)>=t.deep);
+    const could = this.#turns.filter(t=>this.#clock>=t.at && sandDepth(-turtle.z)>=t.deep), can = could.filter(t=>alone || t.animal!==this.whale);
+    this.#shark = could.some(t=>t.animal===this.whale);
     this.#ready = can.length>0;
     if (!can.length || !turn || !quiet || urgent || hurry || air<sharing.air || this.#clock<this.#look) return;
     this.#look = this.#clock+sharing.retry;
@@ -83,6 +86,7 @@ export class Harmless {
 
   // How fast the turtle goes beside a whale shark, and the view of the two.
   pace(turtle,speed,blocked,across,down,still) { return this.whale.pace(turtle,speed,blocked,step,across,down,still); }
+  steer(turtle,across,down) { return this.whale.steer(turtle,across,down); }
   // What the turtle does as it waves to one, for motion.js.
   get friend() { return this.whale.friend; }
   view(turtle,narrow,still) { return this.whale.view(turtle,narrow,still); }

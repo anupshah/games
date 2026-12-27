@@ -41,10 +41,48 @@ test('both adults turn toward the turtle, blink, part their lips and wave once t
   }
 });
 
-test('nothing about a whale ever turns the turtle or moves it up or down, from any part of it and going any way',()=>{
-  for (const side of [-1,1]) for (const ahead of [-9,-3,2,7]) for (const heading of [0,side*.8,Math.PI]) {
-    const {body} = alongside(side,{ahead,seconds:12,start:{x:-220+side*6.5,heading,yaw:heading},conditions:()=>({air:60})});
-    assert.ok(Math.abs(body.heading-heading)<1e-9 && Math.abs(body.depth-12.3)<1e-9,`side ${side}, from ${ahead}, heading ${heading}`);
+// A turtle that nobody steers, or that's steered by `across` and `down`, close to a whale that swims along.
+function led(start,{across=0,down=0,seconds=8}={}) {
+  const trial = beside(1), {body,far,whale} = trial;
+  Object.assign(body,{x:whale.x+start.side,z:whale.z-start.ahead,depth:whale.depth+start.lower,heading:start.heading,yaw:start.heading});
+  let nearest = Infinity, looked;
+  for (let time=0; time<seconds; time+=step) {
+    trial.pace(step,{across,vertical:down,air:60});
+    const steered = far.friend.steer(body,across,down) ?? [across,down];
+    advance(body,...steered,step);
+    whale.z -= cruise*step;
+    nudge(body,parts('whale',whale),false,step);
+    nearest = Math.min(nearest,Math.abs(from(whale,body,0).side));
+    if (whale.face) looked ??= Math.abs(from(whale,body,0).side);
+  }
+  return {...trial,nearest,looked,now:from(whale,body,0)};
+}
+
+test('a turtle that nobody steers is led from under or over a whale to beside its eye',()=>{
+  for (const side of [-1,0,1]) for (const lower of [-3,2,3.2]) for (const heading of [0,.6,-.6]) {
+    const {now,body} = led({side,lower,ahead:-6,heading}), where = `side ${side}, ${lower} lower, heading ${heading}: ${JSON.stringify(now)}`;
+    assert.ok(Math.abs(now.side)>watching.aside-.3 && Math.abs(now.side)<watching.beside-.5,where);
+    assert.ok(now.ahead>1 && now.ahead<4 && Math.abs(now.down-watching.lower)<.3 && Math.abs(body.heading)<.1,where);
+  }
+});
+
+test('a turtle is never led closer to a whale’s side, or turned round, and real steering has it to itself',()=>{
+  for (const side of [-7,7]) for (const heading of [0,Math.PI]) {
+    const {nearest,body} = led({side,lower:.9,ahead:heading ? 6 : -6,heading},{seconds:5});
+    assert.ok(nearest>6.9 && Math.abs(body.heading-heading)<.05,`${side} ${heading} ${nearest}`);
+  }
+  for (const [across,down] of [[.62,0],[-1,0],[0,.7],[0,-1]]) {
+    const {far,body} = led({side:0,lower:3,ahead:0,heading:0},{seconds:.3});
+    const steered = far.friend.steer(body,across,down);
+    if (steered && across) assert.equal(steered[0],across);
+    if (steered && down) assert.equal(steered[1],down);
+  }
+});
+
+test('a whale waits until the turtle is out from under it before it looks',()=>{
+  for (const side of [0,.5,-1]) {
+    const {looked} = led({side,lower:3,ahead:1,heading:0});
+    assert.ok(looked>watching.under-.1,`${looked}`);
   }
 });
 

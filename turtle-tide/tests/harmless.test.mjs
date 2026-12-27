@@ -279,18 +279,42 @@ test('a climb ends a look at a whale shark, a firm turn shows the way ahead, and
 
 test('a whale shark is about as long as the longest real ones', () => assert.ok(big*10>=17 && big*10<=18.8));
 
-test('nothing about a whale shark turns the turtle or moves it up or down', () => {
-  for (const side of [-1,1]) for (const ahead of [-7,-2,3]) for (const off of [0,side*.7,Math.PI]) {
-    let set, gazed = false;
-    swim('whaleshark',22,()=>[0,0],(m,body,time,gentle)=>{
-      if (!set && m.clear===1) {
-        set = {depth:m.depth+2,heading:m.yaw+off};
-        Object.assign(body,place(m,ahead,side*5.5),set,{yaw:set.heading});
+test('a turtle that nobody steers is led out from a whale shark to beside its eye, and never closer in, and real steering has it to itself', () => {
+  for (const side of [-1,1]) for (const [wide,lower] of [[.5,4],[-.5,-3.4],[1.5,3.5],[8,.6]]) for (const off of [0,side*.5]) {
+    let set, nearest = Infinity, now, body, last = 0;
+    const gentle = new Harmless(3,'whaleshark');
+    body = turtle('whaleshark');
+    for (let i=0; i<steps(24); i++) {
+      gentle.advance(body,{});
+      const m = gentle.whale.shark;
+      if (!set && m?.clear===1) {
+        set = i*step;
+        Object.assign(body,place(m,0,side*wide),{depth:m.depth+lower,heading:m.yaw+off,yaw:m.yaw+off});
       }
-      gazed ||= !!set && gentle.gazing;
-      if (set) assert.ok(Math.abs(body.heading-set.heading)<1e-9 && Math.abs(body.depth-set.depth)<1e-9);
+      body.speed = gentle.pace(body,3.8,false,0,0);
+      advance(body,...gentle.steer(body,0,0) ?? [0,0],step);
+      nudge(body,gentle.touching().flat(),false,step);
+      if (set===undefined || !m) continue;
+      now = from(m,body,m.yaw);
+      nearest = Math.min(nearest,Math.abs(now.side));
+      last = i*step-set;
+      if (last>8) break;
+    }
+    const where = `${side} ${wide} ${lower} ${off}: ${JSON.stringify(now)}`;
+    assert.ok(last>8,where);
+    assert.ok(Math.abs(now.side)>4 && Math.abs(now.down-beside.lower)<.6 && now.ahead>4,where);
+    if (wide===8) assert.ok(nearest>beside.aside,where);
+  }
+  for (const [across,down] of [[1,0],[-.7,0],[0,.7],[0,-.7]]) {
+    let checked = 0;
+    swim('whaleshark',12,()=>[0,0],(m,body,time,gentle)=>{
+      const steered = gentle.steer(body,across,down);
+      if (!steered) return;
+      checked++;
+      if (across) assert.equal(steered[0],across);
+      else assert.equal(steered[1],down);
     });
-    assert.ok(gazed,`side ${side}, from ${ahead}, turned ${off}`);
+    assert.ok(checked);
   }
 });
 

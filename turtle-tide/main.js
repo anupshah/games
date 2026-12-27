@@ -1030,10 +1030,10 @@ function enjoyRace() {
 function scenery(climbing) {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
   if (!whales) tip.advance(swim,step,race.daring || rides.on || current.on || !!lesson?.on || group?.kind==='shark' || !tip.shark && distantShark());
-  if (!whales) harmless.advance(swim,{quiet:free(harmless),turn:turns.next==='harmless',
+  if (!whales) harmless.advance(swim,{quiet:free(harmless),turn:turns.next==='harmless',alone:!giant(),
     hurry:risky || race.on || rides.on || current.on || visited(),urgent:pressing(),climbing,air:air.level});
-  // They're so far off that they can come while a pod or another animal is with the turtle.
-  faraway.advance(swim,step,{quiet:free(harmless,pod,mates,litter,paddlers) && group?.kind!=='whale',turn:turns.next==='far',danger:risky,
+  // They're so far off that they can come while a pod or other turtles are with the turtle, but not as those arrive.
+  faraway.advance(swim,step,{quiet:free(harmless,pod,mates,litter,paddlers) && !giant() && !playing(8),turn:turns.next==='far',danger:risky,
     sharks:!group && !tip.shark && !harmless.sharks});
 }
 
@@ -1057,6 +1057,14 @@ const gazing = ()=>faraway.friend.with || faraway.members.some(m=>m.face) || har
 // or that has already gone past. `own` is the one that's asking, and any others that it doesn't mind.
 const free = (...own)=>!pressing() && !snagged() && !gazing() && !crossing() && (own.includes(visit) || !visit.busy) && !leap.busy && !sheltered()
   && [race,pod,mates,harmless,wall,litter,paddlers,ships,rides,current].every(a=>own.includes(a) || !a.busy) && (own.includes(rides) || !rides.looking);
+// Whether anything as big as a ship is about: a fishing ship, a whale shark that's staying, or whales. They come one at a time, because
+// the view swings round to whichever is close, and two at once would take it from each other.
+const giant = ()=>ships.busy || harmless.whale.members.some(m=>!m.leaving) || whaling() || leap.busy || encounters.current?.kind==='whale';
+// Whether a whale or a whale shark is likely to be met soon. Dolphins and other turtles come after it, or they'd be in the way.
+const soon = 50, looming = ()=>faraway.near<soon || harmless.whale.members.some(m=>!m.leaving && m.distance<soon);
+// Whether dolphins or other turtles are with the turtle. A whale can't start a meeting, or ask for one, until they've finished.
+// With `before`, it's only for that many seconds since they came.
+const playing = (before=Infinity)=>[pod,mates].some(a=>a.busy && (a.state==='coming' || a.age<before));
 // Whether an animal is crossing the turtle's way and hasn't gone past yet.
 const crossing = ()=>!!encounters.current && encounters.current.members.some(m=>m.visible || m.closing || m.distance<passed);
 const passed = 14;
@@ -1094,7 +1102,7 @@ function befriend(across,down) {
 // more has started.
 function frolic() {
   const {current:group} = encounters;
-  pod.advance(swim,{quiet:free(pod),turn:turns.next==='pod',
+  pod.advance(swim,{quiet:free(pod) && !looming(),turn:turns.next==='pod',
     other:race.busy || rides.busy || current.on || visited() || gazing() || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level, race:race.together,
     few:economy, narrow, calm:gentle.matches},(event,m)=>{
     const side = clamp(from(swim,m).side/5,-1,1);
@@ -1106,7 +1114,7 @@ function frolic() {
 // The other turtles that come to swim along. They wait until nothing else is about, as the dolphins do.
 function meetUp() {
   const {current:group} = encounters;
-  mates.advance(swim,{quiet:free(mates),turn:turns.next==='mates',
+  mates.advance(swim,{quiet:free(mates) && !looming(),turn:turns.next==='mates',
     other:race.busy || rides.busy || current.on || visited() || gazing() || litter.busy || ships.busy || !!group && rules[group.kind].danger, urgent:pressing(), air:air.level,
     few:economy, narrow},(event,m)=>fx.blow(m,'turtle'));
 }
@@ -1118,7 +1126,7 @@ function glide() {
 
 // The whale that leaps out of the water, which comes when nothing else is about.
 function astonish(up) {
-  leap.advance(swim,{quiet:free(harmless,litter) && !whaling() || params.get('try')==='leap' && !leap.leaps,turn:turns.next==='leap',air:air.level,narrow,up,low:!!air.warning,breathing:air.breathing,calm:gentle.matches},(event,m)=>{
+  leap.advance(swim,{quiet:free(harmless,litter) && !giant() || params.get('try')==='leap' && !leap.leaps,turn:turns.next==='leap',air:air.level,narrow,up,low:!!air.warning,breathing:air.breathing,calm:gentle.matches},(event,m)=>{
     if (event==='wave') {
       audio.rush('in',m.strong>.6);
       return fx.froth(player.body.position,leap.flows,Math.round((economy ? 14 : 30)*m.strong),.6);
@@ -1178,7 +1186,7 @@ function trash() {
 
 // A fishing ship, and the net that it may be pulling. A net holds the turtle under its hatch until the turtle swims up.
 function haul(up) {
-  const quiet = ships.trying ? !pressing() : unbothered(ships);
+  const quiet = ships.trying ? !pressing() : unbothered(ships) && !giant();
   ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,still:gentle.matches,met:game.nets>0,reef:reefHere},event=>{
     if (event==='over') fx.froth(player.body.position,ships.flows,economy ? 14 : 30,.6);
     else if (event==='snag') {
@@ -1532,13 +1540,14 @@ function end({reason}) {
 }
 
 // Whose turn it is to look for room, out of everything that's due. Each dive starts with a great white and a ring. A rainbow fish is
-// next, once the turtle has the oxygen for a race. Until then it isn't due, or the rest would wait for something that can't come.
+// next, once the turtle has the oxygen for a race. Until then it isn't due, or the rest would wait for something that can't come. A whale
+// shark and a ship each need the sea clear of whales, so they go ahead of them once.
 const needs = {ring:riding.air,race:coming.air};
 function takeTurns() {
   const all = {crossing:encounters,ring:rides,race,pod,mates,harmless,far:faraway,flyers,leap,wall,litter,ships,divers:visit,
     challenge:{due:!challenge.now && !challenge.wait && air.level>=asking.air && game.practice>=guiding.enough}};
   turns.advance(Object.keys(all).filter(name=>all[name].due && !(air.level<needs[name])),
-    [...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race']],free());
+    [...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race'],...harmless.waiting ? ['harmless'] : [],'ships'],free());
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
@@ -1551,9 +1560,9 @@ function simulate(horizontal,vertical) {
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,rides.on || current.on ? energy.speed : energy.advance(step,race.on)));
     const {friend} = faraway, {looks} = friend;
-    swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on,
-      crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],divers:visited(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches});
-    swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || visited(),horizontal,vertical,gentle.matches);
+    swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on || ships.busy,
+      crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],divers:visited() || playing(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches});
+    swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || ships.busy || visited() || playing(),horizontal,vertical,gentle.matches);
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.speed = current.speed(rides.speed(swim.speed));
     swim.agile = rides.on ? rides.agility : current.on ? current.agility : race.agility;
@@ -1562,7 +1571,8 @@ function simulate(horizontal,vertical) {
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   // For the last few metres to the divers' hand the turtle is drawn into place, and the player's own steering only moves it a little.
-  const [across,down] = !study && visit.steer(swim,horizontal,vertical) || [horizontal,vertical];
+  // A whale or a whale shark leads it to beside its eye while nobody is steering.
+  const [across,down] = !study && [visit,faraway.friend,harmless].reduce((found,a)=>found ?? a.steer(swim,horizontal,vertical),undefined) || [horizontal,vertical];
   advance(swim,across,entry ?? ease(swim,down,air.warning,step),step);
   if (study) {
     fx.advance(swim,player.body.position,time,false);
@@ -1626,7 +1636,7 @@ function simulate(horizontal,vertical) {
   fx.wake({kind:'dolphin',members:pod.members});
   // Animals that are with the turtle, or a family of whales close by, are left in peace. Any other shark goes before a dangerous one is in view.
   encounters.hold = turns.next!=='crossing' || !free() || faraway.near<25 || !!race.floating;
-  encounters.whales = whaling();
+  encounters.whales = giant();
   encounters.friend = harmless.sharks && !encounters.early;
   encounters.tilt = tilt;
   const touched = encounters.advance(swim,air,shoal.nearby,noticed), stung = crowd(vertical<0);

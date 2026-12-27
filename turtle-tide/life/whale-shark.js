@@ -1,4 +1,4 @@
-import { climbs, Looking, looking, reaches, Staying } from './alongside.js';
+import { climbs, guided, Looking, looking, reaches, Staying } from './alongside.js';
 import { gazeAt } from '../people/meeting.js';
 import { near, smooth, turned } from '../sea/sand.js';
 import { clamp, from, place } from '../turtle/swim.js';
@@ -45,6 +45,8 @@ export const beside = {
   face:7.6, // Where it keeps level, beside its eye,
   within:8.5, // at most this far to the side,
   looks:12.6, // for this long.
+  aside:5.3, lower:.6, // A turtle that nobody is steering is led out to at least this far from its middle, and to the height of its eye,
+  under:3, // and it doesn't look at one that's nearer to its middle line than this.
   waits:18, // Anywhere else along it, the turtle swims on after this long.
   eases:[.9,1.4], // How long it takes to slow down, and to speed up when it's over.
   quick:.35, // The same when the player steers firmly.
@@ -151,11 +153,12 @@ export class WhaleShark {
     this.#school(m,turtle,dt);
   }
 
-  // The way to swim to stay with a turtle that's going much the same way.
+  // The way to swim to stay with a turtle that's going much the same way. Until the turtle is out at its side it doesn't turn after it,
+  // or its head would swing into the turtle.
   #beside(m,turtle) {
     const same = turned(turtle.heading-m.yaw), {side} = from(m,turtle,m.yaw), out = Math.abs(side)-meeting.apart;
     if (Math.abs(same)>meeting.joins) return;
-    return m.yaw+same+Math.sign(side)*clamp(meeting.near*out,-.25,.25);
+    return m.yaw+same*smooth(-1.5,-.3,out)+Math.sign(side)*clamp(meeting.near*out,-.25,.25);
   }
 
   // Everything it does with the turtle eases in and out, whatever ends it. `usual` is how wide its mouth would be.
@@ -243,7 +246,7 @@ export class WhaleShark {
     }
     if (this.#with) {
       this.#age += dt;
-      if (!this.#over && !this.#look && ahead>beside.face-1 && Math.abs(side)<beside.within && view.amount>meeting.round) this.#look = {age:0};
+      if (!this.#over && !this.#look && ahead>beside.face-1 && Math.abs(side)<beside.within && Math.abs(side)>beside.under && view.amount>meeting.round) this.#look = {age:0};
       // It waits for a player who's looking somewhere else.
       if (this.#look && view.amount>.5) this.#look.age += dt;
       if (this.#look?.age>beside.looks || this.#age>beside.waits+(this.#look ? beside.looks : 0)) {
@@ -262,6 +265,13 @@ export class WhaleShark {
     if (!this.#share) return speed;
     const same = smooth(...beside.same,Math.cos(turtle.heading-m.yaw)), along = (m.speed ?? gliding.speed)+clamp(1.4*(beside.face-ahead),-.5,beside.pass);
     return speed+(Math.min(speed,beside.slow+(along-beside.slow)*same)-speed)*smooth(0,1,this.#share);
+  }
+
+  // What to steer instead of `across` and `down` close to it, or undefined.
+  steer(turtle,across,down) {
+    const m = this.shark, view = this.#looking, {aside,lower} = beside;
+    if (!m || !this.#with || view.ahead) return;
+    return guided(turtle,m,{aside,lower,hand:view.side,share:smooth(0,1,this.#share)},across,down);
   }
 
   // The view of the two together, as `view` in face.js has it for a humpback. `frameFace` keeps the places in `holds` in the picture.
