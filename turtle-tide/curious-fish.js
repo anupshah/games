@@ -422,7 +422,8 @@ export class CuriousFish {
       }
       // Steps of one length, so it moves the same at any frame rate.
       for (f.owed += dt; f.owed>=step; f.owed -= step) this.#move(f,turtle,still);
-      const size = smooth(gone,clear,Math.hypot(f.x-turtle.x,f.z-turtle.z,f.depth-turtle.depth));
+      // The one that the camera looks at is as big as ever, however far away the turtle is.
+      const size = f.kept>1 ? 1 : smooth(gone,clear,Math.hypot(f.x-turtle.x,f.z-turtle.z,f.depth-turtle.depth));
       if (size) visit(f,size);
     }
   }

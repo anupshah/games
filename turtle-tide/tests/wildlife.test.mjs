@@ -23,16 +23,22 @@ const three = `
   export class BufferGeometry { setAttribute(name, {array}) { this[name] = array; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }
   export class PlaneGeometry { rotateX() { return this; } }
   export class ShaderMaterial {}
-  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.material = paint; this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt() {} }
+  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.material = paint; this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt(i, {x, y, z, scale}) { const o = i*16; this.instanceMatrix.array.set([scale, 0, 0], o); this.instanceMatrix.array.set([x, y, z], o+12); } }
   export class Color {}
-  export class Frustum { setFromProjectionMatrix() {} intersectsSphere() {} }
+  export class Frustum { setFromProjectionMatrix() {} intersectsSphere() { return true; } }
   export class Matrix4 { multiplyMatrices() {} }
   export class Sphere { center = set; }
-  export class Object3D { position = set; rotation = set; scale = set; updateMatrix() {} }`;
+  export class Object3D {
+    matrix = {}; rotation = set;
+    position = {set: (x, y, z) => Object.assign(this.matrix, {x, y, z})};
+    scale = {set: x => { this.matrix.scale = x; }, setScalar: x => { this.matrix.scale = x; }};
+    updateMatrix() {}
+  }`;
+globalThis.odd = []; // What was last drawn of the bigger reef animals, and how big from 0 to 1.
 registerHooks({
   resolve(name, context, next) {
     const bodies = {'./diver-bodies.js': 'diverBodies', './curious-bodies.js': 'curiousBodies'}[name];
-    const stub = name === 'three' ? three : bodies ? `export const ${bodies} = () => ({clear() {}, add() {}, done() {}});` : '';
+    const stub = name === 'three' ? three : bodies ? `export const ${bodies} = () => ({clear() { ${bodies === 'curiousBodies' ? 'odd.length = 0;' : ''} }, add(m, size) { ${bodies === 'curiousBodies' ? 'odd.push([m, size]);' : ''} }, done() {}});` : '';
     return stub ? {url: 'data:text/javascript,'+encodeURIComponent(stub), shortCircuit: true} : next(name, context);
   }
 });
@@ -494,6 +500,91 @@ test('a small fish that "Show me" looks at stays full size, and stays there if t
   const drawn = (economy, one) => { const all = []; small.advance(swim, 32, 1/60, economy, f => all.push(f), one); return all; };
   assert.ok(!drawn(true, null).includes(asked) && drawn(true, asked).includes(asked) && asked.whole);
   assert.ok(drawn(false, null).includes(asked) && !asked.whole);
+});
+
+test('pressed late, from as far away as it is ever offered, "Show me" always finds the animal at full size and in view', () => {
+  const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''}), dt = 1/20, kinds = Object.keys({...facts, ...fishes}).filter(kind => showable({kind}) && kind !== 'urchin');
+  const looks = {}, tries = {}, far = {}, bed = {x: grove.x+resting.bed[0], z: grove.z+resting.bed[1]+5};
+  // `out` is how far the turtle has swum from it when the button is pressed.
+  for (const [n, [x, z]] of [[bed.x, bed.z], [44, 0], ...spots].entries()) for (const out of [14, 26, 31, 45]) for (const seeking of [false, true]) for (const kind of kinds) {
+    const name = `${kind} from ${out} m, ${n}${seeking ? ' for a challenge' : ''}`, key = `${kind} ${seeking} ${out}`;
+    if (looks[key] || tries[key] >= (out > 40 ? 2 : 9)) continue;
+    const meshes = [], life = wildlife({add: m => meshes.push(m)}, material, {}), turtle = {x, z, depth: 2, heading: n, yaw: n, speed: 0}, closer = new Closer();
+    let time = 40+n*7, economy = !!(n%2), asked = null;
+    const behind = () => ({x: turtle.x-2.8*Math.sin(turtle.yaw), y: 1-turtle.depth, z: turtle.z+2.8*Math.cos(turtle.yaw), yaw: turtle.yaw, pitch: -.2, roll: 0, tight: .6}), camera = {position: behind(), updateMatrixWorld() {}};
+    const draw = () => life.draw(turtle, time += dt, economy, {asked, looks: closer.on, watched: closer.watched, found: closer.seeking, bold: true, quiet: false, camera});
+    // As in main.js.
+    const find = a => {
+      let found = null, least = 5;
+      life.near(turtle, (k, m, at = m) => { const off = k !== a.kind ? Infinity : m === a.m ? 0 : Math.hypot(at.x-a.x, at.z-a.z); if (off < least) [found, least] = [{m, x: at.x, depth: at.depth, z: at.z}, off]; }, a.kind, 60);
+      return found;
+    };
+    for (let i = 0; i < 20; i++) draw();
+    let a = null;
+    life.near(turtle, (k, m, at = m) => { if (!a && k === kind && Math.hypot(at.x-x, at.z-z) > 3) a = {kind, m, x: at.x, z: at.z, depth: at.depth}; }, kind, 22);
+    if (!a) continue;
+    tries[key] = (tries[key] ?? 0)+1;
+    // The turtle swims straight on past it and away.
+    const way = Math.atan2(x-a.x, a.z-z), home = {x: a.x, z: a.z, depth: a.depth};
+    Object.assign(turtle, {heading: way, yaw: way, speed: 3});
+    const box = {...a, gone: true}, now = {kind, at: seeking && a.m.home ? home : a};
+    asked = seeking ? null : a.m; // One with a box stays out.
+    const off = () => Math.hypot(a.x-turtle.x, a.z-turtle.z), offered = () => seeking ? closer.sought : closer.offered && box;
+    // Only the last few metres matter, except for the otter, which is only in clear view once it has come to the turtle.
+    const skips = kind === 'otter' ? 0 : Math.max(0, out-off()-7);
+    turtle.x += skips*Math.sin(way);
+    turtle.z -= skips*Math.cos(way);
+    while (off() < out) {
+      for (let i = 0; i < 2; i++) {
+        turtle.x += 3*dt*Math.sin(way);
+        turtle.z -= 3*dt*Math.cos(way);
+        if (!i) draw();
+      }
+      camera.position = behind();
+      draw();
+      const eye = {x: camera.position.x, z: camera.position.z, depth: -camera.position.y};
+      if (seeking) closer.seek({now, done: false, shown: true, age: 9}, find, turtle, eye, n%3 ? 390/844 : 844/390, 2*dt);
+      else closer.offer(box, find, turtle, eye, n%3 ? 390/844 : 844/390, 2*dt);
+    }
+    const it = offered(), at = it && find(it), away = at && Math.hypot(at.x-turtle.x, at.z-turtle.z);
+    // The otter can come along with the turtle.
+    if (it) assert.ok(!at || away < closeup.far+closeup.checks*3+1, `${name} is offered from ${away} m`);
+    if (!at) continue;
+    Object.assign(it, at);
+    if (!closer.begin(it, {eye: {x: camera.position.x, z: camera.position.z, depth: -camera.position.y}, yaw: way}, turtle, n%3 ? 390/844 : 844/390, {seeking})) continue;
+    asked = it.m;
+    turtle.speed = 0;
+    looks[key] = (looks[key] ?? 0)+1;
+    far[kind] = Math.max(far[kind] ?? 0, away);
+    let frames = 0, clear = 0;
+    while (closer.on && !closer.leaving) {
+      const is = find(it);
+      closer.advance(dt, is);
+      camera.position = closer.on ? closer.picture(behind()) : behind();
+      if (closer.watched > .5) economy = true; // A slow phone changes to drawing less.
+      draw();
+      if (!closer.watched || closer.watched < .3 || kind === 'octopus' && closer.watched > show.goes) continue;
+      const there = find(it), eye = camera.position;
+      assert.ok(there && there.m === it.m, `${name} has gone after ${closer.watched} s`);
+      frames++;
+      let size = odd.find(([m]) => m === it.m)?.[1] ?? 0;
+      for (const m of meshes) if (m.instanceMatrix) for (let i = 0; i < m.count; i++) {
+        const o = m.instanceMatrix.array.subarray(i*16, i*16+16);
+        // The octopus is drawn a little below its middle.
+        if (Math.hypot(o[12]-there.x, o[14]-there.z) < .02 && Math.abs(-o[13]-there.depth) < .5) size = Math.max(size, Math.hypot(o[0], o[1], o[2])/(fishes[kind] ? it.m.long : it.m.pose?.scale ?? .95));
+      }
+      assert.ok(size > .99, `${name} is drawn ${size} of its size after ${closer.watched} s`);
+      if (fishes[kind]) assert.ok(it.m.whole, name);
+      // A moray eel's head is this far out of its hole.
+      const ahead = kind === 'moray' ? .8 : 0, yaw = it.m.home?.yaw ?? 0, head = {x: there.x+ahead*Math.sin(yaw), z: there.z-ahead*Math.cos(yaw)};
+      const across = Math.tan(Math.abs(turned(Math.atan2(head.x-eye.x, eye.z-head.z)-eye.yaw)))/eye.tight/(n%3 ? 390/844 : 844/390);
+      assert.ok(across < .7, `${name} is ${across} of the way to the edge`);
+      clear += visible({x: eye.x, z: eye.z, depth: -eye.y}, there, kind);
+    }
+    assert.ok(frames > 40 && clear > frames*.6, `${name} is in sight for ${clear} of ${frames}`);
+  }
+  // The otter swims along with the turtle.
+  for (const kind of kinds) assert.ok(far[kind] > (kind === 'otter' ? 2 : 18), `${kind} was only shown from ${far[kind]} m`);
 });
 
 test('divers near the shore never swim into the sand', t => {

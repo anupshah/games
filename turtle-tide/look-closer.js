@@ -30,7 +30,7 @@ export const closeup = {
   follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself,
   chases:[.05,.6], // one that's getting away,
   darts:[.1,.3], // and a small fish of the reef, which can be quick until it stops for the camera.
-  far:29, // The furthest that it goes back to an animal the turtle has swum past.
+  far:29, // The furthest off that an animal can be. A few metres further on they shrink away in the haze.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
   steers:[.7,.15], // Steering changed by this much, for this long, brings the camera back.
   asks:3, // A challenge's button comes this long after its words,
@@ -126,7 +126,7 @@ export function viewOf(eye,turtle,a,aspect,see=false) {
     spare ??= view;
     if (--left<=0) break;
   }
-  if (see) return {eye:null,tight:clamp(half/(apart(eye,at)*.8*fills)*lens/side,zooms,lens),way:null};
+  if (see && (!spare || seen(eye,at,half,things))) return {eye:null,tight:clamp(half/(apart(eye,at)*.8*fills)*lens/side,zooms,lens),way:null};
   return spare;
 }
 // Whether a stem of kelp is right across the view.
@@ -143,7 +143,7 @@ export class Closer {
   veil = 0; // How much the picture is hidden, with reduced motion.
   sought = null; // What a challenge asks for, once there's a way to show it.
   offered = false; // Whether the animal with a box can be shown now.
-  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #stays = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #again = 0; #waited = 0;
+  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #stays = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #past = false; #again = 0; #waited = 0;
 
   // The dive waits for as long as this is true.
   get on() { return !!this.subject; }
@@ -244,28 +244,35 @@ export class Closer {
     camera.updateProjectionMatrix();
   }
 
-  // Whether the button of a box can show now. Once the turtle has gone past, there has to be a clear way back to the animal, and that's
-  // checked now and then. `find` says where it is.
-  offer(a,find,turtle,eye,aspect,dt) {
-    if (!showable(a) || !a.gone) {
-      this.#asked = null;
-      return this.offered = showable(a);
-    }
-    if (this.#asked===a && (this.#again -= dt)>0) return this.offered;
-    [this.#asked,this.#again] = [a,closeup.checks];
+  // Where an animal is, if it's there to be shown. `find` says where any of its kind is now, or null.
+  #there(a,find,turtle) {
     const now = find(a);
-    return this.offered = !!now && from(turtle,now).away<closeup.far && !!viewOf(eye,turtle,{...a,...now},aspect);
+    return now && from(turtle,now).away<closeup.far ? {...a,...now} : null;
+  }
+
+  // Whether the button of a box can show now. The animal has to be there, and once the turtle has gone past, there has to be a clear way
+  // back to it. That's checked now and then.
+  offer(a,find,turtle,eye,aspect,dt) {
+    if (!showable(a)) {
+      this.#asked = null;
+      return this.offered = false;
+    }
+    if (this.#asked===a && this.#past===!!a.gone && (this.#again -= dt)>0) return this.offered;
+    [this.#asked,this.#past,this.#again] = [a,!!a.gone,closeup.checks];
+    const there = this.#there(a,find,turtle);
+    return this.offered = !!there && (!a.gone || !!viewOf(eye,turtle,there,aspect));
   }
 
   // Whether the button of a challenge can show now. It stays away until there's a clear way to what the challenge is about.
-  seek({now,done,shown,age},turtle,eye,aspect,dt) {
+  seek({now,done,shown,age},find,turtle,eye,aspect,dt) {
     if (!now?.at || done || !shown || age<closeup.asks || !sizeOf(now.kind)) return void (this.sought = null);
     if ((this.#since -= dt)>0) {
       if (this.sought && now.at.m) Object.assign(this.sought,now.at);
       return;
     }
     this.#since = closeup.checks;
-    const a = {...now.at,kind:now.kind};
+    // A challenge can start from where an animal lives, before that animal is out.
+    const a = this.#there({...now.at,kind:now.kind},find,turtle);
     this.sought = showable(a) && from(turtle,a).away>3 && viewOf(eye,turtle,a,aspect) ? a : null;
   }
 }

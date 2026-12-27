@@ -429,10 +429,10 @@ export class ReefFish {
   // from 0 to 1, as it fades away in the distance. `asked` is one that a camera is looking at,
   // and it turns to that once there's an `eye`, which is where the camera is.
   advance(swim,time,dt,economy,visit=()=>{},asked=null,eye=null) {
-    this.#posing = eye && asked ? {f:asked,eye,pose:this.#posing?.f===asked ? this.#posing.pose : new Pose(asked.kind)} : null;
+    this.#posing = asked ? {f:asked,eye,pose:eye && ((this.#posing?.f===asked && this.#posing.pose) || new Pose(asked.kind))} : null;
     const level = economy ? 'low' : 'high', sight = living.sight[level], share = living.share[level];
     this.#look -= dt;
-    if (!this.#at || this.#look<=0 || this.#low!==economy || Math.hypot(swim.x-this.#at.x,swim.z-this.#at.z)>1.5) this.#gather(swim,time,sight,share,living.most[level]);
+    if (!this.#at || this.#look<=0 || this.#low!==economy || Math.hypot(swim.x-this.#at.x,swim.z-this.#at.z)>1.5) this.#gather(swim,time,sight,share,living.most[level],asked);
     this.#low = economy;
     const speed = swim.speed, sin = Math.sin(swim.heading), cos = Math.cos(swim.heading), near = Math.max(8,2*(shy.near+shy.sooner*speed));
     // At 30 frames a second, a fish that moved on every other one would look jerky.
@@ -448,7 +448,7 @@ export class ReefFish {
         // The one being looked at stays, even if the game has just changed to drawing fewer.
         if (n>=count && f!==asked) continue;
         if (go) this.#move(h,f,time,go,close,swim,speed,sin,cos);
-        const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = h.seen*smooth(sight,sight*.8,away);
+        const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = f===asked ? 1 : h.seen*smooth(sight,sight*.8,away);
         f.whole = f===asked;
         f.shown = size>.5; // Big enough to pick out.
         if (size) visit(f,size);
@@ -458,7 +458,7 @@ export class ReefFish {
 
   // Wake the groups that have come into sight, nearest first, and forget the ones that
   // have gone.
-  #gather(swim,time,sight,share,most) {
+  #gather(swim,time,sight,share,most,asked) {
     const fresh = !this.#at; // A dive starts with its fish already there.
     this.#at = {x:swim.x,z:swim.z};
     this.#look = 1;
@@ -470,6 +470,8 @@ export class ReefFish {
       if (total>most) break;
       wanted.push(h);
     }
+    const stays = asked && this.groups.find(h=>h.fish.includes(asked));
+    if (stays && !wanted.includes(stays)) wanted.push(stays);
     const keep = new Set(wanted), leaving = [];
     for (const h of had) {
       h.going = !keep.has(h);
@@ -492,8 +494,14 @@ export class ReefFish {
       const {eye,pose} = this.#posing, quick = 5;
       const top = Math.min(h.floor(f.x,f.z),...h.rocks.filter(r=>Math.hypot(r.x-f.x,r.z-f.z)<r.radius+.3).map(r=>r.top))-posing.rises;
       sway(h,f,time);
+      const rise = clamp((top-f.depth)*2.5,-.8,0);
+      // It waits here for the camera, or that could find it behind some coral.
+      if (!pose) {
+        steer(f,0,rise,0,dt,quick,f.yaw);
+        return this.#clear(h,f);
+      }
       const yaw = f.yaw+pose.turn(f,eye,dt);
-      steer(f,pose.speed*Math.sin(f.yaw),clamp((top-f.depth)*2.5,-.8,0),-pose.speed*Math.cos(f.yaw),dt,quick,f.yaw+pose.spin/(5+quick));
+      steer(f,pose.speed*Math.sin(f.yaw),rise,-pose.speed*Math.cos(f.yaw),dt,quick,f.yaw+pose.spin/(5+quick));
       f.yaw = yaw; // One that was darting off mustn't swing round to the way it was going.
       return this.#clear(h,f);
     }

@@ -561,7 +561,9 @@ function showMe() {
   if (glance.on) return glance.leave();
   const {x,y,z} = camera.position, seeking = !wonder.subject, a = wonder.subject ?? glance.sought;
   if (seeking ? !showable(a) : !glance.offered) return;
-  Object.assign(a,whereabouts(a));
+  const now = whereabouts(a);
+  if (!now) return;
+  Object.assign(a,now);
   if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:!seeking && !a.gone,steering:steering(),seeking})) return;
   // What a challenge asks for has a ring and a box of its own while the camera is there.
   if (seeking) wonder.subject = Object.assign(a,subjects[a.kind]);
@@ -572,6 +574,7 @@ function showMe() {
 const looked = document.getElementById('looking');
 // Where an animal is now, however far it is from the turtle, or null.
 function whereabouts(a) {
+  if (a.kind==='urchin') return {x:a.x,depth:a.depth,z:a.z}; // They never move.
   let found = null, least = 5;
   reefLife.near(swim,(kind,m,at=m)=>{
     const off = kind!==a.kind ? Infinity : m===a.m ? 0 : Math.hypot(at.x-a.x,at.z-a.z);
@@ -1462,7 +1465,7 @@ function curious(dt) {
   suggest(sea,dt);
   const {x,y,z} = camera.position;
   glance.offer(wonder.subject,whereabouts,swim,{x,z,depth:-y},camera.aspect,dt);
-  glance.seek(challenge,swim,{x,z,depth:-y},camera.aspect,dt);
+  glance.seek(challenge,whereabouts,swim,{x,z,depth:-y},camera.aspect,dt);
 }
 // The small challenges. One never starts, and goes at once, when there's danger about, a race, a diver to meet, a wall of
 // jellyfish or little oxygen, or while a new player is learning.

@@ -132,13 +132,19 @@ test('it is offered for small animals, and not for big ones, ones that only dash
   for (const kind of ['humpback', 'whaleshark', 'wreck', 'ship', 'white', 'silver', 'gold', 'sand', 'coral']) assert.ok(!showable({kind}), kind);
   assert.ok(!showable({kind: 'puffer', quick: true}) && !showable({kind: 'flyingfish', quick: true}) && showable({kind: 'octopus', quick: true}) && !showable(null));
   const h = [...homes.values()].find(h => h.kind === 'seahorse'), [{turtle, eye}] = places(h, [12, 30]), closer = new Closer();
-  const now = {kind: 'seahorse', at: h}, seek = values => { closer.seek({now, done: false, shown: true, age: 5, ...values}, turtle, eye, 1, 2); return closer.sought; };
+  let find = () => h;
+  const now = {kind: 'seahorse', at: h}, seek = values => { closer.seek({now, done: false, shown: true, age: 5, ...values}, find, turtle, eye, 1, 2); return closer.sought; };
   assert.equal(seek({age: 1}), null);
   assert.equal(seek({}).kind, 'seahorse');
   assert.equal(seek({shown: false}), null);
   assert.equal(seek({done: true}), null);
   assert.equal(seek({now: {kind: 'gold', at: null}}), null);
   assert.equal(seek({now: {kind: 'humpback', at: h}}), null);
+  // It has a home, but the animal isn't there, or the turtle has gone too far.
+  find = () => null;
+  assert.equal(seek({}), null);
+  find = () => ({...h, x: turtle.x+closeup.far+1, z: turtle.z});
+  assert.equal(seek({}), null);
 });
 
 test('after the turtle has swum past, it is offered while the animal is near enough and there is a clear way back to it', () => {
@@ -152,7 +158,7 @@ test('after the turtle has swum past, it is offered while the animal is near eno
     behind++;
     assert.ok(!ask(() => null, {...a}) && !closer.offered); // It isn't there any more.
     assert.ok(!ask(() => ({...h, x: turtle.x+closeup.far+1, z: turtle.z}), {...a}));
-    assert.ok(!ask(() => h, null) && !ask(() => h, {...a, kind: 'dolphin'}) && ask(() => null, {...a, gone: false}));
+    assert.ok(!ask(() => h, null) && !ask(() => h, {...a, kind: 'dolphin'}) && ask(() => h, {...a, gone: false}) && !ask(() => null, {...a, gone: false}));
   }
   assert.ok(behind > 3);
 });
