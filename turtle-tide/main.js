@@ -50,7 +50,7 @@ import { rainbowFish } from './rainbow.js';
 import { streaks } from './streaks.js';
 import { effects } from './effects.js';
 import { FlyingFish } from './flying-fish.js';
-import { Leap } from './leap.js';
+import { Leap, shellHeight } from './leap.js';
 import { creatures } from './creatures.js';
 import { startBy } from './curious-fish.js';
 import { at as grove, inKelp, startBefore, start as woods, urchins } from './kelp.js';
@@ -88,7 +88,7 @@ import { phone } from './phone.js';
 import { Finger, hurry, reach, Tilt } from './steering.js';
 import { raise, surge } from './surge.js';
 import { sandbanks } from './sand.js';
-import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraRise, cameraTrail, carry, clamp, deepest, from, hover, lens, near, plunge, sandDepth, smooth, speed, startDepth, steadied, step, stilled, swimmer, verticalRate } from './swim.js';
+import { swell, advance, ascend, bodyHeight, cameraAngle, cameraPitch, cameraReach, cameraRise, cameraTrail, carry, clamp, deepest, from, hover, lens, near, plunge, sandDepth, smooth, speed, startDepth, steadied, step, stilled, swimmer, verticalRate } from './swim.js';
 
 const canvas = document.querySelector('canvas');
 const hud = document.querySelector('aside');
@@ -855,7 +855,9 @@ function place(dt) {
   const eye = steadied(swim), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches);
   const yaw = face?.yaw ?? swim.yaw+rides.look;
   const y = player.body.position.y-smooth(1,0,swim.depth)*raise(player.nose.x,player.nose.z,time);
-  const back = rear - greeting*(.47+.31*narrow);
+  // On wide screens leave space for the shell under the breaking waves.
+  const surface = leap.members[0]?.surface ?? 0;
+  const back = rear - greeting*(.47+.31*narrow) + surface*(cameraReach-rear)*smooth(2.4,1,swim.depth);
   const angle = cameraAngle(tilt);
   const blend = face?.blend ?? 0, slope = -Math.tan(angle)*(1-.57*blend);
   const reach = back*Math.cos(angle)*(1-blend)+(face?.reach ?? 0)*blend;
@@ -868,8 +870,7 @@ function place(dt) {
   const cameraZ = z+Math.cos(yaw)*trail;
   const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
-  // Lift only the camera, up to the usual limit just under the waves.
-  const surface = leap.members[0]?.surface ?? 0;
+  // Lift the camera up to the usual limit just under the waves.
   if (surface) camera.position.y += surface*(cameraRise(cameraZ,y,-y,camera.position.x)-rise);
   camera.rotation.y = -yaw;
   camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
@@ -925,10 +926,13 @@ function draw(dt) {
     quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on, watched:glance.watched, found:glance.seeking,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
+  // Only the picture and its reflection use the split view. Keep the real pose for breathing.
+  const height = player.body.position.y;
+  player.body.position.y = shellHeight(height,leap.members[0]?.surface ?? 0);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches,whale:leap.members[0],crossing:leap.crossing});
   renderer.render(scene,camera);
-  const hidden = Math.max(rides.veil,glance.veil);
-  if (Number(veil.style.opacity)!==hidden) veil.style.opacity = hidden;
+  player.body.position.y = height;
+  if (Number(veil.style.opacity)!==rides.veil) veil.style.opacity = rides.veil;
   const label = !study && air.breathing ? 'Surface' : (Math.round(swim.depth*10)/10).toFixed(1)+' m';
   if (depth.value !== label) depth.value = label;
 }

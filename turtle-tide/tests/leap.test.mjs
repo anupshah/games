@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Leap, leaping, shove, wave } from '../leap.js';
-import { advance, deepest, from, step, swimmer, turnRate } from '../swim.js';
+import { Leap, leaping, shellHeight, shove, wave } from '../leap.js';
+import { advance, cameraRise, deepest, from, step, swimmer, turnRate } from '../swim.js';
 
 const start = values => Object.assign(swimmer(), {x: -220, z: -580, depth: 3, heading: 2, yaw: 2, speed: 4.3}, values);
 function run(leap, body, seconds, values = {}, each = () => {}) {
@@ -257,6 +257,20 @@ test('the lens rises for the leap and dips back under after impact, with no lift
     });
     assert.equal(highest, calm ? 0 : 1);
     assert.equal(last, 0);
+  }
+});
+
+test('the shell stays below the split view and follows a dive smoothly', () => {
+  const eye = cameraRise(0, 0, 0);
+  for (const surface of [0, .25, .5, .75, 1]) {
+    let last = Infinity;
+    for (let i = 10; i >= -300; i--) {
+      const y = i/100, shown = shellHeight(y, surface);
+      if (surface === 1) assert.ok(shown + .25 < eye); // Allow for the dome of the shell.
+      if (!surface || y <= -2) assert.equal(shown, y);
+      assert.ok(shown <= last && (last === Infinity || last-shown < .011));
+      last = shown;
+    }
   }
 });
 

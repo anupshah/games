@@ -49,6 +49,17 @@ export const wave = {
   under:[.9,2.4], // It lifts the turtle less from the second of these depths, and not above the first, or the turtle would come out at the top.
   low:.12 // How much is left when oxygen is low.
 };
+// The split view looks along the surface, but the camera is still below it. Seen from
+// there a nearby shell can sit entirely above the horizon. Draw it from the higher
+// viewpoint too, leaving room for the top of the shell below the lip. Ease back to
+// its usual height with depth, so diving never makes the shell move up.
+export function shellHeight(y,surface) {
+  const depth = 1.7; // Below here the usual view already keeps the shell clear.
+  if (!surface || y<=-depth) return y;
+  const shown = -depth/2-Math.min(0,y)**2/(2*depth);
+  return (1-surface)*y+surface*shown;
+}
+
 // How hard the wave pushes this long after it gets to the turtle. It's below 0 as the water draws back.
 export function shove(t) {
   const {hits,lasts,draws} = wave;
