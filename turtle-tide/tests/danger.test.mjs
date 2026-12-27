@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capacity } from '../air.js';
-import { Danger, warning, words } from '../danger.js';
-import { animals, Encounters, pacing } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { randomSource } from '../outcrops.js';
-import { danger, pace } from '../race.js';
-import { reading, timing } from '../reading.js';
-import { advance, step } from '../swim.js';
+import { capacity } from '../turtle/air.js';
+import { Danger, warning, words } from '../life/danger.js';
+import { animals, Encounters, pacing } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { randomSource } from '../sea/outcrops.js';
+import { danger, pace } from '../rides/race.js';
+import { reading, timing } from '../screen/reading.js';
+import { advance, step } from '../turtle/swim.js';
 
 const kinds = pacing.kinds, full = {level:capacity, breathing:false}, fresh = {jellyfish:0, shark:0};
 const steps = seconds => Math.round(seconds/step);

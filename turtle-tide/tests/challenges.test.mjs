@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { facts } from '../animal-facts.js';
-import { asking, Challenges, chances, things } from '../challenges.js';
-import { capacity } from '../air.js';
-import { offering } from '../what.js';
-import { deepest, swimmer } from '../swim.js';
+import { facts } from '../screen/animal-facts.js';
+import { asking, Challenges, chances, things } from '../dive/challenges.js';
+import { capacity } from '../turtle/air.js';
+import { offering } from '../screen/what.js';
+import { deepest, swimmer } from '../turtle/swim.js';
 
 const dt = 1/60, open = {x: 0, z: -420, depth: 6, heading: 0, yaw: 0};
 const swim = values => Object.assign(swimmer(), open, values);
@@ -30,7 +30,7 @@ test('each challenge has a few short words, and a picture', () => {
     assert.ok(!['white', 'tiger', 'mauve', 'blacktip', 'nurse', 'moonjelly', 'diver'].includes(kind));
   }
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
-  for (const [, id] of readFileSync(new URL('../challenge-card.js', import.meta.url), 'utf8').matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of readFileSync(new URL('../screen/challenge-card.js', import.meta.url), 'utf8').matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('only what is there now is asked about', () => {

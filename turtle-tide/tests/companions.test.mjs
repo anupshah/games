@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { reach } from '../catching.js';
-import { ahead, Companions, escort, joining } from '../companions.js';
-import { reefTop } from '../reef-places.js';
-import { advance, bottom, deepest, from, lens, roomFor, swimmer } from '../swim.js';
-import { wriggle } from '../reef-fish.js';
+import { reach } from '../turtle/catching.js';
+import { ahead, Companions, escort, joining } from '../life/companions.js';
+import { reefTop } from '../sea/reef-places.js';
+import { advance, bottom, deepest, from, lens, roomFor, swimmer } from '../turtle/swim.js';
+import { wriggle } from '../life/reef-fish.js';
 
 const open = {x: 0, z: -470, heading: 0, yaw: 0, depth: 5};
 const calm = {clear: true, calm: true, gold: []};

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { facts, order } from '../animal-facts.js';
-import { all, clues, entries, filled, homes, little, pages, places, rules, sample, steers, words } from '../book.js';
-import { preferences } from '../preferences.js';
-import { wrecks } from '../wrecks.js';
+import { facts, order } from '../screen/animal-facts.js';
+import { all, clues, entries, filled, homes, little, pages, places, rules, sample, steers, words } from '../screen/book.js';
+import { preferences } from '../dive/preferences.js';
+import { wrecks } from '../sea/wrecks.js';
 
 test('the book has every animal once, and a few places after them', () => {
   assert.equal(new Set(all).size, all.length);

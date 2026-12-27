@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import * as airs from '../air.js';
-import { build, ease, gentle, guiding, reach } from '../catching.js';
-import * as energies from '../energy.js';
-import * as fishes from '../fish.js';
-import { Guide } from '../guide.js';
-import { preferences } from '../preferences.js';
+import * as airs from '../turtle/air.js';
+import { build, ease, gentle, guiding, reach } from '../turtle/catching.js';
+import * as energies from '../turtle/energy.js';
+import * as fishes from '../life/fish.js';
+import { Guide } from '../dive/guide.js';
+import { preferences } from '../dive/preferences.js';
 import { GameState } from '../state.js';
-import { drag } from '../steering.js';
-import * as swims from '../swim.js';
+import { drag } from '../turtle/steering.js';
+import * as swims from '../turtle/swim.js';
 import { play } from './player.mjs';
 
 const { Air, capacity } = airs, { Energy } = energies, { Shoal } = fishes;

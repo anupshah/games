@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { kinds as curious } from '../curious-fish.js';
-import { animals, breeds } from '../encounters.js';
-import { kinds as harmless } from '../harmless.js';
-import { links } from '../lesson.js';
-import { testHost } from '../test-host.js';
-import { current, modes, tryMenu } from '../try-menu.js';
+import { kinds as curious } from '../life/curious-fish.js';
+import { animals, breeds } from '../life/encounters.js';
+import { kinds as harmless } from '../life/harmless.js';
+import { links } from '../dive/lesson.js';
+import { testHost } from '../screen/test-host.js';
+import { current, modes, tryMenu } from '../screen/try-menu.js';
 
 // The values of `try` that the game does something with.
 function recognised() {

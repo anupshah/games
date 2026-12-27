@@ -1,5 +1,5 @@
-import { sounds } from '../audio.js';
-import { lasts, windup } from '../race.js';
+import { sounds } from '../sound/audio.js';
+import { lasts, windup } from '../rides/race.js';
 
 const element = id => document.getElementById(id);
 const versions = [

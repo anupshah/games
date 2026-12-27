@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { eachBubble, passing, streamsNear } from '../streams.js';
-import { openWater } from '../swim.js';
+import { eachBubble, passing, streamsNear } from '../sea/streams.js';
+import { openWater } from '../turtle/swim.js';
 
 const at = (x, z, depth = 3, heading = 0) => ({x, z, depth, heading});
 

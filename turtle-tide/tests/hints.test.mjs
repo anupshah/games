@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { befriending, Hints, Invitation, least, ranks } from '../hints.js';
-import { words } from '../jelly-wall.js';
-import { reading, timing } from '../reading.js';
+import { befriending, Hints, Invitation, least, ranks } from '../dive/hints.js';
+import { words } from '../life/jelly-wall.js';
+import { reading, timing } from '../screen/reading.js';
 
 const long = 'one two three four five six seven eight nine', enough = timing.arrive+reading(long);
 
@@ -114,7 +114,7 @@ test('the same speaker can say something new sooner, because its old words are o
 // A camera 3 m behind the turtle, and just enough of a page.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x,y,z) { return Object.assign(this,{x,y,z}); } applyMatrix4(move) { return this.set(...move(this)); } }`)}});
-const {arrow} = await import('../arrow.js');
+const {arrow} = await import('../screen/arrow.js');
 function bubble(width = 390, height = 844) {
   const element = {style: {}, dataset: {}, clientWidth: 56}, box = bottom => ({getBoundingClientRect: () => ({bottom})});
   globalThis.document = {getElementById: id => id === 'guide' ? element : {style: {}, ...box(150)}, querySelector: () => box(98)};

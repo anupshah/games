@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { asking, drifting, Effort, lookingBack, perking, strokes } from '../effort.js';
-import { Energy, plenty, resting, short, starting } from '../energy.js';
-import { gliding, motion, strokeSeconds } from '../motion.js';
-import { step, swimmer } from '../swim.js';
+import { asking, drifting, Effort, lookingBack, perking, strokes } from '../turtle/effort.js';
+import { Energy, plenty, resting, short, starting } from '../turtle/energy.js';
+import { gliding, motion, strokeSeconds } from '../turtle/motion.js';
+import { step, swimmer } from '../turtle/swim.js';
 
 function run(effort, seconds, energy, options, each = () => {}) {
   for (let i = 0; i < Math.round(seconds/step); i++) {

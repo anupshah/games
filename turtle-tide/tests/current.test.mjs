@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capacity } from '../air.js';
-import { ease } from '../catching.js';
-import { beside, calmer, carrying, Current, riders, river, startBeside, toCurrent, way } from '../current.js';
-import { turned } from '../sand.js';
-import { advance, bottom, deepest, roomFor, sandDepth, step, swimmer, verticalRate } from '../swim.js';
-import { lowAir } from '../heartbeat.js';
-import { inKelp } from '../kelp.js';
-import { level } from '../way.js';
+import { capacity } from '../turtle/air.js';
+import { ease } from '../turtle/catching.js';
+import { beside, calmer, carrying, Current, riders, river, startBeside, toCurrent, way } from '../rides/current.js';
+import { turned } from '../sea/sand.js';
+import { advance, bottom, deepest, roomFor, sandDepth, step, swimmer, verticalRate } from '../turtle/swim.js';
+import { lowAir } from '../turtle/heartbeat.js';
+import { inKelp } from '../sea/kelp.js';
+import { level } from '../rides/way.js';
 
 // Someone swimming. `steer` gives [across, down] from how long it has been, and `watch` sees every step.
 function swim(body, current, seconds, {steer = () => [0, 0], watch = () => {}, until = () => false, speed = 4, ...options} = {}) {

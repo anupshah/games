@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { capacity } from '../air.js';
-import { channelsNear } from '../areas.js';
-import { ease } from '../catching.js';
-import { animals, Encounters, inView, pacing, shell, spheres } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { Shoal } from '../fish.js';
-import { center, outcrops, randomSource } from '../outcrops.js';
-import { advance, cameraReach, cameraRise, roomFor, sandDepth, smooth, step, swimmer } from '../swim.js';
+import { capacity } from '../turtle/air.js';
+import { channelsNear } from '../sea/areas.js';
+import { ease } from '../turtle/catching.js';
+import { animals, Encounters, inView, pacing, shell, spheres } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { Shoal } from '../life/fish.js';
+import { center, outcrops, randomSource } from '../sea/outcrops.js';
+import { advance, cameraReach, cameraRise, roomFor, sandDepth, smooth, step, swimmer } from '../turtle/swim.js';
 
 const kinds = pacing.kinds, dangerous = kinds.filter(kind=>animals[kind].danger);
 const speeds = [slowest, fastest];

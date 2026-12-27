@@ -1,8 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { colony, forms } from '../gardens.js';
-import { banks, buildBank } from '../banks.js';
-import { outcrops } from '../outcrops.js';
+import { colony, forms } from '../sea/gardens.js';
+import { banks, buildBank } from '../sea/banks.js';
+import { outcrops } from '../sea/outcrops.js';
 
 test('colony meshes cross the root plane and fit their unit clearance sphere', () => {
   for (const kind of forms) for (const distant of [false,true]) {

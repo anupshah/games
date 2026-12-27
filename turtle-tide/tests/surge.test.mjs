@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { reach } from '../catching.js';
-import { animals } from '../encounters.js';
-import { position, Shoal } from '../fish.js';
-import { outcrops } from '../outcrops.js';
-import { ReefFish } from '../reef-fish.js';
-import { clamp, smooth } from '../sand.js';
-import { afloat, flow, furthest, raise, numbers, strength, surge, surgeShader, liftShader } from '../surge.js';
-import { advance, ascend, bodyHeight, carry, clearance, deepest, hover, obstacles, sandDepth, speed, steadied, step, stilled, swell, swimmer, waves } from '../swim.js';
+import { reach } from '../turtle/catching.js';
+import { animals } from '../life/encounters.js';
+import { position, Shoal } from '../life/fish.js';
+import { outcrops } from '../sea/outcrops.js';
+import { ReefFish } from '../life/reef-fish.js';
+import { clamp, smooth } from '../sea/sand.js';
+import { afloat, flow, furthest, raise, numbers, strength, surge, surgeShader, liftShader } from '../sea/surge.js';
+import { advance, ascend, bodyHeight, carry, clearance, deepest, hover, obstacles, sandDepth, speed, steadied, step, stilled, swell, swimmer, waves } from '../turtle/swim.js';
 
 const times = Array.from({length:80},(_,i)=>i*.37);
 function still(run) {

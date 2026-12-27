@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease, reach } from '../catching.js';
-import { Danger } from '../danger.js';
-import { reward, slowest, snack } from '../energy.js';
-import { crowding, gulp, JellyWall, most, words } from '../jelly-wall.js';
-import { randomSource } from '../outcrops.js';
-import { reading, timing } from '../reading.js';
-import { advance, clamp, from, sandDepth, step, swimmer } from '../swim.js';
+import { ease, reach } from '../turtle/catching.js';
+import { Danger } from '../life/danger.js';
+import { reward, slowest, snack } from '../turtle/energy.js';
+import { crowding, gulp, JellyWall, most, words } from '../life/jelly-wall.js';
+import { randomSource } from '../sea/outcrops.js';
+import { reading, timing } from '../screen/reading.js';
+import { advance, clamp, from, sandDepth, step, swimmer } from '../turtle/swim.js';
 
 const learnt = {jellyfish:0,shark:0};
 const flat = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z);

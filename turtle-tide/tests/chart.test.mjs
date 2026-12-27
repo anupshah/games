@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { channels } from '../areas.js';
-import { banks } from '../banks.js';
-import { Chart, charting, describe, placeAt, placesBy, plenty, trial } from '../chart.js';
-import { kinds } from '../coral-reef.js';
-import { bubble, here, palmBy } from '../map.js';
-import { preferences } from '../preferences.js';
-import { roomFor } from '../swim.js';
-import { sites, wrecks as ships } from '../wrecks.js';
+import { channels } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { Chart, charting, describe, placeAt, placesBy, plenty, trial } from '../screen/chart.js';
+import { kinds } from '../sea/coral-reef.js';
+import { bubble, here, palmBy } from '../screen/map.js';
+import { preferences } from '../dive/preferences.js';
+import { roomFor } from '../turtle/swim.js';
+import { sites, wrecks as ships } from '../sea/wrecks.js';
 
 const swum = (chart, points) => {
   for (const [x, z] of points) chart.look({x, z});
@@ -256,7 +256,7 @@ test('trying the map has real places and starts in open water', () => {
 });
 
 test('the great current is a line along the map once it has been found, and is saved like any place', async () => {
-  const {river, startBeside, way} = await import('../current.js'), beside = startBeside(12);
+  const {river, startBeside, way} = await import('../rides/current.js'), beside = startBeside(12);
   const none = new Chart(['start']);
   assert.deepEqual(none.view({x: 0, z: -60, heading: 0}).river, []);
   none.look(beside);

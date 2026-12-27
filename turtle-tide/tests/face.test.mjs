@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { frameFace, inviting, watching, waving } from '../face.js';
-import { looking, staying } from '../alongside.js';
-import { Faraway, horizon } from '../faraway.js';
-import { advance, from, step, swimmer } from '../swim.js';
-import { motion } from '../motion.js';
-import { nudge, parts } from '../nudge.js';
-import { bend, raise, raised } from '../whale.js';
+import { frameFace, inviting, watching, waving } from '../life/face.js';
+import { looking, staying } from '../life/alongside.js';
+import { Faraway, horizon } from '../life/faraway.js';
+import { advance, from, step, swimmer } from '../turtle/swim.js';
+import { motion } from '../turtle/motion.js';
+import { nudge, parts } from '../turtle/nudge.js';
+import { bend, raise, raised } from '../life/whale.js';
 
 const cruise = horizon.speed.humpbacks;
 function beside(side=1,scale=1) {

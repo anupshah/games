@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { carrying } from '../current.js';
-import { fastest } from '../energy.js';
-import { sandHeight } from '../swim.js';
+import { carrying } from '../rides/current.js';
+import { fastest } from '../turtle/energy.js';
+import { sandHeight } from '../turtle/swim.js';
 
 // Three.js is served to the browser. These tests only need boxes, typed
 // attributes and translated instances, not a renderer.
@@ -42,8 +42,8 @@ registerHooks({
     return name==='three' ? {url:'data:text/javascript,'+encodeURIComponent(three),shortCircuit:true} : next(name,context);
   }
 });
-const { surfaceTiles } = await import('../water.js');
-const { moveSand, reefPieces } = await import('../reef.js');
+const { surfaceTiles } = await import('../sea/water.js');
+const { moveSand, reefPieces } = await import('../sea/reef.js');
 
 // Reference from the original beach. Round to Float32 before taking slopes,
 // including the neighbours just beyond the edges of the visible mesh.

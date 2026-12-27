@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { drag } from '../steering.js';
-import { advance, maxDepth, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { drag } from '../turtle/steering.js';
+import { advance, maxDepth, step, swimmer } from '../turtle/swim.js';
 
 function tick(air, count, clearance = -2) {
   for (let i = 0; i < count; i++) air.advance(clearance);

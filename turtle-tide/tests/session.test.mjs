@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { away, createSession, thisTab } from '../session.js';
+import { away, createSession, thisTab } from '../dive/session.js';
 
 const key = 'turtleTideSession';
 const sessionLength = 600_000;

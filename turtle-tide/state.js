@@ -1,5 +1,5 @@
-import { capacity } from './air.js';
-import { starting } from './energy.js';
+import { capacity } from './turtle/air.js';
+import { starting } from './turtle/energy.js';
 
 export class GameState {
   #values = {

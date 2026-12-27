@@ -2,86 +2,86 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { order } from '../animal-facts.js';
-import { sounds } from '../audio.js';
-import { guiding } from '../catching.js';
-import { Encounters, pacing } from '../encounters.js';
-import { carrying, Current, river, way } from '../current.js';
-import { Danger } from '../danger.js';
-import { asking, drifting, Effort } from '../effort.js';
-import { Energy, fastest, slowest, starting } from '../energy.js';
-import { Faraway } from '../faraway.js';
-import { Shoal } from '../fish.js';
+import { Air, capacity } from '../turtle/air.js';
+import { order } from '../screen/animal-facts.js';
+import { sounds } from '../sound/audio.js';
+import { guiding } from '../turtle/catching.js';
+import { Encounters, pacing } from '../life/encounters.js';
+import { carrying, Current, river, way } from '../rides/current.js';
+import { Danger } from '../life/danger.js';
+import { asking, drifting, Effort } from '../turtle/effort.js';
+import { Energy, fastest, slowest, starting } from '../turtle/energy.js';
+import { Faraway } from '../life/faraway.js';
+import { Shoal } from '../life/fish.js';
 import { GameState } from '../state.js';
-import { Guide } from '../guide.js';
-import { Harmless } from '../harmless.js';
-import { befriending } from '../hints.js';
-import { parse, saving } from '../saved-dive.js';
-import { crowding, JellyWall, words as crowdWords } from '../jelly-wall.js';
-import { Leap } from '../leap.js';
-import { Litter, words as litterWords } from '../litter.js';
-import { randomSource } from '../outcrops.js';
-import { coming, danger, lasts, pace, Race, windup, words } from '../race.js';
-import { Meeting } from '../meeting.js';
-import { Paddlers } from '../paddlers.js';
-import { Pod } from '../pod.js';
-import { reading, timing } from '../reading.js';
-import { reefTop } from '../reef-places.js';
-import { titles } from '../lesson.js';
-import { ReefShark } from '../reef-shark.js';
-import { advance, from, plunge, step, swimmer } from '../swim.js';
-import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
-import { hull, Trawler, words as netWords } from '../trawler.js';
-import { What } from '../what.js';
-import { Turtles } from '../turtles.js';
+import { Guide } from '../dive/guide.js';
+import { Harmless } from '../life/harmless.js';
+import { befriending } from '../dive/hints.js';
+import { parse, saving } from '../dive/saved-dive.js';
+import { crowding, JellyWall, words as crowdWords } from '../life/jelly-wall.js';
+import { Leap } from '../life/leap.js';
+import { Litter, words as litterWords } from '../people/litter.js';
+import { randomSource } from '../sea/outcrops.js';
+import { coming, danger, lasts, pace, Race, windup, words } from '../rides/race.js';
+import { Meeting } from '../people/meeting.js';
+import { Paddlers } from '../people/paddlers.js';
+import { Pod } from '../life/pod.js';
+import { reading, timing } from '../screen/reading.js';
+import { reefTop } from '../sea/reef-places.js';
+import { titles } from '../dive/lesson.js';
+import { ReefShark } from '../life/reef-shark.js';
+import { advance, from, plunge, step, swimmer } from '../turtle/swim.js';
+import { extraAir, rides, Rides, riding, starsFor } from '../rides/rides.js';
+import { hull, Trawler, words as netWords } from '../people/trawler.js';
+import { What } from '../screen/what.js';
+import { Turtles } from '../life/turtles.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
 // tests can move and frames they ask for. The sounds and effects have only the
 // names of the real ones, so calling any other is an error. effects.js can't be loaded here.
 const soundNames = Object.keys(sounds(new GameState()));
-const effectNames = readFileSync(new URL('../effects.js', import.meta.url), 'utf8').match(/return \{([\w,]+)\};\s*\}\s*$/)[1].split(',');
+const effectNames = readFileSync(new URL('../sea/effects.js', import.meta.url), 'utf8').match(/return \{([\w,]+)\};\s*\}\s*$/)[1].split(',');
 const only = (names, listener) => `Object.fromEntries(${JSON.stringify(names)}.map(name => [name, (...args) => globalThis.${listener}?.(name, ...args)]))`;
 const stubs = {
   three: `
     class Any { layers = {enable() {}}; rotation = {x: 0, y: 0, z: 0}; position = {x: 0, y: -2, z: 0, set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize(...size) { globalThis.sized?.(...size); } render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
-  './reef.js': 'export const reef = () => () => {};',
-  './turtle.js': `export const turtle = () => {
+  './sea/water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
+  './sea/reef.js': 'export const reef = () => () => {};',
+  './turtle/turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
     return {body: {position}, nose: {x: 0, y: .2, z: 0}, stroke: 0, mouth() {}, pose: () => 0};
   };`,
-  './tank.js': 'export const tank = () => ({draw() { globalThis.mapped?.(); }, prepare() {}});',
-  './compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
-  './arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
-  './speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
-  './message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
-  './lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {ready: true, failed: false, draw(...args) { globalThis.lessoned?.(...args); }}; };',
-  './welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
-  './effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
-  './rainbow.js': 'export const rainbowFish = () => () => [];',
-  './streaks.js': 'export const streaks = () => () => {};',
-  './sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
-  './creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
-  './submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
-  './wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
-  './litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
-  './trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
-  './ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
-  './current-bodies.js': 'export const currentBodies = () => ({draw(...args) { globalThis.flowed?.(...args); }});',
-  './turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
-  './zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
-  './paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
-  './portraits.js': 'export const portraits = () => ({draw() {}});',
-  './what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
-  './challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
-  './what-panel.js': `export const whatPanel = (portraits, known) => {
+  './screen/tank.js': 'export const tank = () => ({draw() { globalThis.mapped?.(); }, prepare() {}});',
+  './screen/compass.js': 'export const compass = () => (...args) => globalThis.homed?.(...args);',
+  './screen/arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
+  './screen/speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
+  './screen/message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
+  './screen/lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {ready: true, failed: false, draw(...args) { globalThis.lessoned?.(...args); }}; };',
+  './screen/welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
+  './sea/effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
+  './rides/rainbow.js': 'export const rainbowFish = () => () => [];',
+  './sea/streaks.js': 'export const streaks = () => () => {};',
+  './screen/sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
+  './life/creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
+  './people/submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
+  './life/wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
+  './people/litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
+  './people/trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
+  './rides/ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
+  './rides/current-bodies.js': 'export const currentBodies = () => ({draw(...args) { globalThis.flowed?.(...args); }});',
+  './life/turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
+  './turtle/zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
+  './people/paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
+  './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
+  './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
+  './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
+  './screen/what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
     return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
   };`,
-  './audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
+  './sound/audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
 registerHooks({
   resolve(name, context, next) {

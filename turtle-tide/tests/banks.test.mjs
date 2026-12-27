@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { nearestPlace, onBank, placeOf } from '../areas.js';
-import { banks, bankRange, buildBank } from '../banks.js';
-import { center } from '../outcrops.js';
-import { wrecksNear } from '../reef-places.js';
-import { advance, cameraReach, cameraTrail, maxDepth, speed, step, swimmer } from '../swim.js';
+import { nearestPlace, onBank, placeOf } from '../sea/areas.js';
+import { banks, bankRange, buildBank } from '../sea/banks.js';
+import { center } from '../sea/outcrops.js';
+import { wrecksNear } from '../sea/reef-places.js';
+import { advance, cameraReach, cameraTrail, maxDepth, speed, step, swimmer } from '../turtle/swim.js';
 
 const reefs = banks.map(bank => ({bank, rocks:buildBank(bank)}));
 

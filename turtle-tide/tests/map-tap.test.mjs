@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { banks } from '../banks.js';
-import { all, entries, filled } from '../book.js';
-import { Chart, placeAt, plenty, trial } from '../chart.js';
-import { kinds } from '../coral-reef.js';
-import { closeUp, nearest, reach, sightOf, sights, things, words } from '../map-tap.js';
-import { palmBy } from '../map.js';
+import { banks } from '../sea/banks.js';
+import { all, entries, filled } from '../screen/book.js';
+import { Chart, placeAt, plenty, trial } from '../screen/chart.js';
+import { kinds } from '../sea/coral-reef.js';
+import { closeUp, nearest, reach, sightOf, sights, things, words } from '../screen/map-tap.js';
+import { palmBy } from '../screen/map.js';
 
 const looks = ['start', 'channel/0', 'channel/1', ...banks.map((_, k) => 'bank/'+k), ...kinds.map(k => k.name), 'current'];
 const has = sight => Object.hasOwn(sights, sight) || Object.hasOwn(entries, sight);
@@ -79,6 +79,6 @@ test('each picture in a panel has only the thing that was tapped', () => {
 });
 
 test('only the pause screen has anything to tap', () => {
-  assert.doesNotMatch(readFileSync(new URL('../welcome.js', import.meta.url), 'utf8'), /tappable|map-tap/);
+  assert.doesNotMatch(readFileSync(new URL('../screen/welcome.js', import.meta.url), 'utf8'), /tappable|map-tap/);
   assert.match(readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8'), /<div id="map" role="group"/);
 });

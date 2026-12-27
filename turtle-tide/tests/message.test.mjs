@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { words as warnings } from '../danger.js';
-import { asking } from '../effort.js';
-import { words } from '../race.js';
-import { reading, stage, timing } from '../reading.js';
+import { words as warnings } from '../life/danger.js';
+import { asking } from '../turtle/effort.js';
+import { words } from '../rides/race.js';
+import { reading, stage, timing } from '../screen/reading.js';
 
 test('a message stays for a second for every three words, and never less than the shortest time', () => {
   assert.equal(timing.rate, 3);
@@ -40,8 +40,8 @@ test('it is by the turtle until it has been read, then in its usual place, with 
 // A camera 3 m behind the turtle and a little above it, and just enough of a page.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x,y,z) { return Object.assign(this,{x,y,z}); } applyMatrix4(move) { return this.set(...move(this)); } }`)}});
-const {message} = await import('../message.js');
-const {screen} = await import('../screen.js');
+const {message} = await import('../screen/message.js');
+const {screen} = await import('../screen/screen.js');
 const sizes = [[390, 844, 370, 80], [844, 390, 280, 60], [1920, 1080, 540, 58]];
 function page(width, height, wide, tall) {
   const camera = {matrixWorldInverse: ({x, y, z}) => [x, y-.6, z-3], projectionMatrix: {elements: [0, 0, 0, 0, 0, 1.6]}};

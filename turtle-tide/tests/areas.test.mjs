@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { channels, channelsNear, nearestChannel, nearestPlace, onBank, placeOf, placesNear } from '../areas.js';
-import { banks, buildBank, reefPeriod } from '../banks.js';
-import { center, outcrops } from '../outcrops.js';
-import { advance, openWater, step, swimmer } from '../swim.js';
-import { fastest, slowest } from '../energy.js';
+import { channels, channelsNear, nearestChannel, nearestPlace, onBank, placeOf, placesNear } from '../sea/areas.js';
+import { banks, buildBank, reefPeriod } from '../sea/banks.js';
+import { center, outcrops } from '../sea/outcrops.js';
+import { advance, openWater, step, swimmer } from '../turtle/swim.js';
+import { fastest, slowest } from '../turtle/energy.js';
 
 const walls = channels.map(style => outcrops(false, undefined, style));
 const footprints = banks.map(bank => buildBank(bank));

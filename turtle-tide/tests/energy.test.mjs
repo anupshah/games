@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { channels, nearestChannel, onBank, placeOf } from '../areas.js';
-import { banks, buildBank } from '../banks.js';
-import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, snack, starting } from '../energy.js';
-import { Shoal } from '../fish.js';
-import { center, outcrops } from '../outcrops.js';
-import { drag } from '../steering.js';
+import { Air, capacity } from '../turtle/air.js';
+import { channels, nearestChannel, onBank, placeOf } from '../sea/areas.js';
+import { banks, buildBank } from '../sea/banks.js';
+import { curve, Energy, fade, fastest, pace, resting, reward, settling, slowest, snack, starting } from '../turtle/energy.js';
+import { Shoal } from '../life/fish.js';
+import { center, outcrops } from '../sea/outcrops.js';
+import { drag } from '../turtle/steering.js';
 import {
   advance, cameraReach, cameraTrail, clamp, depthLimit, maxDepth, sandDepth, speed, step, swimmer, turnRate
-} from '../swim.js';
+} from '../turtle/swim.js';
 
 const extremes = [slowest, fastest];
 function rest(energy, seconds) {

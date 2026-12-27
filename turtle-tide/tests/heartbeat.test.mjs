@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { alarm, beats, lowAir, throb } from '../heartbeat.js';
-import { Air } from '../air.js';
+import { alarm, beats, lowAir, throb } from '../turtle/heartbeat.js';
+import { Air } from '../turtle/air.js';
 
 test('the heartbeat starts with the first warning and only gets quicker', () => {
   const air = new Air();

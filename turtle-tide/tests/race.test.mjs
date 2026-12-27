@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { ease, reach } from '../catching.js';
-import { Encounters } from '../encounters.js';
-import { Energy, fade, fastest, resting } from '../energy.js';
-import { position, Shoal } from '../fish.js';
-import { Guide } from '../guide.js';
-import { ball, coming, danger, easier, groups, lasts, pace, Race, windup } from '../race.js';
-import { advance, carry, clearLine, deepest, depthLimit, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { ease, reach } from '../turtle/catching.js';
+import { Encounters } from '../life/encounters.js';
+import { Energy, fade, fastest, resting } from '../turtle/energy.js';
+import { position, Shoal } from '../life/fish.js';
+import { Guide } from '../dive/guide.js';
+import { ball, coming, danger, easier, groups, lasts, pace, Race, windup } from '../rides/race.js';
+import { advance, carry, clearLine, deepest, depthLimit, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
 import { play } from './player.mjs';
 
 const game = {step, advance, carry, swimmer, Shoal, Energy, Air, capacity, ease, Race, Encounters};

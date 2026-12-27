@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { nearestPlace } from '../areas.js';
-import { banks } from '../banks.js';
-import { diversNear, diving } from '../divers.js';
-import { Encounters, pacing } from '../encounters.js';
-import { reefsNear } from '../reef-places.js';
-import { deepest, roomFor, sandDepth } from '../swim.js';
+import { nearestPlace } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { diversNear, diving } from '../people/divers.js';
+import { Encounters, pacing } from '../life/encounters.js';
+import { reefsNear } from '../sea/reef-places.js';
+import { deepest, roomFor, sandDepth } from '../turtle/swim.js';
 
 const full = {level:90, breathing:false};
 // Beside the places near the start, where a player is likely to go.

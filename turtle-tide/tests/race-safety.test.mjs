@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { placesNear } from '../areas.js';
-import { banks } from '../banks.js';
-import { ease } from '../catching.js';
-import { animals, bodyOf, Encounters, shell } from '../encounters.js';
-import { Energy, fastest } from '../energy.js';
-import { Shoal } from '../fish.js';
-import { randomSource } from '../outcrops.js';
-import { danger, pace, Race } from '../race.js';
-import { advance, carry, depthLimit, roomFor, step, swimmer, verticalRate } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { placesNear } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { ease } from '../turtle/catching.js';
+import { animals, bodyOf, Encounters, shell } from '../life/encounters.js';
+import { Energy, fastest } from '../turtle/energy.js';
+import { Shoal } from '../life/fish.js';
+import { randomSource } from '../sea/outcrops.js';
+import { danger, pace, Race } from '../rides/race.js';
+import { advance, carry, depthLimit, roomFor, step, swimmer, verticalRate } from '../turtle/swim.js';
 import { play } from './player.mjs';
 
 // Everything that keeps the turtle safe has to work at a race's speed too.

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { Energy, pace, starting } from '../energy.js';
-import { nudge } from '../nudge.js';
-import { turned } from '../sand.js';
-import { advance, carry, clamp, clearOfRock, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { aboard, churn, churning, edgeAt, floorAt, following, halfAt, hull, hullParts, inNet, net, netPlace, rough, steering, towed, trawling, Trawler, wash, washing, waysPast, words } from '../trawler.js';
+import { Air, capacity } from '../turtle/air.js';
+import { Energy, pace, starting } from '../turtle/energy.js';
+import { nudge } from '../turtle/nudge.js';
+import { turned } from '../sea/sand.js';
+import { advance, carry, clamp, clearOfRock, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
+import { aboard, churn, churning, edgeAt, floorAt, following, halfAt, hull, hullParts, inNet, net, netPlace, rough, steering, towed, trawling, Trawler, wash, washing, waysPast, words } from '../people/trawler.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const roomy = {x:-220,z:-580,heading:2,yaw:2};

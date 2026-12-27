@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { compass } from '../compass.js';
-import { Homeward, homing } from '../homeward.js';
-import { turned } from '../sand.js';
-import { advance, step, swimmer } from '../swim.js';
+import { compass } from '../screen/compass.js';
+import { Homeward, homing } from '../dive/homeward.js';
+import { turned } from '../sea/sand.js';
+import { advance, step, swimmer } from '../turtle/swim.js';
 
 const degrees = Math.PI/180, apart = (a, b) => turned((a-b)*degrees)/degrees;
 

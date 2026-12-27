@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air } from '../air.js';
-import { coming, danger, lasts, Race, windup } from '../race.js';
-import { trailOf, wrecksNear } from '../reef-places.js';
-import { levelAt, pilot, routeFor, routes } from '../routes.js';
-import { randomSource } from '../outcrops.js';
-import { advance, bottom, step, swimmer } from '../swim.js';
+import { Air } from '../turtle/air.js';
+import { coming, danger, lasts, Race, windup } from '../rides/race.js';
+import { trailOf, wrecksNear } from '../sea/reef-places.js';
+import { levelAt, pilot, routeFor, routes } from '../rides/routes.js';
+import { randomSource } from '../sea/outcrops.js';
+import { advance, bottom, step, swimmer } from '../turtle/swim.js';
 
 const at = values => Object.assign(swimmer(), {speed: 4, depth: 3, heading: 0}, values, {yaw: values.heading ?? 0});
 const byShips = [{x: 0, z: -110, heading: -.45}, {x: -30, z: -342, heading: 1.4}, {x: -132, z: -98, heading: -1.65}], sea = {x: -220, z: -580, heading: 2};

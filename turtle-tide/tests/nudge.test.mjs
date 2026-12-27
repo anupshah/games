@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { placesNear } from '../areas.js';
-import { banks } from '../banks.js';
-import { ease } from '../catching.js';
-import { display, shell } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { clearTrail, nudge, nudging, parts, person } from '../nudge.js';
-import { randomSource } from '../outcrops.js';
-import { pace } from '../race.js';
-import { advance, cameraAngle, depthLimit, lens, roomFor, step } from '../swim.js';
-import { bend, body as humpback, length, rate } from '../whale.js';
+import { placesNear } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { ease } from '../turtle/catching.js';
+import { display, shell } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { clearTrail, nudge, nudging, parts, person } from '../turtle/nudge.js';
+import { randomSource } from '../sea/outcrops.js';
+import { pace } from '../rides/race.js';
+import { advance, cameraAngle, depthLimit, lens, roomFor, step } from '../turtle/swim.js';
+import { bend, body as humpback, length, rate } from '../life/whale.js';
 
 const steps = seconds => Math.round(seconds/step);
 const sea = {x:-600,z:-1000}; // Open water, with no reef for 100 m.

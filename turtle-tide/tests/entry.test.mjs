@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Shoal } from '../fish.js';
-import { advance, ascend, plunge, startDepth, step, swimmer } from '../swim.js';
+import { Shoal } from '../life/fish.js';
+import { advance, ascend, plunge, startDepth, step, swimmer } from '../turtle/swim.js';
 
 function dive(body, seconds, vertical = 0, each = () => {}) {
   let entering = true, finished;

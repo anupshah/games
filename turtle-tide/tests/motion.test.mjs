@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { advance, bodyHeight, step, swimmer, swell } from '../swim.js';
-import { motion, strokeSeconds } from '../motion.js';
+import { advance, bodyHeight, step, swimmer, swell } from '../turtle/swim.js';
+import { motion, strokeSeconds } from '../turtle/motion.js';
 
 const pose = (body, phase) => motion(body,phase,0,phase*strokeSeconds);
 

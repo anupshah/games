@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { FlyingFish, flyer, flying, heightAt } from '../flying-fish.js';
-import { from, step } from '../swim.js';
+import { FlyingFish, flyer, flying, heightAt } from '../life/flying-fish.js';
+import { from, step } from '../turtle/swim.js';
 
 const open = () => ({x: -40, z: -290, depth: 2, heading: 0, yaw: 0, speed: 3.6, turn: 0});
 function dive(shoal, body, seconds, {quiet = true, ...rest} = {}, each = () => {}, on) {

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { cycle, rise, squeeze, sway, trail } from '../jellyfish.js';
-import { animals, bodyOf, spheres } from '../encounters.js';
+import { cycle, rise, squeeze, sway, trail } from '../life/jellyfish.js';
+import { animals, bodyOf, spheres } from '../life/encounters.js';
 
 // Enough of Three.js to build the animals and look at their corners.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
@@ -13,8 +13,8 @@ registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, c
   export class InstancedMesh { layers = {set() {}}; constructor(geometry,material) { Object.assign(this,{geometry,material}); } setColorAt() {} setMatrixAt() {} }
   export class Color {}
   export class Object3D { position = {set() {}}; rotation = {set() {}}; scale = {setScalar() {}}; updateMatrix() {} }`)}});
-const {creatures} = await import('../creatures.js');
-const {jaws} = await import('../sharks.js');
+const {creatures} = await import('../life/creatures.js');
+const {jaws} = await import('../life/sharks.js');
 const shapes = {};
 creatures({add({geometry, material: {paint}}) {
   const name = /narrow stripes/.test(paint) ? 'tiger' : /A black patch/.test(paint) ? 'white' : /strand/.test(paint) ? 'jellyfish' : '';

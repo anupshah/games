@@ -1,5 +1,5 @@
-import { sounds } from '../audio.js';
-import * as tune from '../tune.js';
+import { sounds } from '../sound/audio.js';
+import * as tune from '../sound/tune.js';
 import * as firstVersion from './golden-trail-first.js';
 import * as littleFins from './little-fins.js';
 import * as bigBlue from './big-blue.js';

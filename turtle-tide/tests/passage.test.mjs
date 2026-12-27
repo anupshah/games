@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { channels, channelsNear, nearestChannel } from '../areas.js';
-import { center, outcrops } from '../outcrops.js';
+import { channels, channelsNear, nearestChannel } from '../sea/areas.js';
+import { center, outcrops } from '../sea/outcrops.js';
 import {
   advance, cameraReach, cameraTrail, guideOffset, maxDepth,
   speed, step, swimmer, turnRate
-} from '../swim.js';
+} from '../turtle/swim.js';
 
 const pieces = [];
 const shelf = outcrops(true,p => pieces.push(p));

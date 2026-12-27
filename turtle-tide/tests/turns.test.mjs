@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { companion, together } from '../nearby.js';
-import { from, place, step, swimmer } from '../swim.js';
-import { every, keeps, lead, Turns } from '../turns.js';
+import { companion, together } from '../screen/nearby.js';
+import { from, place, step, swimmer } from '../turtle/swim.js';
+import { every, keeps, lead, Turns } from '../dive/turns.js';
 
 const steps = seconds=>Math.round(seconds/step);
 

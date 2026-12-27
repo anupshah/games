@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aloft, bending, looming, opening, sizeFor } from '../aloft.js';
+import { aloft, bending, looming, opening, sizeFor } from '../sea/aloft.js';
 
 const eye = {x:0,y:-2,z:0}, all = ()=>true, ship = (z,more={})=>({x:0,z,hull:true,shown:1,...more});
 

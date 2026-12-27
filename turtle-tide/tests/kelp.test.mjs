@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { homesNear } from '../curious-fish.js';
-import { Encounters, pacing } from '../encounters.js';
-import { fishAround } from '../fish.js';
-import { at, forest, greenness, inKelp, kelpBed, larder, nests, offPath, paths, start, startBefore, swayed, trail, urchins, ways } from '../kelp.js';
-import { living } from '../otter.js';
-import { banks } from '../banks.js';
-import { placesNear } from '../areas.js';
-import { kelpNear } from '../reef-places.js';
-import { advance, ascend, bottom, clearOfRock, deepest, roomFor, speed, startDepth, swimmer } from '../swim.js';
-import { wave } from '../surge.js';
+import { homesNear } from '../life/curious-fish.js';
+import { Encounters, pacing } from '../life/encounters.js';
+import { fishAround } from '../life/fish.js';
+import { at, forest, greenness, inKelp, kelpBed, larder, nests, offPath, paths, start, startBefore, swayed, trail, urchins, ways } from '../sea/kelp.js';
+import { living } from '../life/otter.js';
+import { banks } from '../sea/banks.js';
+import { placesNear } from '../sea/areas.js';
+import { kelpNear } from '../sea/reef-places.js';
+import { advance, ascend, bottom, clearOfRock, deepest, roomFor, speed, startDepth, swimmer } from '../turtle/swim.js';
+import { wave } from '../sea/surge.js';
 
 const world = ([x, z]) => ({x: at.x+x, z: at.z+z}), out = (x, z) => Math.hypot(x-at.x, z-at.z);
 const turtle = (x, z, depth = startDepth, heading = 0) => ({...swimmer(), x, z, depth, heading, yaw: heading});

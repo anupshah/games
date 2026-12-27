@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { ease } from '../catching.js';
-import { Litter } from '../litter.js';
-import { nudge } from '../nudge.js';
-import { dropping, folk, frame, Paddlers, paddling, posing, waterAt } from '../paddlers.js';
-import { reefTop } from '../reef-places.js';
-import { rise, sandbanks, sandDepth, sandHeight } from '../sand.js';
-import { advance, bottom, carry, deepest, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { ease } from '../turtle/catching.js';
+import { Litter } from '../people/litter.js';
+import { nudge } from '../turtle/nudge.js';
+import { dropping, folk, frame, Paddlers, paddling, posing, waterAt } from '../people/paddlers.js';
+import { reefTop } from '../sea/reef-places.js';
+import { rise, sandbanks, sandDepth, sandHeight } from '../sea/sand.js';
+import { advance, bottom, carry, deepest, step, swimmer } from '../turtle/swim.js';
 
 const [bank] = sandbanks.at, seeds = Array.from({length:12},(_,i)=>i*7+1);
 

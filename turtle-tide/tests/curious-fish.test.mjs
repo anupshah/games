@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bowing, curious, CuriousFish, fanning, homesNear, kinds, peeping, puffing, spinning, startBy } from '../curious-fish.js';
-import { bottom, clearOfRock, deepest, sandDepth, startDepth, swimmer } from '../swim.js';
+import { bowing, curious, CuriousFish, fanning, homesNear, kinds, peeping, puffing, spinning, startBy } from '../life/curious-fish.js';
+import { bottom, clearOfRock, deepest, sandDepth, startDepth, swimmer } from '../turtle/swim.js';
 
 const views = {opening: {x: 0, z: -20}, headland: {x: 45, z: -30}, terrace: {x: -63, z: -30}, garden: {x: -34, z: 66}, trader: {x: -39, z: -177},
   warship: {x: 52, z: -322}, jars: {x: -194, z: -106}, mount: {x: -60, z: -460}, channel: {x: 15, z: -110}, bank: {x: 84, z: -165}, far: {x: 460, z: -20}, deep: {x: 300, z: -700}, forest: {x: 230, z: -108}};

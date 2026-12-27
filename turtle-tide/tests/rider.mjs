@@ -1,7 +1,7 @@
-import { ease } from '../catching.js';
-import { randomSource } from '../outcrops.js';
-import { rides, Rides, stream } from '../rides.js';
-import { advance, step, swimmer } from '../swim.js';
+import { ease } from '../turtle/catching.js';
+import { randomSource } from '../sea/outcrops.js';
+import { rides, Rides, stream } from '../rides/rides.js';
+import { advance, step, swimmer } from '../turtle/swim.js';
 
 // Stand-ins for people on a fast ride. They see where they were a moment ago, judge places roughly and can't press a key for less
 // than a tenth of a second. A `touch` one moves a finger or a phone in place of keys, which can go part of the way. `nobody` does nothing.

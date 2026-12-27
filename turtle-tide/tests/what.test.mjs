@@ -2,23 +2,23 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { facts, order, phrases } from '../animal-facts.js';
-import { bleaching, patchNear, patchOn } from '../bleaching.js';
-import { homesNear, kinds as curious } from '../curious-fish.js';
-import { animalsNear, inSight, reefHere, risky } from '../nearby.js';
-import { preferences } from '../preferences.js';
-import { FlyingFish } from '../flying-fish.js';
-import { Leap } from '../leap.js';
-import { Pod } from '../pod.js';
-import { fishes } from '../reef-fish.js';
-import { reefAt, reefTop } from '../reef-places.js';
-import { advance, cameraReach, cameraRise, smooth, step, swimmer } from '../swim.js';
-import { offering, subjects, What } from '../what.js';
+import { facts, order, phrases } from '../screen/animal-facts.js';
+import { bleaching, patchNear, patchOn } from '../sea/bleaching.js';
+import { homesNear, kinds as curious } from '../life/curious-fish.js';
+import { animalsNear, inSight, reefHere, risky } from '../screen/nearby.js';
+import { preferences } from '../dive/preferences.js';
+import { FlyingFish } from '../life/flying-fish.js';
+import { Leap } from '../life/leap.js';
+import { Pod } from '../life/pod.js';
+import { fishes } from '../life/reef-fish.js';
+import { reefAt, reefTop } from '../sea/reef-places.js';
+import { advance, cameraReach, cameraRise, smooth, step, swimmer } from '../turtle/swim.js';
+import { offering, subjects, What } from '../screen/what.js';
 
 // The box only needs a point that can be moved into the camera's view.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x, y, z) { [this.x, this.y, this.z] = [x, y, z]; return this; } applyMatrix4(view) { return this.set(...view(this.x, this.y, this.z)); } }`)}});
-const {whatBox} = await import('../what-box.js');
+const {whatBox} = await import('../screen/what-box.js');
 
 const turtle = {x: 0, z: 0, depth: 3, heading: 0, yaw: 0, speed: 0, turn: 0};
 const at = (kind, ahead = 6, m = {}) => ({kind, m, x: 0, z: -ahead, depth: 3});
@@ -422,6 +422,6 @@ test('the box goes out to the edge of a large screen only when the middle is ful
 
 test('the page has everything that the box, the panel and the list use', () => {
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8'), script = name => readFileSync(new URL('../'+name, import.meta.url), 'utf8');
-  for (const name of ['what-box.js', 'what-panel.js']) for (const [, id] of script(name).matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const name of ['screen/what-box.js', 'screen/what-panel.js']) for (const [, id] of script(name).matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
   assert.match(html, /<a target="_blank" rel="noopener" aria-describedby="opens">/);
 });

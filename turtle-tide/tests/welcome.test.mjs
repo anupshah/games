@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { finished } from '../lesson.js';
-import { preferences } from '../preferences.js';
-import { buttons, pages, wary, welcome } from '../welcome.js';
+import { finished } from '../dive/lesson.js';
+import { preferences } from '../dive/preferences.js';
+import { buttons, pages, wary, welcome } from '../screen/welcome.js';
 
 // Just enough of a page for the welcome's own box.
 function page() {

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { banks } from '../banks.js';
-import { onBank, placeOf } from '../areas.js';
-import { reach } from '../catching.js';
-import { ReefFish, apart, fishes, flee, living, patterns, roundTheBank, shy, wriggle } from '../reef-fish.js';
-import { center } from '../outcrops.js';
-import { deepest, sandDepth, swimmer } from '../swim.js';
+import { banks } from '../sea/banks.js';
+import { onBank, placeOf } from '../sea/areas.js';
+import { reach } from '../turtle/catching.js';
+import { ReefFish, apart, fishes, flee, living, patterns, roundTheBank, shy, wriggle } from '../life/reef-fish.js';
+import { center } from '../sea/outcrops.js';
+import { deepest, sandDepth, swimmer } from '../turtle/swim.js';
 
 const views = {
   headland: {x: 45, z: -4, heading: 0, depth: 2},

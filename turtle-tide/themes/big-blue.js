@@ -1,4 +1,4 @@
-// A slow tune in 4/4. See ../tune.js for how to read the bars.
+// A slow tune in 4/4. See ../sound/tune.js for how to read the bars.
 export const name = 'Big blue';
 export const about = 'A very slow, dreamy tune sung by a soft flute in a minor key. The long notes and wide steps leave room for the ocean, like drifting over deep water.';
 export const tempo = 60;

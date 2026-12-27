@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { breeds, inView } from '../encounters.js';
-import { slowest } from '../energy.js';
-import { Faraway, horizon } from '../faraway.js';
-import { nudge, parts } from '../nudge.js';
-import { randomSource } from '../outcrops.js';
-import { advance, from, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { clearing } from '../whale.js';
+import { breeds, inView } from '../life/encounters.js';
+import { slowest } from '../turtle/energy.js';
+import { Faraway, horizon } from '../life/faraway.js';
+import { nudge, parts } from '../turtle/nudge.js';
+import { randomSource } from '../sea/outcrops.js';
+import { advance, from, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
+import { clearing } from '../life/whale.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const turtle = ()=>Object.assign(swimmer(),{x:-220,z:-580,depth:9,heading:2,yaw:2,speed:5});

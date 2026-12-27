@@ -1,6 +1,6 @@
-import { randomSource } from '../outcrops.js';
-import { danger, view as camera } from '../race.js';
-import { cameraReach, smooth } from '../swim.js';
+import { randomSource } from '../sea/outcrops.js';
+import { danger, view as camera } from '../rides/race.js';
+import { cameraReach, smooth } from '../turtle/swim.js';
 
 // A stand-in for a person who follows the fish. They see everything a quarter
 // of a second late, judge heights and angles roughly, and can't tap a key for

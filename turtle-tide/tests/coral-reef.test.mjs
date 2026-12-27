@@ -1,16 +1,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { ease } from '../catching.js';
-import { coral } from '../coral-forms.js';
-import { growth, kinds, reefShape, species } from '../coral-reef.js';
-import { Encounters } from '../encounters.js';
-import { Energy, fastest, slowest } from '../energy.js';
-import { Shoal } from '../fish.js';
-import { center, outcrops, randomSource } from '../outcrops.js';
-import { pace, Race } from '../race.js';
-import { beside, garden, headland, hollowsOf, mount, reefLimit, reefsNear, reefTop, siting, terrace } from '../reef-places.js';
-import { advance, bottom, carry, cameraReach, cameraRise, clearLine, deepest, depthLimit, openWater, sandDepth, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { ease } from '../turtle/catching.js';
+import { coral } from '../sea/coral-forms.js';
+import { growth, kinds, reefShape, species } from '../sea/coral-reef.js';
+import { Encounters } from '../life/encounters.js';
+import { Energy, fastest, slowest } from '../turtle/energy.js';
+import { Shoal } from '../life/fish.js';
+import { center, outcrops, randomSource } from '../sea/outcrops.js';
+import { pace, Race } from '../rides/race.js';
+import { beside, garden, headland, hollowsOf, mount, reefLimit, reefsNear, reefTop, siting, terrace } from '../sea/reef-places.js';
+import { advance, bottom, carry, cameraReach, cameraRise, clearLine, deepest, depthLimit, openWater, sandDepth, step, swimmer } from '../turtle/swim.js';
 import { play } from './player.mjs';
 
 const steps = seconds=>Math.round(seconds/step);
@@ -46,7 +46,7 @@ test('a reef is close to the start, with others further out, and none is on the 
 });
 
 test('reefs stay in the same place whichever way the turtle comes, and in every dive', async () => {
-  const again = await import('../reef-places.js?another-dive');
+  const again = await import('../sea/reef-places.js?another-dive');
   const places = list=>list.map(({id,k,x,z,yaw})=>JSON.stringify({id,k,x,z,yaw}));
   const all = new Set(places(around)), next = random(3);
   for (let i=0; i<200; i++) {

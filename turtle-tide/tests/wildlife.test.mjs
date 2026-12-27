@@ -1,18 +1,18 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { placeOf } from '../areas.js';
-import { banks } from '../banks.js';
-import { facts } from '../animal-facts.js';
-import { at as grove } from '../kelp.js';
-import { living as resting } from '../otter.js';
-import { Closer, closeup, showable, visible } from '../look-closer.js';
-import { posing } from '../posing.js';
-import { fishes, ReefFish } from '../reef-fish.js';
-import { reefAt, reefsNear, reefTop } from '../reef-places.js';
-import { sites } from '../wrecks.js';
-import { turned } from '../sand.js';
-import { roomFor, sandDepth, sandHeight } from '../swim.js';
+import { placeOf } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { facts } from '../screen/animal-facts.js';
+import { at as grove } from '../sea/kelp.js';
+import { living as resting } from '../life/otter.js';
+import { Closer, closeup, showable, visible } from '../screen/look-closer.js';
+import { posing } from '../life/posing.js';
+import { fishes, ReefFish } from '../life/reef-fish.js';
+import { reefAt, reefsNear, reefTop } from '../sea/reef-places.js';
+import { sites } from '../sea/wrecks.js';
+import { turned } from '../sea/sand.js';
+import { roomFor, sandDepth, sandHeight } from '../turtle/swim.js';
 
 // Only the shapes and the placing are tested here, so the drawing library does very little.
 const three = `
@@ -37,14 +37,14 @@ const three = `
 globalThis.odd = []; // What was last drawn of the bigger reef animals, and how big from 0 to 1.
 registerHooks({
   resolve(name, context, next) {
-    const bodies = {'./diver-bodies.js': 'diverBodies', './curious-bodies.js': 'curiousBodies'}[name];
+    const bodies = {'../people/diver-bodies.js': 'diverBodies', './curious-bodies.js': 'curiousBodies'}[name];
     const stub = name === 'three' ? three : bodies ? `export const ${bodies} = () => ({clear() { ${bodies === 'curiousBodies' ? 'odd.length = 0;' : ''} }, add(m, size) { ${bodies === 'curiousBodies' ? 'odd.push([m, size]);' : ''} }, done() {}});` : '';
     return stub ? {url: 'data:text/javascript,'+encodeURIComponent(stub), shortCircuit: true} : next(name, context);
   }
 });
-const {hiding, Lookout, show} = await import('../octopus.js');
-const {denOf, raysNear, reefDen, wildlife} = await import('../wildlife.js');
-const {crabAt, crabsNear, scuttle} = await import('../crabs.js');
+const {hiding, Lookout, show} = await import('../life/octopus.js');
+const {denOf, raysNear, reefDen, wildlife} = await import('../life/wildlife.js');
+const {crabAt, crabsNear, scuttle} = await import('../life/crabs.js');
 const {sculpt} = await import('../sculpt.js');
 
 const places = banks.flatMap((_, k) => [[0,0],[1,-1],[-2,-3],[0,-4]].map(([i, j]) => placeOf(k, i, j)).filter(Boolean));

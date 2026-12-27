@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sounds } from '../audio.js';
-import { blend, createMusic } from '../music.js';
-import { preferences } from '../preferences.js';
-import { lasts, windup } from '../race.js';
-import { bar as second, chords, metre as beats, score } from '../race-music.js';
-import { piece, round, swept } from '../ride-music.js';
-import * as current from '../tune.js';
+import { sounds } from '../sound/audio.js';
+import { blend, createMusic } from '../sound/music.js';
+import { preferences } from '../dive/preferences.js';
+import { lasts, windup } from '../rides/race.js';
+import { bar as second, chords, metre as beats, score } from '../sound/race-music.js';
+import { piece, round, swept } from '../sound/ride-music.js';
+import * as current from '../sound/tune.js';
 import * as firstVersion from '../themes/golden-trail-first.js';
 import * as littleFins from '../themes/little-fins.js';
 import * as bigBlue from '../themes/big-blue.js';
@@ -630,7 +630,7 @@ test('blocked or full storage leaves both settings usable', () => {
 });
 
 test('the game never loads the comparison page', () => {
-  for (const file of ['main.js', 'audio.js', 'music.js', 'instruments.js', 'tune.js', 'hud.js', '../turtle-tide.html']) {
+  for (const file of ['main.js', 'sound/audio.js', 'sound/music.js', 'sound/instruments.js', 'sound/tune.js', 'screen/hud.js', '../turtle-tide.html']) {
     assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /(from|import\(|src=|href=)\s*['"][^'"]*themes\//, file);
   }
 });

@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { sounds } from '../audio.js';
-import { hz } from '../instruments.js';
-import { length, level, phraseOf, phrases, repeats } from '../whale-song.js';
+import { sounds } from '../sound/audio.js';
+import { hz } from '../sound/instruments.js';
+import { length, level, phraseOf, phrases, repeats } from '../sound/whale-song.js';
 import { Context } from './audio-context.mjs';
 
 // The way it's put together and when it plays. These can't judge how it sounds.

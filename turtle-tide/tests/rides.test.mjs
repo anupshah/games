@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease } from '../catching.js';
-import { spheres } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { randomSource } from '../outcrops.js';
-import { lasts, pace as racing } from '../race.js';
-import { capacity } from '../air.js';
-import { choose, drifting, extraAir, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides.js';
-import { turned } from '../sand.js';
-import { advance, clearLine, deepest, from, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { twist, Way } from '../way.js';
+import { ease } from '../turtle/catching.js';
+import { spheres } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { randomSource } from '../sea/outcrops.js';
+import { lasts, pace as racing } from '../rides/race.js';
+import { capacity } from '../turtle/air.js';
+import { choose, drifting, extraAir, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides/rides.js';
+import { turned } from '../sea/sand.js';
+import { advance, clearLine, deepest, from, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
+import { twist, Way } from '../rides/way.js';
 import { go, rider } from './rider.mjs';
 
 const numbers = [1, 2, 3], roomy = {x: -220, z: -580, heading: 2, yaw: 2, depth: 6};

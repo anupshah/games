@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { diveLog } from '../dives.js';
-import { preferences } from '../preferences.js';
+import { diveLog } from '../dive/dives.js';
+import { preferences } from '../dive/preferences.js';
 
 function store(values = {}) {
   return {

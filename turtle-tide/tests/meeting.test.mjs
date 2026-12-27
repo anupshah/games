@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { arms, breath, breathing, greet, hand, lookAt } from '../divers.js';
-import { inView } from '../encounters.js';
-import { Meeting, meeting, nose, questions } from '../meeting.js';
-import { motion } from '../motion.js';
-import { nudge, parts, person } from '../nudge.js';
-import { advance, from, roomFor, step, swimmer } from '../swim.js';
+import { arms, breath, breathing, greet, hand, lookAt } from '../people/divers.js';
+import { inView } from '../life/encounters.js';
+import { Meeting, meeting, nose, questions } from '../people/meeting.js';
+import { motion } from '../turtle/motion.js';
+import { nudge, parts, person } from '../turtle/nudge.js';
+import { advance, from, roomFor, step, swimmer } from '../turtle/swim.js';
 
 const open = {x:80, z:-420, depth:7}; // Deep water with nothing in the way.
 const calm = {quiet:true, urgent:false, air:80};

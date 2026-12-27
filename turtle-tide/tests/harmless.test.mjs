@@ -1,23 +1,23 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { Danger } from '../danger.js';
-import { animals, inView, shell } from '../encounters.js';
-import { Harmless, kinds, sharing } from '../harmless.js';
-import { clearTrail, nudge } from '../nudge.js';
-import { hovering } from '../nurse-shark.js';
-import { craft, cruising, waving } from '../submarine.js';
-import { basking, drifting, reach } from '../sunfish.js';
-import { looking } from '../alongside.js';
-import { frameFace } from '../face.js';
-import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
-import { beside, big, facing, feeding, gliding, meeting } from '../whale-shark.js';
+import { Danger } from '../life/danger.js';
+import { animals, inView, shell } from '../life/encounters.js';
+import { Harmless, kinds, sharing } from '../life/harmless.js';
+import { clearTrail, nudge } from '../turtle/nudge.js';
+import { hovering } from '../life/nurse-shark.js';
+import { craft, cruising, waving } from '../people/submarine.js';
+import { basking, drifting, reach } from '../life/sunfish.js';
+import { looking } from '../life/alongside.js';
+import { frameFace } from '../life/face.js';
+import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
+import { beside, big, facing, feeding, gliding, meeting } from '../life/whale-shark.js';
 
 // Enough of Three.js to build the whale shark and look at its corners.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Float32BufferAttribute { constructor(array) { this.array = array; } }
   export class BufferGeometry { attributes = {}; setAttribute(name,value) { this.attributes[name] = value; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }`)}});
-const {swinging,whaleShark} = await import('../gentle-bodies.js');
+const {swinging,whaleShark} = await import('../life/gentle-bodies.js');
 
 const steps = seconds=>Math.round(seconds/step);
 const start = {nurse:{x:-79,z:-35,heading:0}, whaleshark:{x:-220,z:-580,heading:2}, sunfish:{x:-220,z:-580,heading:2}, submarine:{x:-220,z:-580,heading:2}};

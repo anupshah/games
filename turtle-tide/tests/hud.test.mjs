@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { capacity } from '../air.js';
-import { Chart, charting, trial } from '../chart.js';
-import { asking } from '../effort.js';
-import { starting } from '../energy.js';
-import { bindHUD } from '../hud.js';
-import { lasts } from '../race.js';
+import { capacity } from '../turtle/air.js';
+import { Chart, charting, trial } from '../screen/chart.js';
+import { asking } from '../turtle/effort.js';
+import { starting } from '../turtle/energy.js';
+import { bindHUD } from '../screen/hud.js';
+import { lasts } from '../rides/race.js';
 import { GameState } from '../state.js';
 
 // Just enough of the page for the HUD to run.
@@ -339,7 +339,7 @@ test('the arrow swells by a third and flashes, and only changes colour with redu
   const [, swell] = css.match(/@keyframes pound \{ 35% \{ scale: ([\d.]+); \} \}/);
   assert.ok(swell > 1.3);
   // The space kept clear round it allows for that.
-  assert.equal(readFileSync(new URL('../arrow.js', import.meta.url), 'utf8').match(/const swell = ([\d.]+)/)[1], swell);
+  assert.equal(readFileSync(new URL('../screen/arrow.js', import.meta.url), 'utf8').match(/const swell = ([\d.]+)/)[1], swell);
   const [, always, moving] = css.match(/&:not\(\[data-way=ahead\]\) \{([^@]*)@media \(prefers-reduced-motion: no-preference\) \{(.*?)\n    \}/s);
   assert.match(always, /flash 1s/);
   assert.doesNotMatch(always, /pound|spread|nudge/);
@@ -450,12 +450,12 @@ test('a shark and a jellyfish each have their own kind end screen, which says wh
 test('every control the scripts look up by id is in the page', () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   const html = read('../turtle-tide.html');
-  for (const [, id] of read('hud.js').matchAll(/element\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
+  for (const [, id] of read('screen/hud.js').matchAll(/element\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
 test('the loading bar is nearly full once every script has arrived', () => {
   const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'), scripts = new Set(['main.js']);
-  for (const name of scripts) for (const [, found] of read(name).matchAll(/from '\.\/([^']+)'/g)) scripts.add(found);
+  for (const name of scripts) for (const [, found] of read(name).matchAll(/from '(\.[^']+)'/g)) scripts.add(new URL(found, `file:///${name}`).pathname.slice(1));
   const most = Number(read('../turtle-tide.html').match(/<progress max="(\d+)"/)[1]), all = scripts.size+2; // Three.js is two more.
   assert.ok(all <= most && all > most*.9, `${all} of ${most}`);
 });

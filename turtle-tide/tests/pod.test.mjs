@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease } from '../catching.js';
-import { beats, bend, body as bottlenose, sway } from '../dolphin.js';
-import { Encounters, inView, shell } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { motion } from '../motion.js';
-import { nudge, parts } from '../nudge.js';
-import { randomSource } from '../outcrops.js';
-import { Pod, most, podding } from '../pod.js';
-import { advance, bottom, from, rocksAround, step, swimmer } from '../swim.js';
+import { ease } from '../turtle/catching.js';
+import { beats, bend, body as bottlenose, sway } from '../life/dolphin.js';
+import { Encounters, inView, shell } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { motion } from '../turtle/motion.js';
+import { nudge, parts } from '../turtle/nudge.js';
+import { randomSource } from '../sea/outcrops.js';
+import { Pod, most, podding } from '../life/pod.js';
+import { advance, bottom, from, rocksAround, step, swimmer } from '../turtle/swim.js';
 
 const open = {x:-40, z:-290, depth:4}, reef = {x:45, z:-150, depth:4}, places = [open,{x:80,z:-420,depth:4},reef];
 const free = {quiet:true, air:90}, seeds = [1,2,3,6,7,8,17,25]; // From both sides.

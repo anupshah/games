@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { at, forest, inKelp, ways } from '../kelp.js';
-import { living, Otter, playing } from '../otter.js';
-import { apart, count, doing, joints, moved, parts, pose, towards, worldly } from '../otter-pose.js';
-import { advance, bottom, from, swimmer } from '../swim.js';
-import { offering, subjects, What } from '../what.js';
+import { at, forest, inKelp, ways } from '../sea/kelp.js';
+import { living, Otter, playing } from '../life/otter.js';
+import { apart, count, doing, joints, moved, parts, pose, towards, worldly } from '../life/otter-pose.js';
+import { advance, bottom, from, swimmer } from '../turtle/swim.js';
+import { offering, subjects, What } from '../screen/what.js';
 
 const step = 1/60;
 const turtle = (x, z, depth = 4, heading = 0) => ({...swimmer(), x: at.x+x, z: at.z+z, depth, heading, yaw: heading});

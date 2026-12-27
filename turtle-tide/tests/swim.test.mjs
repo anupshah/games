@@ -1,11 +1,11 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { center, heading } from '../outcrops.js';
-import { drag } from '../steering.js';
+import { center, heading } from '../sea/outcrops.js';
+import { drag } from '../turtle/steering.js';
 import {
   advance, bodyHeight, cameraRise, depthLimit, turnRate,
   maxDepth, sandDepth, speed, step, swell, swimmer, waves
-} from '../swim.js';
+} from '../turtle/swim.js';
 
 function run(body, seconds, x = 0, y = 0) {
   for (let i = 0; i < Math.round(seconds/step); i++) advance(body,x,y,step);

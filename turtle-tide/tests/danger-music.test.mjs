@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sounds } from '../audio.js';
-import { attack, beat, beneath, loud, pair, parts, pitches, race, strength, themes, under } from '../danger-music.js';
-import { createElectricity, lasting, layers, mains, most as limit, strength as charged } from '../electricity.js';
-import { createMusic } from '../music.js';
-import { lasts, windup } from '../race.js';
-import { chords } from '../race-music.js';
+import { sounds } from '../sound/audio.js';
+import { attack, beat, beneath, loud, pair, parts, pitches, race, strength, themes, under } from '../sound/danger-music.js';
+import { createElectricity, lasting, layers, mains, most as limit, strength as charged } from '../sound/electricity.js';
+import { createMusic } from '../sound/music.js';
+import { lasts, windup } from '../rides/race.js';
+import { chords } from '../sound/race-music.js';
 import { Context } from './audio-context.mjs';
 
 const FRAME = .02;
@@ -81,7 +81,7 @@ test('the game\'s pairs never climb, and the one to compare rises by two semiton
     const strings = extra(8, () => ({near})).added.filter(n => n.frequency.value > 40 && !n.frequency.events.length);
     assert.ok(strings.length && strings.every(n => pair.some(note => (midi(n) - note) % 12 === 0) && midi(n) <= pair[1] + 12));
   }
-  for (const file of ['main.js', 'danger.js', 'encounters.js']) {
+  for (const file of ['main.js', 'life/danger.js', 'life/encounters.js']) {
     assert.doesNotMatch(readFileSync(new URL(`../${file}`, import.meta.url), 'utf8'), /creeping|'electricity'/);
   }
 });
@@ -490,5 +490,5 @@ test('a slow frame never piles up missed notes, and few enough play at once for 
 test('the game passes on what its warnings say, and never loads the listening page', () => {
   const read = file => readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
   assert.match(read('main.js'), /audio\.update\([^;]*,\s*threat,[^;]*\)/);
-  for (const file of ['danger-music.js', 'electricity.js', 'race-music.js', 'music.js']) assert.doesNotMatch(read(file), /themes\//);
+  for (const file of ['sound/danger-music.js', 'sound/electricity.js', 'sound/race-music.js', 'sound/music.js']) assert.doesNotMatch(read(file), /themes\//);
 });

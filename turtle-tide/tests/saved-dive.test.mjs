@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { Energy, resting } from '../energy.js';
-import { fishAround, Shoal } from '../fish.js';
-import { center, outcrops } from '../outcrops.js';
-import { preferences } from '../preferences.js';
-import { reefAt } from '../reef-places.js';
-import { describe, parse, restore, savedDive, saving } from '../saved-dive.js';
-import { advance, clearance, deepest, rocksAround, step, swimmer, verticalRate } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { Energy, resting } from '../turtle/energy.js';
+import { fishAround, Shoal } from '../life/fish.js';
+import { center, outcrops } from '../sea/outcrops.js';
+import { preferences } from '../dive/preferences.js';
+import { reefAt } from '../sea/reef-places.js';
+import { describe, parse, restore, savedDive, saving } from '../dive/saved-dive.js';
+import { advance, clearance, deepest, rocksAround, step, swimmer, verticalRate } from '../turtle/swim.js';
 
 function store(entries = {}) {
   const data = new Map(Object.entries(entries));
@@ -40,7 +40,7 @@ test('the ids of the fish in the sea are never mistaken for a race’s', () => {
     assert.ok(collected.size > 5);
     assert.equal(about(swimmer(60), {collected}).caught.length, collected.size);
   }
-  const names = [...readFileSync(new URL('../race.js', import.meta.url), 'utf8').matchAll(/(?:tower|school)\('(\w+)\/'/g)].map(m => m[1]);
+  const names = [...readFileSync(new URL('../rides/race.js', import.meta.url), 'utf8').matchAll(/(?:tower|school)\('(\w+)\/'/g)].map(m => m[1]);
   assert.deepEqual([...new Set(names)].sort(), ['ball', 'shoal']);
 });
 

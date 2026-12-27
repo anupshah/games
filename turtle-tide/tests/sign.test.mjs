@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { words } from '../danger.js';
-import { parts } from '../nudge.js';
+import { words } from '../life/danger.js';
+import { parts } from '../turtle/nudge.js';
 
 // A camera 3 m behind the turtle and a little above it, and just enough of a page.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
   export class Vector3 { set(x,y,z) { return Object.assign(this,{x,y,z}); } applyMatrix4(move) { return this.set(...move(this)); } }`)}});
-const {sign} = await import('../sign.js');
-const {message} = await import('../message.js');
-const {screen} = await import('../screen.js');
+const {sign} = await import('../screen/sign.js');
+const {message} = await import('../screen/message.js');
+const {screen} = await import('../screen/screen.js');
 const sizes = [[390, 844], [844, 390], [1920, 1080]], wide = 56, dt = 1/60;
 const mouth = {x: 0, y: -10, z: -.9};
 const box = (left, top, width, height) => ({getBoundingClientRect: () => ({left, top, right: left+width, bottom: top+height, width, height})});

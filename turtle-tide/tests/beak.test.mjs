@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bill, chin, edge, floor, hinge, palate, rim, widest } from '../beak.js';
+import { bill, chin, edge, floor, hinge, palate, rim, widest } from '../turtle/beak.js';
 
 const angles = Array.from({length: 61}, (_, i) => (i/60-.5)*Math.PI);
 const drop = ([x,y,z], by) => {

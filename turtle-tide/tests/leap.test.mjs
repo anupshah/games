@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Leap, leaping, shellHeight, shove, wave } from '../leap.js';
-import { advance, cameraRise, deepest, from, step, swimmer, turnRate } from '../swim.js';
+import { Leap, leaping, shellHeight, shove, wave } from '../life/leap.js';
+import { advance, cameraRise, deepest, from, step, swimmer, turnRate } from '../turtle/swim.js';
 
 const start = values => Object.assign(swimmer(), {x: -220, z: -580, depth: 3, heading: 2, yaw: 2, speed: 4.3}, values);
 function run(leap, body, seconds, values = {}, each = () => {}) {

@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Danger, warning } from '../danger.js';
-import { animals, Encounters, spheres } from '../encounters.js';
-import { cruising, ReefShark, reefShark } from '../reef-shark.js';
-import { reefsNear } from '../reef-places.js';
-import { advance, deepest, from, roomFor, step, swimmer } from '../swim.js';
+import { Danger, warning } from '../life/danger.js';
+import { animals, Encounters, spheres } from '../life/encounters.js';
+import { cruising, ReefShark, reefShark } from '../life/reef-shark.js';
+import { reefsNear } from '../sea/reef-places.js';
+import { advance, deepest, from, roomFor, step, swimmer } from '../turtle/swim.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const reefs = [{x:45,z:4,heading:0},{x:-63,z:4,heading:0},{x:-34,z:100,heading:0}];

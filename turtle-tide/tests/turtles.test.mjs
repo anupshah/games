@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease } from '../catching.js';
-import { inView } from '../encounters.js';
-import { fastest, slowest } from '../energy.js';
-import { motion } from '../motion.js';
-import { nudge, parts } from '../nudge.js';
-import { randomSource } from '../outcrops.js';
-import { Turtles, body as ridley, gathering } from '../turtles.js';
-import { advance, bottom, from, rocksAround, step, swimmer } from '../swim.js';
+import { ease } from '../turtle/catching.js';
+import { inView } from '../life/encounters.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { motion } from '../turtle/motion.js';
+import { nudge, parts } from '../turtle/nudge.js';
+import { randomSource } from '../sea/outcrops.js';
+import { Turtles, body as ridley, gathering } from '../life/turtles.js';
+import { advance, bottom, from, rocksAround, step, swimmer } from '../turtle/swim.js';
 
 const open = {x:-40, z:-290, depth:4}, places = [open,{x:80,z:-420,depth:4},{x:45,z:-150,depth:4}];
 const free = {quiet:true, air:90}, seeds = [1,2,3,4,5,6,7,8]; // From both sides, and with three, four and five of them.

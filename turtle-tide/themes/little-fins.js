@@ -1,4 +1,4 @@
-// A bouncy tune in 4/4. See ../tune.js for how to read the bars.
+// A bouncy tune in 4/4. See ../sound/tune.js for how to read the bars.
 export const name = 'Little fins';
 export const about = 'A quick, bouncy tune on wooden bars, with short notes and a skipping beat. Bells answer it from higher up, like small fish darting about.';
 export const tempo = 104;

@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { channelsNear, onBank, placeOf } from '../areas.js';
-import { banks } from '../banks.js';
-import { fishAround, loose, Shoal, position } from '../fish.js';
+import { Air, capacity } from '../turtle/air.js';
+import { channelsNear, onBank, placeOf } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { fishAround, loose, Shoal, position } from '../life/fish.js';
 import { GameState } from '../state.js';
-import { advance, clamp, openWater, speed, step, swimmer } from '../swim.js';
+import { advance, clamp, openWater, speed, step, swimmer } from '../turtle/swim.js';
 
 function dive(body=swimmer()) {
   const fish = new Shoal(), air = new Air();

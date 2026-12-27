@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { placesNear } from '../areas.js';
-import { banks } from '../banks.js';
-import { Litter, littering, words } from '../litter.js';
-import { randomSource } from '../outcrops.js';
-import { advance, carry, deepest, roomFor, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { placesNear } from '../sea/areas.js';
+import { banks } from '../sea/banks.js';
+import { Litter, littering, words } from '../people/litter.js';
+import { randomSource } from '../sea/outcrops.js';
+import { advance, carry, deepest, roomFor, step, swimmer } from '../turtle/swim.js';
 
 const steps = seconds=>Math.round(seconds/step);
 const open = (depth=8,heading=0)=>({...swimmer(420,80,depth,heading)});

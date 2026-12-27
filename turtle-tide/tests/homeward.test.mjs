@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { farOut, Homeward, homing } from '../homeward.js';
-import { fastest, slowest } from '../energy.js';
-import { randomSource } from '../outcrops.js';
-import { hollowsOf, mount, reefsNear } from '../reef-places.js';
-import { advance, deepest, rocksAround, step, swimmer, turnRate } from '../swim.js';
+import { farOut, Homeward, homing } from '../dive/homeward.js';
+import { fastest, slowest } from '../turtle/energy.js';
+import { randomSource } from '../sea/outcrops.js';
+import { hollowsOf, mount, reefsNear } from '../sea/reef-places.js';
+import { advance, deepest, rocksAround, step, swimmer, turnRate } from '../turtle/swim.js';
 
 // Someone who watches the compass three times a second and turns towards the beach on it. They let
 // go when it's within `lets` degrees of the top, and start again once it's `off` away.

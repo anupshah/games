@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { Air, capacity } from '../air.js';
-import { steers } from '../book.js';
-import { ease } from '../catching.js';
-import { Shoal } from '../fish.js';
-import { lowAir } from '../heartbeat.js';
-import { did, finished, least, Lesson, steps, teaching, titles, words } from '../lesson.js';
-import { advance, deepest, from, plunge, step, swimmer } from '../swim.js';
+import { Air, capacity } from '../turtle/air.js';
+import { steers } from '../screen/book.js';
+import { ease } from '../turtle/catching.js';
+import { Shoal } from '../life/fish.js';
+import { lowAir } from '../turtle/heartbeat.js';
+import { did, finished, least, Lesson, steps, teaching, titles, words } from '../dive/lesson.js';
+import { advance, deepest, from, plunge, step, swimmer } from '../turtle/swim.js';
 
 // Swims a first dive with a lesson, as main.js does. `player` gets what's on the screen and returns [across, down].
 function dive(player,{seconds=100,start=[],low,given,how='drag',each}={}) {

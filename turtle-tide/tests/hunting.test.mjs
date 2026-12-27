@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { ease } from '../catching.js';
-import { capacity } from '../air.js';
-import { Danger, words } from '../danger.js';
-import { slowest } from '../energy.js';
-import { Encounters } from '../encounters.js';
-import { attacking, hunting } from '../hunting.js';
-import { randomSource } from '../outcrops.js';
-import { danger, pace } from '../race.js';
-import { advance, from, roomFor, sandDepth, step, swimmer } from '../swim.js';
+import { ease } from '../turtle/catching.js';
+import { capacity } from '../turtle/air.js';
+import { Danger, words } from '../life/danger.js';
+import { slowest } from '../turtle/energy.js';
+import { Encounters } from '../life/encounters.js';
+import { attacking, hunting } from '../life/hunting.js';
+import { randomSource } from '../sea/outcrops.js';
+import { danger, pace } from '../rides/race.js';
+import { advance, from, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
 
 const steps = seconds=>Math.round(seconds/step), full = {level:capacity,breathing:false,warning:''};
 // Meets one shark in the open sea. `play` steers once a great white has gone for the turtle, and is given its distance, the side it's on and the time since.

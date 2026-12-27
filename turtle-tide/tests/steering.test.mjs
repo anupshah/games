@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { randomSource } from '../outcrops.js';
-import { advance, step, swimmer, verticalRate } from '../swim.js';
-import { drag, dragging, Finger, reach, Tilt, tilting } from '../steering.js';
+import { randomSource } from '../sea/outcrops.js';
+import { advance, step, swimmer, verticalRate } from '../turtle/swim.js';
+import { drag, dragging, Finger, reach, Tilt, tilting } from '../turtle/steering.js';
 import { angles, page, rolled } from './phone.mjs';
 
 const close = (a, b, by = 1e-9) => assert.ok(Math.abs(a-b) <= by, `${a} is not ${b}`);

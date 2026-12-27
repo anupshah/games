@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { homesNear } from '../curious-fish.js';
-import { Closer, closeup, showable, viewOf } from '../look-closer.js';
-import { inSight } from '../nearby.js';
-import { pillarsNear } from '../reef-fish.js';
-import { bottom, cameraRise, cameraTrail, deepest, roomFor, swimmer } from '../swim.js';
+import { homesNear } from '../life/curious-fish.js';
+import { Closer, closeup, showable, viewOf } from '../screen/look-closer.js';
+import { inSight } from '../screen/nearby.js';
+import { pillarsNear } from '../life/reef-fish.js';
+import { bottom, cameraRise, cameraTrail, deepest, roomFor, swimmer } from '../turtle/swim.js';
 
 const dt = 1/60, screens = [390/844, 844/390, 320/568];
 const homes = new Map();

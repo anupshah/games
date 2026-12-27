@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import test from 'node:test';
-import { sounds } from '../audio.js';
+import { sounds } from '../sound/audio.js';
 import { Context } from './audio-context.mjs';
 
 // Lifecycle/automation checks only. These cannot judge the sound of a mix.
@@ -615,7 +615,7 @@ test('sounds that fail to load stay silent and leave the rest working', async ()
 });
 
 test('every sound the game asks for is in the sounds folder', () => {
-  const source = readFileSync(new URL('../audio.js', import.meta.url), 'utf8');
+  const source = readFileSync(new URL('../sound/audio.js', import.meta.url), 'utf8');
   const names = [...source.match(/const names = \[([^\]]+)\]/)[1].matchAll(/'([^']+)'/g)].map(m => m[1]);
   assert.equal(names.length, 22);
   for (const name of names) assert.ok(existsSync(new URL(`../sounds/${name}.m4a`, import.meta.url)), name);
