@@ -16,14 +16,14 @@ const cross = (a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0
 const unit = a=>times(a,1/(Math.hypot(...a) || 1));
 
 // An eye that looks along `way`, with a wide ring of white around it.
-function eye(s,at,way,size,{ring=[.30,.80,.86],pupil=.5,iris=.74}={}) {
+function eye(s,at,way,size,{ring=[.30,.80,.86],pupil=.5,iris=.74,ball=white}={}) {
   const out = unit(way), across = unit(cross(out,[0,1,0])), up = cross(across,out);
   // Part of a slightly larger ball, `r` of its width.
   const cap = (r,over,colour)=>s.tube([1,.72,.4,.06].map(n=>{
     const a = Math.asin(r)*n, w = size*over*Math.sin(a);
     return [add(at,times(out,size*over*Math.cos(a))),times(across,w),times(up,w)];
   }),14,colour);
-  s.ball(at,[size,size,size],white,12,8);
+  s.ball(at,[size,size,size],ball,12,8);
   cap(iris,1.04,plain(ring));
   cap(pupil,1.09,dark);
   s.ball(add(at,add(times(out,1.04*size),add(times(up,.24*size),times(across,-.2*size)))),times([1,1,1],.14*size),white,6,4);
@@ -222,10 +222,14 @@ function seahorse() {
   return s.geometry();
 }
 
-// A moray eel looking out of a hole in a rock. The hole faces -Z. The rock's fourth number is .5. On the eel,
-// the fifth is how far it opens with the mouth.
+// A honeycomb moray looking out of a hole in a rock. The hole faces -Z. The rock's fourth number is .5. On the eel,
+// the fifth is how far it opens with the mouth, or below 0, how far up the fin it is. Its skin's colour holds what the
+// shader needs to paint it: how many patches along it is, the height of its middle, and how dark it is, or below 0, how pale.
+const around = 14; // How many patches go round it. They get smaller towards its nose, as it does.
+// Its outline from its nose to deep in the hole, as [z, top, underneath, half width, middle, mouth].
+const outline = through([[-.892,.120,.062,.010,.094,.092],[-.886,.136,.046,.021,.094,.091],[-.868,.147,.034,.031,.092,.089],[-.84,.151,.026,.037,.090,.086],[-.80,.160,.016,.045,.090,.082],[-.76,.178,.004,.058,.089,.079],[-.71,.200,-.010,.074,.088,.079],[-.65,.214,-.024,.087,.086,.083],[-.58,.212,-.034,.092,.084,.083],[-.48,.190,-.040,.089,.072,.07],[-.36,.156,-.052,.082,.052,.05],[-.20,.110,-.080,.076,.014,.01],[.1,.076,-.100,.072,-.016,-.02],[.8,.064,-.104,.066,-.02,-.02]]);
 function moray() {
-  const s = sculpt(), [,cream,stone] = kinds.moray.colours, n = 20;
+  const s = sculpt(), [,,stone] = kinds.moray.colours, n = 20;
   const lump = (a,k)=>1+.10*Math.sin(3*a+k)+.07*Math.sin(5*a+2.3*k)+.05*Math.sin(8*a+k*1.7);
   // The rock goes round the hole, from deep inside it to its back.
   const rows = [[.34,.03,0],[.30,.13,0],[.05,.155,0],[-.20,.165,.06],[-.31,.195,.7],[-.335,.245,1],[-.30,.31,1],[-.20,.375,1],[-.04,.43,.95],[.14,.44,.9],[.31,.37,.85],[.42,.23,.8],[.46,.03,.8]];
@@ -240,21 +244,56 @@ function moray() {
     if (y<-.2) continue;
     s.ball([r*rough*Math.cos(a)*1.12,y,z],[size,size*.8,size],p=>[...times(bright[i%4],.75+.35*Math.sin(p[0]*120)*Math.sin(p[2]*110)),.5,0],7,5);
   }
-  // Its body comes straight out of the hole, and the shader bends it.
-  const lift = z=>.10*Math.min(1,Math.max(0,(.1-z)/.6))**1.5;
-  const skin = (p,v)=>[...cream,0,0], girth = through([[-.60,.066,.080],[-.50,.076,.098],[-.40,.074,.100],[-.2,.072,.096],[.2,.070,.090],[.8,.066,.084]]);
-  s.body(Array.from({length:22},(_,i)=>{ const z = .80-1.36*i/21, [w,h] = girth(z); return [z,lift(z)-.02,w,h]; }).reverse(),14,skin);
-  // The fin along the top of it.
-  const crest = Array.from({length:15},(_,i)=>{ const z = -.44+1.2*i/14, [,h] = girth(z); return [z,lift(z)-.02+h*.9]; });
-  s.patch(crest.flatMap(([z,y],i)=>[[0,y,z],[0,y+.034*Math.min(1,i/3)+.004,z+.02]]),crest.flatMap(()=>[[...cream,0,0],[...cream,0,0]]),crest.slice(1).flatMap((_,i)=>[2*i,2*i+1,2*i+2,2*i+2,2*i+1,2*i+3]));
-  // The top of its head, which narrows to a snout, and the jaw under it.
-  const h = lift(-.56);
-  s.body([[-.885,h+.020,.006,.006],[-.880,h+.020,.026,.022],[-.850,h+.024,.038,.034],[-.79,h+.034,.049,.047],[-.72,h+.046,.060,.060],[-.64,h+.040,.069,.074],[-.55,h-.010,.066,.080]],14,skin);
-  s.body([[-.865,h-.022,.006,.005],[-.858,h-.022,.024,.013],[-.80,h-.030,.040,.021],[-.71,h-.042,.052,.031],[-.62,h-.052,.060,.042],[-.53,h-.045,.050,.045]],12,(p,v)=>v>.35 ? plain([.98,.68,.72]).map((c,i)=>i===4 ? Math.min(1,Math.max(0,(-.56-p[2])/.3)) : c) : [...cream,0,Math.min(1,Math.max(0,(-.56-p[2])/.3))]);
-  s.body([[-.85,h-.004,.022,.006],[-.76,h-.006,.040,.012],[-.64,h-.014,.050,.022]],8,plain([.66,.22,.32]));
+  // How many patches it is from the nose to `z`.
+  const lengths = [[-.892,0]];
+  for (let z=-.892, was=outline(z), sum=0; z<.8;) {
+    z += .004;
+    const now = outline(z), size = now=>Math.max(.02,(now[2]+(now[0]-now[1])/2)/2);
+    sum += Math.hypot(.004,size(now)-size(was))*around/(2*Math.PI*size(now));
+    lengths.push([z,sum]);
+    was = now;
+  }
+  const along = z=>lengths[Math.min(lengths.length-1,Math.max(0,Math.round((z+.892)/.004)))][1];
+  const ease = (a,b,n)=>{ const t = Math.min(1,Math.max(0,(n-a)/(b-a))); return t*t*(3-2*t); };
+  const opens = z=>Math.min(1,Math.max(0,(-.655-z)/.225));
+  // Its body and the top of its head are one skin. Where the mouth is, that ends at the upper lip.
+  const over = z=>{ const [top,under,w,c,m] = outline(z), t = ease(-.685,-.645,z); return {z,top,w,c:m+.010+(c-m-.010)*t,low:m+.001+(under-m-.001)*t}; };
+  // The lower jaw goes from inside its cheeks to its chin.
+  const below = z=>{ const [,under,w,,m] = outline(z-.010*(1-ease(-.86,-.76,z))), tuck = 1-.14*ease(-.655,-.60,z); return {z,top:m-.001,w:w*tuck,c:m-.010,low:m-(m-under)*tuck}; };
+  const point = ({z,top,w,c,low},a)=>[w*Math.cos(a),c+Math.sin(a)*(Math.sin(a)>0 ? top-c : c-low),z];
+  // The patches would all meet at the very tip, so there's one small dark patch there.
+  const spot = .3;
+  const wrap = (sections,sides,jaw)=>{
+    const rings = sections.map(r=>Array.from({length:sides},(_,i)=>point(r,2*Math.PI*i/sides))), [,,,c,m] = outline(sections[0].z), middle = [0,jaw ? m-.006 : m+.008,sections[0].z];
+    rings.unshift(rings[0].map(p=>mix(middle,p,spot)));
+    s.loft(rings,(p,k)=>[along(p[2])-(k ? 0 : around*Math.log(1/spot)/(2*Math.PI)),outline(p[2])[4]+(m-c)*(1-ease(-.89,-.84,p[2])),k>1 ? 0 : 1-.5*k,0,jaw ? opens(p[2]) : 0]);
+  };
+  wrap([-.892,-.889,-.882,-.868,-.848,-.825,-.80,-.77,-.74,-.71,-.685,-.665,-.645,-.61,-.57,-.52,-.46,-.39,-.31,-.2,.1,.8].map(over),18);
+  wrap([-.882,-.879,-.872,-.855,-.83,-.80,-.77,-.735,-.70,-.66,-.61].map(below),16,true);
+  // The inside of its mouth, which is darker further back.
+  const lining = z=>times([.82,.52,.51],1-.72*ease(-.86,-.68,z));
+  for (const jaw of [false,true]) s.body([-.878,-.865,-.83,-.78,-.72,-.665].map(z=>{ const [,,w,,m] = outline(z); return [z,m+(jaw ? -.001 : .001),w*.80,.003]; }),8,p=>[...lining(p[2]),1,jaw ? opens(p[2]) : 0]);
+  // A few tiny teeth, which only show when it breathes in.
+  const tooth = plain([.96,.94,.88]);
+  for (const side of [-1,1]) for (const [z,long] of [[-.868,.0055],[-.854,.0070],[-.838,.0060],[-.820,.0055],[-.800,.0050],[-.778,.0045]]) for (const jaw of [false,true]) {
+    const [,,w,,m] = outline(z), x = side*w*.70, tip = (jaw ? .7 : -1)*long, mark = [...tooth.slice(0,4),jaw ? opens(z) : 0];
+    s.patch([[x,m,z-.0020],[x-side*.0018,m,z+.0018],[x+side*.0018,m,z+.0018],[x-side*.001,m+tip,z+.001]],mark,[0,1,3,1,2,3,2,0,3]);
+  }
+  // The fin starts behind its head and has the same patches, with a pale edge.
+  const crest = Array.from({length:14},(_,i)=>-.60+.75*i/13), tall = z=>.056*ease(-.62,-.44,z);
+  s.patch(crest.flatMap(z=>[0,.75,1].map(t=>[0,outline(z)[0]-.006+(tall(z)+.006)*t,z+.03*t])),crest.flatMap(z=>[0,.75,1].map(t=>[along(z),0,t===1 ? -1 : 0,0,-t*tall(z)/.040])),crest.slice(1).flatMap((_,i)=>[0,1].flatMap(k=>{ const j = 3*i+k; return [j,j+1,j+3,j+3,j+1,j+4]; })));
+  // A little soft tube, from sections as [distance along `way`, half width, colour].
+  const straw = (root,way,rows)=>{
+    const out = unit(way), across = unit(cross(out,[0,1,0])), up = cross(across,out);
+    s.tube(rows.map(([far,wide])=>[add(root,times(out,far)),times(across,wide),times(up,wide)]),8,(p,v,t)=>plain(rows[Math.round(t*(rows.length-1))][2]));
+  };
+  const skinny = [.40,.29,.33], soft = [.62,.49,.54], pale = [.86,.74,.76], hollow = [.10,.06,.09];
   for (const side of [-1,1]) {
-    eye(s,[side*.043,h+.062,-.775],[side*.90,.25,-.38],.0205,{ring:[.80,.92,1.0],pupil:.55,iris:.80});
-    s.tube([[[side*.014,h+.036,-.872],[.006,0,0],[0,.006,0]],[[side*.018,h+.046,-.905],[.0045,0,0],[0,.0045,0]]],5,plain([.98,.80,.86]));
+    const on = (z,a)=>{ const [x,y] = point(over(z),a); return [side*x,y,z]; };
+    eye(s,add(on(-.80,.72),[side*-.0065,-.003,0]),[side*.88,.26,-.40],.0165,{ring:[.94,.62,.26],pupil:.56,iris:.80,ball:plain([.62,.54,.56])});
+    // Its front nostrils are short tubes at the tip of its snout, and the back ones are low rims over its eyes.
+    straw(on(-.876,.85),[side*.55,.30,-.80],[[-.005,.0100,skinny],[0,.0074,skinny],[.004,.0054,skinny],[.008,.0045,soft],[.012,.0050,pale],[.0128,.0044,pale],[.011,.0032,hollow],[.007,.0022,hollow]]);
+    straw(on(-.822,1.12),[side*.45,.85,-.15],[[-.003,.0082,skinny],[.0008,.0054,soft],[.0014,.0042,soft],[.0002,.0030,hollow],[-.0005,.0018,hollow]]);
   }
   return s.geometry();
 }
@@ -457,7 +496,7 @@ const looks = {
       float eel = 1.-step(.25,marks.x)*(1.-step(.75,marks.x));
       if (eel>.5) {
         // Its jaw opens and shuts as it breathes.
-        p.y -= marks.y*aim.y*.085;
+        p.y -= max(0.,marks.y)*aim.y*.085;
         p.z = min(p.z+(1.-effort)*.62,.38);
         inside = p.z;
         // It waves from side to side and turns its head to look, and none of that moves the part in the hole.
@@ -467,25 +506,37 @@ const looks = {
       }`,
     paint:`
       vec3 skin = tint;
+      float wet = 0.;
       if (part.x<.25) {
-        // Dark patches with a pale net between them.
-        vec2 q = vec2(local.z*15.,atan(local.y-.02,abs(local.x)+.001)*2.4+(local.x>0. ? 9. : 0.));
+        // Dark patches with a thin pale net between them. They meet up all the way round.
+        float turn = atan(local.x,local.y-tint.g)*${(around/(2*Math.PI)).toFixed(4)};
+        vec2 q = vec2(tint.r+max(0.,-part.y)*.4,turn+max(0.,-part.y));
         vec2 best = vec2(9.), cell = floor(q), at = fract(q);
         for (int j=-1; j<=1; j++) for (int i=-1; i<=1; i++) {
           vec2 o = vec2(float(i),float(j)), c = cell+o;
-          float d = length(o+.15+.7*fract(sin(vec2(dot(c,vec2(12.7,31.2)),dot(c,vec2(27.1,18.3))))*4375.85)-at);
+          c.y = mod(c.y,${around}.);
+          float d = length(o+vec2(.5*mod(c.y,2.),0.)+vec2(-.07,.18)+.64*fract(sin(vec2(dot(c,vec2(12.7,31.2)),dot(c,vec2(27.1,18.3))))*4375.85)-at);
           best = d<best.x ? vec2(d,best.x) : vec2(best.x,min(best.y,d));
         }
-        float net = smoothstep(.34,.16,best.y-best.x);
-        skin = mix(vec3(${kinds.moray.colours[0]}),tint,net);
+        // Where it's too fine to see, it fades to the colour between them.
+        float net = mix(smoothstep(.24,.12,best.y-best.x),.28,smoothstep(.3,.8,length(fwidth(q))));
+        skin = mix(vec3(${kinds.moray.colours[0]})*(1.25-.45*best.x),vec3(${kinds.moray.colours[1]}),net);
+        skin = mix(skin,vec3(${kinds.moray.colours[0]})*1.1,smoothstep(0.,1.,tint.b));
+        skin = mix(skin,vec3(${kinds.moray.colours[1]}),.8*smoothstep(.2,.9,-tint.b));
+        // The small round opening of its gills.
+        float gill = length((local.zy-vec2(-.535,.078))*vec2(1.,.72));
+        skin *= 1.-.85*smoothstep(.0125,.0085,gill)*step(.02,abs(local.x));
         // Darker inside the hole.
-        skin *= smoothstep(.02,-.34,inside);
+        float dim = smoothstep(.02,-.34,inside);
+        skin *= dim;
+        wet = dim*pow(max(0.,dot(normalize(norm),normalize(normalize(sun)+normalize(cameraPosition-world)))),30.);
       } else if (part.x<.75) {
         vec3 n = normalize(norm);
         float grain = dot(n*n,vec3(texture2D(ripple,world.zy*.9).b,texture2D(ripple,world.xz*.9).b,texture2D(ripple,world.xy*.9).b));
         skin *= .62+.75*smoothstep(.3,.7,grain);
       }
-      colour = mix(lit(skin),skin,part.x>.25 && part.x<.75 ? .12 : .40);`
+      colour = mix(lit(skin),skin,part.x>.25 && part.x<.75 ? .12 : .40);
+      colour += wet*vec3(.22,.26,.26);`
   },
   flyingfish:{
     most:flying.many,

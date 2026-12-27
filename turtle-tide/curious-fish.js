@@ -24,7 +24,7 @@ export const kinds = {
   lionfish:{long:1.15, colours:[[.60,.11,.11],[1.0,.95,.93]], pace:.34, wide:1.2},
   boxfish:{long:1.1, colours:[[.17,.13,.50],[.13,.36,1.0],[1.0,1.0,1.0]], pace:.8, wide:1.3, high:.7},
   seahorse:{long:1.5, fixed:true, tall:1.3, colours:[[.93,.36,.62],[1.0,.86,.90],[.22,.62,.42]]},
-  moray:{long:1.6, fixed:true, tall:.95, colours:[[.17,.13,.24],[.98,.96,.94],[.60,.46,.52]]},
+  moray:{long:1.6, fixed:true, tall:.95, colours:[[.28,.15,.11],[1.0,.95,.84],[.60,.46,.52]]},
   garibaldi:{long:.85, colours:[[1.06,.28,.10],[1.1,.30,.11]], pace:.5, wide:1.1} // Redder than a real one, so that it isn't taken for a gold fish.
 };
 // The pufferfish.
