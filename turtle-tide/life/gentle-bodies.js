@@ -105,6 +105,7 @@ export function trevally() {
 // part it is: 0 for skin, 1 for a fin (1.25 and 1.5 for the right and left ones), 2 for the inside of its
 // mouth, 3 for its lips and 4 where the colour is final.
 export const dotting = `
+  uniform float act;
   // A round spot in each square of a grid, with some of them moved a little. x and y are in squares.
   float dotted(vec2 at, float size, float loose) {
     vec2 seat = floor(at);
@@ -154,8 +155,20 @@ export const spotted = `
   } else if (part<2.5) hide = tint;
   else if (part<3.5) hide = mix(slate,pale,.35+.5*smoothstep(.45,.55,way));
   colour = lit(hide);
-  // Rows of pads across its throat, which strain the food out of the water.
-  if (part>1.9 && part<2.5) colour = tint*(.75+1.7*smoothstep(.62,.38,abs(fract(local.y*9.)-.5)*2.)*smoothstep(-4.9,-4.2,z));
+  if (part>1.9 && part<2.5) {
+    // Keep the old shadow while the lips are close together.
+    vec3 shadow = tint*(.75+1.7*(1.-smoothstep(.38,.62,abs(fract(local.y*9.)-.5)*2.))*smoothstep(-4.9,-4.2,z));
+    // Pale roof and floor, with curved filter pads down both sides. Paint them
+    // on the resting shape so they stretch with the mouth as it opens.
+    float depth = z+5.-.6*local.x*local.x;
+    float edge = abs(way-.5);
+    float sides = 1.-smoothstep(.21,.43,edge);
+    float fold = (depth+1.65*edge*edge)*4.;
+    float pad = smoothstep(.0,.94,.5+.5*cos(6.283*fold));
+    vec3 lining = mix(vec3(.42,.36,.46),vec3(.055,.04,.095),smoothstep(.1,.79,depth));
+    lining += vec3(.43,.42,.47)*pad*sides*smoothstep(.24,.48,depth)*(1.-smoothstep(.52,1.17,depth));
+    colour = mix(shadow,lining,smoothstep(.4,1.45,act));
+  }
 `;
 // `act` is how wide its mouth is open, from 0 to 1 and up to `wide` in whale-shark.js, and `towards` is how far its head is turned, from -1 to 1. Its tail swings as `swing` in whale-shark.js does.
 const n = value=>value.toFixed(3);
