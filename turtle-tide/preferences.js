@@ -9,7 +9,7 @@ import { rides as ways } from './rides.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
-  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined',
+  jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', nets:'turtleTideNets', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined',
   tilting:'turtleTideTilting'}; // An older version saved another choice as turtleTideTilt.
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
 
@@ -21,7 +21,7 @@ function list(text) {
 // Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
 // hasn't ended yet, if there is one. It joins the list when it ends.
 export function preferences(storage = () => localStorage, open) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:0, welcomed:0, joined:0, sound:true, music:true, tilting:true};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:0, welcomed:0, joined:0, sound:true, music:true, tilting:true};
   let dives = [];
   function save(key,value) {
     try {
@@ -78,6 +78,7 @@ export function preferences(storage = () => localStorage, open) {
     values.faces = count('faces',inviting.enough);
     values.walls = count('walls',crowding.lessons);
     values.bags = count('bags',1);
+    values.nets = count('nets',1);
     // Someone who played before there was a lesson doesn't need one. It's saved now, so that a player who leaves in the middle of
     // their first dive isn't taken for one of those.
     if (storage().getItem(keys.learnt)===null) {

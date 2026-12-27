@@ -4,7 +4,7 @@ import { starting } from './energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, learnt:4, welcomed:1, joined:1, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -43,6 +43,8 @@ export class GameState {
   get walls() { return this.#values.walls; }
   // Whether the player has met a plastic bag before.
   get bags() { return this.#values.bags; }
+  // Whether the turtle has been through a fishing net before.
+  get nets() { return this.#values.nets; }
   // How many steps of "Here's how to swim" are finished.
   get learnt() { return this.#values.learnt; }
   // Whether the player has had the welcome.

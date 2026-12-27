@@ -97,6 +97,7 @@ export const waking = {
   rush:.7 // How much the view shows it.
 };
 export const words = {
+  first:'A fishing net!\nSwim through carefully and see what happens!', // Until the turtle has been through one.
   net:'Watch out! A net!\nSwim around or under it',
   ship:'Watch out! A ship!\nSwim down, under it'
 };
@@ -260,8 +261,8 @@ export class Trawler {
   set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
   // `quiet` is true when nothing else is about, and `turn` when it can look for room. `up` is true while the player holds up. `still` is for reduced motion.
-  // `reef` finds the reef at a place, if there is one. `on` hears about 'snag', 'free' and 'over', when the churning water starts to roll the turtle over.
-  advance(turtle,{quiet=true,turn=true,air,up=false,still=false,reef=()=>null},on=()=>{}) {
+  // `met` is whether the player has been through a net before. `reef` finds the reef at a place, if there is one. `on` hears about 'snag', 'free' and 'over', when the churning water starts to roll the turtle over.
+  advance(turtle,{quiet=true,turn=true,air,up=false,still=false,met=true,reef=()=>null},on=()=>{}) {
     this.#clock += step;
     this.#come(turtle,quiet && turn,air,reef);
     const low = air.level<trawling.short;
@@ -278,7 +279,7 @@ export class Trawler {
     this.flipper.hold = near(this.flipper.hold,this.snag ? .8 : 0,step,this.snag ? .25 : .6);
     if (this.flipper.hold<.002 && !this.snag) this.flipper.hold = 0;
     this.#hear(turtle);
-    this.#warn(turtle);
+    this.#warn(turtle,met);
   }
 
   // Put one at a chosen place: `net` with a ship beside it or without one, by the middle of its front, or a `ship` by its middle. A net faces
@@ -579,7 +580,7 @@ export class Trawler {
   }
 
   // Warn about one that the turtle would swim into, going as it is now.
-  #warn(turtle) {
+  #warn(turtle,met) {
     let best = null, soonest = trawling.warns;
     if (!this.snag && !this.#slips) for (const c of this.crafts) {
       if (c.shown<.3) continue;
@@ -592,7 +593,7 @@ export class Trawler {
       this.#warned = trawling.holds;
       this.target = best;
     } else if ((this.#warned -= step)<=0 || this.snag) this.target = null;
-    this.words = this.target ? words[this.target.kind] : '';
+    this.words = !this.target ? '' : this.target.kind==='net' && !met ? words.first : words[this.target.kind];
   }
 }
 

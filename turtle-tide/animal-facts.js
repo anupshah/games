@@ -244,9 +244,9 @@ export const facts = {
   ]},
   hatch:{name:'Turtle escape hatch', called:'a turtle escape hatch', link:'Turtle_excluder_device',
     asks:['What is this?','How did I get out?','How did I get out of the net?'], says:[
-    ['Some fishing nets have a hatch for turtles! Yours was in the top of the net.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices',wiki('Turtle_excluder_device')],
+    ['Turtles can run out of air in a net! Some nets have a hatch to let them out.','https://www.fisheries.noaa.gov/national/bycatch/fishing-gear-midwater-trawls','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices'],
     ['Shrimp slip between metal bars. A turtle is too big, so the bars stop it by the hatch.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices'],
-    ['Then the turtle swims out. Not every net has a hatch, so it’s best to swim round them.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices']
+    ['Yours was in the top of the net. Not every net has one, so it’s best to swim round them.','https://www.fisheries.noaa.gov/southeast/bycatch/turtle-excluder-devices']
   ]}
 };
 // The order in the ocean book, which is in book.js with the clues.

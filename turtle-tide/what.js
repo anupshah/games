@@ -22,6 +22,7 @@ export const offering = {
   // "What was that?" from the start, with no line, and stays for this long.
   glimpse:.25,
   recalls:3.5,
+  tells:10, // How long the box stays that asks about something that has just happened to the turtle.
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
   quick:5,
   met:1, // An animal goes in the ocean book once it's been easy to see for this long.
@@ -81,7 +82,7 @@ const towards = (turtle,a)=>{
 export class What {
   subject = null; // The animal with a box now: its `kind`, where it is, and `m`, the animal itself. It's `gone` once it's out of view, and from the start if it's `quick`.
   age = 0; // How long its box has shown.
-  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #flash = null; #reef = {id:null,kinds:new Set(),away:0};
+  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #flash = null; #told = null; #reef = {id:null,kinds:new Set(),away:0};
 
   constructor(known={},soon=false) {
     this.#known = known;
@@ -96,17 +97,26 @@ export class What {
     this.#wait = this.#first;
     this.#since = 0;
     this.#asked.clear();
-    this.#flash = null;
+    this.#flash = this.#told = null;
     this.#reef = {id:null,kinds:new Set(),away:0};
   }
 
   // `find` lists the animals about as {kind,m,x,depth,z,quick}, `easy` says whether the player has a clear view of one, and
-  // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more. Returns whether what's known
+  // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more, and `telling` is the same for something from recall(). Returns whether what's known
   // has changed, so that it can be saved.
-  advance(turtle,dt,{find,easy,quiet,reef=()=>null}) {
+  advance(turtle,dt,{find,easy,quiet,telling=quiet,reef=()=>null}) {
     this.#wait -= dt;
     this.#since += dt;
-    if (this.subject) return this.#follow(turtle,dt,find,easy,quiet);
+    if (this.subject) return this.#follow(turtle,dt,find,easy,this.subject.told ? telling : quiet);
+    if (this.#told && (this.#told.left -= dt)<=0) this.#told = null;
+    if (this.#told && telling) {
+      this.subject = {...this.#told,gone:true};
+      this.#told = this.#flash = null;
+      this.age = this.#lost = 0;
+      if (this.subject.kind in this.#known) return false;
+      this.#known[this.subject.kind] = 0;
+      return true;
+    }
     if (this.#flash && (this.#flash.left -= dt)<=0) this.#flash = null;
     if ((this.#look -= dt)>0) return false;
     this.#look = offering.look;
@@ -162,12 +172,12 @@ export class What {
     return kind;
   }
 
-  // Ask about something that has just happened to the turtle, as soon as it's quiet enough within `left` seconds.
+  // Ask about something that has just happened to the turtle, before anything else, as soon as it's quiet enough within `left` seconds.
   recall(kind,{x,z,depth},left) {
-    if (this.#may(kind)) this.#flash = {kind,x,z,depth,...subjectOf(kind),quick:true,left};
+    if (this.#may(kind)) this.#told = {kind,x,z,depth,...subjectOf(kind),quick:true,told:true,left};
   }
 
-  // The dive has stopped, so the box goes without counting.
+  // The dive has stopped, or something more important has started, so the box goes without counting.
   drop() { if (this.subject) this.#close(false); }
 
   // Whether this kind can still have a box in this dive.
@@ -178,6 +188,8 @@ export class What {
   #close(counts) {
     if (counts) this.#asked.add(this.subject.kind);
     if (counts && subjectOf(this.subject.kind).reef) this.#reef.kinds.add(this.subject.kind);
+    // One about something that has just happened comes back if it was cut short.
+    if (!counts && this.subject.told) this.#told = this.subject;
     this.subject = this.#flash = null;
     this.#since = 0;
     this.#seen.clear();
@@ -189,7 +201,7 @@ export class What {
     const s = this.subject;
     if (s.quick) {
       this.age += dt;
-      return quiet && this.age<offering.quick ? false : this.#end();
+      return quiet && this.age<(s.told ? offering.tells : offering.quick) ? false : this.#end();
     }
     const same = find(s.kind).filter(a=>a.kind===s.kind), off = a=>Math.hypot(a.x-s.x,a.z-s.z,a.depth-s.depth);
     const now = same.find(a=>a.m===s.m) ?? same.filter(a=>off(a)<1.5).sort((a,b)=>off(a)-off(b))[0];

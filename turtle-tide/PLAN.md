@@ -57,6 +57,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [3k. What is this?](progress-log/phase-3k.md#phase-3k-what-is-this)
 - [x] [3l. Things to find](progress-log/phase-3l.md#phase-3l-things-to-find)
 - [x] [3n. Learning to play](progress-log/phase-3n.md#phase-3n-learning-to-play)
+- [ ] [3p. "Show me"](progress-log/phase-3p.md) - built, waiting for the player's review
 - [ ] [4a. Waves in the shallows](progress-log/phase-4a.md#phase-4a-waves-in-the-shallows) - built, waiting for the player's review or checks
 - [ ] [4c. A kelp forest](progress-log/phase-4c.md#phase-4c-a-kelp-forest) - built, waiting for the player's review or checks
 - [ ] [5. Make litter a recoverable emergency](progress-log/phase-5.md#phase-5-make-litter-a-recoverable-emergency) - built, waiting for the player's review or checks

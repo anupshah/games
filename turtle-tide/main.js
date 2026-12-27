@@ -276,6 +276,7 @@ if (values) {
   // Start the lessons again, for trying the guide and the warnings.
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
   if (teaches) game.update({welcomed:0});
+  if (params.get('try')==='net') game.update({nets:0});
   if (rides.trying || ['litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 // The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
@@ -1159,7 +1160,7 @@ function trash() {
 // A fishing ship, and the net that it may be pulling. A net holds the turtle under its hatch until the turtle swims up.
 function haul(up) {
   const quiet = ships.trying ? !pressing() : unbothered(ships);
-  ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,still:gentle.matches,reef:reefHere},event=>{
+  ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,still:gentle.matches,met:game.nets>0,reef:reefHere},event=>{
     if (event==='over') fx.froth(player.body.position,ships.flows,economy ? 14 : 30,.6);
     else if (event==='snag') {
       energy.tire(trawling.tires);
@@ -1170,6 +1171,7 @@ function haul(up) {
     } else {
       audio.slip();
       wonder.recall('hatch',swim,hatching);
+      game.update({nets:1});
     }
   });
   if (ships.rush>.1 && Math.random()<step*(economy ? 14 : 34)*ships.rush) fx.froth(player.body.position,ships.flows,1,ships.rush);
@@ -1435,14 +1437,16 @@ function wayfind() {
 
 // Whether there's a danger to point out, near or on its way.
 const menaced = ()=>!!(threat.target || threat.near || threat.coming);
-// Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first, and so does a
-// climb for air. Over a sandbank the turtle is near the top all the time.
-const calm = ()=>!pressing() && !snagged() && air.level>offering.air && swim.depth>Math.min(1,deepest(swim)-.2) && !race.busy && !rides.busy && !current.on && !visit.state && !menaced()
+// Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first. The box about how
+// the turtle got out of a net can show at the top and during a breath, because that's where the turtle is then.
+const unhurried = ()=>!entering && !air.warning && !lesson?.on && !snagged() && air.level>offering.air && !race.busy && !rides.busy && !current.on && !visit.state && !menaced()
   && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !risky({encounters,wall},swim);
+// A climb for air comes before the other boxes. Over a sandbank the turtle is near the top all the time.
+const calm = ()=>unhurried() && !pressing() && swim.depth>Math.min(1,deepest(swim)-.2);
 let filed = 0, pages = 0; // How much the book had in it when it was last looked at.
 function curious(dt) {
   const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
-  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),reef:()=>reefHere(swim)});
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:calm() && !challenge.fresh && !challenge.nearly(swim),telling:unhurried(),reef:()=>reefHere(swim)});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
   const size = Object.keys(known).length+chart.found.size;

@@ -32,7 +32,8 @@ import { titles } from '../lesson.js';
 import { ReefShark } from '../reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../swim.js';
 import { extraAir, rides, Rides, riding, starsFor } from '../rides.js';
-import { hull, Trawler } from '../trawler.js';
+import { hull, Trawler, words as netWords } from '../trawler.js';
+import { What } from '../what.js';
 import { Turtles } from '../turtles.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -2890,6 +2891,29 @@ test('the net link warns a turtle nobody steers, catches it, and holding up free
     game.emit('keyup', {key: 'ArrowDown'});
     assert.ok(!snagShows(game));
     assert.equal(game.phase(), 'playing');
+  }
+});
+
+test('the first net asks the turtle in, and then a box says how it got out, even if the turtle stays at the top', async t => {
+  let wonder;
+  const {advance} = What.prototype;
+  What.prototype.advance = function(...how) { wonder = this; return advance.apply(this, how); };
+  t.after(() => { What.prototype.advance = advance; });
+  for (const seed of [1,2,3]) for (const climbs of [true,false]) for (const dives of [false,true]) {
+    const {game, seen, until} = await sailing(t, `?try=net&seed=${seed}`, {...players[1], turtleTideNets: '1'});
+    begin(game);
+    until(6, () => seen.ships?.words, 'no words');
+    assert.equal(seen.ships.words, netWords.first);
+    until(16, () => seen.ships.snag, 'not caught');
+    if (climbs) game.press('ArrowDown');
+    until(16, () => !seen.ships.snag, 'not free');
+    if (climbs) until(5, () => seen.air.level > 80, 'no breath');
+    game.emit('keyup', {key: 'ArrowDown'});
+    if (dives) game.press('ArrowUp');
+    until(4, () => wonder.subject, 'no box');
+    assert.equal(wonder.subject.kind, 'hatch');
+    const stays = until(12, () => !wonder.subject, 'still there');
+    assert.ok(dives || stays > 6, `only ${stays} s`);
   }
 });
 
