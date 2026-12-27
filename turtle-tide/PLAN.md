@@ -73,7 +73,7 @@ The phases describe our current best guess. As we learn, we can revisit earlier 
 - [x] [5b. Sort the files into folders](progress-log/phase-5b.md#phase-5b-sort-the-files-into-folders)
 - [ ] [6. Polish and integrate](progress-log/phase-6.md#phase-6-polish-and-integrate) - built, waiting for the player to try it on a phone
 
-**After the release** - [The post-release plan](post-release/post-release-plan.md) has Phases 7a to 10, in a folder of their own. Keep that folder when this file and `progress-log/` are deleted or archived.
+**After the release** - Phases 7a to 10, with their plan and prompts, are on their own branch, `post-release-plan`. Read them with `git show post-release-plan:post-release-plan.md`. Deleting this file or `progress-log/` doesn't affect them.
 
 For what to do next, follow the [handover](progress-log/handover.md#what-to-do-next), not the first unticked phase. Most unticked phases are built, and are waiting for the player's review or a check on a phone. The orders below are the ones the phases were built in. Tick individual tasks as you verify them. Tick a phase here once its tasks and acceptance checks pass. On 2026-12-25 the player said the reviews and checks for all of Phases 1, 2 and 3 can be taken as done, since any problems would have come up in later comments. Use the [phase files](#phase-files) for evidence, decisions and unfinished work. All timings are initial playtest values.
 
