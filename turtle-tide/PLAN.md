@@ -89,7 +89,7 @@ For what to do next, follow the [handover](progress-log/handover.md#what-to-do-n
 
 **Ideas added on 2026-12-22** - [3j](progress-log/phase-3j.md) saves a dive so it can be continued another day. [3k](progress-log/phase-3k.md) explains the animals, and should follow 3j. They run after 3i.
 
-Work on `codex/turtle-tide`. Give each phase to a child session when the player is around, or to a subagent when they're away. See [Running a phase](#running-a-phase). Keep feedback and refinements in the same session until the phase is ready for handoff.
+Give each phase its own branch from `main`, such as `turtle-tide/7a-book-count`. It goes straight to `main` when it's done. Give each phase to a child session when the player is around, or to a subagent when they're away. See [Running a phase](#running-a-phase). Keep feedback and refinements in the same session until the phase is ready for handoff.
 
 ## The swim
 
@@ -144,7 +144,7 @@ Use Three.js 0.180.0 and WebGLRenderer. Both games share one copy, in `third-par
 
 ## Running a phase
 
-Aim for one commit when a phase is first finished, including a separate commit for each subphase such as 1.2a. Include implementation, tests, plan updates and playtest refinements in that phase's commit. If feedback leads to more changes after that, add a new commit with the same phase number. Keep unrelated planning, repository guidance and standalone fixes separate when they do not fit a phase.
+Aim for one commit for each phase, and one for each subphase such as 1.2a. Include implementation, tests, plan updates and playtest refinements in it. Amend it with each tweak while the phase is being built, because one commit is easier to rebase and keeps the history on `main` clean. Add a second commit, with the same phase number, only when amending isn't worth the trouble, such as after the branch has been pushed for testing on a phone. Keep unrelated planning, repository guidance and standalone fixes separate when they do not fit a phase.
 
 Use a single line for every commit message, with no body or trailers. Start phase commits with `Phase <number>:` followed by a short imperative summary, such as `Phase 1.2a: Swim freely in any direction` or `Phase 2.4: Add energy from fish`. Standalone commits need no phase prefix.
 
@@ -172,7 +172,7 @@ Update the detailed tasks, acceptance checks and prompt in the phase file; updat
 
 ## Merge and deployment
 
-1. Commit on `codex/turtle-tide`, following the phase commit convention above. Keep unrelated changes separate. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
-2. Fetch `origin` and rebase the feature branch onto the latest `origin/main`. Preserve each commit in order. Resolve worker conflicts by keeping main’s latest assets and behaviour plus Turtle Tide’s additions.
+1. Commit on the phase's own branch, following the phase commit convention above. Keep unrelated changes separate. Defer the worker version change to the final integration commit for the deployment. Planning alone needs no bump.
+2. Fetch `origin` and rebase the phase's branch onto the latest `origin/main`. Preserve each commit in order. Resolve worker conflicts by keeping main’s latest assets and behaviour plus Turtle Tide’s additions.
 3. Read `CACHE_NAME` from the updated main branch. For a deployment changing cached files, set the final value to **main’s version plus one**. Replace any stale feature-branch bump, even if Git reports no conflict. For example, if main advanced from v43 to v45, ship v46. Verify the final diff against main contains a single version change.
-4. Rerun the regression suites and offline upgrade checks after rebasing. Once approved for release, fast-forward main to the rebased tip with `git merge --ff-only codex/turtle-tide` from an up-to-date main. Preserve individual commits without squashing or creating a merge commit. If main advances again, repeat the rebase, version check and verification before publishing.
+4. Rerun the regression suites and offline upgrade checks after rebasing. Once approved for release, fast-forward main to the rebased tip with `git merge --ff-only <the phase's branch>` from an up-to-date main. Preserve individual commits without squashing or creating a merge commit. If main advances again, repeat the rebase, version check and verification before publishing.

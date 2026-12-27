@@ -69,7 +69,7 @@ node --test turtle-tide/tests/*.test.mjs
 
 ## Finishing
 
-- Commit checked work without asking, as one line with no body or trailers. Start it with `Phase <number>:` if it belongs to a phase. After feedback, add a new commit. A subagent leaves its changes for the coordinating session to commit.
+- Commit checked work without asking, as one line with no body or trailers. Start it with `Phase <number>:` if it belongs to a phase. Aim for one commit per phase: while it's being built, amend that commit with each tweak. Add a second commit only when amending isn't worth the trouble, such as after the branch has been pushed for testing on a phone. A subagent leaves its changes for the coordinating session to commit.
 - Never push to `main` or merge into it without the player's yes.
 - Tick finished tasks in the phase file. Tick the phase in `PLAN.md` once its checks pass. These have been missed several times.
 - Save the player's comments in the progress log before acting on them.
