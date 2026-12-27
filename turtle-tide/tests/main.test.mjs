@@ -2497,6 +2497,29 @@ test('a pause ends a challenge, and it isn’t on the screen afterwards', async 
   assert.ok(!seen.now.now && !seen.now.shown);
 });
 
+test('a whale that lands near the turtle rolls it over and fills the water with bubbles, and with reduced motion it does neither', async t => {
+  const {advance: move} = Leap.prototype;
+  t.after(() => { Leap.prototype.advance = move; delete globalThis.showed; delete globalThis.reduced; });
+  for (const reduced of [false, true]) {
+    const shown = [], leans = [], seen = {};
+    Leap.prototype.advance = function(body, ...rest) {
+      Object.assign(seen, {body, leap: this});
+      return move.call(this, body, ...rest);
+    };
+    const game = await load('?try=leap&seed=3');
+    Object.assign(globalThis, {reduced, showed: (name, ...args) => shown.push([name, ...args])});
+    begin(game);
+    for (let i = 0; i < 1200 && !(seen.leap?.leaps && !seen.leap.busy); i++) { game.frame(); leans.push(Math.abs(seen.body?.lean ?? 0)); }
+    assert.equal(seen.leap.leaps, 1);
+    assert.equal(Math.max(...leans) > 3, !reduced);
+    assert.equal(Math.max(...leans) === 0, reduced);
+    // Only the whale's own landing makes the big splash, and not the wave that comes after it.
+    assert.equal(shown.filter(([name, m, kind]) => name === 'splash' && kind === 'whale').length, reduced ? 0 : 1);
+    assert.equal(shown.some(([name]) => name === 'froth'), !reduced);
+    assert.equal(game.phase(), 'playing');
+  }
+});
+
 test('nothing dangerous starts while a whale leaps', async t => {
   const {advance: move} = Encounters.prototype, holds = [];
   let leaps = false;

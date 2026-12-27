@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Leap, leaping } from '../leap.js';
-import { advance, from, step, swimmer } from '../swim.js';
+import { Leap, leaping, shove, wave } from '../leap.js';
+import { advance, deepest, from, step, swimmer, turnRate } from '../swim.js';
 
 const start = values => Object.assign(swimmer(), {x: -220, z: -580, depth: 3, heading: 2, yaw: 2, speed: 4.3}, values);
 function run(leap, body, seconds, values = {}, each = () => {}) {
@@ -14,25 +14,37 @@ function run(leap, body, seconds, values = {}, each = () => {}) {
   return heard;
 }
 
-test('it comes up well ahead, leaves the water once, falls back with a splash and swims off without coming near', () => {
+// How far the turtle is from the line through the middle of the whale, from its nose to its tail.
+function gap(m, body) {
+  let least = Infinity;
+  for (let a = -7; a <= 7; a += .5) {
+    const p = {x: m.x+Math.sin(m.yaw)*Math.cos(m.pitch)*a, z: m.z-Math.cos(m.yaw)*Math.cos(m.pitch)*a, depth: m.depth-Math.sin(m.pitch)*a};
+    least = Math.min(least, from(body, p).away);
+  }
+  return least;
+}
+
+test('it comes up well ahead, leaves the water once, falls back with a splash and swims off without touching the turtle', () => {
   for (const speed of [3.4, 4.3]) for (let seed = 1; seed <= 6; seed++) {
     const leap = new Leap(seed, true), body = start({speed});
-    let top = Infinity, near = Infinity, wide = 0, at = null;
+    let top = Infinity, near = Infinity, at = null, landed = null;
     const heard = run(leap, body, 14, {}, m => {
       if (!m) return;
       if (m.depth < top) [top, at] = [m.depth, from(body, m)];
-      if (m.clear > .02) near = Math.min(near, m.distance);
-      wide = Math.max(wide, Math.abs(from(body, m).side));
+      if (m.clear > .02) near = Math.min(near, gap(m, body));
+      if (m.back) landed ??= from(body, m);
       assert.ok(m.depth < 24 && Number.isFinite(m.pitch+m.roll+m.yaw));
     });
-    assert.deepEqual(heard.slice(0, 2), ['breath', 'splash']);
+    assert.deepEqual(heard.slice(0, 3), ['breath', 'splash', 'wave']);
     assert.ok(Math.abs(top+leaping.high) < .1, top);
-    assert.ok(near > 17, near);
-    assert.ok(at.ahead > 24 && Math.abs(at.side) < .35*at.ahead, JSON.stringify(at));
+    assert.ok(near > 6.5, near);
+    assert.ok(at.ahead > 13 && Math.abs(at.side) < .35*at.ahead, JSON.stringify(at));
+    // When it's tried, it always lands as near as it ever does, in the middle of the view.
+    assert.ok(Math.abs(landed.ahead-leaping.meets.upright[0]) < 1 && Math.abs(landed.side) < 2, JSON.stringify(landed));
   }
 });
 
-test('on a wide screen the whole whale stays below the top row', () => {
+test('on a wide screen most of the whale stays below the top row', () => {
   for (let seed = 1; seed <= 6; seed++) {
     const leap = new Leap(seed, true), body = start({depth: 2});
     let top = 0;
@@ -40,7 +52,7 @@ test('on a wide screen the whole whale stays below the top row', () => {
       // About 13 m from nose to tail.
       if (m && m.depth < 0) top = Math.max(top, (6.5*Math.abs(Math.sin(m.pitch))-m.depth+.8)/from(body, m).ahead);
     });
-    assert.ok(top > .05 && top < .145, String(top));
+    assert.ok(top > .05 && top < .24, String(top));
   }
 });
 
@@ -81,4 +93,95 @@ test('with reduced motion only its back comes up', () => {
   let top = Infinity, turned = 0;
   run(leap, body, 14, {calm: true}, m => { if (m) [top, turned] = [Math.min(top, m.depth), Math.max(turned, Math.abs(m.roll))]; });
   assert.ok(top > .5 && turned < .05, `${top} ${turned}`);
+});
+
+test('its body never reaches a turtle that swims after it, speeds up or dives', () => {
+  for (const narrow of [0, 1]) for (const dives of [0, 1]) for (let seed = 1; seed <= 8; seed++) {
+    const leap = new Leap(seed, true), body = start({speed: 3.4});
+    let near = Infinity;
+    for (let t = 0; t < 14; t += step) {
+      const [m] = leap.members;
+      if (m) body.speed = Math.min(5, body.speed+step);
+      advance(body, m ? Math.max(-1, Math.min(1, from(body, m).side/3)) : 0, m?.back ? dives : 0, step);
+      leap.advance(body, {quiet: true, narrow});
+      if (leap.members[0]?.clear > .02) near = Math.min(near, gap(leap.members[0], body));
+    }
+    // Its longest fin is about 4.5 m.
+    assert.ok(leap.leaps && near > 6, `${narrow} ${dives} ${seed} ${near}`);
+  }
+});
+
+// A leap that has just landed this far straight ahead of a turtle that stays where it is, and what its wave does.
+function land(far, values = {}, each = () => {}, seed = 1) {
+  const leap = new Leap(seed, true), body = start({speed: 0});
+  let t = 0, landed = null, hit = null, over = 0, last = 0;
+  for (; t < 24; t += step) {
+    const [m] = leap.members;
+    if (m && !m.back) Object.assign(m, {x: body.x+far*Math.sin(body.heading), z: body.z-far*Math.cos(body.heading)});
+    const was = {...body};
+    leap.advance(body, {quiet: true, narrow: 1, ...values}, (event, w) => {
+      if (event === 'splash') landed = t;
+      if (event === 'wave') hit = {after: t-landed, strong: w.strong};
+    });
+    if (landed !== null) {
+      each(body, was, leap);
+      const by = leap.lean-last;
+      over += Math.abs(by) > 3 ? 0 : by;
+      if (landed !== null && !leap.busy) break;
+    }
+    last = leap.lean;
+  }
+  return {hit, over: Math.abs(over), leap, body};
+}
+
+test('the wave takes longer to get further, and is stronger the nearer the turtle is', () => {
+  const hits = [12, 18, 24, 32].map(far => land(far).hit);
+  hits.forEach((hit, i) => {
+    assert.ok(hit.after > .5 && hit.after < 3, hit.after);
+    if (i) assert.ok(hit.after > hits[i-1].after+.3 && hit.strong < hits[i-1].strong, JSON.stringify(hits));
+  });
+  assert.equal(land(wave.strong[1]+4).hit, null);
+});
+
+test('close up it rolls the turtle right over once, further off it only rocks it, and it always ends upright', () => {
+  for (let seed = 1; seed <= 6; seed++) {
+    const near = land(14, {}, () => {}, seed), far = land(30, {}, () => {}, seed);
+    assert.ok(Math.abs(near.over-2*Math.PI) < .1, near.over);
+    let most = 0;
+    land(30, {}, (body, was, leap) => { most = Math.max(most, Math.abs(leap.lean)); }, seed);
+    assert.ok(far.over < .1 && most > .05 && most < 1.2, `${far.over} ${most}`);
+    for (const {leap} of [near, far]) assert.deepEqual([leap.lean, leap.rush, leap.busy], [0, 0, false]);
+  }
+});
+
+test('the wave throws the turtle away from the whale, and never up out of the water or down while it climbs', () => {
+  let pushed = 0;
+  land(14, {}, (body, was) => { pushed = Math.max(pushed, from({...body, heading: 2}, {...start(), depth: 3}).ahead); });
+  assert.ok(pushed > 2 && pushed < 6, pushed);
+  for (const values of [{up: true}, {low: true}, {breathing: true}]) land(14, values, (body, was) => {
+    assert.ok(body.depth <= was.depth, JSON.stringify(values));
+    assert.ok(body.depth >= .5 && body.depth <= deepest(body), body.depth);
+  });
+});
+
+test('with little oxygen the wave is hardly felt, and never rolls the turtle', () => {
+  let most = 0;
+  land(14, {low: true}, (body, was, leap) => { most = Math.max(most, Math.abs(leap.lean)); });
+  assert.ok(most < .8, most);
+});
+
+test('steering works through the whole of the wave', () => {
+  // It swings the nose more slowly than the turtle turns, so the player can always turn against it.
+  land(14, {}, (body, was) => assert.ok(Math.abs(body.heading-was.heading) < .6*turnRate*step));
+});
+
+test('the push starts fast, dies away and draws back a little', () => {
+  assert.equal(shove(0), 0);
+  assert.ok(Math.abs(shove(wave.hits)-1) < 1e-9);
+  assert.ok(shove(1.5*wave.lasts) < -.2 && Math.abs(shove(3*wave.lasts)) < 1e-9);
+});
+
+test('with reduced motion there is no splash and no wave', () => {
+  const leap = new Leap(1, true), body = start(), heard = run(leap, body, 14, {calm: true}, () => assert.deepEqual([leap.lean, leap.rush], [0, 0]));
+  assert.deepEqual(heard.filter((event, i) => heard.indexOf(event) === i), ['breath']);
 });

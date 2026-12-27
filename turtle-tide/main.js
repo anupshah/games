@@ -823,12 +823,12 @@ function place(dt) {
   const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   camera.rotation.y = -yaw;
-  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean);
+  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting);
   // Maintain the shell's apparent size as the camera clears a ledge.
   let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race or a fast ride look faster.
-  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush,.7*ships.rush));
+  const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush,.7*ships.rush,.7*leap.rush));
   if (face) zoom = frameFace(camera,face,swim,zoom,fov);
   if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
@@ -844,7 +844,7 @@ function draw(dt) {
     shoal.locate(swim);
     const light = drawRainbow(race.floating ?? race.leader,time,gentle.matches);
     fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()]);
-    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush)*(air.warning ? .4 : 1),current.on ? current.flows : ships.rush>race.rush ? ships.flows : undefined);
+    rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush,leap.rush)*(air.warning ? .4 : 1),current.on ? current.flows : leap.rush>ships.rush ? leap.flows : ships.rush>race.rush ? ships.flows : undefined);
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...leap.members],pod.members);
   drawTurtles(mates.members,time);
@@ -1054,12 +1054,17 @@ function glide() {
 }
 
 // The whale that leaps out of the water, which comes when nothing else is about.
-function astonish() {
-  leap.advance(swim,{quiet:free(harmless,litter) && !whaling() || params.get('try')==='leap' && !leap.leaps,turn:turns.next==='leap',air:air.level,narrow,calm:gentle.matches},(event,m)=>{
+function astonish(up) {
+  leap.advance(swim,{quiet:free(harmless,litter) && !whaling() || params.get('try')==='leap' && !leap.leaps,turn:turns.next==='leap',air:air.level,narrow,up,low:!!air.warning,breathing:air.breathing,calm:gentle.matches},(event,m)=>{
+    if (event==='wave') {
+      audio.rush('in',m.strong>.6);
+      return fx.froth(player.body.position,leap.flows,Math.round((economy ? 14 : 30)*m.strong),.6);
+    }
     const side = clamp(from(swim,m).side/12,-1,1);
-    fx[event==='breath' ? 'blow' : 'splash'](m,'whale');
+    fx[event==='breath' ? 'blow' : 'splash'](m,'whale',economy);
     audio[event==='breath' ? 'blow' : 'splash']('whale',side,m.distance);
   });
+  if (leap.rush>.1 && Math.random()<step*(economy ? 14 : 34)*leap.rush) fx.froth(player.body.position,leap.flows,1,leap.rush);
 }
 
 // The otter's shell has reached the turtle.
@@ -1161,7 +1166,7 @@ function ride(across) {
 function sweep(across,down) {
   const open = !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
     && !race.busy && !visited() && !gazing();
-  swim.lean = current.lean+ships.lean;
+  swim.lean = current.lean+ships.lean+leap.lean;
   current.advance(swim,{open,across,down,warned:!!air.warning,still:gentle.matches,few:economy,hand:game.steering!=='keys',time},(event,what)=>{
     if (event==='fish') return gather(what);
     if (event==='in') {
@@ -1532,7 +1537,7 @@ function simulate(horizontal,vertical) {
   frolic();
   meetUp();
   glide();
-  astonish();
+  astonish(vertical<0);
   fx.wake({kind:'dolphin',members:pod.members});
   // Animals that are with the turtle, or a family of whales close by, are left in peace. Any other shark goes before a dangerous one is in view.
   encounters.hold = turns.next!=='crossing' || !free() || faraway.near<25 || !!race.floating;

@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import { gulp } from './catching.js';
+import { leapt } from './curious-bodies.js';
 import { position } from './fish.js';
 import { eachBubble } from './streams.js';
+import { wave } from './leap.js';
+import { randomSource } from './outcrops.js';
 import { ball } from './race.js';
 import { send, surface } from './sculpt.js';
 import { flow } from './surge.js';
-import { smooth, step, swell } from './swim.js';
+import { smooth, step, swell, waves } from './swim.js';
+import { haze } from './water.js';
 
 // Cross-sections from the forked tail to the nose, in metres.
 export function goldBody() {
@@ -53,8 +57,175 @@ export function goldPaint(solid) {
   return gold;
 }
 
+// Where a leaping whale lands: white water thrown up, a cloud of foam and bubbles driven down under it, and foam that spreads out over the
+// surface. Two draws, and the graphics chip moves everything. Distances are in metres and times in seconds.
+const landing = {
+  many:520, few:190, // How many pieces there are, and how many in low quality.
+  long:6.6, wide:2.1, // Half of the whale's length and width, which is where they start.
+  deep:9.5, // How far down the cloud goes.
+  falls:7.5, // How fast the spray comes back down, in metres a second each second.
+  lasts:10, // How long until the last of it has gone,
+  thins:[3.6,8.6], // and when each lump of the cloud goes.
+  reach:44 // How far out the foam on the surface is drawn.
+};
+const f = n=>n.toFixed(2);
+function landings(scene,{ripple,time}) {
+  const {many,few,long,wide,deep,falls,lasts,thins,reach} = landing;
+  const uniforms = {ripple,time,age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
+  // Two kinds go down, lumps of foam and bubbles, and two go up, lumps of spray and drops. The kinds are mixed all along the list, so low
+  // quality can draw just the start of it.
+  const kinds = [1,0,0,3,0,2,0,0,1,2,0,0,2], seeds = new Float32Array(many*4), random = randomSource(7);
+  for (let i=0; i<many; i++) seeds.set([random(),random(),random(),kinds[i%kinds.length]],i*4);
+  const pieces = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
+  pieces.instanceCount = many;
+  pieces.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
+  const place = `
+    uniform vec3 at;
+    // From along the whale, across it and up, to the world.
+    vec3 around(vec3 p) { return vec3(at.x+p.x*sin(at.z)+p.z*cos(at.z),p.y,at.y-p.x*cos(at.z)+p.z*sin(at.z)); }`;
+  const cloud = new THREE.Mesh(pieces,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:place+`
+      attribute vec4 seed;
+      uniform float age;
+      varying vec2 v, own;
+      varying float bright, lump, worn, low;
+      vec3 down(float t,float size) {
+        float along = 2.*seed.x-1., across = 2.*seed.y-1., foam = lump, luck = fract(seed.z*7.3);
+        // The middle of the body hits hardest, so the cloud is deepest there.
+        float far = ${f(deep)}*mix(.10+.9*seed.z,.12+.95*pow(seed.z,1.35),foam)*(1.-.45*along*along)*(1.-exp(-1.9*t));
+        float spread = 1.+.55*(1.-exp(-.7*t))+.05*t, rises = mix(.35+.75*luck,.10+.16*luck,foam)*max(0.,t-.5);
+        vec3 p = vec3(along*${f(long)}*spread+1.3*(1.-exp(-t)),-.25-far+rises,across*${f(wide)}*(1.+1.3*(spread-1.)*2.)*(1.-.3*along*along));
+        p.xz += (.10+.22*(1.-foam))*vec2(sin(t*1.7+seed.y*30.),cos(t*1.4+seed.x*30.));
+        // Lumps stay under the top of the water, which would cut them off in a straight line.
+        p.y = mix(p.y,min(p.y,-.12-.75*size),foam);
+        return p;
+      }
+      vec3 up(float t,float size) {
+        float a = 6.2832*seed.x, luck = fract(seed.z*5.7), ends = cos(a);
+        float quick = mix(3.2+7.6*seed.z*sqrt(seed.y),3.6+4.*seed.z,lump), out_ = mix(1.2+3.6*luck,.8+2.4*luck,lump);
+        return vec3(ends*(${f(long)}*(.55+.45*seed.y)+out_*t),.3*lump+quick*t-${f(falls/2)}*t*t,sin(a)*(${f(wide)}*(.6+.5*seed.y)+out_*1.25*t));
+      }
+      void main() {
+        float rises = step(1.5,seed.w), t = age-.22*seed.y*rises-.12*seed.x;
+        lump = mod(seed.w,2.);
+        float life = mix(mix(${f(thins[0])},${f(thins[1])},seed.y),4.,rises), size = mix(mix(.05,.15,seed.y*seed.y),mix(.75,1.5,seed.y)*(.55+1.1*(1.-exp(-1.1*max(0.,t)))),lump);
+        size = mix(size,mix(.07,1.+.5*seed.y+.7*max(0.,t),lump),rises);
+        vec3 from = rises>.5 ? up(t,size) : down(t,size), to = rises>.5 ? up(t+.07,size) : from;
+        vec4 a = viewMatrix*vec4(around(from),1.), b = viewMatrix*vec4(around(to),1.);
+        float far = length(a.xyz);
+        size = max(size,(1.-lump)*.0032*far);
+        if (rises*(1.-lump)>.5) {
+          vec2 way = b.xy-a.xy;
+          way = length(way)>1e-4 ? normalize(way) : vec2(0.,1.);
+          a = mix(a,b,.5+.5*position.y);
+          a.xy += (vec2(way.y,-way.x)*position.x*.45+way*position.y)*size;
+        } else a.xy += position.xy*size;
+        low = clamp(-from.y/${f(deep)},0.,1.);
+        worn = clamp(t/life,0.,1.);
+        // What goes up is gone as it falls back in, and bubbles as they reach the top. None of it fills the view as the camera goes through it.
+        float under = mix(step(from.y,-.05),smoothstep(.1,mix(.3,1.3,lump),from.y),rises);
+        bright = step(0.,t)*step(worn,.999)*under*smoothstep(1.,.62,worn)*smoothstep(0.,mix(.05,.22,lump),t)
+          *mix(smoothstep(.6,2.,far),smoothstep(2.,6.5,far),lump)*exp(-.32*(${haze('far')}));
+        v = position.xy;
+        own = vec2(seed.x*9.+seed.z,seed.y*6.+t*.12*(seed.x-.5));
+        vec3 world = around(from);
+        gl_Position = projectionMatrix*a;
+        // The surface is a solid mirror, so what's above it is drawn through it, as the whale is.
+        ${leapt}
+        if (bright<.01) gl_Position = vec4(0.,0.,2.,1.);
+      }`,
+    fragmentShader:`
+      uniform sampler2D ripple;
+      varying vec2 v, own;
+      varying float bright, lump, worn, low;
+      void main() {
+        float r = dot(v,v), shape;
+        if (r>1.) discard;
+        if (lump>.5) {
+          vec2 q = mat2(cos(own.y),-sin(own.y),sin(own.y),cos(own.y))*v;
+          float rough = texture2D(ripple,q*.14+own.x).b*.5+texture2D(ripple,q*.43-own.x).b*.5;
+          // It breaks up into shreds as it gets older.
+          shape = .92*smoothstep(.38+.12*worn,.62+.10*worn,rough+.34*(1.-r)-.14)*(1.-r*r);
+        } else shape = .55+.45*smoothstep(.35,.8,r)*(1.-smoothstep(.9,1.,r));
+        if (shape*bright<.01) discard;
+        gl_FragColor = vec4(mix(vec3(.96,1.,1.),vec3(.60,.88,.95),low*(.35+.65*lump)),min(.96,shape*bright));
+      }`}));
+  // The foam on the surface: a wide patch that breaks up, a ring that spreads out and slows down, and the crest of the wave that reaches the turtle.
+  const spokes = 48, rings = 20, points = [], faces = [];
+  for (let i=0; i<=rings; i++) for (let k=0; k<=spokes; k++) {
+    points.push(2*Math.PI*k/spokes,(i/rings)**1.5*reach,0);
+    if (i && k) {
+      const n = points.length/3-1, before = n-spokes-1;
+      faces.push(n,n-1,before,n-1,before-1,before);
+    }
+  }
+  const disc = new THREE.BufferGeometry();
+  disc.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
+  disc.setIndex(faces);
+  const foam = new THREE.Mesh(disc,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:place+`
+      uniform float time;
+      varying vec2 v;
+      varying float far;
+      void main() {
+        v = position.y*vec2(cos(position.x),sin(position.x));
+        vec3 p = around(vec3(v.x,0.,v.y));
+        p.y = -.10${waves.map(([high,a,b,rate])=>`+${f(high*100)}*.01*sin(${f(a)}*p.x+${f(b)}*p.z+${f(rate)}*time)`).join('')};
+        vec4 q = viewMatrix*vec4(p,1.);
+        far = length(q.xyz);
+        gl_Position = projectionMatrix*q;
+      }`,
+    fragmentShader:`
+      uniform sampler2D ripple;
+      uniform float age;
+      varying vec2 v;
+      varying float far;
+      void main() {
+        float grown = 1.-exp(-.75*age), r = length(v), gone = age/${f(lasts)};
+        float rough = texture2D(ripple,v*.031+.2).b*.5+texture2D(ripple,v*.083+vec2(.3,.1)).b*.3+texture2D(ripple,v*.21).b*.2;
+        float edge = r*(1.+.5*(rough-.5));
+        float patch_ = smoothstep(1.15,.45,length(v/vec2(${f(long)}+4.5*grown,${f(wide)}+7.*grown))*(1.+.7*(rough-.5)))*smoothstep(1.,.35,gone);
+        float out_ = 4.+13.*grown, ring = smoothstep(1.4+3.6*grown,.3,abs(edge-out_))*smoothstep(.75,.1,gone);
+        float crest = (r-${f(wave.from)}-${f(wave.speed)}*age)/.9, front = exp(-crest*crest)*smoothstep(${f(reach-2)},14.,r);
+        // It starts as a solid sheet, and holes open in it.
+        float much = max(max(patch_,ring)*(1.-.42*smoothstep(1.2,4.5,age)),.8*front), thick = smoothstep(.80-.55*much,.95-.55*much,rough+.13*much);
+        float cover = (thick*.95+.16*much)*smoothstep(0.,.25,much)*smoothstep(0.,.12,age)*smoothstep(1.5,5.,far)*exp(-.32*(${haze('far')}));
+        if (cover<.01) discard;
+        gl_FragColor = vec4(mix(vec3(.55,.88,.97),vec3(.96,1.,1.),thick),min(.95,cover));
+      }`}));
+  let born = null, warm = 2; // It's drawn in the first frames of the page too, with nothing to see, so the first splash doesn't stop the game for a moment.
+  const both = [foam,cloud];
+  both.forEach((mesh,i)=>{
+    Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:2+i});
+    mesh.layers.set(1);
+    scene.add(mesh);
+  });
+  const show = on=>both.forEach(mesh=>{ mesh.visible = on; });
+  return {
+    start({x,z,yaw},less) {
+      uniforms.at.value.set(x,z,yaw);
+      pieces.instanceCount = less ? few : many;
+      born = -1;
+    },
+    draw(now) {
+      if (born===null) {
+        uniforms.age.value = -1;
+        return show(warm-->0);
+      }
+      if (born<0) born = now;
+      uniforms.age.value = now-born;
+      show(now-born<lasts);
+      if (now-born>=lasts) born = null;
+    },
+    stop() {
+      born = null;
+      show(false);
+    }
+  };
+}
+
 export function effects(scene,solid) {
-  const gold = goldPaint(solid);
+  const gold = goldPaint(solid), crash = landings(scene,gold.uniforms);
   // In a race, two balls of fish can still be leaving when a third arrives.
   const most = 256+3*ball.fish, school = new THREE.InstancedMesh(goldBody(),gold,most);
   school.frustumCulled = false;
@@ -161,10 +332,10 @@ export function effects(scene,solid) {
     }
   }
   // A dolphin diving back in after a leap pulls a trail of bubbles down with it, and leaves rings
-  // of foam on the waterline.
-  function splash({x,z,yaw},kind) {
+  // of foam on the waterline. A whale's is much bigger, and has `few` pieces in low quality.
+  function splash({x,z,yaw},kind,few=false) {
     const sin = Math.sin(yaw), cos = Math.cos(yaw);
-    if (kind==='whale') return crash(x,z,sin,cos);
+    if (kind==='whale') return crash.start({x,z,yaw},few);
     for (let i=0; i<26; i++) {
       const along = 1.5*Math.random(), side = (Math.random()-.5)*.7;
       emit(x+sin*along+cos*side,-.15-.75*along,z-cos*along+sin*side,sin*(1+3*Math.random())+(Math.random()-.5)*1.4,-1.8*Math.random(),-cos*(1+3*Math.random())+(Math.random()-.5)*1.4,false).size *= 1.6+2.2*Math.random();
@@ -173,20 +344,6 @@ export function effects(scene,solid) {
       const a = i*2.4, p = emit(x,0,z,0,0,0,false);
       Object.assign(p,{ring:{x,z,a,r:.15+.3*Math.random(),out:1.1+.5*(i%2),spin:.6},life:1.5+.5*Math.random()});
       p.size *= 3.4;
-    }
-  }
-  // The same for a whale, all along its body. It's a long way off, so the bubbles are large.
-  function crash(x,z,sin,cos) {
-    for (let i=0; i<90; i++) {
-      const along = 12*Math.random()-6, side = 4*Math.random()-2;
-      const p = emit(x+sin*along+cos*side,-.2-2.5*Math.random(),z-cos*along+sin*side,(Math.random()-.5)*4,-3.5*Math.random(),(Math.random()-.5)*4,false);
-      p.size *= 7+9*Math.random();
-      p.life += .8;
-    }
-    for (let i=0; i<30; i++) {
-      const a = i*2.4, p = emit(x,0,z,0,0,0,false);
-      Object.assign(p,{ring:{x,z,a,r:2+2*Math.random(),out:3+1.5*(i%2),spin:.4},life:2.2+.6*Math.random()});
-      p.size *= 9;
     }
   }
   // A flying fish going through the surface leaves a small ring, and a few bubbles.
@@ -313,6 +470,7 @@ export function effects(scene,solid) {
   }
   // `racing` are a race's fish, and `glowing` lists soft discs to draw.
   function draw(shoal,swim,time,streams,racing=[],glowing=[]) {
+    crash.draw(time);
     school.count = 0;
     for (const f of [...shoal.nearby,...racing]) {
       if (school.count>=most-eaten.length) break;
@@ -344,6 +502,7 @@ export function effects(scene,solid) {
   }
   function reset() {
     trail = breath = 0;
+    crash.stop();
     eaten.length = 0;
     for (const p of pool) p.life = 0;
   }
