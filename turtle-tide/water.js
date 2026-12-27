@@ -311,6 +311,7 @@ function surface(uniforms) {
       uniform float mirrorStrength;
       uniform vec3 contact;
       varying float crest;
+      uniform vec3 surfaceView;
       uniform vec3 breach;
       uniform vec3 opening;
       uniform vec2 travel;
@@ -370,6 +371,29 @@ function surface(uniforms) {
         return sky + vec3(1.,.86,.61)*(.32*pow(glare,13.)+.32*pow(glare,110.)+2.5*sparkle);
       }
 
+      // On the far side of the breaking waves the sea flattens into a thin strip at the horizon.
+      vec3 beyondWaves(vec3 ray, float side, float chop, float level) {
+        float horizon = level+.029+.002*sin(side*35.+time)+chop*.01;
+        if (ray.y<horizon+.002) {
+          float depth = clamp((horizon-ray.y)*16.,0.,1.);
+          // Broaden the filter towards the horizon where several wavelets fit in a pixel.
+          float mip = mix(4.5,1.8,smoothstep(0.,.72,depth));
+          vec2 q = vec2(side*2.7,log(.18+depth)*.85);
+          float wind = textureLod(ripple,q+vec2(.04,.24)*time,mip).b;
+          float fleck = textureLod(ripple,q*2.7-vec2(.23,.49)*time,mip+.8).b;
+          float sunlit = smoothstep(.65,.92,wind+.32*fleck);
+          vec3 sea = mix(vec3(.045,.39,.58),vec3(.12,.69,.78),depth)+sunlit*vec3(.59,.33,.23);
+          return mix(sea,vec3(.83,.96,1.),smoothstep(horizon-.003,horizon+.002,ray.y));
+        }
+        // Distant cloud banks flatten towards the horizon.
+        float high = ray.y-horizon;
+        vec2 q = .25*ray.xz/(.21+high)+time*vec2(.002,.0006);
+        float cloud = textureLod(ripple,q,1.).b + .38*textureLod(ripple,q*2.8,1.).b;
+        cloud += .14*textureLod(ripple,q*8.3,1.).b;
+        vec3 sky = mix(vec3(.79,.94,1.),vec3(.13,.63,.98),1.-exp(-4.2*high));
+        return mix(sky,vec3(.99,1.,1.),.88*smoothstep(.82,1.08,cloud));
+      }
+
       vec3 reflected(vec3 ray, vec3 n) {
         vec3 bounce = reflect(ray,n);
         float lit = smoothstep(-.64,.12,bounce.y);
@@ -405,6 +429,21 @@ function surface(uniforms) {
         vec3 sky = daylight(air,blur);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
         colour = immerse(colour);
+        // A split view. As the lens comes up, the water drains down across the view.
+        // Project the plane through the crossing, so the bright lip meets the foam at the whale's depth.
+        float dry = 0., lipLight = 0.;
+        if (surfaceView.z>0.) {
+          vec2 toSea = surfaceView.xy-cameraPosition.xz;
+          float level = -cameraPosition.y*dot(ray.xz,toSea)/max(1.,dot(toSea,toSea));
+          float side = dot(ray.xz,vec2(viewMatrix[0][0],viewMatrix[2][0]));
+          float chop = textureLod(ripple,vec2(side*1.6,time*.13),1.).b-.5;
+          float rim = level+.004+.009*sin(17.*side+time*3.)+.028*chop;
+          float line = rim+1.14*pow(1.-surfaceView.z,2.);
+          float edge = ray.y-line;
+          dry = smoothstep(-.008,.004,edge);
+          lipLight = 1.-smoothstep(.001,.009,abs(edge));
+          if (dry>0.) colour = mix(colour,beyondWaves(ray,side,chop,level),dry);
+        }
         float foam = 0., sheet = 0.;
         if (breach.z>0.) {
           // At a shallow angle the eye sees the whale through water much nearer than the whale itself.
@@ -433,19 +472,20 @@ function surface(uniforms) {
           // The fine ripples would break it into specks.
           vec2 q = world.xz/24., easy = gradient+.55*(textureLod(ripple,q*1.7+time*vec2(.021,.012),2.5).rg-.5)+.3*(textureLod(ripple,q.yx*4.3+time*vec2(-.04,.03),2.).gr-.5)+.12*slopes;
           vec2 bent = vec2(dot(easy,vec2(viewMatrix[0][0],viewMatrix[2][0]))*aloftSize.z,-dot(easy,vec2(viewMatrix[0][2],viewMatrix[2][2])));
-          vec2 here = gl_FragCoord.xy*aloftSize.xy, there = here+bent*aloftBend/(1.+6.*blur);
+          vec2 here = gl_FragCoord.xy*aloftSize.xy, there = here+bent*aloftBend*(1.-dry)/(1.+6.*blur);
           // Anything nearer than the surface is under the water, like a leg, and it would show twice.
           float near = aloftReach.x*aloftReach.y/(aloftReach.y-textureLod(aloftDepth,there,0.).r*(aloftReach.y-aloftReach.x));
           vec4 above = textureLod(aloft,near<-(viewMatrix*vec4(world,1.)).z ? here : there,0.);
           // Some of the rippling reflection stays in front of the airborne whale.
-          float clear = .94-breach.z*(.09+.13*smoothstep(.09,.36,length(slopes)));
+          float clear = mix(.94-breach.z*(.09+.13*smoothstep(.09,.36,length(slopes))),1.,dry);
           colour = colour*(1.-clear*above.a)+clear*above.rgb;
           colour = mix(colour,vec3(.44,.84,.89),.54*sheet);
           colour = mix(colour,vec3(.93,1.,1.),foam);
         }
-        if (crest>.06) {
+        colour = mix(colour,vec3(.64,.94,1.),.62*lipLight);
+        if (crest>.06 && dry<1.) {
           float bubbles = textureLod(ripple,world.xz*.24+time*.09,1.).b;
-          colour = mix(colour,vec3(.78,.96,1.),.62*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));
+          colour = mix(colour,vec3(.78,.96,1.),.62*(1.-dry)*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));
         }
         gl_FragColor = vec4(colour,1.);
       }`
@@ -564,6 +604,7 @@ export function water(scene) {
   uniforms.travel = { value: new THREE.Vector2() };
   uniforms.takeoff = { value: new THREE.Vector4(0,0,0,0) };
   uniforms.impact = { value: new THREE.Vector4(0,0,0,0) };
+  uniforms.surfaceView = { value: new THREE.Vector3() };
   uniforms.breach = { value: new THREE.Vector3() };
   uniforms.opening = { value: new THREE.Vector3() };
   uniforms.contact = { value: new THREE.Vector3() };
@@ -642,7 +683,7 @@ export function water(scene) {
             if (raised) {
               float far = distance(world,cameraPosition), seen = smoothstep(.45,1.3,far);
               #ifdef WHALE
-                seen *= shown*exp(-.09*(${haze('far')}));
+                seen *= shown*exp(-.025*(${haze('far')}));
               #elif defined(FAINT)
                 seen *= shown*exp(-clearing*(${haze('far')}));
               #else
@@ -664,6 +705,8 @@ export function water(scene) {
   }
 
   function update(renderer, camera, player, swim, heading, time, economy, risen = {crafts:[],people:[]}) {
+    const at = risen.crossing ?? risen.whale;
+    uniforms.surfaceView.value.set(at?.x ?? 0,at?.z ?? 0,risen.whale?.surface ?? 0);
     const {swell,crash} = risen.whale ?? {};
     const ramp = THREE.MathUtils.smoothstep;
     const up = !risen.calm && swell ? .64*ramp(swell.age,0,.28)*(1-ramp(crash?.age ?? 0,0,.9)) : 0;

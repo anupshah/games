@@ -243,3 +243,31 @@ test('the surface rolls from two fixed points and the music dips over the landin
     }
   }
 });
+
+test('the lens rises for the leap and dips back under after impact, with no lift for reduced motion', () => {
+  for (const narrow of [0, 1]) for (const calm of [false, true]) {
+    const leap = new Leap(1, true), body = start({depth: 5});
+    let last = 0, highest = 0;
+    run(leap, body, 14, {narrow, calm}, m => {
+      const lift = m?.surface ?? 0;
+      assert.ok(Math.abs(lift-last) < 2*step);
+      if (!calm && m?.up && !m.back) assert.equal(lift, 1);
+      highest = Math.max(highest, lift);
+      last = lift;
+    });
+    assert.equal(highest, calm ? 0 : 1);
+    assert.equal(last, 0);
+  }
+});
+
+test('turning away from a breach returns the camera to the turtle', () => {
+  const leap = new Leap(1, true), body = start();
+  let watched = false, away = false;
+  run(leap, body, 14, {}, m => {
+    if (!m || m.back) return;
+    if (m.surface === 1) watched = true;
+    if (watched) body.heading += step;
+    if (watched && m.surface === 0) away = true;
+  });
+  assert.ok(watched && away);
+});

@@ -175,7 +175,7 @@ const looks = {
       // Let the dark back stand out against the sky. Thin streams catch the sun as they run down its sides.
       vec2 wet = vec2(world.x+world.z,world.y+time*4.);
       float run = texture2D(ripple,wet*vec2(.47,.055)).b;
-      colour = sunlit(hide)*.87+vec3(.51,.78,.88)*smoothstep(.69,.83,run);
+      colour = sunlit(hide)*.87+vec3(.34,.49,.53)*smoothstep(.71,.86,run);
     } else {
       colour = lit(hide);
       // Out of the water it's wet skin in full sun, with the ripples between it and the eye glinting across it.

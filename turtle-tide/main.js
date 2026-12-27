@@ -868,6 +868,9 @@ function place(dt) {
   const cameraZ = z+Math.cos(yaw)*trail;
   const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
+  // Lift only the camera, up to the usual limit just under the waves.
+  const surface = leap.members[0]?.surface ?? 0;
+  if (surface) camera.position.y += surface*(cameraRise(cameraZ,y,-y,camera.position.x)-rise);
   camera.rotation.y = -yaw;
   camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting)+leap.look;
@@ -922,7 +925,7 @@ function draw(dt) {
     quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on, watched:glance.watched, found:glance.seeking,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
-  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches,whale:leap.members[0]});
+  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches,whale:leap.members[0],crossing:leap.crossing});
   renderer.render(scene,camera);
   const hidden = Math.max(rides.veil,glance.veil);
   if (Number(veil.style.opacity)!==hidden) veil.style.opacity = hidden;
