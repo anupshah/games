@@ -26,8 +26,8 @@ export const leaping = {
   high:4.8, // and how high its middle goes. All but its tail is out by then.
   scale:1.3, // How big it is beside the others, so that it looks enormous from this far off.
   nose:7, // How far its nose is from its middle, before that.
-  weight:6.2, // It falls like this, in metres a second each second. Less than the real thing looks heavier.
-  across:3.1, // How fast it goes along,
+  weight:3.9, // It falls like this, in metres a second each second. Less than the real thing looks heavier.
+  across:1.95, // How fast it goes along,
   offs:6, // and how fast it swims off.
   dives:9, // How deep it goes after that.
   goes:4, // How long it takes to go, with the last of that spent fading out.
@@ -58,8 +58,8 @@ const uneven = (time,own)=>(Math.sin(5.3*time+own)+.7*Math.sin(8.9*time+2.3*own)
 // A wide screen shows less of what's above, so the leap is longer and lower there and isn't hidden by the top row.
 const low = {high:3, steep:.8};
 // The view tips up by this many radians while it's out, on a wide screen and on an upright one, or its nose would be out of the picture.
-const tips = [.21,.15];
-const looks = {up:.55, down:.9}; // How long the view takes to tip up, and to come back.
+const tips = [.22,.15];
+const looks = {up:.52, down:.65}; // How long the view takes to tip up, and to come back.
 const back = .8; // How deep its middle is as its back comes through the surface.
 // With reduced motion its back comes up to breathe, and that's all.
 const gently = {high:-.7, steep:.3, rolls:0};
@@ -68,6 +68,7 @@ export class Leap {
   members = []; // The whale, while there is one.
   leaps = 0;
   look = 0; // How far the view tips up to watch it, in radians.
+  focus = 0; // How far the view has turned towards the leap.
   crossing = null; // Where its body goes through the surface, while it does.
   lean = 0; // How far the wave has rolled the turtle, in radians to the left.
   rush = 0; // How strong it is round the turtle, from 0 to 1, for the view.
@@ -93,7 +94,9 @@ export class Leap {
   // `on` hears of its 'breach' as its nose comes through the surface, its 'breath' once its back is out, its 'splash', and the 'wave' as it gets to the turtle. Call this on every step of a dive.
   advance(body,{quiet,turn=true,air=90,narrow=0,up=false,low=false,breathing=false,calm=false},on=()=>{}) {
     this.#clock += step;
-    this.look = near(this.look,this.#high && !calm ? between(tips,narrow) : 0,step,this.#high ? looks.up : looks.down);
+    this.focus = calm ? 0 : near(this.focus,this.#high ? 1 : 0,step,this.#high ? looks.up : looks.down);
+    if (this.focus<.001) this.focus = 0;
+    this.look = this.focus*between(tips,narrow);
     if (this.#wave) this.#toss(body,{up,low,breathing,calm},on);
     if (!this.members.length) {
       if (!this.due || !turn || !quiet || this.#clock<this.#look) return;
@@ -121,7 +124,10 @@ export class Leap {
       m.roll = near(m.roll,0,step,.8);
       m.yaw += clamp(turned(this.#way+.5*m.side-m.yaw),-.9*step,.9*step);
     }
-    this.#high = !!m.up && after<.25;
+    this.#high = m.style!==gently && t>.55 && after<-.35;
+    // The mirror starts to buckle just before the nose comes through. Keep it open even when the tail clears the water.
+    const nose = leaping.nose*m.scale*Math.sin(m.pitch)-m.depth;
+    m.breach = m.style===gently ? 0 : smooth(-2,1,Math.max(nose,back-m.depth))*smooth(.55,0,after);
     this.crossing = this.#across(m);
     if (!m.up && this.crossing && m.style!==gently) {
       m.up = true;

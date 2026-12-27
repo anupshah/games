@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { aloft, bending, looming, sizeFor } from './aloft.js';
+import { aloft, bending, looming, opening, sizeFor } from './aloft.js';
 import { greenness } from './kelp.js';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
@@ -288,6 +288,8 @@ function surface(uniforms) {
       uniform mat4 mirrorView;
       uniform float mirrorStrength;
       uniform vec3 contact;
+      uniform vec3 breach;
+      uniform vec3 opening;
       uniform vec2 travel;
       uniform sampler2D aloft, aloftDepth;
       uniform vec2 aloftReach;
@@ -380,6 +382,29 @@ function surface(uniforms) {
         vec3 sky = daylight(air,blur);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
         colour = immerse(colour);
+        if (breach.z>0.) {
+          // At a grazing angle even the nose is seen through a patch of mirror much nearer the eye.
+          // Follow the ray out to the whale. Tear the reflection from the waterline up to the nose.
+          vec2 away = breach.xy-cameraPosition.xz;
+          float along = dot(ray.xz,normalize(away));
+          if (along>.25) {
+            vec3 p = cameraPosition+ray*(length(away)/along);
+            float across = dot(p.xz-breach.xy,normalize(vec2(-away.y,away.x)));
+            // A broad base of churned water narrows towards the head. The lip leans with the whale.
+            float high = clamp(p.y/opening.y,0.,1.);
+            across -= opening.z*(high-.38);
+            vec2 q = vec2(across,p.y);
+            float rough = textureLod(ripple,q*.084-time*vec2(.014,-.12),1.).b;
+            float edge = textureLod(ripple,q*.27+time*vec2(.03,.27),1.).b;
+            float r = length(q/vec2(opening.x*(1.3-.52*high),opening.y))+.68*(rough-.5)+.32*(edge-.5);
+            float torn = breach.z*(1.-smoothstep(.76,1.15,r))*smoothstep(-.4,.55,p.y+rough-.5);
+            vec3 light = mix(vec3(.24,.68,.94),vec3(.94,1.,1.),.55*rough+.4*(1.-smoothstep(0.,8.,p.y)));
+            colour = mix(colour,light,torn);
+            float froth = smoothstep(.54,.87,edge+rough*.38)*(1.-smoothstep(.04,.32,abs(r-.98)));
+            froth *= smoothstep(-.6,.2,p.y);
+            colour = mix(colour,vec3(.91,1.,1.),breach.z*froth);
+          }
+        }
         if (aloftOn) {
           // It's straight ahead through the water, so it joins up with what's under the water, and only the ripples bend it.
           // The fine ripples would break it into specks.
@@ -426,12 +451,20 @@ function overhead(scene, uniforms) {
     take(renderer,view);
     for (const [m,count,visible] of were) Object.assign(m,{count,visible});
   }
-  function look(renderer, view, {crafts,people,calm}, economy) {
+  function look(renderer, view, {crafts,people,calm,whale}, economy) {
     uniforms.aloftOn.value = false;
-    if (!crafts.length && !people.length) return;
+    const breach = uniforms.breach.value;
+    breach.z = whale?.breach || 0;
+    if (!crafts.length && !people.length && !breach.z) return;
     view.updateMatrixWorld();
     frustum.setFromProjectionMatrix(matrix.multiplyMatrices(view.projectionMatrix,view.matrixWorldInverse));
-    const looks = looming(crafts,people,view.position,sees);
+    let looks = looming(crafts,people,view.position,sees);
+    if (breach.z && sees(whale.x,-whale.depth,whale.z,16)) {
+      const {x,z,width,height,lean} = opening(whale,view.position);
+      breach.set(x,z,breach.z);
+      uniforms.opening.value.set(width,height,lean);
+      looks = Math.max(looks,.42);
+    } else breach.z = 0;
     if (!looks) return;
     size(renderer,economy);
     uniforms.aloftReach.value.set(view.near,view.far);
@@ -498,6 +531,8 @@ export function water(scene) {
   const illuminate = lightField(uniforms);
   const {prepare:prepareReflection,reflect} = reflections(scene,uniforms), above = overhead(scene,uniforms);
   uniforms.travel = { value: new THREE.Vector2() };
+  uniforms.breach = { value: new THREE.Vector3() };
+  uniforms.opening = { value: new THREE.Vector3() };
   uniforms.contact = { value: new THREE.Vector3() };
   const roof = surface(uniforms);
   roof.renderOrder = 3;
@@ -573,7 +608,9 @@ export function water(scene) {
           #ifdef RISES
             if (raised) {
               float far = distance(world,cameraPosition), seen = smoothstep(.45,1.3,far);
-              #ifdef FAINT
+              #ifdef WHALE
+                seen *= shown*exp(-.09*(${haze('far')}));
+              #elif defined(FAINT)
                 seen *= shown*exp(-clearing*(${haze('far')}));
               #else
                 seen *= exp(-(${haze('far')}));

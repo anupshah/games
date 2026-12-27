@@ -200,3 +200,23 @@ test('well over half of it comes out of the water, and the foam round it keeps t
     assert.ok(looked > .1 && leap.look < .01, `${looked} ${leap.look}`);
   }
 });
+
+test('the mirror opens before the nose comes through and stays broken until the whale falls back', () => {
+  for (const narrow of [0, 1]) for (const calm of [false, true]) {
+    const leap = new Leap(1, true);
+    let before = false, aloft = 0, closed = false;
+    run(leap, start(), 14, {narrow, calm}, m => {
+      if (calm) assert.equal(leap.focus, 0);
+      if (!m?.shown) return;
+      if (calm) return assert.equal(m.breach, 0);
+      if (!m.up && m.breach > 0) before = true;
+      if (m.up && !m.back) assert.ok(m.breach > .4);
+      if (m.depth < -1) {
+        assert.equal(m.breach, 1);
+        aloft += step;
+      }
+      if (m.back && m.breach === 0) closed = true;
+    });
+    if (!calm) assert.ok(before && aloft > 1.9 && closed);
+  }
+});

@@ -73,7 +73,7 @@ const landing = {
 };
 // Where it comes up: white water thrown up all round it, and foam that keeps to where its body goes through the surface. Without that,
 // nothing shows which part of it is out of the water.
-const rising = {many:300, few:120, long:2.7, wide:2.5, deep:4.5, falls:7.5, lasts:6.5, thins:[1.6,3.8], reach:22, grows:[2.6,3], ring:[2.4,6], crest:0};
+const rising = {many:420, few:168, long:2.7, wide:2.5, deep:4.5, falls:5.3, lasts:6.5, thins:[1.6,3.8], reach:22, grows:[2.6,3], ring:[2.4,6], crest:0};
 const f = n=>n.toFixed(2);
 function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thins,reach,grows,ring:[near,out],crest}) {
   const uniforms = {ripple,time,age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
@@ -81,6 +81,8 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
   // quality can draw just the start of it.
   const kinds = [1,0,0,3,0,2,0,0,1,2,0,0,2], seeds = new Float32Array(many*4), random = randomSource(7);
   for (let i=0; i<many; i++) seeds.set([random(),random(),random(),kinds[i%kinds.length]],i*4);
+  // Stagger some of the drops so that water keeps running off the whale after the first burst.
+  if (!crest) for (let i=2; i<many; i+=4) seeds[4*i+3] = 4;
   const pieces = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
   pieces.instanceCount = many;
   pieces.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
@@ -112,10 +114,11 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
       }
       void main() {
         float rises = step(1.5,seed.w), t = age-.22*seed.y*rises-.12*seed.x;
+        if (seed.w>3.5) t -= 3.1*seed.z;
         lump = mod(seed.w,2.);
         float life = mix(mix(${f(thins[0])},${f(thins[1])},seed.y),4.,rises), size = mix(mix(.05,.15,seed.y*seed.y),mix(.75,1.5,seed.y)*(.55+1.1*(1.-exp(-1.1*max(0.,t)))),lump);
         size = mix(size,mix(.07,1.+.5*seed.y+.7*max(0.,t),lump),rises);
-        vec3 from = rises>.5 ? up(t,size) : down(t,size), to = rises>.5 ? up(t+.07,size) : from;
+        vec3 from = rises>.5 ? up(t,size) : down(t,size), to = rises>.5 ? up(t+(seed.w>3.5 ? .17 : .07),size) : from;
         vec4 a = viewMatrix*vec4(around(from),1.), b = viewMatrix*vec4(around(to),1.);
         float far = length(a.xyz);
         size = max(size,(1.-lump)*.0032*far);
@@ -135,7 +138,7 @@ function whiteWater(scene,{ripple,time},{many,few,long,wide,deep,falls,lasts,thi
         own = vec2(seed.x*9.+seed.z,seed.y*6.+t*.12*(seed.x-.5));
         vec3 world = around(from);
         gl_Position = projectionMatrix*a;
-        // The surface is a solid mirror, so what's above it is drawn through it, as the whale is.
+        // The surface is a solid mirror, so what's above it is drawn through it, as the flying fish are.
         ${leapt}
         if (bright<.01) gl_Position = vec4(0.,0.,2.,1.);
       }`,

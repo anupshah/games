@@ -143,7 +143,7 @@ if (meet || approach) assume({at:meet ? 46 : 75,x:0,heading:meet ? 90 : 0,depth:
 // looking back.
 const weary = params.has('tired') ? clamp(Number(params.get('tired')) || 100*resting,100*resting,100)/100 : undefined;
 if (weary) assume({at:75,x:0,heading:0,depth:8});
-const animals = creatures(scene,sea.solid);
+const animals = creatures(scene,sea.solid,sea.above);
 const reefLife = wildlife(scene,sea.solid,sea.uniforms,(x,y,z,large)=>fx.bubble(x,y,z,large),
   (way,p,far)=>audio.scuba(way,clamp(from(swim,p).side/4,-1,1),far),present,at=>fx.ink(at));
 const spot = life && reefLife.spot(life);
@@ -871,10 +871,14 @@ function place(dt) {
   camera.rotation.y = -yaw;
   camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting)+leap.look;
+  // A deep turtle normally looks down at its shell. Lift the view to the waterline as the whale comes up.
+  const watching = leap.focus;
+  camera.rotation.x += watching*(Math.atan2(rise,trail)+Math.atan2(-camera.position.y,20)-.15);
   // Maintain the shell's apparent size as the camera clears a ledge.
   let zoom = Math.min(1,camera.aspect/.46) * Math.min(trail/reach,Math.hypot(trail,rise)/back) * (1+(gentle.matches ? 0 : closer*visit.close));
   // A wider view makes a race or a fast ride look faster.
   const fov = wide+(gentle.matches ? 0 : view.wider*Math.max(race.rush,rides.rush,current.rush,.7*ships.rush,.7*leap.rush));
+  zoom *= 1+watching*(.32-.25*narrow);
   if (face) zoom = frameFace(camera,face,swim,zoom,fov);
   if (camera.zoom !== zoom || camera.fov !== fov) {
     camera.zoom = zoom;
@@ -918,7 +922,7 @@ function draw(dt) {
     quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on, watched:glance.watched, found:glance.seeking,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
-  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});
+  sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches,whale:leap.members[0]});
   renderer.render(scene,camera);
   const hidden = Math.max(rides.veil,glance.veil);
   if (Number(veil.style.opacity)!==hidden) veil.style.opacity = hidden;

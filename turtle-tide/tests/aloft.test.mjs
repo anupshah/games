@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aloft, bending, looming, sizeFor } from '../aloft.js';
+import { aloft, bending, looming, opening, sizeFor } from '../aloft.js';
 
 const eye = {x:0,y:-2,z:0}, all = ()=>true, ship = (z,more={})=>({x:0,z,hull:true,shown:1,...more});
 
@@ -31,4 +31,15 @@ test('the picture keeps the shape of the screen, and is smaller on a slow phone'
     assert.ok(Math.abs(fast[0]/fast[1]-w/h)<.01*w/h);
   }
   assert.deepEqual(sizeFor(1,1,true),[1,1]);
+});
+
+test('the opening follows the nose on either side, then spreads as the whale rolls flat', () => {
+  const whale = {x:0,z:-20,depth:-3,pitch:.9,style:{nose:7},scale:1.3};
+  for (const side of [-1,1]) {
+    const yaw = side*Math.PI/2;
+    const high = opening({...whale,yaw},eye), flat = opening({...whale,yaw,pitch:0},eye);
+    assert.ok(side*high.x>0 && side*high.lean>0);
+    assert.ok(flat.width>high.width && flat.height<high.height);
+    assert.ok(flat.x===0 && flat.lean===0);
+  }
 });

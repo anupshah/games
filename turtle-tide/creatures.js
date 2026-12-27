@@ -130,6 +130,8 @@ const looks = {
     if (reflecting && world.y>.05) discard;
   `,'self = fract(float(gl_InstanceID)*.618);'+rippling,most,7],
   whale:[humpback,skin+`
+    if (raised && (jumping<.5 || world.y<-.18)) discard;
+    if (jumping>.5 && (reflecting || (!raised && world.y>.18))) discard;
     if (own<.5) {
       // Grooves run back from the chin, below the smooth side of the jaw, to the navel. They go by
       // how far round from the lip they are, so they spread out as the jaw widens.
@@ -169,13 +171,21 @@ const looks = {
       vec3 lining = mix(plates,vec3(.029,.016,.021),smoothstep(.56,.72,inside.y));
       hide = mix(hide,mix(lining,gum,smoothstep(.84,1.,inside.y)),inside.x);
     }
-    colour = lit(hide);
-    // Out of the water it's wet skin in full sun, with the ripples between it and the eye glinting across it.
-    float over = smoothstep(.2,1.,world.y);
-    colour = mix(colour,hide*mix(1.5,1.9,over)+mix(.05,.12,over),mix(.45*smoothstep(-.1,.4,world.y),.85,over));
-    colour = mix(colour,vec3(.80,.97,1.),.55*over*smoothstep(.60,.80,texture2D(ripple,vec2(world.x+world.z,1.6*world.y)*.10+time*vec2(.03,-.05)).b));
-    if (reflecting && world.y>.05) discard;
+    if (raised) {
+      // Let the dark back stand out against the sky. Thin streams catch the sun as they run down its sides.
+      vec2 wet = vec2(world.x+world.z,world.y+time*4.);
+      float run = texture2D(ripple,wet*vec2(.47,.055)).b;
+      colour = sunlit(hide)*.87+vec3(.51,.78,.88)*smoothstep(.69,.83,run);
+    } else {
+      colour = lit(hide);
+      // Out of the water it's wet skin in full sun, with the ripples between it and the eye glinting across it.
+      float over = smoothstep(.2,1.,world.y);
+      colour = mix(colour,hide*mix(1.5,1.9,over)+mix(.05,.12,over),mix(.45*smoothstep(-.1,.4,world.y),.85,over));
+      colour = mix(colour,vec3(.80,.97,1.),.55*over*smoothstep(.60,.80,texture2D(ripple,vec2(world.x+world.z,1.6*world.y)*.10+time*vec2(.03,-.05)).b));
+      if (reflecting && world.y>.05) discard;
+    }
   `,`
+    jumping = gl_InstanceID==jumper ? 1. : 0.;
     shown = effort;
     around = marks.x;
     own = min(1.,marks.y);
@@ -254,7 +264,7 @@ const wide = [17,6]; // A shark's mouth opens from its cruising width to its wid
 
 // Each kind has a small pool and is drawn only while one is about. Building one
 // takes a moment, so a real dive calls prepare() before it starts.
-export function creatures(scene,solid) {
+export function creatures(scene,solid,above=scene) {
   const pools = new Map(), calm = {value:false};
   // It has to be exactly the same all over one jellyfish, or its light breaks up into specks.
   function lights(material) {
@@ -264,26 +274,28 @@ export function creatures(scene,solid) {
   function poolOf(name) {
     const [shape,paint,sway,size] = looks[name];
     if (!pools.has(name)) {
-      const made = pool(scene,solid,shape(),size,paint,sway), {material} = made.mesh;
+      const made = pool(name==='whale' ? above : scene,solid,shape(),size,paint,sway), {material} = made.mesh;
       if (animals[name in animals ? name : 'shark'].danger) material.defines.DANGER = 1;
       if (name==='whale') {
         material.defines.WHALE = 1;
+        material.defines.RISES = 1;
+        material.uniforms.jumper = {value:-1};
         material.uniforms.clearing = {value:clearing};
         material.uniforms.noticed = {value:-1};
         material.uniforms.face = {value:[0,0,0]};
         material.uniforms.flip = {value:[0,0]};
         // Light a lifted flipper from the way it's turned.
         material.vertexShader = material.vertexShader.replace('normal/vec3(','facing/vec3(');
-        const parts = 'varying float shown, own, around, side_of; varying vec2 inside;';
-        // The surface is drawn as a solid mirror. One that leaps shows through it, as the flying fish do.
+        const parts = 'varying float shown, own, around, side_of; varying vec2 inside; flat varying float jumping;';
+        // Only the leaping whale goes in the picture above the water. Keep the other whales as they were.
         const last = 'gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);';
         // Water makes whatever is above it look taller, and its ripples bend it. That also shows where the surface is.
         const bent = `float over = smoothstep(.3,2.6,world.y);
           world.y += .14*max(0.,world.y-.3);
           world.xz += over*vec2(.13*sin(time*3.1+1.9*world.y+.7*world.z),.13*sin(time*2.6+2.3*world.y+.6*world.x));
           `;
-        material.vertexShader = material.vertexShader.replace(last,bent+last+leapt);
-        declare(material,'attribute vec2 marks; uniform int noticed; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
+        material.vertexShader = material.vertexShader.replace(last,'if (jumping<.5) {'+bent+'}'+last+'if (jumping<.5) {'+leapt+'}');
+        declare(material,'attribute vec2 marks; uniform int noticed, jumper; uniform vec3 face; uniform vec2 flip;'+parts,parts+'uniform float clearing;');
       }
       if (name in jaws) declare(material,'attribute vec2 marks; varying float own;','varying float own;');
       if (name==='jellyfish') lights(material);
@@ -374,7 +386,10 @@ export function creatures(scene,solid) {
   function draw(group,time,still,whales=[],pod=[]) {
     for (const name of Object.keys(looks)) pools.get(name)?.clear();
     const whale = pools.get('whale');
-    if (whale) whale.mesh.material.uniforms.noticed.value = -1;
+    if (whale) {
+      const {noticed,jumper} = whale.mesh.material.uniforms;
+      noticed.value = jumper.value = -1;
+    }
     // The next whale to be added is the one that's looking at the turtle, if `m` is.
     const notice = ({mesh},m)=>{
       if (!m.face) return;
@@ -386,6 +401,7 @@ export function creatures(scene,solid) {
     if (whales.length) {
       const found = poolOf('whale');
       for (const m of whales) if (m.clear) {
+        if (m.breach) found.mesh.material.uniforms.jumper.value = found.mesh.count;
         notice(found,m);
         found.add({x:m.x,y:-m.depth,z:m.z,yaw:m.yaw,pitch:m.pitch,roll:m.roll,phase:m.beat,effort:m.clear,scale:m.scale});
       }

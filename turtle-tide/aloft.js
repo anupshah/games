@@ -1,4 +1,6 @@
-// What's above the water and can be seen from under it: the tops of ships, and people from the waist up. The surface is a mirror at a
+import { clamp, smooth } from './sand.js';
+
+// What's above the water and can be seen from under it: a leaping whale, ships and people. The surface is a mirror at a
 // low angle, so real water would hide them. They're drawn into a picture of their own, and water.js puts it on the surface.
 export const aloft = {
   far:75, // Farther off than this there's nothing left to see through the water.
@@ -25,4 +27,18 @@ export const bending = (size,calm)=>aloft.bend*Math.min(1,Math.max(aloft.least,a
 export function sizeFor(wide,tall,economy) {
   const scale = Math.min(economy ? aloft.coarse : aloft.fine,aloft.most/Math.max(wide,tall));
   return [wide,tall].map(n=>Math.max(1,Math.round(n*scale)));
+}
+
+// Centre the break in the mirror on the part above water, allowing a metre for the thickness of the body.
+// As the whale rolls flat, the break spreads along its whole length and stops leaning towards its nose.
+export function opening({x,z,depth,yaw,pitch,scale,style},eye) {
+  const long = style.nose*scale, rise = Math.sin(pitch);
+  const start = clamp((depth-1)/Math.max(.01,rise),-long,long);
+  const ahead = (long+start)*.5*Math.cos(pitch), span = (long-start)*Math.cos(pitch);
+  const dx = x-eye.x, dz = z-eye.z, side = (-dz*Math.sin(yaw)-dx*Math.cos(yaw))/Math.max(1,Math.hypot(dx,dz));
+  return {
+    x:x+ahead*Math.sin(yaw), z:z-ahead*Math.cos(yaw),
+    width:3.5+span*.45, height:3.6+Math.max(0,long*rise-depth)*aloft.taller,
+    lean:side*span*.68*smooth(0,.65,rise)
+  };
 }
