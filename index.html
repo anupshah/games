@@ -221,6 +221,10 @@
       .meadow-hop {
         --game: light-dark(#13756f, #60c8ba);
       }
+
+      .turtle-tide {
+        --game: light-dark(#056a92, #4cc0ea);
+      }
     }
   </style>
 </head>
@@ -228,7 +232,7 @@
   <header>
     <h1>Mini Games</h1>
     <p>Short games for kids, with no ads or tracking. Every game asks you to take a break after 10 minutes of play.</p>
-    <p>Games work offline after setup. If Meadow Hop has trouble loading, open it online before playing offline.</p>
+    <p>Games work offline after setup.</p>
     <div class="actions">
       <button type="button" id="installBtn" hidden>Install</button>
       <button type="button" id="shareBtn" hidden>Share</button>
@@ -286,6 +290,17 @@
           </article>
         </a>
       </li>
+      <li>
+        <a class="game turtle-tide" href="./turtle-tide.html">
+          <article>
+            <img src="./screenshots/turtle-tide/turtle-tide.webp" alt="" width="1000" height="560" loading="lazy">
+            <h2>Turtle Tide</h2>
+            <p>Be a sea turtle in a 3D ocean! Explore reefs, catch fish and meet whales, but come up for air.</p>
+            <p class="best">How many fish can you catch?</p>
+            <span class="play">Play</span>
+          </article>
+        </a>
+      </li>
     </ul>
   </main>
 
@@ -300,6 +315,7 @@
         return scores.reduce((best, score) =>
           Number.isSafeInteger(score) && score > best ? score : best, 0);
       },
+      'turtle-tide': () => Number(localStorage.getItem('turtleTideBest')),
     };
 
     function showBestScores() {
