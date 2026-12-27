@@ -29,7 +29,7 @@ export const sights = {
     ['Mother turtles like you crawl up sandy beaches to lay their eggs.','https://www.fisheries.noaa.gov/species/olive-ridley-turtle']
   ]}
 };
-export const words = {hint:'Tap to find out', turtle:'You, the turtle'};
+export const words = {hint:'Tap an item to learn more', turtle:'You, the turtle'};
 
 // What a place's picture shows: the name of one of the sights above, or of an entry in the ocean book.
 export function sightOf(look) {
