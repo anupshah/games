@@ -912,7 +912,7 @@ function draw(dt) {
   for (const kind of breeds) animals.show(kind,kind===faraway.kind ? faraway.members : [],time);
   // The older study views stay as they were, without the new animals.
   if (!study || life!==null) reefLife.draw(swim,time,economy,{seed:world,look:life,soon:params.get('try')==='diver', bold:params.get('try')==='octopus' || glance.on,
-    quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on, watched:glance.watched,
+    quiet:game.phase==='playing' && !glance.on && free() && !visit.state, asked:(glance.subject ?? wonder.subject)?.m, looks:glance.on, watched:glance.watched, found:glance.seeking,
     friends:visit.people, clear:sociable(), calm:!race.busy && !rides.busy && !guide.pointing && hints.from!=='guide', gold:shoal.nearby, camera, still:gentle.matches, flyers:flyers.members});
   landscape(swim,time,canvas.height,guides,economy);
   sea.update(renderer,camera,player,swim,heading(-swim.z,22),time,economy,{crafts,people:paddlers.people,calm:gentle.matches});

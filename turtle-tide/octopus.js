@@ -1,4 +1,5 @@
 import { clamp, near, smooth, turned } from './sand.js';
+import { Pose, posing } from './posing.js';
 import { declare, mix, sculpt } from './sculpt.js';
 
 // How an octopus sits, hides and gets away. It never changes size: it curls its arms in,
@@ -19,7 +20,7 @@ export const hiding = {
 };
 // What it does for the camera of "Show me". The times are from when the camera gets there, which looks for as long as look-closer.js says.
 export const show = {
-  turns:[.2,1.6], // It turns to face the camera,
+  // It turns to face the camera first, as in posing.js. Then it
   pales:[1.6,2.5,3.2,4], // goes blue-green, stays so and comes back,
   darkens:[3.6,4.5,5.2,6], // then goes dark with pale blotches in the same way.
   inks:5.2, // It squirts ink,
@@ -121,7 +122,7 @@ export class Lookout {
   spot = null; // Where it is when that isn't its den.
   tone = 0; // Its colour for the camera: up to 1 for blue-green, and down to -1 for dark.
   ink = null; // Where it has just squirted ink, until that's drawn.
-  #hop = null; #turn = 0; #turning = null; #age = 0; #inked = false; #fled = '';
+  #hop = null; #turn = 0; #pose = null; #age = 0; #inked = false; #fled = '';
 
   // Whether it's out and has stopped, or is getting away from the camera, so there's something to look at.
   get there() { return !!this.#fled || !this.#hop && this.out>.9; }
@@ -136,7 +137,7 @@ export class Lookout {
   }
 
   // `wants` says whether an octopus would be out at a den. `kept` is 1 while it has a box and 2 while the camera looks at it, so that
-  // it stays out, or comes back up where it is. `watch` is for the camera of "Show me": its `age` is how long it has been looking, `eye` is where it is,
+  // it stays out, or comes back up where it is. `watch` is for the camera of "Show me": its `age` is how long it has been looking, `eye` is where it is, `found` is true for a challenge,
   // and `sees` says whether it can see a place. With `still` the octopus always hides, so the camera needn't go after it.
   advance(nearest,swim,dt,wants,kept=0,watch=null) {
     const stays = kept && this.home;
@@ -158,7 +159,7 @@ export class Lookout {
       this.spot = null;
       this.#turn = 0;
     }
-    if (stays && watch?.age>=show.goes && !this.#fled && this.out>.9) {
+    if (stays && !watch?.found && watch?.age>=show.goes && !this.#fled && this.out>.9) {
       this.#fled = !watch.still && this.#leave(swim,watch) ? 'hops' : 'hides';
       if (this.#hop) return;
     }
@@ -172,25 +173,25 @@ export class Lookout {
     return Math.hypot(x-swim.x,z-swim.z,y+.5+swim.depth)<hiding.touches;
   }
 
-  // Turn to the camera, change colour twice and squirt ink.
+  // Turn to the camera, change colour twice and squirt ink. When it's only `found`, for a challenge, it stays where it is after the first colour, so that there's
+  // something to swim to.
   #perform(watch,dt) {
     if (watch) {
       // The camera has come again.
-      if (watch.age<show.turns[0] && !this.#hop) this.#fled = '';
+      if (watch.age<posing.starts && !this.#hop) this.#fled = '';
       this.#age = watch.age;
     } else this.#age += dt;
     const age = this.#age, on = !!watch || !!this.#fled, over = ([a,b,c,d])=>smooth(a,b,age)*smooth(d,c,age);
-    this.tone = near(this.tone,on ? over(show.pales)-over(show.darkens) : 0,dt,.1);
-    if (!watch || age<show.turns[0]) {
-      this.#turning = null;
+    this.tone = near(this.tone,on ? over(show.pales)-(watch?.found ? 0 : over(show.darkens)) : 0,dt,.1);
+    if (!watch || age<posing.starts) {
+      this.#pose = null;
       this.#inked = false;
       return;
     }
     if (this.#fled) return;
-    const at = this.spot ?? this.home, {eye} = watch;
-    this.#turning ??= {from:this.#turn,by:turned(Math.atan2(eye.x-at.x,at.z-eye.z)-at.yaw-this.#turn)};
-    this.#turn = this.#turning.from+this.#turning.by*smooth(...show.turns,age);
-    if (age<show.inks || this.#inked) return;
+    const at = this.spot ?? this.home;
+    this.#turn += (this.#pose ??= new Pose('octopus')).turn({x:at.x,z:at.z,yaw:at.yaw+this.#turn},watch.eye,dt);
+    if (watch.found || age<show.inks || this.#inked) return;
     this.#inked = true;
     const yaw = at.yaw+this.#turn;
     this.ink = {x:at.x+.2*at.scale*Math.sin(yaw),y:at.y+.3*at.scale,z:at.z-.2*at.scale*Math.cos(yaw),scale:at.scale};

@@ -3,8 +3,12 @@ import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { placeOf } from '../areas.js';
 import { banks } from '../banks.js';
-import { Closer, closeup, visible } from '../look-closer.js';
-import { ReefFish } from '../reef-fish.js';
+import { facts } from '../animal-facts.js';
+import { at as grove } from '../kelp.js';
+import { living as resting } from '../otter.js';
+import { Closer, closeup, showable, visible } from '../look-closer.js';
+import { posing } from '../posing.js';
+import { fishes, ReefFish } from '../reef-fish.js';
 import { reefAt, reefsNear, reefTop } from '../reef-places.js';
 import { sites } from '../wrecks.js';
 import { turned } from '../sand.js';
@@ -236,7 +240,7 @@ function lookAt(t, den, {far, round, aspect = 1, still = false, seeking = false,
   const camera = {position: behind, updateMatrixWorld() {}}, closer = new Closer();
   let time = 60-den.phase%26, asked = null;
   const where = () => { let found = null; life.near(turtle, (kind, m, at) => { if (kind === 'octopus') found = {m, ...at}; }, 'octopus', 60); return found; };
-  const draw = () => life.draw(turtle, time += dt, false, {asked, looks: closer.on, watched: closer.watched, bold: true, quiet: false, camera, still});
+  const draw = () => life.draw(turtle, time += dt, false, {asked, looks: closer.on, watched: closer.watched, found: closer.seeking, bold: true, quiet: false, camera, still});
   draw();
   const first = where();
   if (!first || Math.hypot(first.x-den.x, first.z-den.z) > .1) return null;
@@ -269,9 +273,9 @@ test('for "Show me", an octopus turns to the camera, changes colour twice, squir
     if (Math.PI-there[0].facing < 1) away++;
     // It stays in its place and out, until it has done everything else.
     for (const f of there.filter(f => f.age < show.goes)) assert.ok(Math.hypot(f.x-den.x, f.z-den.z) < .01 && f.out === 1, `${name} left at ${f.age}`);
-    for (const f of there.filter(f => f.age > show.turns[1]+.1 && f.age < show.goes)) assert.ok(f.facing < .5, `${name} faces ${f.facing} off at ${f.age}`);
+    for (const f of there.filter(f => f.age > posing.starts+1.6 && f.age < show.goes)) assert.ok(f.facing < .5, `${name} faces ${f.facing} off at ${f.age}`);
     const pale = there.filter(f => f.tone > .8).map(f => f.age), dark = there.filter(f => f.tone < -.8).map(f => f.age);
-    assert.ok(pale.at(-1)-pale[0] > .7 && dark.at(-1)-dark[0] > .7 && pale[0] > show.turns[1] && pale.at(-1) < dark[0] && dark[0] < squirts[0].age, name);
+    assert.ok(pale.at(-1)-pale[0] > .7 && dark.at(-1)-dark[0] > .7 && pale[0] > posing.starts+1.2 && pale.at(-1) < dark[0] && dark[0] < squirts[0].age, name);
     assert.equal(squirts.length, 1);
     assert.ok(squirts[0].age < show.goes);
     for (const [k, f] of frames.entries()) if (k) {
@@ -292,7 +296,6 @@ test('for "Show me", an octopus turns to the camera, changes colour twice, squir
       assert.ok(share > .8, `${name} is in sight for ${share} of its way`);
     } else assert.ok(last.out < .1, `${name} is still ${last.out} out`);
   }
-  if (process.env.SAYS) console.log({looks, hops, away});
   assert.ok(looks > 30 && hops > looks*.3 && hops < looks && away > 3, `${looks} looks, ${hops} hops, ${away} from behind`);
 });
 
@@ -322,7 +325,7 @@ test('an octopus with nowhere to go, or with reduced motion, hides in its den fo
   assert.ok(hid > 8, `${hid}`);
 });
 
-test('a challenge to find an octopus still looks for four seconds, and the octopus only sits there', t => {
+test('a challenge to find an octopus still looks for four seconds, and it turns, goes blue-green and stays where it is', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {});
   let looks = 0;
   for (const [i, den] of dens.slice(0, 12).entries()) {
@@ -332,7 +335,10 @@ test('a challenge to find an octopus still looks for four seconds, and the octop
     const stopped = look.frames.filter((f, k) => k && Math.hypot(f.eye.x-look.frames[k-1].eye.x, f.eye.z-look.frames[k-1].eye.z) < 1e-6).length/60;
     assert.ok(stopped > closeup.stays-.1 && stopped < closeup.stays+1.2, `${stopped}`);
     assert.equal(look.squirts.length, 0);
-    assert.ok(look.frames.every(f => f.out === 1 && !f.spot && f.tone === 0 && f.yaw-den.yaw < .26));
+    assert.ok(look.frames.every(f => f.out === 1 && !f.spot && f.tone > -.01) && look.frames.some(f => f.tone > .8));
+    assert.ok(look.frames.filter(f => f.age > 1.9).every(f => f.facing < .5));
+    for (let k = 0; k < 120; k++) look.step();
+    assert.ok(look.asked.tone < .01 && look.asked.out === 1 && !look.asked.spot);
   }
   assert.ok(looks > 5);
 });
@@ -363,6 +369,99 @@ test('asked for again on another coral, an octopus only jets back to its den', (
   assert.deepEqual([life.rest.x, life.rest.z], [6, 0]);
   look();
   assert.ok(Math.hypot(life.pose.x, life.pose.z) < .05 && life.there);
+});
+
+// Which way each kind's face points, and how to turn it to point another way. The rest swim the way they face.
+const swims = {way: m => m.yaw, set(m, yaw) { m.yaw = m.way = yaw; m.vx = m.vz = 0; }};
+const faces = {
+  octopus: {way: m => m.pose.yaw, set(m, yaw) { m.home.yaw = yaw; }},
+  seahorse: {way: m => m.home.yaw+m.look, set(m, yaw) { m.look = yaw-m.home.yaw; }},
+  // Only its neck bends, so it can start by looking as far to the other side as it goes.
+  moray: {way: m => m.home.yaw+Math.atan(1.5*m.look), set(m, yaw) { m.look = turned(yaw-m.home.yaw) > 0 ? .8 : -.8; }},
+  stingray: {way: (m, at) => (m.free ?? at).yaw, set(m, yaw, at) { m.free = {...at, yaw, y: 0, roll: 0, spin: 0, pace: .51}; }},
+  // Upright with its belly to the camera, its nose points the other way.
+  otter: {way: m => m.yaw+Math.PI, set(m, yaw) { m.yaw = yaw+Math.PI; }},
+  ...Object.fromEntries(['puffer', 'lionfish', 'boxfish', 'garibaldi', ...Object.keys(fishes)].map(kind => [kind, swims]))
+};
+const spots = [[0, -20], [45, -30], [-63, -30], [-34, 66], [-39, -177], [-17, -160], [200, -20], [100, -400], [0, 60], [-250, -30], [250, -30], [300, -700]];
+
+test('every animal that "Show me" goes to turns its face to the camera, smoothly and in its own place, and then carries on', t => {
+  const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''}), dt = 1/60;
+  const wanted = Object.keys({...facts, ...fishes}).filter(kind => showable({kind}) && kind !== 'urchin'), count = {};
+  for (const kind of wanted) assert.ok(faces[kind], `say which way a ${kind} faces`);
+  const woods = {x: grove.x+resting.bed[0], z: grove.z+resting.bed[1]+5};
+  // The kelp forest first, and the sand where the stingrays are.
+  for (const [n, [x, z]] of [ [woods.x, woods.z], [woods.x+8, woods.z+8], [woods.x-7, woods.z+7], [44, 0], [-44, 0], ...spots].entries()) for (const seeking of [false, true]) {
+    if (wanted.every(kind => count[kind] >= 2)) break;
+    const life = wildlife({add() {}}, material, {}), turtle = {x, z, depth: 2, heading: n, yaw: n, speed: 3}, home = {x: x-2.8*Math.sin(n), y: -1.2, z: z+2.8*Math.cos(n), yaw: n, pitch: -.2, roll: 0, tight: .6};
+    const camera = {position: home, updateMatrixWorld() {}};
+    let time = 30+n*7, asked = null, closer = new Closer();
+    const draw = () => { life.draw(turtle, time += dt, false, {asked, looks: closer.on, watched: closer.watched, found: closer.seeking, bold: true, quiet: false, camera}); };
+    for (let i = 0; i < 30; i++) draw();
+    const about = new Map();
+    life.near(turtle, (kind, m, at = m) => { const far = Math.hypot(at.x-x, at.z-z); if (wanted.includes(kind) && far > 4 && far < 26 && !(far > about.get(kind)?.far)) about.set(kind, {m, far}); }, undefined, 60);
+    for (const [kind, {m}] of about) {
+      if ((count[kind] ?? 0) >= 2) continue;
+      const where = () => { let found = null; life.near(turtle, (k, one, at = one) => { if (one === m) found = {m, x: at.x, z: at.z, depth: at.depth}; }, kind, 60); return found; };
+      const {way, set} = faces[kind], frames = [], name = `${kind} at ${x}, ${z}${seeking ? ' for a challenge' : ''}`, first = where();
+      closer = new Closer();
+      if (!first || !closer.begin({kind, ...first}, {eye: {x: home.x, z: home.z, depth: -home.y}, yaw: n}, turtle, n%2 ? 390/844 : 844/390, {seeking, see: !seeking})) { closer = new Closer(); continue; }
+      asked = m;
+      let turnedAway = false;
+      const step = () => {
+        const was = where();
+        closer.advance(dt, was);
+        camera.position = closer.on ? closer.picture(home) : home;
+        const eye = camera.position;
+        if (!turnedAway && closer.watched > posing.starts-dt*2) {
+          turnedAway = true;
+          set(m, Math.atan2(was.x-eye.x, eye.z-was.z), was);
+        }
+        draw();
+        const at = where();
+        if (!at) return frames.push({lost: true});
+        frames.push({...at, on: closer.on, age: closer.watched, turnedAway, way: way(m, {...at, yaw: 0}), eye: {...eye}, off: turned(way(m, {...at, yaw: 0})-Math.atan2(eye.x-at.x, at.z-eye.z)), aside: Math.abs(turned(Math.atan2(at.x-eye.x, eye.z-at.z)-eye.yaw))});
+      };
+      for (let i = 0; i < 60*20 && closer.on; i++) step();
+      const looked = frames.filter(f => f.age > posing.starts);
+      asked = null;
+      for (let i = 0; i < 60*4; i++) step();
+      count[kind] = (count[kind] ?? 0)+1;
+      assert.ok(looked.length > 3*60 && (kind === 'octopus' ? looked : frames).every(f => !f.lost), `${name} was lost`);
+      // The octopus goes somewhere else after 5 seconds, which has a test of its own.
+      const still = looked.filter(f => f.age > 1.8 && f.age < 4);
+      assert.ok(Math.abs(looked[0].off) > (kind === 'moray' ? .5 : 1.8), `${name} started ${looked[0].off} from the camera`);
+      for (const f of still) {
+        assert.ok(Math.abs(f.off) < 1.1, `${name} is ${f.off} from facing the camera after ${f.age} s`);
+        assert.ok(f.aside < .35, `${name} is ${f.aside} from the middle after ${f.age} s`);
+      }
+      for (const [k, f] of frames.entries()) {
+        const was = frames[k-1];
+        if (!was?.turnedAway || !f.on || was.age !== null && was.age < posing.starts+dt || kind === 'octopus' && (f.age === null || f.age > 4)) continue;
+        assert.ok(Math.abs(turned(f.way-was.way)) < 6*dt, `${name} snaps round at ${f.age}`);
+        assert.ok(Math.hypot(f.x-was.x, f.z-was.z, f.depth-was.depth) < 2.5*dt, `${name} jumps at ${f.age}`);
+      }
+      if (kind !== 'stingray') continue;
+      // It has gone back to its round, with no jump on the way.
+      for (const [k, f] of frames.entries()) if (k && frames[k-1].turnedAway) assert.ok(Math.hypot(f.x-frames[k-1].x, f.z-frames[k-1].z) < 1.7*dt && Math.abs(turned(f.way-frames[k-1].way)) < 3*dt, `${name} jumps after ${k*dt} s`);
+      for (let i = 0; i < 60*20; i++) step();
+      assert.ok(!m.free, name);
+    }
+    asked = null;
+    closer = new Closer();
+  }
+  assert.deepEqual(wanted.filter(kind => !count[kind]), []);
+});
+
+test('a small fish that "Show me" looks at stays full size, and stays there if the game changes to drawing fewer', () => {
+  const small = new ReefFish(), swim = {x: 45, z: -30, depth: 2, heading: 0, speed: 0};
+  small.advance(swim, 30, 1/60, false);
+  for (let i = 0; i < 60; i++) small.advance(swim, 30+i/60, 1/60, false);
+  // The last of its group is the first to go.
+  const group = small.groups.find(h => h.fish.length > 4), asked = group.fish.at(-1);
+  const drawn = (economy, one) => { const all = []; small.advance(swim, 32, 1/60, economy, f => all.push(f), one); return all; };
+  assert.ok(!drawn(true, null).includes(asked) && drawn(true, asked).includes(asked) && asked.whole);
+  assert.ok(drawn(false, null).includes(asked) && !asked.whole);
 });
 
 test('divers near the shore never swim into the sand', t => {

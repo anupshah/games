@@ -52,7 +52,7 @@ export class Otter {
   copied = 0; // How many things it has copied in this game.
   #left = 12; #wait = 0; #owed = 0; #age = 0; #side = 1; #goal = null; #random = randomSource(907);
   #games = []; #heading = 0; #turn = 0; #spun = 0; #trick = null; #rested = 0; #shown = 0; #clear = 0; #blink = 3; #hello = false; #cheered = false;
-  #route = null; #was = null; #going = {x:0,z:0,y:0}; #base = Math.PI; #pitch = .2;
+  #route = null; #was = null; #going = {x:0,z:0,y:0}; #base = Math.PI; #pitch = .2; #held = null;
   constructor() {
     const [x,z] = living.bed;
     Object.assign(this,{kind:'otter',x:at.x+x,z:at.z+z,depth:living.deep,yaw:.6,pitch:.2,roll:Math.PI,beat:0,effort:0,curl:.2,sway:0,feet:1,look:[0,0],tilt:0,blink:0,mouth:0,
@@ -62,8 +62,9 @@ export class Otter {
   get plays() { return !home.includes(this.state); }
 
   // Moves it on, if the turtle is near enough to see it. `still` is for reduced motion. `free` is false while the turtle is short of
-  // oxygen, breathing or busy with something that matters more.
-  advance(turtle,dt,time,still=false,free=true) {
+  // oxygen, breathing or busy with something that matters more. For the camera of "Show me", at `eye`, it stops whatever it's doing and turns to that.
+  advance(turtle,dt,time,still=false,free=true,eye=null) {
+    this.#held = eye && {eye,at:this.#held?.at ?? {x:this.x,z:this.z,depth:clamp(this.depth,1.5,Math.max(1.5,bottom(this.x,this.z)-1.2))}};
     if (!inKelp(turtle.x,turtle.z,living.gone-forest.wide)) {
       this.#was = null;
       return false;
@@ -178,6 +179,13 @@ export class Otter {
 
   #move(turtle,still,free) {
     const away = Math.hypot(turtle.x-this.x,turtle.z-this.z,turtle.depth-this.depth), climbs = this.#going.y<-1.2;
+    if (this.#held) {
+      const {eye,at} = this.#held, has = Number(this.urchin>.5);
+      this.trail = 0;
+      const now = {goal:at, pace:1.6, follows:false, faces:true, back:false, looks:true, eye, paws:has ? {hold:1} : {wave:1}, urchin:has, stone:0, mouth:0, tilt:0};
+      this.#swim(turtle,now,away,false,still);
+      return this.#pose(turtle,now,still);
+    }
     this.#wait -= step;
     this.#left -= step;
     this.#age += step;
@@ -457,7 +465,7 @@ export class Otter {
   #pose(turtle,now,still) {
     const flat = Math.hypot(this.vx,this.vz), quick = Math.hypot(flat,this.vy), {faces,back} = now, resting = back && !now.goal, slow = still ? 1.8 : 1;
     // Facing the turtle, it's upright on its back with its head up, so its belly and its face are towards the player.
-    const away = Math.atan2(this.x-turtle.x,turtle.z-this.z), yaw = faces ? away : flat>.3 && !resting ? Math.atan2(this.vx,-this.vz) : this.yaw;
+    const to = now.eye ?? turtle, away = Math.atan2(this.x-to.x,to.z-this.z), yaw = faces ? away : flat>.3 && !resting ? Math.atan2(this.vx,-this.vz) : this.yaw;
     const by = clamp(turned(yaw-this.yaw)*(faces ? 7 : 5),-5,5)*step;
     this.yaw += by;
     this.sway = near(this.sway,clamp(-by/step*.16,-.5,.5),step,.2);
@@ -483,7 +491,7 @@ export class Otter {
     // It looks at the player a little more than at the turtle, by looking just over the turtle's shell.
     let look = [0,0];
     if (now.looks && !this.#trick && now.spun===undefined) {
-      const behind = place(turtle,faces ? -2 : 0,0,faces ? -.8 : 0), [side,up] = towards(this,behind,living.long);
+      const behind = now.eye ?? place(turtle,faces ? -2 : 0,0,faces ? -.8 : 0), [side,up] = towards(this,behind,living.long);
       if (Math.abs(side)<1.5) look = [clamp(side,-1,1),clamp(up,-1.35,.7)];
       if (up<-2.4 || up>1.9) look = [0,0]; // Right behind it.
     } else if (this.state==='eat' || this.state==='feed') look = [0,-.85];

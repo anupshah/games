@@ -4,6 +4,7 @@ import { bleaching, patchOn } from './bleaching.js';
 import { kinds, reefShape } from './coral-reef.js';
 import { chance, outcrops } from './outcrops.js';
 import { chanceOn, hollowsOf, reefsInSight } from './reef-places.js';
+import { Pose, posing } from './posing.js';
 import { between, clamp, sandDepth, smooth, turned } from './sand.js';
 import { flow, surge } from './surge.js';
 
@@ -413,7 +414,7 @@ export function apart(f,swim) {
 
 export class ReefFish {
   groups = []; // The ones near enough to see. Each has its `fish`.
-  #at = null; #look = 0; #low = false; #turn = 0;
+  #at = null; #look = 0; #low = false; #turn = 0; #posing = null;
 
   // Look over every kind of reef now, so nothing slow happens in the middle of a dive.
   constructor() { for (const k of kinds.keys()) patchesOf(k); }
@@ -425,8 +426,10 @@ export class ReefFish {
   }
 
   // `visit` hears about every fish that's near enough to draw, and how big it looks
-  // from 0 to 1, as it fades away in the distance.
-  advance(swim,time,dt,economy,visit=()=>{}) {
+  // from 0 to 1, as it fades away in the distance. `asked` is one that a camera is looking at,
+  // and it turns to that once there's an `eye`, which is where the camera is.
+  advance(swim,time,dt,economy,visit=()=>{},asked=null,eye=null) {
+    this.#posing = eye && asked ? {f:asked,eye,pose:this.#posing?.f===asked ? this.#posing.pose : new Pose(asked.kind)} : null;
     const level = economy ? 'low' : 'high', sight = living.sight[level], share = living.share[level];
     this.#look -= dt;
     if (!this.#at || this.#look<=0 || this.#low!==economy || Math.hypot(swim.x-this.#at.x,swim.z-this.#at.z)>1.5) this.#gather(swim,time,sight,share,living.most[level]);
@@ -439,12 +442,14 @@ export class ReefFish {
       const count = Math.ceil(h.fish.length*share), away = Math.hypot(h.x-swim.x,h.z-swim.z)-h.span, close = away<near;
       h.owed += dt;
       h.seen = clamp(h.seen+(h.going ? -dt : dt)/living.fade,0,1);
-      const go = !saving || away<living.far || h.seed%2===this.#turn ? h.owed : 0;
+      const go = !saving || away<living.far || this.#posing && h.fish.includes(this.#posing.f) || h.seed%2===this.#turn ? h.owed : 0;
       if (go) h.owed = 0;
-      for (let n=0; n<count; n++) {
-        const f = h.fish[n];
+      for (const [n,f] of h.fish.entries()) {
+        // The one being looked at stays, even if the game has just changed to drawing fewer.
+        if (n>=count && f!==asked) continue;
         if (go) this.#move(h,f,time,go,close,swim,speed,sin,cos);
         const away = Math.hypot(f.x-swim.x,f.z-swim.z,f.depth-swim.depth), size = h.seen*smooth(sight,sight*.8,away);
+        f.whole = f===asked;
         f.shown = size>.5; // Big enough to pick out.
         if (size) visit(f,size);
       }
@@ -483,6 +488,15 @@ export class ReefFish {
   }
 
   #move(h,f,time,dt,close,swim,speed,sin,cos) {
+    if (f===this.#posing?.f) {
+      const {eye,pose} = this.#posing, quick = 5;
+      const top = Math.min(h.floor(f.x,f.z),...h.rocks.filter(r=>Math.hypot(r.x-f.x,r.z-f.z)<r.radius+.3).map(r=>r.top))-posing.rises;
+      sway(h,f,time);
+      const yaw = f.yaw+pose.turn(f,eye,dt);
+      steer(f,pose.speed*Math.sin(f.yaw),clamp((top-f.depth)*2.5,-.8,0),-pose.speed*Math.cos(f.yaw),dt,quick,f.yaw+pose.spin/(5+quick));
+      f.yaw = yaw; // One that was darting off mustn't swing round to the way it was going.
+      return this.#clear(h,f);
+    }
     head(h,f,time);
     sway(h,f,time);
     const dx = goal.x+f.east-f.x, dy = goal.depth-f.depth, dz = goal.z+f.south-f.z, d = Math.hypot(dx,dy,dz)+1e-6;

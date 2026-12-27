@@ -15,10 +15,11 @@ import { dress, hiding, Lookout, octopus, paint as disguise, sway as curl } from
 import { center, randomSource } from './outcrops.js';
 import { fishes, living, ReefFish } from './reef-fish.js';
 import { chanceOn, perch, reefsInSight, reefTop } from './reef-places.js';
-import { between } from './sand.js';
+import { between, turned } from './sand.js';
+import { Pose, posing } from './posing.js';
 import { mix, pool, sculpt } from './sculpt.js';
 import { afloat, surge } from './surge.js';
-import { clamp, roomFor, sandDepth, sandHeight, speed } from './swim.js';
+import { clamp, near, roomFor, sandDepth, sandHeight, speed } from './swim.js';
 import { haze } from './water.js';
 
 // Everything here is scenery and does no harm. The turtle bumps gently into the
@@ -108,6 +109,44 @@ function rayAt({x,z,phase,turn},time,r=6) {
   const p = afloat({x:px,z:pz,depth:sandDepth(-pz)},time,surge.follows.ray);
   return {x:p.x,z:p.z,y:sandHeight(p.x,p.z)+.30+.06*Math.sin(time*.4+phase),yaw:a+turn*Math.PI/2,roll:-.09*turn};
 }
+// The same, but a ray that the camera of "Show me" looks at leaves its round to turn to that, and glides back to it afterwards. Its round waits meanwhile.
+function rayNow(ray,time,dt,r,eye) {
+  if (eye) ray.late = (ray.late ?? 0)+dt;
+  const on = rayAt(ray,time-(ray.late ?? 0),r);
+  if (eye) ray.free ??= {...on,spin:0,pace:.51};
+  const f = ray.free;
+  if (!f) return on;
+  if (eye) {
+    f.pose ??= new Pose('stingray');
+    f.joins = null;
+    f.yaw += f.pose.turn(f,eye,dt);
+    f.spin = f.pose.spin;
+    f.pace = near(f.pace,f.pose.speed,dt,.3);
+  } else {
+    f.pose = null;
+    if (f.joins) {
+      // Close enough to slip into its round again.
+      f.joins.left = near(f.joins.left,0,dt,.6);
+      const {left,x,z,yaw,roll} = f.joins;
+      if (left<.005) {
+        ray.free = null;
+        return on;
+      }
+      Object.assign(f,{x:on.x+x*left,z:on.z+z*left,yaw:on.yaw+yaw*left,roll:on.roll+roll*left});
+      return {...f,y:sandHeight(f.x,f.z)+.30+.06*Math.sin(time*.4+ray.phase)};
+    }
+    const x = on.x+.8*Math.sin(on.yaw)-f.x, z = on.z-.8*Math.cos(on.yaw)-f.z;
+    f.spin = near(f.spin,clamp(turned(Math.atan2(x,-z)-f.yaw)*2.5,-1.5,1.5),dt,.2);
+    f.yaw += f.spin*dt;
+    f.pace = near(f.pace,.51*clamp(Math.hypot(x,z)/.8,.5,2.2),dt,.3);
+    const off = {x:f.x-on.x,z:f.z-on.z,yaw:turned(f.yaw-on.yaw),roll:f.roll-on.roll};
+    if (Math.hypot(off.x,off.z)<.15 && Math.abs(off.yaw)<.2) f.joins = {...off,left:1};
+  }
+  f.x += f.pace*Math.sin(f.yaw)*dt;
+  f.z -= f.pace*Math.cos(f.yaw)*dt;
+  f.roll = near(f.roll,clamp(-.25*f.spin,-.2,.2),dt,.25);
+  return {...f,y:sandHeight(f.x,f.z)+.30+.06*Math.sin(time*.4+ray.phase)};
+}
 
 // Where a bank's octopus sits, if it has one.
 export function denOf(place) {
@@ -161,7 +200,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
   const shade = shadows(scene,uniforms);
   const transform = new THREE.Object3D();
   let otter = new Otter(), seen = false; // Whether the turtle is near enough to the otter to see it.
-  let company = new Companions(), last = 0, kept = 0, sighting = null, nextDivers, dive, people = [], settled = [], heard;
+  let company = new Companions(), last = 0, kept = 0, faced = false, sighting = null, nextDivers, dive, people = [], settled = [], heard;
 
   function stage(swim,random,force,close) {
     const side = random()<.5 ? -1 : 1, pair = force || random()<.6 ? 2 : 1;
@@ -180,9 +219,9 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
     return null;
   }
 
-  function watching({x,y,z},age,still) {
+  function watching({x,y,z},age,still,found) {
     const eye = {x,z,depth:-y};
-    return {eye,age,still,sees:at=>visible(eye,{x:at.x,z:at.z,depth:-at.y-.3},'octopus')};
+    return {eye,age,still,found,sees:at=>visible(eye,{x:at.x,z:at.z,depth:-at.y-.3},'octopus')};
   }
 
   return {
@@ -227,20 +266,23 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
     },
     reset(seed,soon) { small.reset(); odd.reset(); otter = new Otter(); seen = false; company = new Companions(seed,soon); sighting = null; nextDivers = undefined; people = []; },
     // `asked` is the animal with a box, which stays out for as long as it has one, and `looks` is true while the camera looks at it.
-    // `watched` is how long the camera of "Show me" has been looking, or null.
-    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[],asked=null,looks=false,watched=null}={}) {
+    // `watched` is how long the camera of "Show me" has been looking, or null, and `found` is true if it's for a challenge.
+    draw(swim,time,economy,{seed=1,quiet=true,look,soon,bold,clear=true,calm=quiet,gold=[],camera,friends=[],still=false,flyers=[],asked=null,looks=false,watched=null,found=false}={}) {
       const dt = clamp(time-last,0,.1);
       last = time;
       people = [];
+      // Where the camera is, from when the animal it looks at should turn to it until it's back. Nobody sees the animal go on with its day so close.
+      faced = looks && (faced || watched!==null && watched>=posing.starts);
+      const eye = faced ? {x:camera.position.x,z:camera.position.z,depth:-camera.position.y} : null;
       for (const p of [rays,den,buddies,crabs]) p.clear();
       fish.clear(camera);
-      small.advance(swim,time,dt,economy,fish.add);
+      small.advance(swim,time,dt,economy,fish.add,looks ? asked : null,eye);
       company.advance(swim,dt,{clear,calm,gold,time},fish.add);
       fish.done();
       oddities.clear();
-      odd.advance(swim,dt,still,oddities.add,time,asked,looks);
+      odd.advance(swim,dt,still,oddities.add,time,asked,looks,eye);
       for (const f of flyers) oddities.add(f,1);
-      seen = otter.advance(swim,dt,time,still,clear);
+      seen = otter.advance(swim,dt,time,still,clear,asked===otter ? eye : null);
       if (seen) {
         oddities.add(otter,1);
         // Air comes out of its thick fur as it swims, and more of it when it's quick.
@@ -274,7 +316,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
 
       settled = [];
       if (sandDepth(-swim.z)<16) for (const ray of raysNear(swim)) {
-        const r = rayAt(ray,time,look==='stingray' ? 2.2 : 6), d = Math.hypot(r.x-swim.x,r.z-swim.z);
+        const r = rayNow(ray,time,dt,look==='stingray' ? 2.2 : 6,ray===asked ? eye : null), d = Math.hypot(r.x-swim.x,r.z-swim.z);
         if (d>scenery.seen) continue;
         settled.push({ray,at:r});
         rays.add({...r,phase:ray.phase+time*2.1,scale:.95});
@@ -294,7 +336,7 @@ export function wildlife(scene,solid,uniforms,bubble=()=>{},breathe=()=>{},prese
       lookout.advance(home,swim,dt,({x,z,phase})=>{
         const cycle = (time+phase)%26;
         return look==='octopus' ? cycle<21 : (bold || cycle<15) && Math.hypot(x-swim.x,z-swim.z)>=hiding.shy;
-      },kept,watched===null || kept<2 ? null : watching(camera.position,watched,still));
+      },kept,watched===null || kept<2 ? null : watching(camera.position,watched,still,found));
       tone.value = lookout.tone;
       if (lookout.ink) {
         squirt(lookout.ink);

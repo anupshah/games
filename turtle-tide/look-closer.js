@@ -28,7 +28,8 @@ export const closeup = {
   sides:[0,3,-3,7,-7], // and how far round it.
   tries:8, // How many places it looks for a way to.
   follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself,
-  chases:[.07,.7], // and one that's getting away.
+  chases:[.07,.7], // one that's getting away,
+  darts:[.1,.3], // and a small fish of the reef, which can be quick until it stops for the camera.
   far:29, // The furthest that it goes back to an animal the turtle has swum past.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
   steers:[.7,.15], // Steering changed by this much, for this long, brings the camera back.
@@ -51,7 +52,7 @@ const glide = t=>{ t = clamp(t,0,1); return t*t*t*(t*(6*t-15)+10); };
 // The way that one with a place of its own looks out, or undefined.
 const facing = a=>a.fixed ? a.yaw : a.m?.home?.fixed ? a.m.home.yaw : undefined;
 const middle = a=>{
-  const [,up,ahead=0,turns=0] = sizeOf(a.kind), yaw = facing(a) ?? 0, side = turns*(a.m?.look ?? 0), sin = Math.sin(yaw), cos = Math.cos(yaw);
+  const [,up,ahead=0,turns=0] = sizeOf(a.kind), yaw = facing(a) ?? 0, side = turns && turns*(a.m?.look ?? 0), sin = Math.sin(yaw), cos = Math.cos(yaw);
   return {x:a.x+ahead*sin+side*cos,z:a.z-ahead*cos+side*sin,depth:a.depth-up};
 };
 const apart = (a,b)=>Math.hypot(a.x-b.x,a.z-b.z,a.depth-b.depth);
@@ -149,8 +150,8 @@ export class Closer {
   // The animal's middle and half its size while the camera is looking or on its way there, for the ring.
   get frame() { return this.on && !this.leaving ? {...this.#at,half:sizeOf(this.subject.kind)[0]} : null; }
 
-  // How long the camera has been looking at an animal by its box, or null once it's leaving and for a challenge.
-  get watched() { return this.on && !this.leaving && !this.seeking ? this.#held : null; }
+  // How long the camera has been looking, or null once it's leaving.
+  get watched() { return this.on && !this.leaving ? this.#held : null; }
 
   // `eye` is where the camera is now, and `steering` what the player's hand is doing. `see` is as for viewOf().
   begin(subject,{eye,yaw=0},turtle,aspect,{still=false,see=false,steering=[0,0],seeking=false}={}) {
@@ -192,7 +193,7 @@ export class Closer {
   advance(dt,now) {
     if (!this.on) return;
     if (now) Object.assign(this.subject,now);
-    const [view,camera] = this.subject.m?.flees ? closeup.chases : closeup.follows, stays = this.#stays, at = middle(this.subject), {there,back,soon} = this.#times;
+    const [view,camera] = this.subject.m?.flees ? closeup.chases : fishes[this.subject.kind] ? closeup.darts : closeup.follows, stays = this.#stays, at = middle(this.subject), {there,back,soon} = this.#times;
     for (const k of ['x','z','depth']) this.#at[k] = near(this.#at[k],at[k],dt,view);
     if (this.#view.eye) this.#follow(at,dt,camera);
     const want = this.leaving ? -1/(this.#held>=stays ? back : soon) : 1/there;

@@ -1,4 +1,5 @@
 import { center, chance } from './outcrops.js';
+import { Pose } from './posing.js';
 import { pick, pillarsNear } from './reef-fish.js';
 import { chanceOn, kelpInSight, reefsInSight, trailOf } from './reef-places.js';
 import { reefShape } from './coral-reef.js';
@@ -194,7 +195,7 @@ const lives = {
   lionfish:{
     begin(f) { f.effort = fanning.rest; },
     live(f,turtle,seen,dt,still) {
-      const close = seen.away<fanning.near, goal = roam(f,dt*(close ? .2 : 1)), slow = close ? .25 : 1;
+      const close = !!f.pose || seen.away<fanning.near, goal = roam(f,dt*(close ? .2 : 1)), slow = close ? .25 : 1;
       go(f,goal.vx*slow,goal.vy,goal.vz*slow,dt,.8);
       face(f,close ? facing(seen) : undefined,dt,close ? 1.6 : .8);
       f.effort = near(f.effort,close ? 1 : fanning.rest+.15*Math.sin(f.age*.5),dt,fanning.time);
@@ -209,14 +210,19 @@ const lives = {
     live(f,turtle,seen,dt,still) {
       const {near:close,turns,lasts,again,rests,hop} = spinning, {home} = f;
       f.wait -= dt;
-      if (seen.away<close && f.wait<=0 && !still) {
+      if (f.pose) {
+        f.twirl = f.left = f.aimed = 0;
+        f.rest = rests[0];
+        face(f,undefined,dt,2.4);
+      } else if (seen.away<close && f.wait<=0 && !still) {
         f.twirl = lasts;
         f.wait = lasts+again;
         f.left = f.aimed = 0;
       }
       if (seen.away>close+2 && !f.twirl) f.wait = 0;
       let speed = 0;
-      if (f.twirl) {
+      if (f.pose) f.way = f.yaw;
+      else if (f.twirl) {
         // Round and round on the spot, quickly at first.
         f.twirl = Math.max(0,f.twirl-dt);
         f.spin = f.turns*2*Math.PI*turns/lasts*2*f.twirl/lasts;
@@ -254,7 +260,7 @@ const lives = {
   seahorse:{
     begin(f) { Object.assign(f,{look:0,bow:0,wait:0,aim:[0,bowing.droop]}); },
     live(f,turtle,seen,dt,still) {
-      const {near:close,bows,lasts,again,droop} = bowing, looks = seen.away<close;
+      const {near:close,bows,lasts,again,droop} = bowing, looks = f.pose ? Math.abs(f.pose.left)<.4 : seen.away<close;
       f.wait -= dt;
       if (looks && f.wait<=0) {
         f.bow = lasts;
@@ -263,7 +269,7 @@ const lives = {
       f.bow = Math.max(0,f.bow-dt);
       // Round its stem, so that its long face shows from the side.
       const want = looks ? turned(facing(seen)-f.home.yaw)+1.25*f.way : .7*Math.sin(f.age*.21);
-      f.look += clamp(turned(want-f.look)*2,-1.3,1.3)*dt;
+      f.look += f.pose ? f.pose.turn({x:f.x,z:f.z,yaw:f.home.yaw+f.look},f.eye,dt) : clamp(turned(want-f.look)*2,-1.3,1.3)*dt;
       f.beat += dt*2*Math.PI*(still ? .12 : .3);
       f.aim = [f.look,droop+(f.bow ? .75*Math.sin(Math.PI*bows*(1-f.bow/lasts))**2 : 0)];
     }
@@ -276,7 +282,7 @@ const lives = {
       const about = .88+.12*Math.sin(f.age*.37);
       f.effort = near(f.effort,f.hiding ? inside : about,dt,f.hiding ? hides : emerges);
       f.there = f.effort>.7;
-      const want = seen.away<close ? clamp(turned(facing(seen)-f.home.yaw),-.8,.8) : .5*Math.sin(f.age*.29);
+      const want = f.pose || seen.away<close ? clamp(turned((f.pose ? facing({x:f.eye.x-f.x,z:f.eye.z-f.z}) : facing(seen))-f.home.yaw),-.8,.8) : .5*Math.sin(f.age*.29);
       f.look = near(f.look,want,dt,.5);
       f.beat += dt*2*Math.PI*(still ? .12 : .36);
       f.aim = [f.look,.12+.88*Math.max(0,Math.sin(f.age*2*Math.PI*breath))**1.5];
@@ -287,7 +293,7 @@ lives.garibaldi = {
   begin(f) { Object.assign(f,{effort:0,wait:1,tidy:0,rest:guarding.every*pickOf(f)}); },
   live(f,turtle,seen,dt,still) {
     const {near:close,far,front,pace,shakes,again,tidies,every} = guarding, {home} = f, x = turtle.x-home.x, z = turtle.z-home.z, flat = Math.hypot(x,z) || 1;
-    const meets = seen.away<close && flat<far+front && Math.abs(turtle.depth-home.depth)<far;
+    const meets = !f.pose && seen.away<close && flat<far+front && Math.abs(turtle.depth-home.depth)<far;
     f.wait -= dt;
     if (meets) {
       // Between the turtle and its nest, wherever the turtle goes.
@@ -302,7 +308,8 @@ lives.garibaldi = {
       f.tidy = 0;
     } else {
       f.rest -= dt;
-      if (f.rest<=0) {
+      if (f.pose) f.tidy = 0;
+      else if (f.rest<=0) {
         f.tidy = tidies;
         f.rest = every*(.7+.6*pickOf(f));
       }
@@ -326,6 +333,7 @@ function pickOf(f) { return pick(f.seed,f.turn++); }
 
 // Pottering round its own spot, as a speed towards where it would like to be.
 function roam(f,dt) {
+  if (f.pose) return {vx:0,vy:0,vz:0}; // It goes on from here afterwards.
   const {pace} = kinds[f.kind], {home} = f;
   f.turn += dt*pace/home.wide*f.way;
   const x = home.x+f.water.x+home.wide*Math.sin(f.turn), z = home.z+f.water.z+home.wide*Math.cos(f.turn*1.31+1), depth = home.depth+.22*Math.sin(f.turn*1.7);
@@ -333,12 +341,18 @@ function roam(f,dt) {
   return {vx:dx*quick,vz:dz*quick,vy:clamp(depth-f.depth,-.5,.5)};
 }
 function go(f,vx,vy,vz,dt,time) {
+  if (f.pose) [vx,vy,vz,time] = [f.pose.speed*Math.sin(f.yaw),0,-f.pose.speed*Math.cos(f.yaw),.25];
   f.vx = near(f.vx,vx,dt,time);
   f.vy = near(f.vy,vy,dt,time);
   f.vz = near(f.vz,vz,dt,time);
 }
-// Turn towards a way to face, or the way it's going, no faster than `most`.
+// Turn towards a way to face, or the way it's going, no faster than `most`. For the camera, it always turns to that.
 function face(f,yaw,dt,most) {
+  if (f.pose) {
+    f.yaw += f.pose.turn(f,f.eye,dt);
+    f.spin = f.pose.spin;
+    return;
+  }
   const want = yaw ?? (Math.hypot(f.vx,f.vz)>.08 ? Math.atan2(f.vx,-f.vz) : f.yaw);
   f.spin = near(f.spin,clamp(turned(want-f.yaw)*3.2,-most,most),dt,.12);
   f.yaw += f.spin*dt;
@@ -348,7 +362,7 @@ function face(f,yaw,dt,most) {
 function aside(f,turtle,dt) {
   const p = from(turtle,f), soon = turtle.speed*curious.warned+1;
   let vx = 0, vz = 0;
-  if (p.ahead>-1.2 && p.ahead<soon && Math.abs(p.down)<2 && Math.abs(p.side)<curious.aside) {
+  if (!f.pose && p.ahead>-1.2 && p.ahead<soon && Math.abs(p.down)<2 && Math.abs(p.side)<curious.aside) {
     if (!f.side) f.side = p.side<0 ? -1 : 1;
     const go = clamp((curious.aside-p.side*f.side)/Math.max(.25,(p.ahead-.6)/Math.max(1,turtle.speed)),0,4.5);
     vx = Math.cos(turtle.heading)*f.side*go;
@@ -369,7 +383,7 @@ function aside(f,turtle,dt) {
 
 function wake(home) {
   const f = {home,kind:home.kind,seed:home.seed,x:home.x,z:home.z,depth:home.depth,yaw:home.yaw,pitch:0,roll:0,vx:0,vy:0,vz:0,sx:0,sz:0,side:0,turns:1,spin:0,aim:[0,0],
-    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0,kept:0,water:{x:0,z:0}};
+    age:home.seed,beat:home.seed,turn:home.seed,way:home.seed%2<1 ? -1 : 1,effort:0,shown:0,owed:0,kept:0,pose:null,eye:null,water:{x:0,z:0}};
   if (!home.fixed) {
     f.x += home.wide*Math.sin(f.turn);
     f.z += home.wide*Math.cos(f.turn*1.31+1);
@@ -387,8 +401,8 @@ export class CuriousFish {
     this.#look = 0;
   }
 
-  // `still` is for reduced motion. `asked` is the one with a box, and `looks` is true while the camera looks at it. `visit` hears about each one, and how big it looks from 0 to 1.
-  advance(turtle,dt,still=false,visit=()=>{},time=0,asked=null,looks=false) {
+  // `still` is for reduced motion. `asked` is the one with a box, `looks` is true while the camera looks at it, and `eye` is where that is once it's there. `visit` hears about each one, and how big it looks from 0 to 1.
+  advance(turtle,dt,still=false,visit=()=>{},time=0,asked=null,looks=false,eye=null) {
     const [clear,gone] = curious.sight;
     if ((this.#look -= dt)<=0 || !dt && !this.fish.length) {
       this.#look = curious.look;
@@ -397,6 +411,8 @@ export class CuriousFish {
     }
     for (const f of this.fish) {
       f.kept = f===asked ? looks ? 2 : 1 : 0;
+      f.eye = f===asked ? eye : null;
+      f.pose = f.eye && (f.pose ?? new Pose(f.kind,f.spin));
       // The ones that swim move with the water. The others hold on.
       if (!f.home.fixed) {
         const water = flow(f.home.x,f.home.z,f.home.depth,time);

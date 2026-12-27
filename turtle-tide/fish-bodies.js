@@ -81,11 +81,11 @@ const sway = `
   // Hardly any movement at the head and the most at the tip of the tail.
   p.x += swim.y*smoothstep(.12,1.,s)*(.35+.65*s)*sin(swim.x-5.6*s)+swim.z*s*s;
   if (skin.y>1.5) p.z += .4*(abs(position.x)-.05)*sin(swim.x*.9+1.);
-  // The camera follows the turtle through a school, so shrink one that's about to fill the screen.
-  p *= smoothstep(1.,2.8,distance(cameraPosition,instanceMatrix[3].xyz));
+  // The camera follows the turtle through a school, so shrink one that's about to fill the screen, unless it's what the camera is looking at.
+  if (swim.w<100.) p *= smoothstep(1.,2.8,distance(cameraPosition,instanceMatrix[3].xyz));
   skinned = skin;
   second = other;
-  design = swim.w;
+  design = mod(swim.w,100.);
 `;
 
 function material(solid) {
@@ -145,7 +145,7 @@ export function fishBodies(scene,solid,kinds,most) {
       swim.array[i*4] = f.beat;
       swim.array[i*4+1] = f.swing;
       swim.array[i*4+2] = f.bend;
-      swim.array[i*4+3] = design;
+      swim.array[i*4+3] = design+(f.whole ? 100 : 0);
     },
     done() {
       for (const {mesh,all} of Object.values(batches)) {
