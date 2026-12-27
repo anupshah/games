@@ -27,6 +27,7 @@ import { bleaching } from './bleaching.js';
 import { offering, subjects, What } from './what.js';
 import { whatBox } from './what-box.js';
 import { Closer, showable } from './look-closer.js';
+import { testHost } from './test-host.js';
 import { whatPanel } from './what-panel.js';
 import { bookIcon } from './book-icon.js';
 import { portraits } from './portraits.js';
@@ -682,6 +683,7 @@ play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
 document.querySelector('#again').onclick = relearn;
+if (testHost(location.hostname)) import('./try-menu.js').then(({tryMenu})=>tryMenu());
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
 retry.onclick = ()=>rides.retry();
 retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
