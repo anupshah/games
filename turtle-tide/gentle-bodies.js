@@ -67,16 +67,21 @@ export function whaleShark() {
   fin([0,.26,3.86],[0,2.18,4.92],.98,.20,.10,.10,16);
   fin([0,.20,3.86],[0,-1.05,4.52],.90,.18,.09,.14,14);
   for (const side of [-1,1]) {
-    fin([side*.97,-.52,-2.1],[side*2.30,-1.12,-.98],1.18,.32,.15,.34,16,side>0 ? 1.25 : 1.5);
-    fin([side*.40,-.42,1.02],[side*.76,-.72,1.45],.52,.16,.06,.08,8,side>0 ? 1.25 : 1.5);
-    // Its eye is very small for something so big, right at the corner of its mouth.
-    const [x,y,z] = [side*1.058,-.055,-4.32];
-    s.ball([x,y,z],[.055,.085,.10],[.30,.36,.38,0,4],12,8);
-    s.ball([x+side*.035,y,z-.01],[.032,.050,.055],[...dark,0,4],10,7);
-    s.ball([x+side*.062,y+.018,z-.026],[.008,.013,.013],[...shine,0,4],6,4);
+    fin([side*.837,-.46,-2.212],[side*2.30,-1.12,-.98],1.266,.32,.161,.34,16,side>0 ? 1.25 : 1.5);
+    fin([side*.31,-.345,.912],[side*.76,-.72,1.45],.61,.16,.071,.08,8,side>0 ? 1.25 : 1.5);
+    // Its eye is very small for something so big, right at the corner of its mouth. It's set into
+    // the skin halfway between two of the rings, and leans back as the skin does there.
+    const [front,back] = [-4.76,-4.6].map(z=>ring(z)[side>0 ? 0 : half]), [x,,z] = mix(front,back,.5), lean = (back[0]-front[0])/(back[2]-front[2]);
+    const ball = (out,up,ahead,[w,h,l],colour,sides,rows)=>s.tube(Array.from({length:rows+1},(_,i)=>{
+      const a = Math.PI*i/rows, r = Math.max(.02,Math.sin(a)), far = -ahead-l*Math.cos(a);
+      return [[x+side*out+lean*far,up-.055,z+far],[w*r,0,0],[0,h*r,0]];
+    }),sides,colour);
+    ball(0,0,0,[.055,.085,.10],[.30,.36,.38,0,4],12,8);
+    ball(.035,0,.01,[.032,.050,.055],[...dark,0,4],10,7);
+    ball(.062,.018,.026,[.008,.013,.013],[...shine,0,4],6,4);
   }
-  // Suckerfish riding along under its belly and behind its fin.
-  for (const [x,y,z,long] of [[.34,-.95,-1.35,.62],[-.12,-.93,-.72,.50],[-.60,-.68,-.25,.44]]) {
+  // Suckerfish under its belly and behind its fin, held on by the tops of their heads.
+  for (const [x,y,z,long] of [[.34,-.875,-1.35,.62],[-.12,-.855,-.72,.50],[-.60,-.605,-.25,.44]]) {
     s.tube([[-.5,.012,.008],[-.44,.05,.022],[-.28,.064,.045],[-.02,.055,.05],[.24,.032,.034],[.40,.012,.016],[.44,.008,.045],[.5,.004,.055]]
       .map(([t,w,h])=>[[x,y,z+t*long],[w*long*1.6,0,0],[0,h*long*1.6,0]]),10,(p,v)=>[...mix([.20,.24,.27],[.72,.76,.76],smooth(.5,.1,Math.abs(v))*.7),0,4]);
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import test from 'node:test';
 import { Danger } from '../danger.js';
 import { animals, inView, shell } from '../encounters.js';
@@ -11,6 +12,12 @@ import { looking } from '../alongside.js';
 import { frameFace } from '../face.js';
 import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../swim.js';
 import { beside, big, facing, feeding, gliding, meeting } from '../whale-shark.js';
+
+// Enough of Three.js to build the whale shark and look at its corners.
+registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
+  export class Float32BufferAttribute { constructor(array) { this.array = array; } }
+  export class BufferGeometry { attributes = {}; setAttribute(name,value) { this.attributes[name] = value; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }`)}});
+const {swinging,whaleShark} = await import('../gentle-bodies.js');
 
 const steps = seconds=>Math.round(seconds/step);
 const start = {nurse:{x:-79,z:-35,heading:0}, whaleshark:{x:-220,z:-580,heading:2}, sunfish:{x:-220,z:-580,heading:2}, submarine:{x:-220,z:-580,heading:2}};
@@ -335,6 +342,71 @@ test('by a whale shark’s face its open mouth and the turtle are well inside th
       for (const ahead of [-1,1]) inside(place({...body},ahead,0),.97);
     });
     assert.ok(wide>feeding.wide*.95,`${at}: ${wide}`);
+  }
+});
+
+// The whale shark's corners as [x, y, z], how far round and which part, and its faces.
+function whaleMesh() {
+  const {attributes:{position,marks},faces} = whaleShark(), corners = [], joins = [];
+  for (let i=0; i<position.array.length/3; i++) corners.push([...position.array.slice(3*i,3*i+3),...marks.array.slice(2*i,2*i+2)]);
+  for (let i=0; i<faces.length; i+=3) joins.push(faces.slice(i,i+3));
+  return {corners,skin:joins.filter(f=>f.every(i=>corners[i][4]===0))};
+}
+// How far along a line from `p` it goes through each of some faces, in both directions.
+function crossings(p,way,faces) {
+  const sub = (a,b)=>a.map((n,k)=>n-b[k]), dot = (a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  const cross = (a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+  return faces.flatMap(([a,b,c])=>{
+    const e = sub(b,a), f = sub(c,a), h = cross(way,f), flat = dot(e,h), s = sub(p,a), q = cross(s,e), u = dot(s,h)/flat, v = dot(way,q)/flat;
+    return u>=0 && v>=0 && u+v<=1 ? [dot(f,q)/flat] : [];
+  });
+}
+const middle = list=>[0,1,2].map(k=>list.reduce((sum,p)=>sum+p[k],0)/list.length);
+
+test('a whale shark’s eyes stay set into its head all through the meeting, whichever way it turns and however wide its mouth is', () => {
+  // The bends are the game's own, from the shader.
+  const turning = 'p.xz = cos(turning)*p.xz+sin(turning)*vec2(-p.z,p.x);';
+  assert.ok(swinging.includes(turning));
+  const bend = new Function('p','marks','act','towards','beat','effort',`
+    const {cos,sin} = Math, smoothstep = (a,b,x)=>{ const t = Math.min(1,Math.max(0,(x-a)/(b-a))); return t*t*(3-2*t); };
+    let shown, around, part;
+    ${swinging.replace(turning,'[p.x,p.z] = [cos(turning)*p.x-sin(turning)*p.z,cos(turning)*p.z+sin(turning)*p.x];').replaceAll('float ','let ')}
+    return [p.x,p.y,p.z];`);
+  const {corners,skin} = whaleMesh();
+  const eyes = [-1,1].map(side=>{
+    const all = corners.filter(([x,,z,,part])=>part===4 && z<-4 && x*side>0);
+    const cheek = skin.filter(f=>f.every(i=>corners[i][0]*side>.5 && corners[i][2]<-3.8));
+    return {ball:all.slice(0,108),pupil:all.slice(108,188),cheek:cheek.map(f=>f.map(i=>corners[i]))};
+  });
+  for (const side of [-1,1]) {
+    let i = 0, wide = 0, turned = 0, shut = 9;
+    meet(side,{},({shark:m})=>{
+      if (i++%15) return;
+      [wide,turned,shut] = [Math.max(wide,m.act),Math.max(turned,m.towards*side),Math.min(shut,m.act)];
+      const now = ([x,y,z,x2,y2])=>bend({x,y,z},{x:x2,y:y2},m.act,m.towards,m.phase+m.beat,1);
+      for (const {ball,pupil,cheek} of eyes) {
+        const at = middle(ball.map(now)), out = middle(pupil.map(now)).map((n,k)=>n-at[k]), long = Math.hypot(...out);
+        const gap = Math.min(...crossings(at,out.map(n=>n/long),cheek.map(f=>f.map(now))).map(Math.abs));
+        assert.ok(gap<.02,`side ${side}, mouth ${m.act.toFixed(2)}, turned ${m.towards.toFixed(2)}: the middle of an eye is ${gap.toFixed(3)} from the skin`);
+      }
+    });
+    assert.ok(wide>feeding.wide*.95 && turned>.9 && shut<.15,`${wide} ${turned} ${shut}`);
+  }
+});
+
+test('a whale shark’s side fins start inside its body, and its suckerfish touch its belly', () => {
+  const {corners,skin} = whaleMesh(), faces = skin.map(f=>f.map(i=>corners[i]));
+  for (const part of [1.25,1.5]) {
+    const fins = corners.filter(c=>c[4]===part);
+    for (const root of [fins.slice(0,8),fins.slice(136,144)]) for (const p of root) {
+      assert.equal(crossings(p,[.001,1,.0013],faces).filter(far=>far>0).length%2,1,`${p}`);
+    }
+  }
+  const fish = corners.filter(([,,z,,part])=>part===4 && z>-4);
+  assert.equal(fish.length,240);
+  for (let i=0; i<240; i+=80) {
+    const gap = Math.min(...fish.slice(i,i+80).map(p=>Math.min(...crossings(p,[0,1,0],faces))));
+    assert.ok(gap<0 && gap>-.03,`${gap}`);
   }
 });
 
