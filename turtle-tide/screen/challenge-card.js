@@ -44,7 +44,7 @@ export function challengeCard(portraits,show) {
     }
     element.hidden = false;
     element.style.opacity = alpha.toFixed(2);
-    more(!!now && shown && shows,looking,facts[now?.kind]?.called);
+    more(!!now && !now.breathe && shown && shows,looking,facts[now?.kind]?.called);
     if (!now) return;
     if (showing!==now) {
       showing = now;
@@ -53,14 +53,14 @@ export function challengeCard(portraits,show) {
       paper.clearRect(0,0,canvas.width,canvas.height);
       if (image) paper.drawImage(image,0,0);
     }
-    const words = done ? praise[now.words.startsWith('Find') ? 'find' : 'other'] : now.words;
+    const words = done ? praise[now.words.startsWith('Find') ? 'find' : 'other'] : now.breathe ? 'Come up for air' : now.words;
     if (label.textContent!==words) label.textContent = words;
     const count = done ? '+'+asking.fish+' fish' : now.left ? String(now.left) : '';
     if (number.textContent!==count) number.textContent = count;
     element.dataset.done = done;
-    element.dataset.short = !done && age>asking.reads;
+    element.dataset.short = !done && !now.breathe && age>(now.travel ? asking.travelReads : asking.reads);
     element.dataset.arrow = way!==null;
     if (way!==null) arrow.style.rotate = way.toFixed(3)+'rad';
-    say(now.kind+done,done ? words+' '+asking.fish+' more fish.' : words+'.'+(way===null ? '' : ' It’s '+(Math.abs(way)<.5 ? 'ahead' : way<0 ? 'to the left' : 'to the right')+'.'));
+    say(now.kind+done+!!now.breathe,done ? words+' '+asking.fish+' more fish.' : words+'.'+(way===null ? '' : ' It’s '+(Math.abs(way)<.5 ? 'ahead' : way<0 ? 'to the left' : 'to the right')+'.'));
   }};
 }

@@ -297,6 +297,17 @@ export class Paddlers {
   // Somebody who's dropping something or picking it up.
   get worker() { return this.people.find(p=>p.job); }
 
+  // Banks with people on them, or with people ready to come out when the turtle is in sight.
+  get destinations() {
+    return sandbanks.at.filter((bank,i)=>this.#bank===bank || !this.#left[i] && (this.#soon || this.#random(i)()<paddling.some));
+  }
+
+  #random(i) {
+    const random = randomSource(1+(this.#seed*48271+i*7919)%2147483646);
+    for (let n=0; n<5; n++) random();
+    return random;
+  }
+
   // Put the people there at once, for a dive that starts in sight of them.
   settle(turtle,welcome) {
     this.#look(turtle,welcome,true);
@@ -360,8 +371,7 @@ export class Paddlers {
   }
 
   #fill(bank,i) {
-    const random = randomSource(1+(this.#seed*48271+i*7919)%2147483646);
-    for (let n=0; n<5; n++) random();
+    const random = this.#random(i);
     if (!this.#soon && random()>paddling.some) return;
     const who = [...folk], [least,most] = paddling.people, many = least+Math.floor(random()*(most-least+1)), found = [];
     // Somebody grown up is always there with the children.

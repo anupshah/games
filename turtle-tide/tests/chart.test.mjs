@@ -4,6 +4,8 @@ import { channels } from '../sea/areas.js';
 import { banks } from '../sea/banks.js';
 import { Chart, charting, describe, placeAt, placesBy, plenty, trial } from '../screen/chart.js';
 import { kinds } from '../sea/coral-reef.js';
+import { forest } from '../sea/kelp.js';
+import { filled } from '../screen/book.js';
 import { bubble, here, palmBy } from '../screen/map.js';
 import { preferences } from '../dive/preferences.js';
 import { roomFor } from '../turtle/swim.js';
@@ -216,6 +218,15 @@ test('it points the way the turtle faces, with the beach along the bottom', () =
   assert.deepEqual([out.turtle.turn, right.turtle.turn, chart.view({x: 0, z: -400, heading: 7*Math.PI}).turtle.turn], [0, 90, 180]);
   assert.ok(chart.view({x: 0, z: -100, heading: 0}).turtle.y > out.turtle.y);
   assert.ok(chart.view({x: 90, z: -400, heading: 0}).turtle.x > out.turtle.x);
+});
+
+test('the kelp forest has its book page when the turtle reaches any edge', () => {
+  for (const angle of [0,Math.PI/2,Math.PI,3*Math.PI/2]) {
+    const chart = new Chart(), point = {x:forest.at.x+forest.wide*Math.sin(angle),z:forest.at.z+forest.wide*Math.cos(angle)};
+    chart.look(point);
+    assert.ok(chart.found.has('kelp/0/0'));
+    assert.ok(filled({},chart.found.keys()).includes('kelp'));
+  }
 });
 
 test('once found, the kelp forest is on the map from the start of a dive, and little has to shrink for it', () => {

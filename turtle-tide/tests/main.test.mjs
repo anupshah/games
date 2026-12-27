@@ -68,7 +68,7 @@ const stubs = {
   './screen/sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './life/creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './people/submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
-  './life/wildlife.js': 'export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
+  './life/wildlife.js': 'export const raysNear = () => []; export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './people/litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './people/trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './rides/ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
@@ -4023,11 +4023,11 @@ test('looking at what a challenge asks for never counts as finding it, and the c
   globalThis.boxed = subject => { seen.subject = subject; };
   globalThis.carded = (challenge, way, dt, idle, shows, looking) => Object.assign(seen, {challenge, shows, looking});
   globalThis.beside = (swim, add) => {
-    if (seen.challenge?.now?.kind !== 'stingray' || !seen.placed) Object.assign(at, {x: swim.x+22*Math.sin(swim.heading), z: swim.z-22*Math.cos(swim.heading), depth: 5});
+    if (seen.challenge?.now?.kind !== 'stingray' || !seen.placed) Object.assign(at, {x: swim.x+22*Math.sin(swim.heading), z: swim.z-22*Math.cos(swim.heading), depth: swim.depth+1});
     seen.placed ||= seen.challenge?.now?.kind === 'stingray';
     add('stingray', m, at);
   };
-  const game = await load('?try=challenge&seed=3');
+  const game = await load('?try=challenge&target=stingray&seed=3');
   begin(game);
   for (let i = 0; i < 200 && !seen.shows; i++) game.frame();
   assert.ok(seen.shows && !seen.looking && !seen.subject);

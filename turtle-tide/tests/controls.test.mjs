@@ -43,7 +43,7 @@ const stubs = {
   './life/turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
   './turtle/zap-body.js': 'export const zapBody = () => () => {};',
   './people/paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
-  './life/wildlife.js': 'export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
+  './life/wildlife.js': 'export const raysNear = () => []; export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
   './screen/book-icon.js': 'export const bookIcon = () => ({finding: false, ready: true, tell() {}, hush() {}, find(picture, called, then) { then(); }, drop() {}, bounce() {}, fly() {}});',
   './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
   './screen/what-box.js': 'export const whatBox = () => ({sees: () => false, draw() {}});',
