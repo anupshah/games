@@ -41,7 +41,6 @@ const ASSETS = [
   basePath + 'meadow-hop/rabbit-motion.js',
   basePath + 'turtle-tide.html',
   basePath + 'turtle-tide/style.css',
-  basePath + 'turtle-tide/lesson.css',
   basePath + 'turtle-tide/main.js',
   basePath + 'turtle-tide/sculpt.js',
   basePath + 'turtle-tide/state.js',

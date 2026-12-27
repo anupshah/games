@@ -302,7 +302,6 @@ const awake = study ? null : phone(game);
 window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
-if (learning()) showLesson ??= picture(); // Its styles load while the player looks at the start screen.
 const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings,showMe);
 const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys()), icon = study ? null : bookIcon(browse,()=>gentle.matches);
 const ready = !params.has('at');
@@ -1384,11 +1383,10 @@ function skip() {
   game.update({learnt:finished});
 }
 function instruct(across,down) {
-  if (showLesson.failed) return lesson.skip(); // There's no picture to show.
   const caught = shoal.collected.size-had;
   had = shoal.collected.size;
   lesson.advance(swim,{across,down,entering,caught,breathing:air.breathing,time,how:game.steering,tilts:game.tilt,
-    clear:!air.warning && !(air.breathing && air.age<1) && !menaced() && showLesson.ready},step,(event,p)=>{
+    clear:!air.warning && !(air.breathing && air.age<1) && !menaced()},step,(event,p)=>{
     if (event==='catch') return catchFish(p.f,p.x,p.y,p.z);
     if (event==='done') {
       guide.told ||= lesson.step==='fish';

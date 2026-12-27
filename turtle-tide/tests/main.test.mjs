@@ -59,7 +59,7 @@ const stubs = {
   './screen/arrow.js': 'export const arrow = () => (...args) => globalThis.pointed?.(...args);',
   './screen/speech.js': 'export const speech = () => (...args) => globalThis.spoke?.(...args);',
   './screen/message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
-  './screen/lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {ready: true, failed: false, draw(...args) { globalThis.lessoned?.(...args); }}; };',
+  './screen/lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {draw(...args) { globalThis.lessoned?.(...args); }}; };',
   './screen/welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
   './sea/effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rides/rainbow.js': 'export const rainbowFish = () => () => [];',

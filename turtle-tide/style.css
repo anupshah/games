@@ -22,8 +22,11 @@ h1 {
   line-height: 1.12;
   text-shadow: 0 .055em #007683, 0 .095em #034c68, 0 .11em .28em #01455c99;
   rotate: -3deg;
+  &:focus { outline: none; } /* It's only focused for screen readers. */
+  @media (prefers-reduced-motion: no-preference) {
+    [data-phase=ready] & { animation: bob 5s ease-in-out infinite; }
+  }
 }
-h1:focus { outline: none; } /* It's only focused for screen readers. */
 #goals {
   display: flex;
   flex-wrap: wrap;
@@ -83,8 +86,8 @@ kbd {
   background: #002e49d9;
   font: inherit;
   text-shadow: none;
+  & + & { margin-left: 0; }
 }
-kbd + kbd { margin-left: 0; }
 @media not (any-pointer: coarse) { .touch { display: none !important; } }
 @media not (any-pointer: fine) { .keys { display: none; } }
 button {
@@ -191,16 +194,27 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   justify-content: flex-end;
   gap: 8px;
 }
-#met { margin-right: auto; [data-phase=break] & { display: none; } }
-#met { gap: .4em; white-space: nowrap; & svg { flex: none; width: 1.4em; stroke-width: 2.2; } }
+#met {
+  gap: .4em;
+  margin-right: auto;
+  white-space: nowrap;
+  & svg { flex: none; width: 1.4em; stroke-width: 2.2; }
+  [data-phase=break] & { display: none; }
+}
 #met, #cog {
   min-width: 88px;
   min-height: 44px;
   padding: 0 14px;
   font-size: 14px;
 }
-#cog { display: flex; align-items: center; justify-content: center; gap: .4em; & svg { flex: none; width: 1.4em; stroke-width: 2.2; } }
-@media (width < 480px) { #cog { min-width: 48px; padding: 0; & span { display: none; } } }
+#cog {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4em;
+  & svg { flex: none; width: 1.4em; stroke-width: 2.2; }
+  @media (width < 480px) { min-width: 48px; padding: 0; & span { display: none; } }
+}
 #settings {
   width: min(94vw, 340px);
   padding: 16px 18px 20px;
@@ -272,6 +286,7 @@ aside {
   padding: var(--top) var(--right) 0 var(--left);
 }
 .instruments {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: clamp(4px,1.5vw,12px);
@@ -282,7 +297,6 @@ aside {
 }
 #pause svg { stroke-width: 4; }
 /* The top row is full on an upright phone, so the book goes under the pause button, beside the energy bar. */
-.instruments { position: relative; }
 #book {
   & svg { width: 1.5em; stroke-width: 2.2; }
   @media not ((min-width: 700px) or ((min-width: 540px) and (max-height: 500px))) { position: absolute; top: calc(var(--tall) + 4px); right: 0; }
@@ -311,17 +325,41 @@ aside {
 }
 /* Oxygen and energy share one bar, so they can be read the same way. */
 .pill.bar { flex-direction: column; gap: 4px; max-width: 260px; }
-#reserve { color: #74fdeb; }
+#reserve {
+  position: relative;
+  z-index: 2;
+  color: #74fdeb;
+  [data-warning=up] & { color: #ffe370; }
+  [data-warning=urgent] & {
+    color: #ff956b;
+    & .gauge { background: repeating-linear-gradient(115deg,#783327 0 4px,#4c2131 4px 8px); }
+  }
+  /* What a bump has just taken, between the oxygen that's left and the depth. */
+  &[data-lost]:not([data-lost=''])::after {
+    content: attr(data-lost);
+    position: absolute;
+    z-index: 2;
+    top: .3em;
+    left: 54%;
+    font-size: .85em;
+    white-space: nowrap;
+    line-height: 1.1;
+    padding: 0 .2em;
+    border: 2px solid #ffe3a3;
+    border-radius: 10px;
+    background: #a81a12;
+    color: white;
+    font-weight: 900;
+  }
+}
 #energy {
   color: #c4f550;
+  transform-origin: top left;
   &[data-level=fair] { color: #ffbe45; }
   &[data-level=low] { color: #ff9d94; }
   & svg { width: .85em; fill: currentColor; vertical-align: -.1em; }
-}
-/* It throbs at amber, and faster, further and brighter at red. The low oxygen
-   warning is more urgent, so the bar keeps still while that shows. */
-#energy {
-  transform-origin: top left;
+  /* It throbs at amber, and faster, further and brighter at red. The low oxygen
+     warning is more urgent, so the bar keeps still while that shows. */
   &[data-level=fair] { --swell: .06; --glow: 14px; --lit: 82%; --ring: 7px; --pace: 1.3s; --blaze: #d07a00; --flash: #fff1c9; }
   &[data-level=low] { --swell: .13; --glow: 30px; --lit: 100%; --ring: 14px; --pace: .85s; --blaze: #e3261c; --flash: #fff; }
   &:is([data-level=fair],[data-level=low]) { animation: throb var(--pace) ease-in-out infinite; }
@@ -329,6 +367,8 @@ aside {
   @media (prefers-reduced-motion: reduce) {
     &:is([data-level=fair],[data-level=low]) { --swell: 0; --ring: 2px; }
   }
+  /* It has more to say than the oxygen bar, and mustn't cover the number. */
+  &.bar[data-won]:not([data-won=''])::after { top: .35em; padding: 0 .3em; font-size: .68em; }
 }
 /* Quick to swell and slower to settle, with a ring that spreads out from it. */
 @keyframes throb {
@@ -353,35 +393,35 @@ aside {
 #drain { transition: transform 1s linear; }
 .reading { width: 100%; display: flex; justify-content: space-between; align-items: baseline; white-space: nowrap; }
 #depth { color: white; font-size: .82em; }
-.bar .gauge { position: relative; }
-.bar[data-won]:not([data-won='']) {
-  border-color: #ffe04f;
-  outline: 3px solid #ffe04f;
-  box-shadow: 0 0 24px 6px #ffd34fb3;
-  position: relative;
-  z-index: 2;
-  /* What it has just won, in gold. */
-  & .gauge { height: 9px; }
-  & .gauge::after { content: ''; position: absolute; inset: 0 0 0 auto; width: calc(100% * var(--grown, 0)); background: #ffe04f; }
-  &::after {
-    content: attr(data-won);
-    position: absolute;
+.bar {
+  & .gauge { position: relative; }
+  &[data-won]:not([data-won='']) {
+    border-color: #ffe04f;
+    outline: 3px solid #ffe04f;
+    box-shadow: 0 0 24px 6px #ffd34fb3;
+    position: relative;
     z-index: 2;
-    top: .15em;
-    right: .5em;
-    padding: 0 .4em;
-    border-radius: 10px;
-    background: #ffe04f;
-    color: #2b1500;
-    text-shadow: none;
-    font-weight: 1000;
-    line-height: 1.25;
-    white-space: nowrap;
+    /* What it has just won, in gold. */
+    & .gauge { height: 9px; }
+    & .gauge::after { content: ''; position: absolute; inset: 0 0 0 auto; width: calc(100% * var(--grown, 0)); background: #ffe04f; }
+    &::after {
+      content: attr(data-won);
+      position: absolute;
+      z-index: 2;
+      top: .15em;
+      right: .5em;
+      padding: 0 .4em;
+      border-radius: 10px;
+      background: #ffe04f;
+      color: #2b1500;
+      text-shadow: none;
+      font-weight: 1000;
+      line-height: 1.25;
+      white-space: nowrap;
+    }
+    @media (prefers-reduced-motion: no-preference) { animation: prize .6s cubic-bezier(.2,1.5,.4,1); }
   }
-  @media (prefers-reduced-motion: no-preference) { animation: prize .6s cubic-bezier(.2,1.5,.4,1); }
 }
-/* It has more to say than the oxygen bar, and mustn't cover the number. */
-#energy.bar[data-won]:not([data-won=''])::after { top: .35em; padding: 0 .3em; font-size: .68em; }
 @keyframes prize { from { scale: 1; } 40% { scale: 1.12; } }
 .gauge { width: 100%; height: 6px; border-radius: 8px; overflow: hidden; background: #000e26a6; }
 #fill, #charge, #drain { height: 100%; background: currentColor; transform-origin: left; border-radius: inherit; }
@@ -396,13 +436,6 @@ aside {
   border: 3px solid #fff3b0;
   background: linear-gradient(#0a5a80, #063a5c);
 }
-#hint[data-from=stars] {
-  max-width: 14.5em; /* Browsers measure every line at the size of the first one. */
-  text-align: center;
-  &::first-line { font-size: 1.7em; line-height: 1.1; color: #ffe04f; }
-}
-#hint .won { color: #b9ff7a; font-weight: 1000; }
-#hint:has(.won)[data-from=treat] { text-align: center; &::first-line { font-size: 1.35em; color: #ffe04f; } }
 svg.loop { width: 1em; stroke: #ffe04f; stroke-width: 4; vertical-align: -.14em; }
 svg.fish { width: 1.35em; fill: #ffcf35; stroke: none; vertical-align: -.08em; & circle { fill: #193d4d; } }
 svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
@@ -469,6 +502,10 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   font-weight: 850;
   text-wrap: balance;
   white-space: pre-line;
+  /* It starts by the turtle, which message.js works out from here. */
+  transform-origin: 0 0;
+  position: relative;
+  z-index: 1;
   &:is([data-from=guide], [data-from=play], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
   &:is([data-from=danger], [data-from=bite], [data-from=litter], [data-from=ship]) {
@@ -479,15 +516,25 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
     border: 4px solid #2b1500;
   }
   &[data-from=bite] { font-size: min(clamp(30px, 4.8dvh, 44px), 9.6vw); color: #fff; background: #c4200f; border-color: #fff; }
-  /* It starts by the turtle, which message.js works out from here. */
-  transform-origin: 0 0;
-  position: relative;
-  z-index: 1;
+  &[data-from=stars] {
+    max-width: 14.5em; /* Browsers measure every line at the size of the first one. */
+    text-align: center;
+    &::first-line { font-size: 1.7em; line-height: 1.1; color: #ffe04f; }
+  }
+  & .won { color: #b9ff7a; font-weight: 1000; }
+  &:has(.won)[data-from=treat] { text-align: center; &::first-line { font-size: 1.35em; color: #ffe04f; } }
 }
 #stats { font-size: 12px; }
 /* A plastic bag has caught a flipper, or the turtle is in a net. The red edge and the words stay steady: nothing flashes. */
-#snagged { display: none; position: absolute; inset: 0; pointer-events: none; border: 6px solid #e8362b; box-shadow: inset 0 0 26px 6px #e8362bb3; }
-[data-snag]:not([data-snag='']) #snagged { display: block; }
+#snagged {
+  display: none;
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 6px solid #e8362b;
+  box-shadow: inset 0 0 26px 6px #e8362bb3;
+  [data-snag]:not([data-snag='']) & { display: block; }
+}
 [data-snag=net] #snag .bag, [data-snag=bag] #snag .net { display: none; }
 #snag {
   display: flex;
@@ -513,62 +560,41 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   & small svg { width: 1.1em; fill: none; stroke: #fff; stroke-width: 3.4; overflow: visible; }
   & small circle { fill: #fff; }
   & small[data-way=tilt] svg { width: 1.8em; }
+  /* While the oxygen warning shows, it has the words, and the bag or the net stays as a picture. */
+  [data-warning]:not([data-warning='']) & { margin-top: 18px; padding: .3em; & span { display: none; } }
 }
-/* While the oxygen warning shows, it has the words, and the bag or the net stays as a picture. */
-[data-warning]:not([data-warning='']) #snag { margin-top: 18px; padding: .3em; & span { display: none; } }
-/* What a bump has just taken, between the oxygen that's left and the depth. */
-#reserve { position: relative; z-index: 2; }
-#reserve[data-lost]:not([data-lost=''])::after {
-  content: attr(data-lost);
-  position: absolute;
-  z-index: 2;
-  top: .3em;
-  left: 54%;
-  font-size: .85em;
-  white-space: nowrap;
-  line-height: 1.1;
-  padding: 0 .2em;
-  border: 2px solid #ffe3a3;
-  border-radius: 10px;
-  background: #a81a12;
-  color: white;
-  font-weight: 900;
-}
-[data-warning=up] #reserve { color: #ffe370; }
-[data-warning=urgent] {
-  & #reserve { color: #ff956b; }
-  & #reserve .gauge { background: repeating-linear-gradient(115deg,#783327 0 4px,#4c2131 4px 8px); }
-}
-/* The panel throbs with the heartbeat, which stays under three beats a second. */
-[data-warning]:not([data-warning='']) #notice {
-  margin-top: 14px;
-  padding: .45em .9em;
-  font-size: clamp(22px, 3.6dvh, 32px);
-  font-weight: 900;
-  background: color-mix(in oklab, #c9170f calc(var(--alarm) * 100%), #cf6200);
-  border: 3px solid #ffe3a3;
-  border-radius: 18px;
-  box-shadow: 0 0 calc(8px + 26px * var(--throb)) color-mix(in oklab, #ff3b1f calc(var(--alarm) * 100%), #ffa62b);
-  transform-origin: top;
-  scale: calc(1 + .16 * var(--alarm));
-  @media (prefers-reduced-motion: no-preference) {
-    scale: calc(1 + .16 * var(--alarm) + .1 * var(--throb));
+#notice {
+  /* The panel throbs with the heartbeat, which stays under three beats a second. */
+  [data-warning]:not([data-warning='']) & {
+    margin-top: 14px;
+    padding: .45em .9em;
+    font-size: clamp(22px, 3.6dvh, 32px);
+    font-weight: 900;
+    background: color-mix(in oklab, #c9170f calc(var(--alarm) * 100%), #cf6200);
+    border: 3px solid #ffe3a3;
+    border-radius: 18px;
+    box-shadow: 0 0 calc(8px + 26px * var(--throb)) color-mix(in oklab, #ff3b1f calc(var(--alarm) * 100%), #ffa62b);
+    transform-origin: top;
+    scale: calc(1 + .16 * var(--alarm));
+    @media (prefers-reduced-motion: no-preference) {
+      scale: calc(1 + .16 * var(--alarm) + .1 * var(--throb));
+    }
   }
-}
-/* On a phone, which way to drag or tilt goes under the warning's own words. */
-#notice small {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .4em;
-  margin-top: .1em;
-  font-size: .8em;
-  & svg { width: 1.1em; stroke-width: 3.4; overflow: visible; }
-  & circle { fill: currentColor; }
-  &[data-way=tilt] svg { width: 1.8em; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  #notice small[data-way=drag] svg { animation: pull 1.1s ease-in-out infinite; }
+  /* On a phone, which way to drag or tilt goes under the warning's own words. */
+  & small {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: .4em;
+    margin-top: .1em;
+    font-size: .8em;
+    & svg { width: 1.1em; stroke-width: 3.4; overflow: visible; }
+    & circle { fill: currentColor; }
+    &[data-way=tilt] svg { width: 1.8em; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & small[data-way=drag] svg { animation: pull 1.1s ease-in-out infinite; }
+  }
 }
 @keyframes pull { from { translate: 0 -.22em; } 60%, 100% { translate: 0 .22em; } }
 /* The guide is a bubble with a pointer in it, so it isn't mistaken for the
@@ -601,6 +627,9 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
       & .ring { animation: spread 1s ease-out infinite; }
       & .point { animation-name: ink, nudge; }
     }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    & .fish { animation: nudge 1.8s ease-in-out infinite; }
   }
 }
 @keyframes flash { 35% { fill: #ffd23f; stroke: #fffbe6; } }
@@ -766,10 +795,8 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
   @media (prefers-reduced-motion: no-preference) {
     &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
   }
-}
-/* The corner of a large screen is a long way from where the player is looking. what-box.js has the same sizes. */
-@media (min-width: 900px) and (min-height: 600px) {
-  #challenge { top: max(var(--top) + 2*var(--tall) + 14px, 18dvh); left: max(var(--left), 50% - 450px); }
+  /* The corner of a large screen is a long way from where the player is looking. what-box.js has the same sizes. */
+  @media (min-width: 900px) and (min-height: 600px) { top: max(var(--top) + 2*var(--tall) + 14px, 18dvh); left: max(var(--left), 50% - 450px); }
 }
 /* A road sign's shape, so it doesn't rely on its colour, with a pointer that goes
    round it. sign.js sets where it is and how big. */
@@ -877,9 +904,7 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
     &:nth-of-type(6) { --x: 118%; --size: .07em; --wait: .02s; }
   }
   &.leaving { opacity: 0; }
-}
-@media (prefers-reduced-motion: no-preference) {
-  .beat {
+  @media (prefers-reduced-motion: no-preference) {
     & b { animation: var(--enter,rise) .5s cubic-bezier(.2,1.5,.4,1) backwards, bob 1.6s .5s ease-in-out infinite; }
     & i { animation: bubble .95s var(--wait) ease-out; }
     &[data-cue='2'] { --enter: sway; }
@@ -887,8 +912,6 @@ svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
     &:is([data-cue='Swim!'],[data-cue='Go!']) { --enter: splash; }
     &.leaving { animation: leave .3s ease-in; }
   }
-  #guide .fish { animation: nudge 1.8s ease-in-out infinite; }
-  [data-phase=ready] h1 { animation: bob 5s ease-in-out infinite; }
 }
 @keyframes rise { from { transform: translateY(.8em) scale(.8,1.2); opacity: 0; } }
 @keyframes sway { from { transform: translateX(-.9em) rotate(-32deg); opacity: 0; } }
@@ -1033,6 +1056,10 @@ dialog {
     & small { display: block; margin-top: .15em; font-size: 14px; color: #cdeef7; }
     & a { display: inline-block; padding: .3em .2em; color: #a5fff2; text-underline-offset: .2em; &:focus-visible { outline: 3px solid white; border-radius: 8px; } }
   }
+  /* The coral has the most to say, so its picture is smaller. */
+  &[data-kind=coral] {
+    @media (orientation: portrait) { & canvas, & img { aspect-ratio: 2 / 1; } }
+  }
 }
 #animals {
   width: min(94vw, 640px);
@@ -1159,10 +1186,6 @@ dialog {
 }
 @keyframes tap { 0%, 60%, 100% { translate: 5px 16px; } 25%, 40% { translate: 0 0; } }
 @keyframes drift { to { translate: var(--far, 0 -6px); } }
-/* The coral has the most to say, so its picture is smaller. */
-#animal[data-kind=coral] {
-  @media (orientation: portrait) { & canvas, & img { aspect-ratio: 2 / 1; } }
-}
 /* A small phone held upright. */
 @media (max-height: 640px) and (orientation: portrait) {
   #animal {
@@ -1253,3 +1276,162 @@ dialog {
 @media (max-height: 500px) and (max-width: 760px) {
   :is([data-phase=finished], [data-phase=over], [data-phase=met], [data-phase=break]) #result { top: calc(var(--top) + 13dvh); }
 }
+/* The picture and words of the first lesson. lesson-view.js adds them, and moves them. */
+#lesson {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: grid;
+  justify-items: end;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100vw - 20px);
+  /* It's plain and small, because it isn't what to do next. */
+  & button {
+    gap: .3em;
+    min-width: 92px;
+    min-height: 48px;
+    border: 2px solid #dffcff;
+    background: #06455fe6;
+    font-size: 18px;
+    font-weight: 850;
+    pointer-events: auto;
+    touch-action: none;
+    &:active { translate: none; filter: brightness(1.2); }
+    &:focus-visible { outline-offset: 2px; }
+  }
+  &[data-done=true] button { visibility: hidden; }
+  & .card {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto auto;
+    align-items: center;
+    gap: 5px .6em;
+    overflow: hidden;
+    padding: 6px .9em 12px 6px;
+    border: 2px solid #ffe77a;
+    border-radius: 20px;
+    background: #06587ae6;
+    box-shadow: 0 3px 10px #00274080;
+    font-size: clamp(19px, 2.7dvh, 25px);
+    font-weight: 900;
+    line-height: 1.15;
+    text-align: left;
+    & > b { grid-column: 1 / -1; padding: 0 .3em; color: #ffe77a; font-size: .86em; font-weight: 1000; }
+    & p { margin: 0; max-width: 8.5em; font: inherit; text-wrap: balance; }
+    & p b { display: block; color: #ffe77a; font-weight: 1000; }
+    & p kbd { margin: 0; min-width: 1.4em; text-align: center; }
+    /* It fills up while the player does it. */
+    & .bar { position: absolute; left: 0; bottom: 0; width: 100%; height: 7px; background: #8dff9a; transform-origin: 0 0; }
+    [data-done=true] & { border-color: #8dff9a; }
+    @media (orientation: landscape) { grid-template-columns: auto; justify-items: center; padding: 6px 10px 12px; & p { text-align: center; } }
+  }
+  & .scene {
+    position: relative;
+    flex: none;
+    width: 158px;
+    height: 86px;
+    overflow: hidden;
+    border-radius: 14px;
+    background: linear-gradient(#5fdbe6, #0f7fae);
+    & > * { position: absolute; }
+    /* It lies flat, and its far edge is further away. */
+    & .flat {
+      left: 14px;
+      top: -6px;
+      width: 62px;
+      height: 100px;
+      border: 4px solid #14384a;
+      border-radius: 12px;
+      background: #d8f6ff;
+      transform: perspective(150px) rotateX(48deg);
+    }
+    & .path { position: absolute; left: 50%; top: 50%; width: 8px; height: 34px; margin: -34px -4px; border-radius: 8px; background: #ffbd36; transform-origin: 50% 100%; }
+    & .thumb {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 26px;
+      height: 96px;
+      margin: -14px -13px;
+      border: 3px solid #14384a;
+      border-radius: 13px;
+      background: #ffe0a3;
+      &::after { content: ''; position: absolute; inset: 3px 4px auto; height: 15px; border-radius: 7px 7px 5px 5px; background: #fff6df; }
+    }
+    & kbd { position: absolute; display: none; width: 25px; min-width: 0; height: 30px; margin: 0; border: 2px solid #14384a; border-radius: 6px; background: #fffdf0; color: #14384a; font-size: 18px; line-height: 26px; text-align: center; }
+    & .up { left: 28px; top: 8px; }
+    & .left { left: 0; top: 42px; }
+    & .down { left: 28px; top: 42px; }
+    & .right { left: 56px; top: 42px; }
+    & svg { stroke: none; }
+    & .turtle { right: 6px; top: 20px; width: 62px; }
+    & .top { top: 12px; right: 7px; display: none; }
+    & .skin { fill: #8fd07a; stroke: #14384a; stroke-width: 2; }
+    & .shell { fill: #74853b; stroke: #14384a; stroke-width: 2.5; }
+    & .fish { right: 8px; top: 18px; width: 50px; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; display: none; & circle { fill: #193d4d; stroke: none; } }
+    /* A badge on the picture of what the player did. On its own it could be a button. */
+    & .tick { right: 4px; bottom: 4px; width: 34px; opacity: 0; & circle { fill: #1f9d55; stroke: white; stroke-width: 1.5; } & path { stroke: white; stroke-width: 3.4; } }
+  }
+  &[data-step=turn] { & .side { display: none; } & .top { display: block; } & .path { width: 46px; height: 8px; margin: -4px -23px; } }
+  &[data-step=rise] .path { margin-top: 0; }
+  /* The turtle comes up to the air. */
+  &[data-step=rise] .scene { background: linear-gradient(#f3fdff 0 17px, #fff 17px 20px, #5fdbe6 20px, #0f7fae); }
+  &[data-how=keys] .scene {
+    & .flat { left: 6px; top: 2px; width: 84px; height: 80px; border: 0; background: none; transform: perspective(170px) rotateX(40deg); }
+    & .path, & .thumb { display: none; }
+    & kbd { display: block; }
+    & .side, & .top { right: 5px; width: 54px; }
+  }
+  &[data-how=tilt] .scene { & .path, & .thumb { display: none; } & .flat { top: 6px; width: 50px; height: 74px; left: 18px; background: linear-gradient(#aeeeff, #2fa9cc); } }
+  &[data-step=fish] .scene { & .flat { display: none; } & .side { right: 86px; top: 22px; width: 62px; } & .fish { display: block; } }
+  &[data-done=true] .tick { opacity: 1; }
+
+  /* With reduced motion, each picture holds still at the end of the movement. */
+  &[data-step=dive] { --x: 0px; --y: -26px; --lean: 72deg; --roll: 0deg; --tip: 28deg; --go: 16px; }
+  &[data-step=rise] { --x: 0px; --y: 26px; --lean: 8deg; --roll: 0deg; --tip: -28deg; --go: -20px; }
+  &[data-step=turn] { --x: 19px; --y: 0px; --lean: 40deg; --roll: 20deg; --tip: 40deg; --go: 0px; }
+  & .thumb { translate: var(--x) var(--y); }
+  & .turtle { rotate: var(--tip, 0deg); translate: 0 var(--go, 0); }
+  &[data-how=tilt] .flat { transform: perspective(150px) rotateX(var(--lean)) rotate(var(--roll)); }
+  &[data-step=dive] .up, &[data-step=rise] .down, &[data-step=turn] :is(.left, .right) { background: #ffbd36; }
+  /* A finger that holds still needs an arrow to say which way. */
+  @media (prefers-reduced-motion: reduce) {
+    & .scene .thumb { translate: none; }
+    & .scene .path { z-index: 1; width: 24px; height: 34px; margin: -48px -12px; border-radius: 0; background: #c8370a; clip-path: polygon(50% 0, 100% 45%, 68% 45%, 68% 100%, 32% 100%, 32% 45%, 0 45%); }
+    &[data-step=rise] .scene .path { margin-top: 8px; rotate: 180deg; transform-origin: 50% 50%; }
+    &[data-step=turn] .scene .path { width: 54px; height: 24px; margin: -12px -27px; clip-path: polygon(0 50%, 30% 0, 30% 32%, 70% 32%, 70% 0, 100% 50%, 70% 100%, 70% 68%, 30% 68%, 30% 100%); }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &[data-on=true] {
+      & .thumb { animation: lesson-slide var(--time) ease-in-out infinite; }
+      & .turtle { animation: lesson-tip var(--time) ease-in-out infinite; }
+      &[data-how=tilt] .flat { animation: lesson-lean var(--time) ease-in-out infinite; }
+      &[data-step=turn] { & .thumb { animation-name: lesson-sway; } & .turtle { animation-name: lesson-swing; } &[data-how=tilt] .flat { animation-name: lesson-roll; } }
+      &[data-step=dive] .up, &[data-step=rise] .down { animation: lesson-press var(--time) ease-in-out infinite; }
+      &[data-step=turn] .right { animation: lesson-press-right var(--time) ease-in-out infinite; }
+      &[data-step=turn] .left { animation: lesson-press-left var(--time) ease-in-out infinite; }
+      &[data-step=fish] { & .side { animation-name: lesson-swim; } & .fish { animation: lesson-eaten var(--time) ease-in-out infinite; } }
+      &[data-done=true] .tick { animation: pop .35s cubic-bezier(.2,1.5,.4,1); }
+    }
+  }
+  /* On a small phone held upright, smaller ones leave the turtle in view. */
+  @media (max-height: 640px) and (orientation: portrait) {
+    gap: 5px; & button { min-height: 44px; } & .scene { zoom: .8; } & .card { font-size: 18px; }
+  }
+}
+@keyframes lesson-slide { 0%, 15%, 100% { translate: 0 0; } 50%, 80% { translate: var(--x) var(--y); } }
+@keyframes lesson-tip { 0%, 15%, 100% { rotate: 0deg; translate: 0 0; } 50%, 80% { rotate: var(--tip); translate: 0 var(--go); } }
+@keyframes lesson-swim { 0%, 10% { translate: 0 0; } 60%, 90% { translate: 58px 0; } 100% { translate: 58px 0; opacity: 0; } }
+@keyframes lesson-eaten { 0%, 45% { scale: 1; } 58%, 99% { scale: 0; } 100% { scale: 1; } }
+@keyframes lesson-lean { 0%, 15%, 100% { transform: perspective(150px) rotateX(40deg); } 50%, 80% { transform: perspective(150px) rotateX(var(--lean)); } }
+@keyframes lesson-sway { 0%, 50%, 100% { translate: 0 0; } 20%, 35% { translate: var(--x) 0; } 70%, 85% { translate: calc(-1*var(--x)) 0; } }
+@keyframes lesson-swing { 0%, 50%, 100% { rotate: 0deg; } 20%, 35% { rotate: var(--tip); } 70%, 85% { rotate: calc(-1*var(--tip)); } }
+@keyframes lesson-roll {
+  0%, 50%, 100% { transform: perspective(150px) rotateX(40deg); }
+  20%, 35% { transform: perspective(150px) rotateX(40deg) rotate(var(--roll)); }
+  70%, 85% { transform: perspective(150px) rotateX(40deg) rotate(calc(-1*var(--roll))); }
+}
+@keyframes lesson-press { 0%, 15%, 95% { background: #fffdf0; } 40%, 80% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
+@keyframes lesson-press-right { 0%, 45%, 100% { background: #fffdf0; } 15%, 38% { background: #ffbd36; transform: translateY(3px) scale(.92); } }
+@keyframes lesson-press-left { 0%, 55%, 95% { background: #fffdf0; } 68%, 88% { background: #ffbd36; transform: translateY(3px) scale(.92); } }

@@ -24,7 +24,7 @@ const stubs = {
   './screen/arrow.js': 'export const arrow = () => () => {};',
   './screen/speech.js': 'export const speech = () => () => {};',
   './screen/message.js': 'export const message = () => () => {};',
-  './screen/lesson-view.js': 'export const lessonView = () => ({ready: true, draw() {}});',
+  './screen/lesson-view.js': 'export const lessonView = () => ({draw() {}});',
   './sea/effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
   './rides/rainbow.js': 'export const rainbowFish = () => () => [];',
   './sea/streaks.js': 'export const streaks = () => () => {};',

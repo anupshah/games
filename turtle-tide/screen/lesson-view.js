@@ -18,22 +18,13 @@ const arrows = {'←':'the left arrow','→':'the right arrow','↑':'the up arr
 // Draws a lesson: its picture and words, with a way to skip it beside them. `hand` has main.js's own functions for a finger on
 // the water, so that a drag which starts on the button still steers.
 export function lessonView(camera,hand,onSkip) {
-  const all = document.createElement('div'), said = document.createElement('div'), sheet = document.createElement('link');
+  const all = document.createElement('div'), said = document.createElement('div');
   all.id = 'lesson';
   all.style.visibility = 'hidden';
   all.innerHTML = `<div class="card" aria-hidden="true"><b></b><div class="scene">${picture}</div><p></p><i class="bar"></i></div><button aria-label="Skip the lesson">Skip <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 7 7-7 7m8-14 7 7-7 7"/></svg></button>`;
   said.className = 'said';
   said.setAttribute('role','status');
-  const view = {ready:false,failed:false,draw};
-  sheet.rel = 'stylesheet';
-  sheet.href = new URL('../lesson.css',import.meta.url);
-  // Without its styles it would flash up in the wrong place.
-  sheet.addEventListener('load',()=>{
-    document.querySelector('aside').append(all,said);
-    view.ready = true;
-  });
-  sheet.addEventListener('error',()=>{ view.failed = true; });
-  document.head.append(sheet);
+  document.querySelector('aside').append(all,said);
   const title = all.querySelector('b'), label = all.querySelector('p'), bar = all.querySelector('.bar'), skip = all.querySelector('button'), bars = document.querySelector('.instruments'), project = screen(camera);
   let alpha = 0, there = 0, text = '', spoken = '', from = null, far = false;
 
@@ -78,7 +69,6 @@ export function lessonView(camera,hand,onSkip) {
 
   // The lesson says whose picture to show, which isn't always how the turtle is being steered just then.
   function draw(lesson,body,playing,dt) {
-    if (!view.ready) return;
     const shows = playing && !!lesson && (lesson.help || lesson.done);
     if (shows) {
       const {step,done,wrong,way:how} = lesson, ask = words[step][how], key = lesson.drag ? step+'-drag' : step;
@@ -103,5 +93,5 @@ export function lessonView(camera,hand,onSkip) {
     if (!playing || !lesson?.on) said.textContent = ''; // Or it's read out again after a pause.
     if (!lesson?.on) spoken = '';
   }
-  return view;
+  return {draw};
 }
