@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { hulk, net, rides as plans, riding, sheets, shoving, stream } from './rides.js';
+import { night, nightfall } from '../sea/night.js';
 import { between, smooth } from '../sea/sand.js';
 import { declare, pool, sculpt, surface } from '../sculpt.js';
 import { cell, strung, twisted } from '../people/trawler-bodies.js';
@@ -65,7 +66,7 @@ function squalls(scene,{ripple}) {
   geometry.setAttribute('mark',marks); // Metres the way it pushes and down, from the middle, then which sheet it is and how bright.
   geometry.setAttribute('hole',holes); // Where the next ring is, in the same metres, and how far the foam has gone.
   geometry.setIndex(faces);
-  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms:{ripple}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms:{ripple,night}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec4 mark, hole;
       varying vec4 v, gap;
@@ -78,7 +79,7 @@ function squalls(scene,{ripple}) {
         far = -p.z;
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       varying vec4 v, gap;
       varying float far, high;
@@ -98,7 +99,7 @@ function squalls(scene,{ripple}) {
         // The way through to the next ring stays clearer.
         cover *= mix(.22,1.,smoothstep(1.4,3.6,length(v.xy-gap.xy)));
         if (cover<.01) discard;
-        gl_FragColor = vec4(mix(vec3(.66,.92,.98),vec3(1.),foam),min(.9,cover));
+        gl_FragColor = vec4(stirred(mix(vec3(.66,.92,.98),vec3(1.),foam)),min(.9,cover));
       }`}));
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
   mesh.layers.set(1);
@@ -157,8 +158,8 @@ export function rideBodies(scene,solid,uniforms) {
   const ball = sculpt(), cord = new THREE.CylinderGeometry(1,1,1,7,1,true), hoop = new THREE.TorusGeometry(1,.05,8,44);
   ball.ball([0,0,0],[1,1,1],[1,1,1],10,8);
   for (const g of [cord,hoop]) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));
-  const hoops = made(hoop,26,clearing.ring,'colour = tint*(.86+.14*normalize(norm).y);');
-  const floats = made(ball.geometry(),460,clearing.rope,'colour = lit(tint)+tint*(.35+.65*dark);'), ropes = made(cord,220,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
+  const hoops = made(hoop,26,clearing.ring,'colour = tint*(.86+.14*normalize(norm).y); glows = .95;');
+  const floats = made(ball.geometry(),460,clearing.rope,'colour = lit(tint)+tint*(.35+.65*dark); glows = .55;'), ropes = made(cord,220,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')}; glows = .5;`);
   const rocks = made(pillar(),14,clearing.rock,`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b, layers = texture2D(ripple,world.zy*vec2(.2,.57)+world.x*.16).b;
     float crust = smoothstep(.50,.66,texture2D(ripple,vec2(world.x+world.z,world.y)*.31).b);
@@ -166,7 +167,8 @@ export function rideBodies(scene,solid,uniforms) {
     skin = mix(skin,mix(vec3(.80,.36,.52),vec3(.92,.56,.32),smoothstep(.42,.58,texture2D(ripple,world.xy*.05).b)),.62*crust);
     colour = lit(skin)*(.72+.4*smoothstep(-.3,.8,normalize(norm).y))+skin*.14;
     // What grows on it glows in the dark, in patches, but hardly at all where it's blackest.
-    colour += dark*(1.-.85*smoothstep(.88,1.,dark))*crust*smoothstep(.42,.62,layers)*mix(vec3(.02,.42,.40),vec3(.22,.12,.55),smoothstep(.40,.60,texture2D(ripple,world.xy*.05).b));`);
+    colour += dark*(1.-.85*smoothstep(.88,1.,dark))*crust*smoothstep(.42,.62,layers)*mix(vec3(.02,.42,.40),vec3(.22,.12,.55),smoothstep(.40,.60,texture2D(ripple,world.xy*.05).b));
+    glows = max(dark,.42*crust);`);
   const panels = 16, corner = new THREE.InstancedBufferAttribute(new Float32Array(panels*3),3);
   const sheetsOf = strung(scene,solid,sheet(),panels,calm,`
     knots = vec2(p.x*length(instanceMatrix[0].xyz),p.y*length(instanceMatrix[1].xyz))/${cell.toFixed(2)};

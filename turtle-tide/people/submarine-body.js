@@ -4,6 +4,7 @@ import { lookAt } from './divers.js';
 import { declare, pool, sculpt } from '../sculpt.js';
 import { seat } from './submarine.js';
 import { place } from '../turtle/swim.js';
+import { night, nightfall } from '../sea/night.js';
 import { haze } from '../sea/water.js';
 
 // How the little submarine in submarine.js is drawn: a round yellow hull with a big clear window, the
@@ -104,10 +105,13 @@ const paint = `
     vec3 lamp = which>.82 ? vec3(1.,.45,.25) : which>.64 ? vec3(.35,1.,.6) : vec3(.4,.85,1.);
     colour = c*.9+lamp*dot_*(.65+.35*sin(time*1.3+which*40.));
     colour += vec3(.13,.09,.05)*smoothstep(-.7,.7,local.y);
+    glows = .75; // The lights are on in the cabin.
   } else if (part>2.5) {
     colour = c*(.45+.75*smoothstep(-.2,1.,sin(time*2.4)));
+    glows = 1.;
   } else if (part>1.5) {
     colour = c;
+    glows = 1.;
   } else {
     if (part>.5) {
       // A white band low down, thin joins between the plates, and a round window on each side.
@@ -167,7 +171,7 @@ function bend(from,to,side) {
 }
 
 export function submarineBody(scene,solid) {
-  const shared = {there:{value:1}, clearing:{value:clearing}}, vary = 'uniform float there;\nvarying float shown, part;\nvarying vec2 mood;\n';
+  const shared = {night,there:{value:1}, clearing:{value:clearing}}, vary = 'uniform float there;\nvarying float shown, part;\nvarying vec2 mood;\n';
   function made(geometry,count,look='colour = lit(tint)+tint*.12;',sway='') {
     const found = pool(scene,solid,geometry,count,look,'shown = there; mood = vec2(effort,beat); part = 0.;'+sway,false), {material} = found.mesh;
     material.defines.FAINT = 1;
@@ -194,7 +198,7 @@ export function submarineBody(scene,solid) {
   dome.rotateX(-Math.PI/2);
   dome.scale(wide,wide,deep);
   dome.computeVertexNormals();
-  const glass = new THREE.Mesh(dome,new THREE.ShaderMaterial({uniforms:clear, transparent:true, depthWrite:false, vertexShader:see, fragmentShader:`
+  const glass = new THREE.Mesh(dome,new THREE.ShaderMaterial({uniforms:clear, transparent:true, depthWrite:false, vertexShader:see, fragmentShader:nightfall+`
     uniform float there, clearing;
     uniform vec3 sun;
     varying vec3 world, norm;
@@ -202,13 +206,13 @@ export function submarineBody(scene,solid) {
       ${away}
       vec3 n = normalize(norm), view = normalize(cameraPosition-world);
       float edge = pow(1.-abs(dot(n,view)),2.6), glint = smoothstep(.965,.985,dot(n,normalize(sun+view*.55)));
-      gl_FragColor = vec4(mix(vec3(.55,.85,.95),vec3(1.),glint),seen*min(.85,.05+.62*edge+.55*glint));
+      gl_FragColor = vec4(dusky(mix(vec3(.55,.85,.95),vec3(1.),glint)),seen*min(.85,.05+.62*edge+.55*glint));
     }`}));
   glass.position.z = z-.02;
   glass.renderOrder = 4;
 
   // The light in front of the two outer lamps. It's soft at its edges and fades as it goes.
-  const rays = new THREE.ShaderMaterial({uniforms:shared, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, vertexShader:see, fragmentShader:`
+  const rays = new THREE.ShaderMaterial({uniforms:shared, transparent:true, depthWrite:false, side:THREE.DoubleSide, blending:THREE.AdditiveBlending, vertexShader:see, fragmentShader:nightfall+`
     uniform float there, clearing;
     varying vec3 world, norm;
     varying float along;
@@ -216,7 +220,7 @@ export function submarineBody(scene,solid) {
       ${away}
       float across = abs(dot(normalize(norm),normalize(cameraPosition-world)));
       float light = pow(1.-along,1.7)*smoothstep(0.,.02,along)*across*across*smoothstep(1.5,7.,far);
-      gl_FragColor = vec4(vec3(1.,.86,.56),seen*light*.25);
+      gl_FragColor = vec4(vec3(1.,.86,.56),seen*light*mix(.25,.62,night));
     }`});
   const cones = [0,3].map(i=>{
     const g = new THREE.CylinderGeometry(.10,1.55,8,28,10,true);
@@ -241,11 +245,11 @@ export function submarineBody(scene,solid) {
         p.xy += v*vec2(1.5,.8);
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`uniform float there, clearing; varying vec2 v; varying vec3 world; varying float facing;
+    fragmentShader:nightfall+`uniform float there, clearing; varying vec2 v; varying vec3 world; varying float facing;
       void main() {
         ${away}
         float soft = max(0.,1.-length(v));
-        gl_FragColor = vec4(vec3(1.,.93,.72),seen*soft*soft*.62*facing*facing);
+        gl_FragColor = vec4(vec3(1.,.93,.72),seen*soft*soft*mix(.62,1.,night)*facing*facing);
       }`}));
   glow.renderOrder = 5;
   glow.frustumCulled = false;

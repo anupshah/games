@@ -39,6 +39,7 @@ export const pale = `
   colour = mix(colour,blue(normalize(world-cameraPosition)),.26*facing*(1.-.6*ring)*smoothstep(1.,.75,middle));
   // The water would make it look dark from far off, and then nobody could tell that it's a pale one.
   colour *= 1.+1.7*smoothstep(20.,46.,distance(world,cameraPosition));
+  glows = .62;
 `;
 // It squeezes slowly and only at the rim, like a hat being tipped.
 export const flap = `

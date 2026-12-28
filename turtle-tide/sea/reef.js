@@ -317,10 +317,11 @@ function particles(scene, uniforms) {
         gl_PointSize = clamp(style.x*scale/max(.1,-view.z),2.1,6.);
       }`,
     fragmentShader: `
+      uniform float night;
       varying float alpha;
       void main(){
         float disc = 1.-smoothstep(.08,.5,length(gl_PointCoord-.5));
-        gl_FragColor = vec4(.67,.98,1.,alpha*disc);
+        gl_FragColor = vec4(mix(vec3(.67,.98,1.),vec3(.14,.62,.80),night),alpha*disc);
       }`
   }));
   points.layers.set(1);

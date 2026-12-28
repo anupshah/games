@@ -236,6 +236,7 @@ const looks = {
       if (calm) spark = .5*smoothstep(0.,.5,go)*smoothstep(1.,.5,go);
       colour = mix(colour,vec3(1.5,1.55,1.6),step(chance,.4)*min(1.,1.25*spark));
     }
+    glows = .92;
   `,'self = effort;'+sway,3,1.7]
 };
 
@@ -341,7 +342,7 @@ export function creatures(scene,solid,above=scene) {
   const wall = {
     near:[jellyfish,looks.jellyfish[1],looks.jellyfish[2],14],
     // Its colours are lifted from far off, or the haze would leave only a dark outline.
-    far:[()=>jellyfish(true),looks.jellyfish[1]+'colour *= 1.+1.1*smoothstep(16.,44.,distance(world,cameraPosition));',looks.jellyfish[2],crowded.stinging],
+    far:[()=>jellyfish(true),looks.jellyfish[1]+'colour *= 1.+mix(1.1,.35,night)*smoothstep(16.,44.,distance(world,cameraPosition));',looks.jellyfish[2],crowded.stinging],
     pale:[moonJelly,pale,flap,crowded.tasty]
   };
   function wallOf(name) {

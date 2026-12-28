@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { night, nightfall } from './night.js';
 import { view } from '../rides/race.js';
 
 const count = 110;
@@ -7,7 +8,7 @@ const box = 22; // They fill a cube this wide around the turtle, in metres.
 // Thin lines of bubbles that stay where they are in the water, so they rush past
 // at just the turtle's speed. They're drawn only during a race.
 export function streaks(scene) {
-  const uniforms = {turtle:{value:new THREE.Vector3()},way:{value:new THREE.Vector3()},alpha:{value:0}};
+  const uniforms = {night,turtle:{value:new THREE.Vector3()},way:{value:new THREE.Vector3()},alpha:{value:0}};
   const mesh = new THREE.InstancedMesh(new THREE.PlaneGeometry(1,2),new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
@@ -32,12 +33,12 @@ export function streaks(scene) {
         q.xy += vec2(-along.y,along.x)*position.x*(.024+.002*-q.z);
         gl_Position = projectionMatrix*q;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       varying vec2 v;
       varying float bright;
       void main() {
         float across = 1.-smoothstep(.1,.5,abs(v.x)), ends = 1.-v.y*v.y;
-        gl_FragColor = vec4(.80,.97,1.,bright*across*ends);
+        gl_FragColor = vec4(stirred(vec3(.80,.97,1.)),bright*across*ends);
       }`
   }),count);
   const place = new THREE.Matrix4();

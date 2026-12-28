@@ -7,6 +7,7 @@
 //   asks    optional. What its box asks in place of "What is this?", then once the turtle has gone past, then in full
 //   says    two or three short sentences, each with the pages that it was checked against
 //   link    the last part of the address of its Wikipedia page
+//   night   optional. True for an animal that's only in a night dive. It has a box, but no page in the ocean book
 //   photo   optional. Without one, the panel shows a picture drawn by the game. For a real photograph, put a small copy
 //           in turtle-tide/photos and add this:
 //           photo:{file:'photos/octopus.webp', alt:'An octopus on a reef', credit:'Photo: Name, CC BY 4.0'}
@@ -220,6 +221,16 @@ export const facts = {
     ['Scientists ride inside this little submarine to explore the sea.','https://www.geomar.de/en/st/jago/overview'],
     ['It has a big, strong window, and robot arms to pick things up.','https://www.geomar.de/en/st/jago/specifications-logistics',wiki('Submersible')]
   ]},
+  flashlight:{name:'Flashlight fish', called:'a flashlight fish', link:'Splitfin_flashlightfish', night:true, says:[
+    ['I have a light under each eye! Tiny living things called bacteria make it glow.',wiki('Splitfin_flashlightfish'),'https://www.aquariumofpacific.org/onlinelearningcenter/species/splitfin_flashlight_fish'],
+    ['I turn my lights on and off, like blinking.',wiki('Splitfin_flashlightfish'),'https://www.aquariumofpacific.org/onlinelearningcenter/species/splitfin_flashlight_fish'],
+    ['Our flashing lights help us stay together at night.','https://journals.plos.org/plosone/article?id=10.1371%2Fjournal.pone.0219852']
+  ]},
+  comb:{name:'Comb jelly', called:'a comb jelly', link:'Ctenophora', night:true, says:[
+    ['I’m not a jellyfish, and I can’t sting you.','https://www.whoi.edu/ctenophores/',wiki('Ctenophora')],
+    ['I swim with eight rows of tiny combs. They split the light into rainbow colours.','https://www.whoi.edu/ctenophores/','https://irp.nih.gov/catalyst/v21i1/let-there-be-light'],
+    ['In the dark I can make my own blue-green light!','https://www.whoi.edu/ctenophores/','https://animaldiversity.org/accounts/Ctenophora']
+  ]},
   // Humans' rubbish. None of this is about the white coral, which has another cause.
   cup:{name:'Plastic cup', called:'a plastic cup', link:'Disposable_cup', says:[
     ['Humans’ rubbish! In the sea, plastic breaks into bits that animals eat by mistake.','https://oceanservice.noaa.gov/facts/microplastics.html','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html'],
@@ -251,7 +262,7 @@ export const facts = {
   ]}
 };
 // The order in the ocean book, which is in book.js with the clues.
-export const order = Object.keys(facts);
+export const order = Object.keys(facts).filter(kind=>!facts[kind].night);
 
 // The other words in the panel and the list.
 export const phrases = {

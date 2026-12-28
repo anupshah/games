@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { night, nightfall } from '../sea/night.js';
 import { between, smooth } from '../sea/sand.js';
 import { most, turtleBodies } from '../life/turtle-bodies.js';
 import { flecks, streaked, vortex } from './vortex.js';
@@ -39,7 +40,7 @@ function breaking(scene,{ripple}) {
   geometry.setAttribute('position',position);
   geometry.setAttribute('mark',new THREE.BufferAttribute(marks,2));
   geometry.setIndex(faces);
-  const uniforms = {ripple,age:{value:0},seed:{value:0}}, sheet = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  const uniforms = {ripple,night,age:{value:0},seed:{value:0}}, sheet = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec2 mark;
       varying vec2 v;
@@ -53,7 +54,7 @@ function breaking(scene,{ripple}) {
         near = smoothstep(.8,2.6,-p.z)*smoothstep(-.15,-1.6,position.y);
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       uniform float age, seed;
       varying vec2 v;
@@ -67,7 +68,7 @@ function breaking(scene,{ripple}) {
         float edge = v.x*(.86+.09*sin(v.y*6.2832*5.+seed*40.)+.05*sin(v.y*6.2832*13.))+.75*(rough-.5), rim = smoothstep(.45,.78,edge)*smoothstep(1.,.86,edge), inner = smoothstep(.12,.4,v.x)*smoothstep(.36+.4*age,.62+.4*age,rough);
         float cover = near*facing*(rim*(.55+.6*rough)+.8*inner*smoothstep(1.,.7,v.x))*smoothstep(1.,.9,v.x)*smoothstep(1.,.35,age);
         if (cover<.01) discard;
-        gl_FragColor = vec4(mix(vec3(.72,.95,1.),vec3(1.),rough),min(.92,cover));
+        gl_FragColor = vec4(stirred(mix(vec3(.72,.95,1.),vec3(1.),rough)),min(.92,cover));
       }`}));
   Object.assign(sheet,{frustumCulled:false,visible:false,renderOrder:4});
   sheet.layers.set(1);

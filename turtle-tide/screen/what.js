@@ -74,6 +74,8 @@ export const subjects = {
   net:{first:1, size:2.6, near:34},
   ship:{first:1, size:2.6, near:36},
   hatch:{first:0, size:.8, near:9},
+  flashlight:{first:2, size:.32, near:13},
+  comb:{first:3, size:.55, near:12},
   mauve:{first:6, size:.9, near:30, least:11},
   gold:{first:7, size:.3, near:8}
 };

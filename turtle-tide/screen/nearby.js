@@ -34,6 +34,8 @@ export function animalsNear(sea,life,swim,time,only) {
   all('mauve',wall.stinging);
   all('moonjelly',wall.tasty.filter(m=>!m.eaten));
   all('flyingfish',flyers.members,true);
+  for (const s of sea.dark?.schools ?? []) for (const f of s.fish) if (f.shown>.9) add('flashlight',f);
+  for (const m of sea.dark?.jellies ?? []) if (m.shown>.9) add('comb',m);
   for (const p of sea.litter?.pieces ?? []) if (!p.spent) add(p.kind,p,p.at);
   for (const p of sea.paddlers?.people ?? []) add('paddler',p,{x:p.x,z:p.z,depth:.6*p.deep});
   for (const c of sea.ships?.crafts ?? []) {

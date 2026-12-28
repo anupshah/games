@@ -43,6 +43,9 @@ export const crowding = {
   // than `climb` or is short of oxygen: any within `clear` of its way `ahead`, or this near all `round` it.
   // One that's going up for air can't be stung, so the way to air is never closed.
   parting:{climb:1.5, ahead:13, clear:3.6, round:4.5, speed:2.8},
+  // Some of the stinging ones drift slowly across the turtle's way, one from each row and at most `most` at a time. They start and stop
+  // while the turtle still has time to steer round: it swims `stops` metres in about 4 seconds. They never come above `highest`.
+  blocking:{share:.4, starts:36, stops:18, wide:9, most:2, speed:1.05, sinks:.45, highest:4.8, above:1.3, room:3.4},
   notice:[2,3], // A touch only counts once it has been in view this long. The second is while looking up.
   // One is close when it's this near, or when the turtle would touch it, or only just miss it, within
   // `soon` seconds. Only a close one warns.
@@ -141,7 +144,7 @@ export class JellyWall {
     const stinging = [], pale = [];
     for (let c=0; c<columns; c++) for (let r=0; r<rows; r++) for (const level of levels) {
       const m = one((c+.5-columns/2)*lane+bent(r)+about(loose.side),range+r*row+loose.ahead*(1+about(1)),level+about(loose.depth),[.9,1.08]);
-      if (random()>=missing && wet[c]) stinging.push(Object.assign(m,{slide:0,seen:0,visible:false,offsets:null,close:0}));
+      if (random()>=missing && wet[c]) stinging.push(Object.assign(m,{row:r,slide:0,going:false,drift:[0,0],hurry:0,seen:0,visible:false,offsets:null,close:0}));
     }
     // There's a lane outside the first and last columns too.
     for (let c=0; c<=columns; c++) for (let r=0; r<rows; r++) for (let i=0; i<tasty.lots; i++) {
@@ -163,7 +166,7 @@ export class JellyWall {
     for (const m of this.stinging) {
       m.x += (east+m.east)*dt;
       m.z += (south+m.south)*dt;
-      m.beat = m.phase+this.age/cycle;
+      m.beat = m.phase+this.age/cycle+m.hurry;
       m.depth = m.level+m.sunk-rise(m.beat);
     }
     for (const m of this.tasty) {
@@ -187,6 +190,7 @@ export class JellyWall {
     this.leaving ||= this.age>crowding.stays;
     let nearest = Infinity, first = -Infinity, touched = false, shown = false;
     const found = this.group.members;
+    this.#block(turtle,rising,sin,cos);
     found.length = 0;
     this.stinging.forEach((m,i)=>{
       const dx = m.x-turtle.x, dz = m.z-turtle.z, ahead = dx*sin-dz*cos, side = dx*cos+dz*sin, away = Math.hypot(dx,dz,m.depth-turtle.depth);
@@ -203,8 +207,8 @@ export class JellyWall {
       // The climb takes a moment to get going, and a gentle one never reaches `climb`.
       const safe = urgent && (up || climbing && aside), way = Math.sign(side) || 1;
       m.slide = near(m.slide,aside ? way*parting.speed : 0,step,.2);
-      m.east = cos*m.slide;
-      m.south = sin*m.slide;
+      m.east = cos*m.slide+m.drift[0];
+      m.south = sin*m.slide+m.drift[1];
       if (this.leaving) this.#leave(m,dx,dz,turtle);
       if (away>18) {
         m.offsets = null;
@@ -233,6 +237,39 @@ export class JellyWall {
     this.#unseen = first<-crowding.past ? this.#unseen+step : 0;
     if (nearest>crowding.far || this.#unseen>crowding.lost) this.#end();
     return touched;
+  }
+
+  // Some drift into the turtle's way while it's still far enough off. The pale ones make room for them.
+  #block(turtle,rising,sin,cos) {
+    const {share,starts,stops,wide,most,speed,sinks,highest,above,room} = crowding.blocking, open = !rising && !this.leaving && turtle.speed>1;
+    const place = m=>{ const dx = m.x-turtle.x, dz = m.z-turtle.z; return [dx*sin-dz*cos,dx*cos+dz*sin]; };
+    const going = this.stinging.filter(m=>m.going);
+    for (const m of going) {
+      const [ahead,side] = place(m);
+      if (!open || ahead<stops || Math.abs(side)>wide+3) m.going = false;
+    }
+    if (open && this.#tick%looks===0) for (const m of this.stinging) {
+      if (going.filter(g=>g.going).length>=most) break;
+      const [ahead,side] = place(m);
+      if (m.going || m.phase%1>share || ahead<stops+6 || ahead>starts || Math.abs(side)>wide || Math.abs(m.level+m.sunk-turtle.depth)>8 || going.some(g=>g.row===m.row)) continue;
+      m.going = true;
+      going.push(m);
+    }
+    for (const m of this.stinging) {
+      const [,side] = place(m), pace = m.going ? -clamp(side/1.5,-1,1)*speed : 0;
+      if (!m.going && !m.drift[0] && !m.drift[1]) continue;
+      m.drift = [cos*pace,sin*pace].map((to,k)=>near(m.drift[k],to,step,.8));
+      if (!m.going && Math.hypot(...m.drift)<.01) m.drift = [0,0];
+      m.hurry += step*.35*Math.hypot(...m.drift)/speed; // It squeezes faster as it goes.
+      if (m.going) m.sunk += clamp(Math.max(highest,turtle.depth-above)-m.level-m.sunk,-1,1)*sinks*step;
+      for (const p of this.tasty) {
+        const dx = p.x-m.x, dz = p.z-m.z, off = Math.hypot(dx,dz) || 1;
+        if (p.eaten || off>room || p.depth<m.depth-room || p.depth>m.depth+3.2+room) continue;
+        const push = 1.3*(1-off/room)+.25;
+        p.x += dx/off*push*step;
+        p.z += dz/off*push*step;
+      }
+    }
   }
 
   // Swim off, and down out of sight, but never on top of the turtle.

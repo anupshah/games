@@ -3,6 +3,7 @@ import { bends, charting } from './chart.js';
 import { kinds, noise, species } from '../sea/coral-reef.js';
 import { Effort } from '../turtle/effort.js';
 import { palmTree } from './palm.js';
+import { byDay } from '../sea/night.js';
 import { smooth } from '../sea/sand.js';
 import { smallForest } from '../sea/kelp-bodies.js';
 import { declare, send } from '../sculpt.js';
@@ -428,10 +429,10 @@ export function tank(renderer,sea,landscape,player) {
       renderer.setViewport(0,0,canvas.width/ratio,canvas.height/ratio);
       // The light falls on everything below the turtle, and then the turtle goes over it.
       stand.visible = false;
-      renderer.render(scene,camera);
+      byDay(()=>renderer.render(scene,camera));
       stand.visible = true;
       renderer.autoClear = false;
-      renderer.render(stand,camera);
+      byDay(()=>renderer.render(stand,camera));
       canvas.getContext('2d').drawImage(screen,0,screen.height-canvas.height,canvas.width,canvas.height,0,0,canvas.width,canvas.height);
     } finally {
       home.add(body);
@@ -451,7 +452,7 @@ export function tank(renderer,sea,landscape,player) {
     uniforms.tank.value = model.murk;
     renderer.setRenderTarget(target);
     renderer.setClearColor(0,0);
-    renderer.render(thing,eye);
+    byDay(()=>renderer.render(thing,eye));
     renderer.setRenderTarget(null);
     renderer.setClearColor(0,1);
     uniforms.tank.value = 0;

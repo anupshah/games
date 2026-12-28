@@ -9,7 +9,7 @@ export function litterBodies(scene,solid) {
   // Dull colours, shaded by the same light as everything else in the sea.
   const paint = hex=>{
     // A little of its own colour in the shade, so it's clear from behind the sun too.
-    const material = solid('colour = mix(lit(pigment),pigment,.35);',{pigment:{value:new THREE.Color(hex).convertLinearToSRGB()}});
+    const material = solid('colour = mix(lit(pigment),pigment,.35); glows = .3;',{pigment:{value:new THREE.Color(hex).convertLinearToSRGB()}});
     material.side = THREE.DoubleSide;
     return material;
   };
@@ -19,6 +19,7 @@ export function litterBodies(scene,solid) {
       vec3 face = normalize(cross(dFdx(world),dFdy(world)));
       float light = abs(dot(face,normalize(vec3(.5,.7,.6)))), edge = 1.-abs(dot(face,normalize(cameraPosition-world)));
       colour = pigment*(.55+.65*light)*(.8+.2*exp(min(0.,world.y)*.11));
+      glows = .3;
       float cover = min(1.,${thick.toFixed(2)}+.28*edge+.18*step(.82,light));
     `,{pigment:{value:new THREE.Color(hex).convertLinearToSRGB()}},'p.z += .035*sin(time*1.3+p.y*7.+p.x*5.);');
     material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(immerse(colour),cover)');

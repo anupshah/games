@@ -6,6 +6,7 @@ import { drawMap } from './map.js';
 import { lasts } from '../rides/race.js';
 import { words } from '../rides/rides.js';
 import { stayFor } from './reading.js';
+import { nights } from '../turtle/shells.js';
 
 const element = id=>document.getElementById(id);
 const glows = 5; // Seconds that a bar shows what it has won.
@@ -45,6 +46,7 @@ export function bindHUD(game,study) {
   const goals = element('goals');
   const controls = element('controls');
   const again = element('again');
+  const sky = element('sky');
   const map = element('map');
   const chart = ()=>tappable(map,drawMap(map,game.map),game.map);
   const info = element('info');
@@ -128,6 +130,7 @@ export function bindHUD(game,study) {
     // Once a player can swim, How to play has these on the pause screen.
     controls.hidden = message!==undefined || phase==='paused' && !game.novice;
     again.hidden = phase!=='paused';
+    sky.hidden = !nights(game.prizes) || !['ready','finished','over','met'].includes(phase) || choice==='sure';
     goals.hidden = message!==undefined || !map.hidden || !!choice;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
@@ -158,6 +161,15 @@ export function bindHUD(game,study) {
     aim.innerHTML = '<span class="pictures" aria-hidden="true">'+aims[goal.kind](goal)+'</span><span>'+goal.words+'</span>';
     if (goal.picture) aim.querySelector('.pictures')?.append(goal.picture);
   }
+  // The moon by the clock is there for all of a night dive. `New!` goes once the player has tried the button.
+  game.watch('night',on=>{
+    const dark = on==='night';
+    for (const button of [sky,element('evening')]) button.setAttribute('aria-checked',dark);
+    sky.dataset.fresh = !on;
+    hud.dataset.sky = on;
+    element('clock').setAttribute('aria-label',dark ? 'Night dive. Session left' : 'Session left');
+  });
+  game.watch('prizes',count=>{ element('evening').hidden = !nights(count); });
   game.watch('aim',aimAt);
   game.watch('phase',show);
   game.watch('reason',()=>{ if (game.phase==='ready') show('ready'); });

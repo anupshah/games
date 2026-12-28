@@ -72,6 +72,19 @@ export const groups = [
     ['Fishing net','try=net'],
     ['Submarine','try=submarine']
   ]],
+  ['Night', [
+    ['Night dive','try=night'],
+    ['Win night dives','try=shells&found=29'],
+    ['Flashlight fish','try=flashlight&what=1'],
+    ['Comb jellies','try=comb&what=1'],
+    ['Reef at night','try=life&night=1'],
+    ['Sharks at night','try=shark&night=1'],
+    ['Wall of jellyfish at night','try=wall&night=1'],
+    ['Divers at night','try=hello&night=1'],
+    ['Training ride 5 at night','try=course5&night=1'],
+    ['Race with dolphins at night','try=dolphinrace&night=1'],
+    ['Leaping humpback at night','try=leap&night=1']
+  ]],
   ['Lessons', [
     ['A new player’s first dive','try=learn1'],
     ['“What is this?” box','try=what'],
@@ -87,7 +100,6 @@ export const groups = [
     ['Ocean book, all found','try=book&found=55'],
     ['The first three finds','try=life&found=1'],
     ['Win the clownfish shell','try=shells'],
-    ['Win the glowing shell','try=shells&found=29'],
     ['Win the rainbow shell','try=shells&found=39'],
     ['Win the golden shell','try=shells&found=49'],
     ['The parade','try=parade'],

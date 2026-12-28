@@ -70,10 +70,10 @@ function shadows(scene,uniforms) {
         far = length(p.xyz);
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`varying vec2 v; varying float far;
+    fragmentShader:`uniform float night; varying vec2 v; varying float far;
       void main() {
         float haze = ${haze('far')};
-        gl_FragColor = vec4(.02,.17,.25,.46*smoothstep(1.,.25,length(v))*exp(-haze));
+        gl_FragColor = vec4(mix(vec3(.02,.17,.25),vec3(.004,.022,.050),night),.46*smoothstep(1.,.25,length(v))*exp(-haze));
       }`
   }),5);
   mesh.layers.set(1);

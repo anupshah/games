@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { evening, shells, words } from '../turtle/shells.js';
 import { readdirSync, readFileSync } from 'node:fs';
 import test from 'node:test';
 import { asking, praise, things } from '../dive/challenges.js';
@@ -60,13 +61,15 @@ test('something to tap that goes away by itself stays long enough to notice and 
   const questions = kinds => ['What is this?', 'What was that?', ...kinds.flatMap(([, f]) => f.asks ?? 'What is '+f.called+'?')];
   const boxes = questions(Object.entries(facts)), passing = questions(Object.entries(facts).filter(([kind]) => kind !== 'hatch'));
   // Every button outside a dialog, which waits for the player, is in one of these two lists.
-  const stays = ['met', 'help-button', 'cog', 'play', 'finish', 'again', 'pause', 'book', 'look', // These don't go by themselves.
+  const stays = ['met', 'help-button', 'cog', 'play', 'finish', 'sky', 'again', 'pause', 'book', 'look', // These don't go by themselves.
     'compass']; // It only makes way for something more important, and comes back. Pause shows the same map meanwhile.
   const timed = {
     ask: [[offering.stays, offering.tells], boxes],
     lingers: [[offering.lingers], passing], // The same button, once the turtle has swum past.
     show: [[offering.stays, offering.lingers, offering.tells], ['Show me']],
     seek: [[asking.stays-closeup.asks], ['Show me']],
+    nightfall: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
+    later: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
     retry: [[riding.offers], ['Try again Your best try counts']]
   };
   const buttons = file('../turtle-tide.html').replace(/<dialog[\s\S]*?<\/dialog>/g, '').match(/<button[^>]*>/g).map(tag => tag.match(/ id="([^"]+)"/)?.[1]);

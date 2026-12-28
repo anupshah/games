@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { declare, pool, sculpt, surface } from '../sculpt.js';
 import { aboard, churnAt, churning, edgeAt, floorAt, following, halfAt, hull, net, netPlace, ropes, stretch, towed, waking, working } from './trawler.js';
 import { place } from '../turtle/swim.js';
+import { night, nightfall } from '../sea/night.js';
 import { haze } from '../sea/water.js';
 
 // How the fishing ship and the net in trawler.js are drawn. Both face -Z, and the sea is at 0. Everything is made once, and each part
@@ -179,7 +180,7 @@ function frothing(scene,ripple,path) {
   line(0,froth.few,0); line(0,froth.fewBeside,2); line(froth.few,froth.many,0); line(froth.fewBeside,froth.beside,2);
   order.forEach(([i,add],k)=>seeds.set([i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,add+Number(i%froth.puffs===0)],k*4));
   geometry.setAttribute('seed',new THREE.InstancedBufferAttribute(seeds,4));
-  const uniforms = {ripple,ship:{value:new THREE.Matrix4()},path,bent:{value:0},beat:{value:0},much:{value:0}};
+  const uniforms = {ripple,night,ship:{value:new THREE.Matrix4()},path,bent:{value:0},beat:{value:0},much:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec4 seed;
@@ -236,7 +237,7 @@ function frothing(scene,ripple,path) {
         own = vec2(seed.x*9.+luck,beat*.22+seed.y*6.);
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       varying vec2 v, own;
       varying float bright, puff;
@@ -249,7 +250,7 @@ function frothing(scene,ripple,path) {
           shape = .75*smoothstep(.36,.68,texture2D(ripple,q*.17+own.x).b*.6+texture2D(ripple,q*.41-own.x).b*.4+.3*(1.-r)-.14)*(1.-r)*(1.-.5*r);
         } else shape = (1.-smoothstep(.1,1.,abs(v.x)))*(1.-v.y*v.y)*smoothstep(.34,.6,texture2D(ripple,vec2(v.x*.02+own.x,v.y*.16+own.x*3.)).b);
         if (shape*bright<.01) discard;
-        gl_FragColor = vec4(.93,1.,1.,min(.95,shape*bright));
+        gl_FragColor = vec4(stirred(vec3(.93,1.,1.)),min(.95,shape*bright));
       }`}));
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
   mesh.layers.set(1);
@@ -379,7 +380,8 @@ export function strung(scene,solid,geometry,size,calm,sway) {
     float far = distance(world,cameraPosition);
     cover = (cover*.94+.05)*shown*exp(-clearing*(${haze('far')}))*smoothstep(.25,.9,far);
     if (cover<.012) discard;
-    colour = (lit(tint)*.75+tint*.32)*light;`;
+    colour = (lit(tint)*.75+tint*.32)*light;
+    glows = .38;`;
   const p = pool(scene,solid,geometry,size,look,`
     shown = effort; knots = knot.xy;
     ${sway}`,false), {material} = p.mesh;
@@ -465,7 +467,8 @@ export function trawlerBodies(scene,solid,above=scene) {
     float thick = smoothstep(.40+.12*t,.62+.1*t,rough+.16*(arms-.5)*cone+.05*inner);
     float cover = seen*(thick*mix(.95,.42+.5*arms,cone)+.10*cone*arms);
     if (cover<.01) discard;
-    colour = mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick);`,`shown = effort; trailing = marks; own = beat;
+    colour = stirred(mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick));
+    glows = 1.;`,`shown = effort; trailing = marks; own = beat;
     // It heaves as it goes back.
     if (marks.z>.5) p.xy += normalize(p.xy+vec2(0.,${hull.screw.depth.toFixed(2)})+1e-4)*(.05+.018*marks.y)*calm*(sin(marks.y*1.3-beat*2.6+marks.x*12.566)+.6*sin(marks.y*2.1-beat*3.7+marks.x*18.85));
     p.y = min(p.y,-.12);
@@ -507,7 +510,8 @@ export function trawlerBodies(scene,solid,above=scene) {
     float rough = texture2D(ripple,at*1.3).b*.55+texture2D(ripple,at*vec2(4.6,5.)+vec2(.3,.1)).b*.45;
     float thick = smoothstep(.68-.32*much,.86-.32*much,rough), cover = seen*(thick*.92+.12*much*(1.-onHull))*smoothstep(0.,.3,much);
     if (cover<.01) discard;
-    colour = mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick);`,`shown = effort; trailing = marks; own = beat;
+    colour = stirred(mix(vec3(.55,.88,.97),vec3(.95,1.,1.),thick));
+    glows = 1.;`,`shown = effort; trailing = marks; own = beat;
     // The foam hangs down in lumps that go back with the water.
     if (marks.z<0.) p.y -= (.10+.05*max(0.,1.-abs(marks.x)))*(1.+calm*sin(marks.y*1.4-beat*1.5+marks.x)*sin(marks.x*1.7+marks.y*.6));
     p.y = min(p.y,-.12);

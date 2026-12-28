@@ -3,6 +3,7 @@ import { fishes } from '../life/reef-fish.js';
 import { bleached } from '../sea/coral-bank.js';
 import { species } from '../sea/coral-reef.js';
 import { creatures } from '../life/creatures.js';
+import { darkBodies } from '../life/after-dark-bodies.js';
 import { curiousBodies } from '../life/curious-bodies.js';
 import { diverBodies } from '../people/diver-bodies.js';
 import { Effort } from '../turtle/effort.js';
@@ -11,6 +12,7 @@ import { kelpPicture } from '../sea/kelp-bodies.js';
 import { litterBodies } from '../people/litter-bodies.js';
 import { fishBodies } from '../life/fish-bodies.js';
 import { dress, octopus, paint as disguise, sway as curl } from '../life/octopus.js';
+import { byDay } from '../sea/night.js';
 import { pool } from '../sculpt.js';
 import { submarineBody } from '../people/submarine-body.js';
 import { flapping, speckled, stingray } from '../life/wildlife.js';
@@ -35,6 +37,7 @@ const poses = {
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   cup:{wide:1.75, turn:0, above:8, up:.14}, shoe:{wide:1.5, turn:0, above:6}, bag:{wide:2.15, turn:0, above:4, up:.12},
   ship:{wide:33, turn:-58, above:-6, up:2.2}, net:{wide:21, turn:150, above:16, up:-2.2}, hatch:{wide:5.4, turn:200, above:30, up:-1.6},
+  flashlight:{wide:.46, turn:-118, above:4}, comb:{wide:1.5, turn:-70, above:10},
   banner:{wide:1.8, turn:-110, above:4, up:.17} // It has a long streamer on its back.
 };
 const small = {wide:1.25, turn:-112, above:4};
@@ -117,6 +120,7 @@ export function portraits(renderer,sea,landscape,player) {
       const bodies = paddlerBodies(scene,solid,1);
       return m=>bodies.draw([posing('dad',m.yaw,-deep-.95)],time,()=>0,true);
     }),
+    flashlight:()=>stage('dark',scene=>glowers(scene)), comb:()=>stage('dark',scene=>glowers(scene)),
     submarine:()=>stage('submarine',scene=>{
       const draw = submarineBody(scene,solid);
       return m=>draw([{...m,pilot:{look:1,smile:1,wave:1}}],eyeAt(),time);
@@ -148,6 +152,13 @@ export function portraits(renderer,sea,landscape,player) {
     wreck:ship, trader:ship, galleon:ship, jars:ship,
     coral:()=>stage('coral',scene=>corals(scene)), hill:()=>stage('hill',scene=>corals(scene,true))
   };
+  function glowers(scene) {
+    const show = darkBodies(scene,solid);
+    return (m,kind)=>show({
+      schools:kind==='flashlight' ? [{fish:[{...m,long:1,light:1,shown:1}]}] : [],
+      jellies:kind==='comb' ? [{...m,turn:m.yaw,pitch:.25,roll:.3,flash:.25,shown:1}] : []
+    },time);
+  }
   function ship(kind) {
     const one = wrecks.find(w=>w.name===kind) ?? wrecks[1];
     // The trader's simpler ship for the map is in one piece, and the book says that it broke in two.
@@ -199,13 +210,13 @@ export function portraits(renderer,sea,landscape,player) {
     try {
       player.moment = [];
       const {scene,put} = kind in fishes ? stage('small',school) : makers[kind](kind);
-      put({...alone,yaw:turn*rad},kind);
+      byDay(()=>put({...alone,yaw:turn*rad},kind));
       if (kind==='coral') bleached.value.set(0,0,9,1);
       uniforms.tank.value = .4;
       if (shell) player.wear(shell);
       renderer.setRenderTarget(target);
       renderer.setClearColor(0,0);
-      renderer.render(scene,eye);
+      byDay(()=>renderer.render(scene,eye));
       renderer.readRenderTargetPixels(target,0,0,width,height,pixels);
     } finally {
       home.add(player.body);

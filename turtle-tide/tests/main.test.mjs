@@ -49,7 +49,7 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {x: 0, y: 0, z: 0}; position = {x: 0, y: -2, z: 0, set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize(...size) { globalThis.sized?.(...size); } render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './sea/water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}});',
+  './sea/water.js': 'export const water = () => ({solid: null, uniforms: {night: {value: 0}}, update() {}, prepare() {}});',
   './sea/reef.js': 'export const reef = () => () => {};',
   './turtle/turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
@@ -63,12 +63,14 @@ const stubs = {
   './screen/lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {draw(...args) { globalThis.lessoned?.(...args); }}; };',
   './screen/welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
   './screen/ride-card.js': 'export const rideCard = () => ({open: false, show(then) { this.open = true; globalThis.trained(() => { this.open = false; then(); }); }, hide() { this.open = false; }});',
+  './sea/glow.js': 'export const glow = () => () => {};',
   './sea/effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rides/rainbow.js': 'export const rainbowFish = () => () => [];',
   './sea/streaks.js': 'export const streaks = () => () => {};',
   './screen/sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',
   './life/creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './people/submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
+  './life/after-dark-bodies.js': 'export const darkBodies = () => () => {};',
   './life/wildlife.js': 'export const raysNear = () => []; export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './people/litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './people/trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
@@ -82,7 +84,7 @@ const stubs = {
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './screen/book-icon.js': `export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {},
-    find(picture, called, then, says) { this.finding = true; this.finds.push(called || says); this.arrive = () => { this.finding = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = false; }}; };`,
+    find(picture, called, then, says, offer) { this.finding = true; this.offer = offer; this.asking = !!offer && !!globalThis.slowly; this.finds.push(called || says); this.arrive = () => { this.finding = this.asking = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = this.asking = false; }}; };`,
   './screen/what-panel.js': `export const whatPanel = (portraits, known) => {
     globalThis.met = known;
     return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
@@ -4360,13 +4362,46 @@ test('no rainbow fish comes while a new shell’s card is up or just after it, a
   assert.ok(seen.live.floating);
 });
 
+test('winning night dives offers one at once while the dive waits, and Settings keeps the switch', async t => {
+  t.after(() => { globalThis.slowly = false; });
+  const animals = Object.fromEntries(order.slice(0, 31).map(k => [k, 1]));
+  const win = async more => {
+    globalThis.slowly = true;
+    const game = await load('', {turtleTidePractice: '99', turtleTidePrizes: '15', turtleTideAnimals: JSON.stringify(animals), ...more}), book = globalThis.booked;
+    begin(game);
+    for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
+    return {game, book, night: () => game.get('evening').attributes['aria-checked']};
+  };
+  const {game, book, night} = await win({}), air = () => game.get('air').value, was = air();
+  assert.ok(book.asking && book.offer && game.get('evening').hidden);
+  game.run(6);
+  assert.deepEqual([air(), book.drops], [was, 0]);
+  book.offer.chosen();
+  assert.equal(night(), 'true');
+  book.arrive();
+  game.run(6);
+  assert.ok(air() !== was && !game.get('evening').hidden);
+  // A player who pauses is asked again, and one who would rather not keeps the day.
+  const other = await win({});
+  other.game.get('pause').onclick();
+  assert.ok(other.book.drops === 1 && !other.book.asking);
+  other.game.get('play').onclick();
+  for (let i = 0; i < 600 && other.book.finds.length < 2; i++) other.game.frame();
+  assert.ok(other.book.asking);
+  other.book.arrive();
+  assert.ok(other.night() !== 'true' && !other.game.get('evening').hidden);
+  // Someone who has won it before, or whose sea is dark already, isn't asked.
+  assert.ok(!(await win({turtleTidePrizes: '30'})).book.finds.length);
+  assert.equal((await win({turtleTideNight: 'night'})).book.offer, null);
+});
+
 test('someone who passed goals before there were shells gets the best of them at the start of the next dive', async () => {
   const animals = Object.fromEntries(order.slice(0, 41).map(k => [k, 1]));
   const game = await load('', {turtleTidePractice: '99', turtleTideAnimals: JSON.stringify(animals)}), book = globalThis.booked;
   assert.equal(globalThis.wore, 'olive');
   begin(game);
   for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
-  assert.deepEqual([book.finds, globalThis.wore], [['You found 40 things and won 3 new shells!'], 'rainbow']);
+  assert.deepEqual([book.finds, globalThis.wore], [['You found 40 things and won 3 new shells and night dives!'], 'rainbow']);
 });
 
 test('a new player with enough pages gets a shell only after “You’ve got it!” and the first finds', async () => {

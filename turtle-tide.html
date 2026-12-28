@@ -42,6 +42,11 @@
         <label id="loading"><span>Finding the ocean…</span> <progress max="100" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly loops aim map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
+        <button id="sky" class="pill" role="switch" aria-checked="false" aria-label="Night dive" title="Day or night" hidden>
+          <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.6"/><path d="M12 1.8v2.6M12 19.600v2.600M1.8 12h2.6M19.600 12h2.600M4.800 4.800l1.800 1.800M17.400 17.400l1.800 1.800M4.800 19.200l1.800-1.800M17.400 6.600l1.800-1.800"/></svg>
+          <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.600 8.600 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg>
+          <b aria-hidden="true">New!</b>
+        </button>
         <p id="steering" class="touch">
           <span class="pill"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/></svg> Drag</span>
           <span id="tilt" hidden>or <span class="pill"><svg viewBox="0 0 30 24" aria-hidden="true"><rect x="10" y="3" width="10" height="18" rx="2.5" transform="rotate(18 15 12)"/><path d="M4 7q-3 5 0 11M26 17q3-5 0-11"/></svg> Tilt</span></span>
@@ -129,7 +134,7 @@ Push forward to dive, pull back to rise.</p>
       <svg class="opens" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/></svg>
       <canvas class="beach" width="240" height="215"></canvas>
     </button>
-    <div id="flight" aria-hidden="true" hidden><canvas width="240" height="160"></canvas><p></p></div>
+    <div id="flight" aria-hidden="true" hidden><canvas width="240" height="160"></canvas><div class="told"><p></p><div class="offer" hidden><button id="nightfall"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.600 8.600 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg> <span>Try night time now</span></button><button id="later" class="pill">Later</button></div></div></div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>
@@ -160,6 +165,7 @@ Push forward to dive, pull back to rise.</p>
       <button id="music" class="pill" role="switch" aria-checked="true">Music <span aria-hidden="true"></span></button>
       <button id="sound" class="pill" role="switch" aria-checked="true">Sound <span aria-hidden="true"></span></button>
       <button id="tilting" class="pill" role="switch" aria-checked="true" hidden>Tilt <span aria-hidden="true"></span></button>
+      <button id="evening" class="pill" role="switch" aria-checked="false" hidden>Night time <span aria-hidden="true"></span></button>
       <button id="how-to" class="pill" aria-haspopup="dialog">How to play <span aria-hidden="true">?</span></button>
     </div>
     <form method="dialog"><button class="go">Done</button></form>
@@ -213,7 +219,7 @@ Push forward to dive, pull back to rise.</p>
   </dialog>
   <script type="module">
     // Downloading the scripts fills the start of the bar, and setting up the game fills the rest, roughly by how long each takes on a slow phone.
-    const bar = document.querySelector('#loading progress'), scripts = 158, downloading = 30;
+    const bar = document.querySelector('#loading progress'), scripts = 164, downloading = 30;
     const fill = value => { bar.value = Math.max(bar.value, value); }; // It never goes back.
     let arrived = 0;
     const arrivals = new PerformanceObserver(list => {

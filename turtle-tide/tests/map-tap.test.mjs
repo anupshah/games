@@ -33,7 +33,7 @@ test('the extra words are not in the ocean book, and tapping does not change its
   // Everything that opens from the map is either one of the extras or already in the book.
   for (const {sight} of mapOf(plenty).list) assert.ok(Object.hasOwn(sights, sight) || all.includes(sight), sight);
   assert.deepEqual(filled(known, plenty), found);
-  assert.equal(Object.keys(entries).length, all.length);
+  assert.equal(Object.values(entries).filter(e => !e.night).length, all.length); // A night animal has a box and no page.
 });
 
 test('each sentence is short, and any page beside it is a full address', () => {

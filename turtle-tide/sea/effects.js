@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { gulp } from '../turtle/catching.js';
 import { leapt } from '../life/curious-bodies.js';
 import { position } from '../life/fish.js';
+import { night, nightfall } from './night.js';
 import { eachBubble } from './streams.js';
 import { wave } from '../life/leap.js';
 import { randomSource } from './outcrops.js';
@@ -46,6 +47,7 @@ export function goldPaint(solid) {
     colour *= mix(vec3(.65,.45,.24),vec3(1.),smoothstep(.04,.38,edge));
     float eye = length(local.xy-vec2(.166,.032));
     if (eye<.032) colour = eye<.021 ? vec3(.08,.12,.17) : vec3(1.,.95,.55);
+    glows = .72;
   `,{},`
     // A missed fish can pass between the lens and the turtle on a turn.
     // Taper it out before it can fill the screen.
@@ -76,7 +78,7 @@ const landing = {
 const rising = {many:420, few:168, long:2.7, wide:2.5, deep:4.5, falls:5.3, lasts:6.5, thins:[1.6,3.8], reach:22, grows:[2.6,3], ring:[2.4,6], crest:0};
 const f = n=>n.toFixed(2);
 function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,falls,lasts,thins,reach,grows,ring:[near,out],crest}) {
-  const uniforms = {ripple,time,takeoff,impact,lens:{value:0},age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
+  const uniforms = {ripple,time,night,takeoff,impact,lens:{value:0},age:{value:0},at:{value:new THREE.Vector3()}}; // `at` is east, south and which way the whale faces.
   // Two kinds go down, lumps of foam and bubbles, and two go up, lumps of spray and drops. The kinds are mixed all along the list, so low
   // quality can draw just the start of it.
   const drops = crest ? 48 : 0;
@@ -156,7 +158,7 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
           a = mix(a,b,.5+.5*position.y);
           a.xy += (vec2(way.y,-way.x)*position.x*.45+way*position.y)*size;
         } else a.xy += position.xy*size;
-        low = clamp(-from.y/${f(deep)},0.,1.);
+        low = from.y>0. ? -min(1.,.5*from.y) : clamp(-from.y/${f(deep)},0.,1.); // Less than 0 for how far out of the water it is.
         worn = clamp(t/life,0.,1.);
         // What goes up is gone as it falls back in, and bubbles as they reach the top. None of it fills the view as the camera goes through it.
         float under = mix(step(from.y,-.05),smoothstep(.1,mix(.3,1.3,lump),from.y),rises);
@@ -170,7 +172,7 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
         ${leapt}
         if (bright<.01) gl_Position = vec4(0.,0.,2.,1.);
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       varying vec2 v, own;
       varying float bright, lump, worn, low;
@@ -190,7 +192,7 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
           float shade = smoothstep(.3,.83,r)*(1.-smoothstep(.83,1.,r));
           vec3 tint = mix(vec3(.43,.88,.97),vec3(.015,.19,.26),shade);
           float alpha = (.16+.38*shade+light)*(1.-.49*trail)*(1.-smoothstep(.84-.45*trail,1.,r));
-          gl_FragColor = vec4(mix(tint,vec3(.96,1.,1.),min(1.,light+.44*low)),bright*min(.92,alpha));
+          gl_FragColor = vec4(dusky(mix(tint,vec3(.96,1.,1.),min(1.,light+.44*low))),bright*min(.92,alpha));
           return;
         }
         float r = dot(v,v), shape;
@@ -202,7 +204,10 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
           shape = .92*smoothstep(.38+.12*worn,.62+.10*worn,rough+.34*(1.-r)-.14)*(1.-r*r);
         } else shape = .55+.45*smoothstep(.35,.8,r)*(1.-smoothstep(.9,1.,r));
         if (shape*bright<.01) discard;
-        gl_FragColor = vec4(mix(vec3(.96,1.,1.),vec3(.60,.88,.95),low*(.35+.65*lump)),min(.96,shape*bright));
+        vec3 white = mix(vec3(.96,1.,1.),vec3(.60,.88,.95),max(0.,low)*(.35+.65*lump));
+        // After dark it glows in the water, and the moon turns what flies up silver.
+        if (night>0.) white = mix(white,mix(vec3(.10,.46,.68)+vec3(.24,.50,.32)*shape*shape,vec3(.40,.58,.70)+.36*shape,max(0.,-low))*(.35+.75*shape),night);
+        gl_FragColor = vec4(white,min(.96,shape*bright));
       }`}));
   // The foam on the surface: a wide patch that breaks up, a ring that spreads out and slows down, and the crest of the wave that reaches the turtle.
   const spokes = 80, rings = 40, points = [], faces = [];
@@ -235,7 +240,7 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
         far = length(q.xyz);
         gl_Position = projectionMatrix*q;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       uniform float age;
       varying vec2 v;
@@ -251,7 +256,7 @@ function whiteWater(scene,{ripple,time,takeoff,impact},{many,few,long,wide,deep,
         float much = max(max(patch_,ring)*(1.-.42*smoothstep(1.2,4.5,age)),.8*front), thick = smoothstep(.80-.40*much,.95-.36*much,rough+.045*much);
         float cover = (thick*.95+.16*much)*smoothstep(0.,.25,much)*smoothstep(0.,.12,age)*smoothstep(1.5,5.,far)*exp(-.32*(${haze('far')}));
         if (cover<.01) discard;
-        gl_FragColor = vec4(mix(vec3(.55,.88,.97),vec3(.96,1.,1.),thick),min(.95,cover));
+        gl_FragColor = vec4(stirred(mix(vec3(.55,.88,.97),vec3(.96,1.,1.),thick)),min(.95,cover));
       }`}));
   let born = null, warm = 2; // It's drawn in the first frames of the page too, with nothing to see, so the first splash doesn't stop the game for a moment.
   const both = [foam,cloud];
@@ -301,7 +306,7 @@ export function effects(scene,solid) {
   const pool = Array.from({length:220},()=>({life:0})), discs = pool.length+180+glows+meeting.motes;
   const geometry = new THREE.PlaneGeometry(2,2);
   const sparks = new THREE.InstancedMesh(geometry,new THREE.ShaderMaterial({
-    transparent:true, depthWrite:false,
+    uniforms:{night}, transparent:true, depthWrite:false,
     vertexShader:`
       varying vec2 v;
       varying float alpha, star;
@@ -313,7 +318,7 @@ export function effects(scene,solid) {
         p.xy += v*instanceMatrix[0].x;
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       varying vec2 v;
       varying float alpha, star;
       void main() {
@@ -322,12 +327,12 @@ export function effects(scene,solid) {
           // A soft cloud of ink, with ragged edges.
           vec2 q = v+.20*sin(v.yx*5.2+star*vec2(23.,31.));
           float lump = .5+.5*sin(q.x*5.+star*17.)*sin(q.y*5.7-star*11.);
-          gl_FragColor = vec4(mix(vec3(.02,.02,.07),vec3(.13,.09,.20),lump),alpha*(1.-smoothstep(.05,.9,length(q)))*(.6+.4*lump));
+          gl_FragColor = vec4(dusky(mix(vec3(.02,.02,.07),vec3(.13,.09,.20),lump)),alpha*(1.-smoothstep(.05,.9,length(q)))*(.6+.4*lump));
         } else if (star<-.5) {
           // A soft, uneven cloud of sand.
           vec2 q = v+.16*sin(v.yx*4.6+star*vec2(23.,31.));
           float lump = .5+.5*sin(q.x*4.+star*17.)*sin(q.y*4.7-star*11.);
-          gl_FragColor = vec4(mix(vec3(.60,.58,.43),vec3(.91,.90,.76),smoothstep(-.7,.5,q.y+.5*lump)),alpha*(1.-smoothstep(.1,.86,length(q)))*(.55+.45*lump));
+          gl_FragColor = vec4(dusky(mix(vec3(.60,.58,.43),vec3(.91,.90,.76),smoothstep(-.7,.5,q.y+.5*lump))),alpha*(1.-smoothstep(.1,.86,length(q)))*(.55+.45*lump));
         } else if (star>5.5) {
           // A tiny shrimp: a curled body that gets thinner towards its tail, with feelers, legs and a dark eye.
           float turn = 6.283*(star-6.), s = sin(turn), c = cos(turn);
@@ -339,7 +344,7 @@ export function effects(scene,solid) {
           float feelers = .7*smoothstep(.05,.02,abs(q.y-.12-.35*q.x*q.x))*step(q.x,-.42)*smoothstep(-.98,-.85,q.x);
           float eye = smoothstep(.075,.045,length(q-vec2(-.40,.10)));
           vec3 shell = mix(vec3(1.,.60,.52),vec3(1.,.88,.80),smoothstep(-.12,.12,off)*.7+.3*sin(bend*13.));
-          gl_FragColor = vec4(mix(shell,vec3(.10,.05,.08),eye),alpha*max(max(body,eye),max(legs,feelers)));
+          gl_FragColor = vec4(mix(shell,vec3(.10,.05,.08),eye)*mix(1.,.62,night),alpha*max(max(body,eye),max(legs,feelers)));
         } else if (star>3.5) {
           // A speck of plankton.
           gl_FragColor = vec4(mix(vec3(1.,.96,.84),vec3(1.,.70,.68),star-4.),alpha*.92*(1.-smoothstep(.3,1.,r)));
@@ -354,7 +359,7 @@ export function effects(scene,solid) {
         } else {
           float rim = smoothstep(.55,.87,r)*(1.-smoothstep(.87,1.,r));
           float shine = 1.-smoothstep(.06,.28,length(v-vec2(-.32,.54)));
-          gl_FragColor = vec4(.78,.97,1.,alpha*(.06+.62*rim+shine)*(1.-smoothstep(.95,1.,r)));
+          gl_FragColor = vec4(mix(vec3(.78,.97,1.),vec3(.36,.62,.76),night),alpha*(.06+.62*rim+shine)*(1.-smoothstep(.95,1.,r)));
         }
       }`
   }),discs);

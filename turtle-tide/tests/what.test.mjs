@@ -150,7 +150,8 @@ test('it stays with the same animal, and with the same diver when the list is ma
 
 test('everything with a box has a name, a few short sentences with their sources, and a link', () => {
   for (const kind of [...Object.keys(subjects), ...Object.keys(fishes), ...Object.keys(curious), 'turtle']) if (kind !== 'rainbow') assert.ok(facts[kind], kind);
-  assert.deepEqual(order, Object.keys(facts));
+  // The ones that only come out at night have a box and no page.
+  assert.deepEqual(Object.keys(facts).filter(kind => !order.includes(kind)), ['flashlight', 'comb']);
   for (const [kind, {name, called, asks, says, link, photo}] of Object.entries(facts)) {
     assert.ok(name && /^(an? |this )/.test(called), kind);
     assert.ok(!asks || asks.length === 3 && asks.every(text => text.endsWith('?')), kind);

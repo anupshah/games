@@ -10,7 +10,8 @@ const arrive = .25, between = 1200; // Seconds for a find to appear, and the mil
 export function bookIcon(open,still) {
   const button = document.getElementById('book'), card = document.getElementById('flight');
   const badge = button.querySelector('b'), label = card.querySelector('p'), news = document.getElementById('news');
-  let last = -Infinity, moving = null, finding = null;
+  const offers = card.querySelector('.offer'), [yes,no] = offers.children;
+  let last = -Infinity, moving = null, finding = null, answer = null;
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
   button.addEventListener('pointerup',event=>{ if (event.button===0) open(); });
@@ -35,6 +36,25 @@ export function bookIcon(open,still) {
     if (!was) return;
     was.cancel();
     card.hidden = true;
+    settle();
+  }
+  // The box has nothing left to choose.
+  function settle() {
+    answer = null;
+    offers.hidden = true;
+    delete card.dataset.asks;
+    card.setAttribute('aria-hidden',true);
+    if (card.contains(document.activeElement)) document.activeElement.blur();
+  }
+  // As for the book, a phone sends no click while another finger is steering. A drag that began before the box came doesn't count.
+  for (const [button,agreed] of [[yes,true],[no,false]]) {
+    button.addEventListener('click',()=>answer?.(agreed));
+    let pressed = null;
+    button.addEventListener('pointerdown',event=>{ pressed = event.pointerId; });
+    button.addEventListener('pointerup',({pointerId,clientX:x,clientY:y})=>{
+      if (pointerId===pressed && button.contains(document.elementFromPoint(x,y))) answer?.(agreed);
+      pressed = null;
+    });
   }
 
   return {
@@ -47,20 +67,31 @@ export function bookIcon(open,still) {
     // Keep the badge off the screen, while the player learns to swim.
     hush(on) { if (badge.hidden!==on) badge.hidden = on; },
     get finding() { return !!finding; },
+    // Whether the box is waiting for an answer, or on its way into the book after one. The dive waits meanwhile.
+    get asking() { return !!finding && !!finding.asks; },
+    answer(agreed) { answer?.(agreed); },
     get ready() { return !finding && performance.now()-last>=between; },
     // Show something new near the top of the view for long enough to read, then send it into the book. `called` is its name in a
     // sentence, and `then` is called as it arrives. `says` has other words to show,
     // for something on the turtle itself. On a wide screen that goes to one side, so it doesn't cover the turtle.
-    find(picture,called,then,says=words.fresh) {
+    // `offer` is something to choose, as {yes, no, stays, chosen}: two buttons, how long it waits, and what hears that the player said yes.
+    find(picture,called,then,says=words.fresh,offer=null) {
       moving?.cancel();
       moving = null; // Or its `oncancel`, which comes later, would hide this.
       paint(picture);
       label.textContent = says;
       card.dataset.find = true;
+      if (offer) {
+        yes.querySelector('span').textContent = offer.yes;
+        no.textContent = offer.no;
+        offers.hidden = false;
+        card.dataset.asks = true;
+        card.setAttribute('aria-hidden',false);
+      }
       card.style.width = card.style.height = '';
       card.hidden = false;
       const to = button.getBoundingClientRect(), bars = button.parentElement.getBoundingClientRect(), {offsetWidth:width,offsetHeight:height} = card;
-      const x = innerWidth*(says!==words.fresh && innerWidth>innerHeight ? .24 : .5), y = Math.max(Math.max(bars.bottom,to.bottom)+12+height/2,.3*innerHeight), stays = reading(says)+.4;
+      const x = innerWidth*(!offer && says!==words.fresh && innerWidth>innerHeight ? .24 : .5), least = Math.max(bars.bottom,to.bottom)+12+height/2, y = offer ? Math.max(height/2+8,Math.min(Math.max(least,.5*innerHeight),innerHeight-height/2-8)) : Math.max(least,.3*innerHeight), stays = offer?.stays ?? reading(says)+.4;
       const quiet = still(), total = arrive+stays+flight, at = size=>place(x,y,width,height,size);
       finding = card.animate([
         {transform:at(quiet ? 1 : .5),opacity:0,easing:'ease-out'},
@@ -69,6 +100,16 @@ export function bookIcon(open,still) {
         {transform:at(1),opacity:1,offset:(arrive+stays)/total,easing:'ease-in'},
         {transform:quiet ? at(1) : place(to.left+to.width/2,to.top+to.height/2,width,height,to.width*.6/width),opacity:quiet ? 0 : .7}
       ],{duration:1000*total,fill:'both'});
+      finding.asks = !!offer;
+      if (offer) {
+        answer = agreed=>{
+          answer = null; // The buttons go into the book with the rest of the box.
+          document.activeElement?.blur();
+          if (agreed) offer.chosen();
+          if (finding) finding.currentTime = 1000*(arrive+stays); // On into the book.
+        };
+        yes.focus({preventScroll:true});
+      }
       news.textContent = called ? says.replace('!',': ')+called+'.' : says;
       finding.onfinish = ()=>{
         drop();

@@ -39,6 +39,9 @@ const whistles = [
   [[0, 2300], [.5, 4900]]
 ];
 
+// A night dive is quieter. The music plays the parts for `below` metres deeper, which are slower and lower, so it's calm from the start.
+const night = {sea: .62, music: .74, below: 6};
+
 // Each transient owns its graph until onended. The three ocean loops run only
 // during audible play.
 //
@@ -54,6 +57,7 @@ export function sounds(game, theme) {
   const audible = () => ['ready', 'playing', 'countdown'].includes(game.phase);
   const enabled = () => context?.state === 'running' && game.sound && audible();
   const playing = () => enabled() && game.phase === 'playing';
+  const dark = () => game.night === 'night';
 
   async function load(name) {
     if (clips.has(name) || loading.has(name)) return;
@@ -560,10 +564,10 @@ export function sounds(game, theme) {
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && audible()) {
       // Let the tune fall away as the whale turns on its side. It comes back as the wave passes.
-      const volume = game.warning ? .5 : game.breathing ? .6 : landing && game.sound ? .38 : 1, hush = !!game.warning;
-      if (game.phase !== 'playing') music.play(volume, hush, 0, effort);
+      const volume = (game.warning ? .5 : game.breathing ? .6 : landing && game.sound ? .38 : 1) * (dark() ? night.music : 1), hush = !!game.warning, below = dark() ? night.below : 0;
+      if (game.phase !== 'playing') music.play(volume, hush, below, effort);
       // Oxygen and a breath come first.
-      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger, ride, along);
+      else music.play(volume, hush, depth + below, effort, race, drift, hush || game.breathing ? undefined : danger, ride, along);
     }
   }
   function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0, landing = false, along = 0) {
@@ -576,7 +580,7 @@ export function sounds(game, theme) {
     const surface = Math.exp(-Math.max(0, depth) / 3.5);
     const deep = clamp(depth / 24, 0, 1);
     const levels = [(.045 + .32 * surface) * .9, .13 + .055 * (1 - surface), .025 + .095 * deep];
-    for (let i = 0; i < ocean.length; i++) ocean[i].gain.gain.setTargetAtTime(levels[i], context.currentTime, .45);
+    for (let i = 0; i < ocean.length; i++) ocean[i].gain.gain.setTargetAtTime(levels[i] * (dark() ? night.sea : 1), context.currentTime, .45);
     if (welcoming) { previousStroke = undefined; return; }
     // The mesh owns the accumulated stroke phase, including its slowed greeting.
     // Sound starts at the power sweep and leaves the recovery/glide quiet.
@@ -620,6 +624,16 @@ export function sounds(game, theme) {
     // The race's music has a drum for each number, so these are only for when
     // it's off.
     ready(remaining) { if (playing() && !game.music) play('count', `count-${remaining}`, 2); },
+    // A comb jelly lights up: three soft, glassy notes. `side` is -1 on the left and 1 on the right.
+    glimmer(side) {
+      if (!playing()) return;
+      const v = voice('glimmer', 2), pan = context.createStereoPanner(), now = context.currentTime;
+      pan.pan.value = .7 * side;
+      v.gain.disconnect();
+      v.gain.connect(pan).connect(effects);
+      v.nodes.push(pan);
+      [1318.5, 1760, 2217.5].forEach((pitch, i) => tone(v, pitch, pitch * .998, now + i * .07, 1.1 - .2 * i, .05 - .012 * i, 'sine', .05));
+    },
     plunge() { if (playing()) play('plunge', 'plunge', 1); },
     dive() { if (playing()) play('plunge', 'dive', 1); },
     // A group plays one chime for each fish, quieter and `apart` seconds from the

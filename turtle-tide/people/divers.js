@@ -108,11 +108,13 @@ export const arms = {
   palm:.065, // From the wrist to the middle of the palm.
   // The joints of one arm, the way its hand points and the way its palm faces. `side` is 1 for the
   // right arm. A level body and one that leans back both hold the hand in the same place.
-  reach(p,side,time) {
+  // With `torch`, the hand that isn't held out points one ahead.
+  reach(p,side,time,torch=false) {
     const {pitch=0} = p, used = p.hand===side, hold = used ? p.hold ?? 0 : 0, wave = used ? p.wave ?? 0 : 0, rest = Math.max(0,1-hold-wave);
     const level = v=>lean(v,pitch), all = hold+wave+rest, swing = .42*Math.sin(time*8.2);
     const poses = [
-      [rest,[.215,-.15,-.02],[-.2,-.12,.95],[-.5,.6,.1]],
+      [torch && !used ? rest : 0,level([.27+.02*Math.sin(time*.9),-.20,-.40]),level([-.10+.10*Math.sin(time*.45),-.10+.05*Math.sin(time*.6),-1]),level([-.3,1,-.1])],
+      [torch && !used ? 0 : rest,[.215,-.15,-.02],[-.2,-.12,.95],[-.5,.6,.1]],
       [hold,level([hand.side,-hand.down-.01,-hand.ahead+this.palm]),level([.02,.02,-1]),level([-.1,1,-.35])],
       [wave,level([.42+.05*swing,.27,-.62]),level([.1+swing,1,-.12]),level([0,.12,-1])]
     ];

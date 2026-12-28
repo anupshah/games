@@ -183,7 +183,30 @@ test('a careful player is never stung, and others mostly get through', t => {
   assert.equal(rates.careful, 0);
   assert.equal(rates.dives, 0);
   assert.equal(rates.climbs, 0);
-  assert.ok(rates.slow<.3 && rates.ignores<.4);
+  assert.ok(rates.slow<.3 && rates.ignores<.75);
+});
+
+test('some drift into the turtle’s way, and stop while it can still steer round', () => {
+  const {most, stops, wide} = crowding.blocking, middle = [];
+  let walls = 0;
+  for (let seed=1; seed<=12; seed++) {
+    const drifted = new Set();
+    swim(seed,()=>[0,0],{visit:({wall,body})=>{
+      const going = wall.stinging.filter(m=>m.going);
+      assert.ok(going.length<=most && new Set(going.map(m=>m.row)).size===going.length);
+      for (const m of going) {
+        const {ahead,side} = from(body,m);
+        assert.ok(ahead>stops-1 && m.depth>3.5,`${ahead}`);
+        if (!drifted.has(m)) middle.push([m,Math.abs(side)]);
+        drifted.add(m);
+        m.nearest = Math.min(m.nearest ?? wide,Math.abs(side));
+      }
+    }});
+    walls += drifted.size>0;
+  }
+  assert.ok(walls>=9,`${walls} of 12 walls`);
+  const closer = middle.map(([m,side])=>side-m.nearest);
+  assert.ok(closer.reduce((a,b)=>a+b)/closer.length>1.5,closer.map(n=>n.toFixed(1)).join());
 });
 
 test('a turtle can always climb for air from the middle, without being stung', () => {
@@ -259,7 +282,7 @@ test('the warning is only for one that is close, and most of the way is quiet', 
     inside += result.inside;
     alarmed += result.alarmed;
   }
-  assert.ok(alarmed/inside<.25,`${(100*alarmed/inside).toFixed(0)}%`);
+  assert.ok(alarmed/inside<.4,`${(100*alarmed/inside).toFixed(0)}%`);
 });
 
 test('it warns more than a second before it stings a turtle that swims straight on', () => {

@@ -91,6 +91,7 @@ export function turtle(scene, solid) {
     plate += (.09+.3*finish.z)*satin*exp(min(0.,world.y)*.11);
     float top = smoothstep(.03,.22,local.y);
     colour = lit(mix(edge,plate,top))+finish.y*top*plate*plate;
+    glows = .9*finish.y;
   `, { pattern: { value: plain.map }, finish: { value: new THREE.Vector3(...plain.finish) }, edge: { value: new THREE.Vector3(...plain.edge) } });
   declare(shell,'','uniform vec3 finish, edge;');
   wearing('shell',shell);

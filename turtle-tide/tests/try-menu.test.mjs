@@ -59,5 +59,5 @@ test('the settings panel has a switch for each setting, and the screens have onl
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   const ids = from => [...html.match(from)[0].matchAll(/<button id="(\w+)"/g)].map(found => found[1]);
   assert.deepEqual(ids(/<div class="audio">[\s\S]*?<\/div>/), ['met', 'cog']);
-  assert.deepEqual(ids(/<dialog id="settings"[\s\S]*?<\/dialog>/), ['music', 'sound', 'tilting']);
+  assert.deepEqual(ids(/<dialog id="settings"[\s\S]*?<\/dialog>/), ['music', 'sound', 'tilting', 'evening']);
 });

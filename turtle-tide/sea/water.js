@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { aloft, bending, looming, opening, sizeFor } from './aloft.js';
 import { greenness } from './kelp.js';
+import { afterDark, night } from './night.js';
 import { randomSource } from './outcrops.js';
 import { hides } from './sand.js';
 import { surge, liftShader, numbers, surgeShader } from './surge.js';
@@ -141,7 +142,10 @@ const ocean = common + `
   uniform float green;
   uniform float dark; // How much of the daylight is gone, on a ride into the dark. What glows stays as bright.
   uniform float storm, flash; // How stormy it is, and how much lightning there is in the water. Both run from 0 to 1.
+  uniform float night; // 1 for a dive after dark. The moon is where the sun would be, so its shafts and ripples fall the same way.
   varying vec3 world;
+  float glows = 0.; // How much of its own light something has. After dark that much of it is as bright as by day.
+  ${afterDark}
   vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
   float caustic(vec3 p) {
     return texture2D(lightMap, projection(p)).r * exp(min(0.,p.y)*.17);
@@ -154,8 +158,15 @@ const ocean = common + `
     water = mix(water,mix(vec3(.002,.066,.062),vec3(.025,.50,.385),up),green);
     water = mix(water,dot(water,vec3(.2,.5,.3))*vec3(.62,.98,1.22),.5*storm)*(1.-.5*storm);
     vec3 bolt = flash*vec3(.27,.38,.50)*(.22+.78*up)*max(.45,day);
-    return bolt + (1.-dark) * (water * mix(vec3(.22,.34,.65),vec3(1.),day)
-      + vec3(.0,.17,.15)*gap*max(.36,day)*(1.-.6*storm) + vec3(.16,.21,.18)*(1.-storm)*pow(max(0.,dot(ray,normalize(sun))),6.)) + dark*vec3(.002,.008,.022);
+    float high = max(0.,dot(ray,normalize(sun)));
+    vec3 open = water * mix(vec3(.22,.34,.65),vec3(1.),day)
+      + vec3(.0,.17,.15)*gap*max(.36,day)*(1.-.6*storm) + vec3(.16,.21,.18)*(1.-storm)*pow(high,6.);
+    if (night>0.) {
+      vec3 after = mix(mix(vec3(.008,.034,.102),vec3(.006,.038,.056),green),mix(vec3(.026,.200,.370),vec3(.026,.200,.225),green),up)*mix(.66,1.,day)*(1.-.4*storm)
+        + vec3(.02,.09,.12)*gap + vec3(.24,.38,.43)*(1.-.8*storm)*max(.5,day)*(.55*pow(high,5.)+.6*pow(high,26.));
+      open = mix(open,after,night);
+    }
+    return bolt + (1.-dark) * open + dark*vec3(.002,.008,.022);
   }
 
   // March only this far. Opaque geometry writes depth, so even a close
@@ -175,7 +186,7 @@ const ocean = common + `
       light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
     }
     float scatter = .34 - .18*max(ray.y,0.);
-    return (1.-dark)*(1.-.8*storm) * light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
+    return (1.-dark)*(1.-.8*storm) * light * scatter * (1.+.3*green) * stepSize * mix(mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green),vec3(.27,.46,.58),night);
   }
 
   vec3 immerse(vec3 colour) {
@@ -209,7 +220,7 @@ const ocean = common + `
         haze *= clearing;
       #elif defined(DANGER)
         // A player has to see a dangerous one in time to steer away at a race's speed.
-        haze *= mix(.13,1.,smoothstep(38.,66.,dist));
+        haze *= mix(.13,1.,smoothstep(38.,66.,dist))*(1.-.6*night);
       #else
         haze *= mix(.34,1.,smoothstep(26.,64.,dist));
       #endif
@@ -217,6 +228,7 @@ const ocean = common + `
     #ifdef FAINT
       haze *= clearing;
     #endif
+    haze *= 1.-.62*night*min(1.,glows); // Light carries further through dark water.
     float visibility = exp(-haze);
     vec3 result = mix(blue(ray), colour, visibility);
     result += (1.-exp(-shafts)) * (1.-result) * smoothstep(0.,6.,dist);
@@ -337,6 +349,7 @@ function surface(uniforms) {
       uniform vec3 contact;
       varying float crest;
       uniform vec3 surfaceView;
+      uniform vec3 moon; // Which way the full moon is while a whale leaps.
       uniform vec4 takeoff, impact;
       uniform vec3 breach;
       uniform vec3 opening;
@@ -418,6 +431,71 @@ function surface(uniforms) {
         return source.w*smoothstep(0.,2.,behind)*(.05+.8*peak+.32*chop);
       }
 
+      // The sky after dark, with a full moon. It's drawn bigger than the real one, or the ripples would break it into specks.
+      vec3 moonlight(vec3 view, float blur) {
+        vec3 solar = refract(normalize(sun),vec3(0.,-1.,0.),1.333);
+        float off = length(view-solar), soft = .012+.30*blur;
+        vec2 uv = .49*view.xz/(.48+max(0.,view.y)) + vec2(.0017,.0008)*time;
+        float cloud = smoothstep(.62,1.12,textureLod(ripple,uv,1.5).b + .43*textureLod(ripple,uv*2.48,2.).b);
+        float near = exp(-off*3.1);
+        vec3 sky = mix(vec3(.030,.085,.200),vec3(.060,.190,.310),pow(1.-clamp(view.y,0.,1.),2.));
+        sky += cloud*(vec3(.030,.055,.085)+near*vec3(.22,.29,.34));
+        vec2 q = 15.*view.xz/(.42+max(0.,view.y)), cell = floor(q);
+        vec2 h = fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.5);
+        float star = length(fract(q)-.2-.6*h)/(.05+.07*h.x+.9*blur);
+        sky += (1.-.8*cloud)*step(.45,h.y)*exp(-star*star)*vec3(.75,.90,1.)*(.35+.65*h.x)/(1.+9.*blur);
+        float seas = textureLod(ripple,view.xz*2.6+.31,1.).b;
+        return sky + vec3(.34,.47,.54)*near*near + vec3(.95,1.,.96)*(.86+.22*smoothstep(.35,.6,seas))*smoothstep(.082+soft,.082-soft,off);
+      }
+
+      // The face of the full moon as it is in photos, north up, with its edge at 1. Dark seas first, then the craters that rays spread from.
+      float lunarSea(vec2 p, vec2 at, vec2 size) { return smoothstep(1.42,.66,length((p-at)/size)); }
+      float crater(vec2 p, vec2 at, float core, float reach, float many) {
+        vec2 q = p-at;
+        float off = length(q), turn = atan(q.y,q.x);
+        float ray = .5+.28*sin(turn*many+1.3)+.22*sin(turn*(many*1.7+.3)+.7*many);
+        return .8*exp(-off*off/(core*core))+.62*ray*ray*exp(-off/reach)*smoothstep(core*.5,core*1.5,off);
+      }
+      vec3 lunar(vec2 p) {
+        float rough = textureLod(ripple,p*.31+.37,1.).b-.5, fine = textureLod(ripple,p*.93+.11,0.).b-.5;
+        vec2 q = p+vec2(rough,textureLod(ripple,p*.31+.81,1.).b-.5)*.30+fine*.09;
+        float seas = max(lunarSea(q,vec2(-.34,.55),vec2(.33,.29)),lunarSea(q,vec2(-.64,.20),vec2(.26,.46)));
+        seas = max(seas,max(lunarSea(q,vec2(.46,.42),vec2(.19,.18)),lunarSea(q,vec2(.58,.13),vec2(.24,.20))));
+        seas = max(seas,max(lunarSea(q,vec2(.76,-.12),vec2(.11,.21)),lunarSea(q,vec2(.57,-.21),vec2(.10,.10))));
+        seas = max(seas,max(lunarSea(q,vec2(.89,.13),vec2(.065,.13)),lunarSea(q,vec2(-.60,-.22),vec2(.13,.12))));
+        seas = max(seas,max(lunarSea(q,vec2(-.32,-.20),vec2(.24,.16)),.7*lunarSea(q,vec2(.08,.29),vec2(.16,.10))));
+        seas = max(seas,.75*lunarSea(q,vec2(-.02,.86),vec2(.42,.055)));
+        // Small craters, each a dark hollow with a bright rim.
+        vec2 cell = floor(p*7.), h = fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.5);
+        float off = length(fract(p*7.)-.3-.4*h)/(.10+.17*h.x*h.y), pit = step(.35,h.x)*(.10*exp(-pow((off-1.)*3.2,2.))-.13*smoothstep(1.,.5,off));
+        float light = .90+.20*rough+.16*fine-(.33+.22*fine+.12*rough)*seas+pit*(1.-.6*seas);
+        light += .30*crater(p,vec2(-.25,-.58),.055,.34,6.)+.26*crater(p,vec2(-.20,.32),.050,.12,5.)+.22*crater(p,vec2(-.47,.33),.030,.07,4.)+.20*crater(p,vec2(-.52,.60),.030,.05,4.);
+        light -= .16*smoothstep(.022,.012,length(p-vec2(-.25,-.58)))+.22*smoothstep(1.2,.6,length((p-vec2(-.12,.77))/vec2(.045,.028)));
+        light *= .80+.20*sqrt(max(0.,1.-dot(p,p)));
+        return mix(vec3(.80,.98,1.16),vec3(1.05,1.03,.94),clamp(light,0.,1.))*light;
+      }
+
+      // A full moon hangs beside the leaping whale, low enough to be in the picture. The one seen from under the water has its own place.
+      float starry(vec2 q, float size) {
+        vec2 cell = floor(q), h = fract(sin(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))))*43758.5);
+        float own = fract(h.x*17.3+h.y*5.1), off = length(fract(q)-.12-.76*h)/(size*(.6+own));
+        return step(.62,fract(h.x*7.7+h.y*3.3))*exp(-off*off)*(.22+own*own*(.85+.15*sin(time*(1.5+2.*own)+own*40.)));
+      }
+      vec3 starlit(vec3 ray, float high) {
+        float off = length(ray-moon);
+        vec2 q = .25*ray.xz/(.21+high)+time*vec2(.002,.0006);
+        float cloud = smoothstep(.74,1.16,textureLod(ripple,q,1.).b+.38*textureLod(ripple,q*2.8,1.).b);
+        vec3 sky = mix(vec3(.085,.215,.330),vec3(.012,.040,.115),1.-exp(-3.2*high));
+        vec2 around = vec2(atan(ray.x,ray.z),asin(clamp(ray.y,-1.,1.)));
+        float stars = starry(around*26.,.045)+.6*starry(around*43.+7.3,.055);
+        sky += stars*vec3(.80,.92,1.)*smoothstep(.02,.22,high)*(1.-.85*cloud)*smoothstep(.16,.42,off);
+        sky += cloud*(vec3(.022,.045,.070)+.30*exp(-off*3.)*vec3(.80,.95,1.))+vec3(.24,.36,.42)*exp(-off*4.6);
+        if (off>.125) return sky;
+        vec3 right = normalize(vec3(-moon.z,0.,moon.x));
+        vec2 face = vec2(dot(ray,right),dot(ray,cross(right,moon)))/.12;
+        return mix(sky,lunar(face),smoothstep(.1215,.1175,off));
+      }
+
       // On the far side of the breaking waves the sea flattens into a thin strip at the horizon.
       vec3 beyondWaves(vec3 ray, float side, float chop, float level) {
         float horizon = level+.029+.002*sin(side*35.+time)+chop*.01;
@@ -430,7 +508,9 @@ function surface(uniforms) {
           float fleck = textureLod(ripple,q*2.7-vec2(.23,.49)*time,mip+.8).b;
           float sunlit = smoothstep(.65,.92,wind+.32*fleck);
           vec3 sea = mix(vec3(.045,.39,.58),vec3(.12,.69,.78),depth)+sunlit*vec3(.59,.33,.23);
-          return mix(sea,vec3(.83,.96,1.),smoothstep(horizon-.003,horizon+.002,ray.y));
+          sea = mix(sea,mix(vec3(.045,.130,.210),vec3(.010,.060,.120),depth)+sunlit*vec3(.10,.17,.20)
+            +smoothstep(.40,.85,wind+.5*fleck)*vec3(.66,.80,.80)*exp(-pow(dot(ray.xz,normalize(vec2(-moon.z,moon.x)))/(.05+.12*depth),2.)),night);
+          return mix(sea,mix(vec3(.83,.96,1.),vec3(.10,.23,.34),night),smoothstep(horizon-.003,horizon+.002,ray.y));
         }
         // Distant cloud banks flatten towards the horizon.
         float high = ray.y-horizon;
@@ -438,7 +518,8 @@ function surface(uniforms) {
         float cloud = textureLod(ripple,q,1.).b + .38*textureLod(ripple,q*2.8,1.).b;
         cloud += .14*textureLod(ripple,q*8.3,1.).b;
         vec3 sky = mix(vec3(.79,.94,1.),vec3(.13,.63,.98),1.-exp(-4.2*high));
-        return mix(sky,vec3(.99,1.,1.),.88*smoothstep(.82,1.08,cloud));
+        sky = mix(sky,vec3(.99,1.,1.),.88*smoothstep(.82,1.08,cloud));
+        return night>0. ? mix(sky,starlit(ray,high),night) : sky;
       }
 
       vec3 reflected(vec3 ray, vec3 n) {
@@ -447,6 +528,7 @@ function surface(uniforms) {
         vec3 under = mix(vec3(.005,.21,.36),vec3(.02,.56,.72),lit);
         under += vec3(.55,.43,.28)*smoothstep(.04,.55,bounce.y);
         under += vec3(.13,.41,.4)*smoothstep(.24,.72,-bounce.y);
+        under *= mix(vec3(1.),vec3(.17,.27,.40),night);
         if (mirrorStrength > 0.) {
           // A planar reflection supplies the actual silhouettes. Bend the
           // lookup around the local wave, fading smoothly at the frame edge.
@@ -473,7 +555,7 @@ function surface(uniforms) {
         float transmission = smoothstep(-band,band,k);
         vec3 air = normalize(1.333*(ray-n*cosine) + n*sqrt(max(k,.0001)));
         float fresnel = .02+.98*pow(1.-sqrt(max(k,.015)),5.);
-        vec3 sky = daylight(air,blur);
+        vec3 sky = night>0. ? mix(daylight(air,blur),moonlight(air,blur),night) : daylight(air,blur);
         sky = mix(sky,dot(sky,vec3(.3,.4,.3))*vec3(.15,.23,.30)+flash*vec3(.72,.82,.90),storm);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
         if (storm>0.) {
@@ -482,7 +564,7 @@ function surface(uniforms) {
           float torn = texture2D(ripple,world.xz*vec2(.11,.19)+time*vec2(.05,-.03)).b+.6*texture2D(ripple,world.xz*.47-time*vec2(.09,.04)).b;
           float cap = smoothstep(.72,1.12,torn)*smoothstep(.75,1.45,world.y);
           float wet = min(1.,length(rain(world.xz,2.1,1.4))+length(rain(world.xz+7.3,1.3,1.9)));
-          colour = mix(colour,vec3(.74,.86,.92)*(.75+.5*flash),storm*min(.92,.9*cap+.75*wet));
+          colour = mix(colour,stirred(vec3(.74,.86,.92))*(.75+.5*flash),storm*min(.92,.9*cap+.75*wet));
         }
         colour = immerse(colour);
         // A split view. As the lens comes up, the water drains down across the view.
@@ -527,7 +609,7 @@ function surface(uniforms) {
             wash *= smoothstep(-.8,.1,p.y+.5*(froth-.5));
             sheet = wash*(.4+.6*swell);
             foam = wash*smoothstep(.46,.84,froth+.2*swell);
-            colour = mix(colour,vec3(.27,.75,.83),sheet);
+            colour = mix(colour,stirred(vec3(.27,.75,.83)),sheet);
           }
         }
         if (aloftOn) {
@@ -542,13 +624,13 @@ function surface(uniforms) {
           // Some of the rippling reflection stays in front of the airborne whale.
           float clear = mix(.94-breach.z*(.09+.13*smoothstep(.09,.36,length(slopes))),1.,dry);
           colour = colour*(1.-clear*above.a)+clear*above.rgb;
-          colour = mix(colour,vec3(.44,.84,.89),.54*sheet);
-          colour = mix(colour,vec3(.93,1.,1.),foam);
+          colour = mix(colour,stirred(vec3(.44,.84,.89)),.54*sheet);
+          colour = mix(colour,stirred(vec3(.93,1.,1.)),foam);
         }
-        colour = mix(colour,vec3(.64,.94,1.),min(1.,.62*lipLight));
+        colour = mix(colour,stirred(vec3(.64,.94,1.)),min(1.,.62*lipLight));
         if (crest>.06 && dry<1.) {
           float bubbles = textureLod(ripple,world.xz*.24+time*.09,1.).b;
-          colour = mix(colour,vec3(.78,.96,1.),.62*(1.-dry)*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));
+          colour = mix(colour,stirred(vec3(.78,.96,1.)),.62*(1.-dry)*smoothstep(.06,.46,crest)*smoothstep(.34,.72,bubbles));
         }
         gl_FragColor = vec4(colour,1.);
       }`
@@ -658,7 +740,7 @@ function reflections(scene, uniforms) {
 // Colours are authored directly in display space throughout the study.
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
-    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 }, storm: { value: 0 }, flash: { value: 0 }, dark: { value: 0 } };
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 }, storm: { value: 0 }, flash: { value: 0 }, dark: { value: 0 }, night };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
   Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
@@ -668,6 +750,8 @@ export function water(scene) {
   uniforms.takeoff = { value: new THREE.Vector4(0,0,0,0) };
   uniforms.impact = { value: new THREE.Vector4(0,0,0,0) };
   uniforms.surfaceView = { value: new THREE.Vector3() };
+  uniforms.moon = { value: new THREE.Vector3(0,.37,-.93) };
+  let risenMoon = false; // Whether the moon has its place for this leap.
   uniforms.breach = { value: new THREE.Vector3() };
   uniforms.opening = { value: new THREE.Vector3() };
   uniforms.contact = { value: new THREE.Vector3() };
@@ -737,11 +821,37 @@ export function water(scene) {
           vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
           return (1.-.72*dark)*(1.-.22*storm+.5*flash) * (albedo * (fill+direct+glow) + rim + glow*.23);
         }
+        // Everything is painted for the day first. By moonlight it keeps its shading and loses most of its colour, except near the turtle.
+        vec3 moonlit(vec3 day) {
+          vec3 n = normalize(norm), to = turtle+vec3(0.,.5,0.)-world;
+          float away = length(to), lamp = exp(-.075*away*away)*(.5+.5*max(0.,dot(n,to/max(.01,away))));
+          vec3 colour = day*(vec3(.135,.265,.430)+lamp*vec3(.52,.62,.50));
+          float grey = min(day.r,min(day.g,day.b));
+          #ifdef KELP
+            colour += day*vec3(.10,.22,.16);
+          #endif
+          #ifdef REEF
+            // Living coral glows a little in its own colour.
+            colour += (day-grey)*vec3(.40,.45,.56)*(.62+.38*n.y);
+          #endif
+          #if defined(CREATURE) || defined(FAINT)
+            // Moonlight on an animal's back and round its edges, or a dark one would be a hole in the water.
+            float side = 1.-abs(dot(n,normalize(cameraPosition-world)));
+            colour += (vec3(.040,.110,.160)+vec3(.12,.26,.32)*side*side*side)*(.35+.65*max(0.,n.y))+vec3(.13,.27,.31)*caustic(world)*max(0.,n.y);
+          #endif
+          #ifdef DANGER
+            // The moon catches a dangerous one, more so from far off, so that it's as clear as by day. It keeps its markings.
+            float off = distance(world,cameraPosition), far = smoothstep(8.,32.,off)+1.6*smoothstep(42.,60.,off), above = .45+.55*max(0.,n.y);
+            colour = day*mix(vec3(.70,.96,1.08),vec3(1.25,1.55,1.60),far)+(vec3(.38,.68,.74)*side*side+far*vec3(.22,.32,.32))*above;
+          #endif
+          return mix(colour,day,min(1.,glows));
+        }
         // Out of the water, in plain daylight.
         vec3 sunlit(vec3 albedo) { return albedo*(.86+.14*norm.y+.36*max(0.,dot(normalize(norm),normalize(sun)))); }
         void main() {
           vec3 colour;
           ${paint}
+          if (night>0.) colour = mix(colour,moonlit(colour),night);
           #ifdef RISES
             if (raised) {
               float far = distance(world,cameraPosition), seen = smoothstep(.45,1.3,far);
@@ -753,7 +863,8 @@ export function water(scene) {
                 seen *= exp(-(${haze('far')}));
               #endif
               if (seen<.01) discard;
-              gl_FragColor = vec4((colour*vec3(.84,.93,.98)+vec3(.04,.10,.13))*seen,seen);
+              colour *= 1.+.45*night;
+              gl_FragColor = vec4((colour*vec3(.84,.93,.98)+dusky(vec3(.04,.10,.13)))*seen,seen);
               return;
             }
           #endif
@@ -770,6 +881,13 @@ export function water(scene) {
   function update(renderer, camera, player, swim, heading, time, economy, risen = {crafts:[],people:[]}) {
     const at = risen.crossing ?? risen.whale;
     uniforms.surfaceView.value.set(at?.x ?? 0,at?.z ?? 0,risen.whale?.surface ?? 0);
+    // The moon is so far away that it stays put however the camera or the whale moves. It's placed as each leap begins.
+    if (!risen.whale?.surface) risenMoon = false;
+    else if (!risenMoon) {
+      const x = at.x-camera.position.x, z = at.z-camera.position.z, away = Math.hypot(x,z) || 1;
+      uniforms.moon.value.set((x-.34*z)/away,.40,(z+.34*x)/away).normalize();
+      risenMoon = true;
+    }
     const {swell,crash} = risen.whale ?? {};
     const ramp = THREE.MathUtils.smoothstep;
     const up = !risen.calm && swell ? .64*ramp(swell.age,0,.28)*(1-ramp(crash?.age ?? 0,0,.9)) : 0;

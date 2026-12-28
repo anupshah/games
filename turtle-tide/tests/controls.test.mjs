@@ -18,7 +18,7 @@ const stubs = {
     class Any { layers = {enable() {}}; rotation = {}; position = {set() {}}; updateProjectionMatrix() {}
       setPixelRatio() {} setSize() {} render() {} compile() {} }
     export { Any as WebGLRenderer, Any as PerspectiveCamera, Any as Scene };`,
-  './sea/water.js': 'export const water = () => ({solid: null, update() {}, prepare() {}, above() {}});',
+  './sea/water.js': 'export const water = () => ({solid: null, uniforms: {night: {value: 0}}, update() {}, prepare() {}, above() {}});',
   './sea/reef.js': 'export const reef = () => () => {};',
   './turtle/turtle.js': `export const turtle = () => {
     const position = {x: 0, y: 0, z: 0, set(x,y,z) { Object.assign(position,{x,y,z}); }};
@@ -31,6 +31,8 @@ const stubs = {
   './screen/message.js': 'export const message = () => () => {};',
   './screen/lesson-view.js': 'export const lessonView = () => ({draw() {}});',
   './sea/effects.js': 'export const effects = () => new Proxy({}, {get: () => () => {}});',
+  './life/after-dark-bodies.js': 'export const darkBodies = () => () => {};',
+  './sea/glow.js': 'export const glow = () => () => {};',
   './rides/rainbow.js': 'export const rainbowFish = () => () => [];',
   './sea/streaks.js': 'export const streaks = () => () => {};',
   './screen/sign.js': 'export const sign = () => (...args) => globalThis.signed?.(...args);',

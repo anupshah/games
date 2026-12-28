@@ -173,6 +173,21 @@ progress {
   font-size: clamp(18px, 2.6dvh, 24px);
 }
 .choices { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 14px 18px; }
+/* Day or night for the next dive. The one that's chosen has the bright disc behind it. */
+#sky {
+  position: relative;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 100px;
+  background: linear-gradient(#0a7fa8, #075a80);
+  border: 2px solid #c2faff;
+  & svg { box-sizing: border-box; width: 46px; height: 46px; padding: 9px; border-radius: 50%; stroke-width: 2.4; }
+  & .sun circle, & .moon path { fill: currentColor; }
+  &[aria-checked=false] .sun { background: #ffd34f; color: #7a3d00; }
+  &[aria-checked=true] { background: linear-gradient(#14306b, #081a44); border-color: #a9c6ff; & .moon { background: #dfeaff; color: #1b2f73; box-shadow: 0 0 18px 3px #bcd3ff99; } }
+  & b { position: absolute; bottom: calc(100% - 9px); left: 50%; translate: -50%; padding: 1px 9px 2px; border-radius: 12px; background: #ffe77a; color: #124455; font-size: 15px; font-weight: 1000; }
+  &:not([data-fresh=true]) b { display: none; }
+}
 svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke-linecap: round; stroke-linejoin: round; }
 [hidden] { display: none !important; }
 /* Every rounded panel is a pill. In the row at the top of a dive they all have
@@ -213,7 +228,7 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   width: min(94vw, 340px);
   padding: 16px 18px 20px;
   & .rows { display: grid; gap: 12px; margin: 14px 0 18px; }
-  & .rows button { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 8px 14px 8px 22px; font-size: 22px; }
+  & .rows button { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 8px 14px 8px 22px; font-size: 22px; text-align: left; }
   /* The mark goes where the switches are. */
   & #how-to span { width: 68px; font-size: 30px; font-weight: 1000; color: #ffe77a; }
   /* The switch and its word are drawn here, because aria-checked already says which it is. */
@@ -355,8 +370,29 @@ aside {
   & canvas { display: block; width: 100%; background: linear-gradient(#5fdbe6, #0f7fae); }
   & p { margin: 0; padding: .35em .6em .45em; font-size: clamp(18px, 2.6dvh, 23px); font-weight: 900; line-height: 1.15; text-align: center; text-wrap: balance; &:empty { display: none; } }
   &[data-find] { width: min(56vw, 40dvh, 260px); border-color: #ffe77a; color: #ffe77a; }
+  /* One with something to choose is in the middle, and bigger, because the dive waits for it. */
+  &[data-asks] {
+    width: min(86vw, 52dvh, 400px);
+    pointer-events: auto;
+    box-shadow: 0 0 0 200vmax #00182e73;
+    & p { padding-top: .6em; font-size: clamp(20px, 3dvh, 27px); }
+    & .offer { display: grid; gap: 10px; padding: 8px 16px 16px; }
+    & button { display: flex; align-items: center; justify-content: center; gap: .4em; min-height: 56px; font-size: clamp(19px, 2.8dvh, 25px); font-weight: 1000; touch-action: none; }
+    & #nightfall { border: 3px solid #a9c6ff; border-radius: 30px; background: linear-gradient(#2450ab, #0f2a70); color: #fffef0; & .moon path { fill: #ffe77a; stroke: #ffe77a; } }
+    & #later { min-height: 48px; font-size: 19px; color: #fffef0; }
+    @media (height <= 500px) {
+      display: flex;
+      align-items: center;
+      width: min(80vw, 600px);
+      & canvas { width: 42%; align-self: stretch; object-fit: contain; }
+      & .told { flex: 1; }
+    }
+  }
 }
-#clock { color: #daf6ff; }
+#clock {
+  color: #daf6ff;
+  [data-sky=night] &::before { content: ''; width: 1.15em; aspect-ratio: 1; margin-right: .35em; background: #ffeeb0; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 2 20 20'%3E%3Cpath d='M20 14.5A8.600 8.600 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z'/%3E%3C/svg%3E") center / contain no-repeat; }
+}
 .meters {
   flex: 1;
   min-width: 0;
@@ -1380,6 +1416,7 @@ dialog {
   #settings {
     width: min(94vw, 560px);
     & .rows { grid-template-columns: 1fr 1fr; }
+    & .rows button { padding-left: 18px; font-size: 20px; white-space: nowrap; }
   }
   #steering { flex-basis: auto; }
   main { --top: max(env(safe-area-inset-top), 3dvh); --bottom: max(env(safe-area-inset-bottom), 4dvh); }

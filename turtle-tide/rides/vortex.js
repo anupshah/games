@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { mix, send as upload } from '../sculpt.js';
+import { night, nightfall } from '../sea/night.js';
 import { between, smooth } from '../sea/sand.js';
 import { haze } from '../sea/water.js';
 
@@ -17,7 +18,7 @@ export const swirl = {
 };
 const rings = 40, sides = 40;
 
-const foam = [.93,1,1], plankton = [.22,.95,1]; // The colours of flecks in the light and in the dark, where they glow.
+const foam = [.93,1,1], plankton = [.22,.95,1]; // The colours of flecks in the light and in the dark, where they glow. The dark is a ride or a night dive.
 // A set of `n` streaks. Each has a place, a width, half of its length and which way that goes, and how bright it is.
 export function streaked(scene,n) {
   const spots = new Float32Array(n*4), ways = new Float32Array(n*4), geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
@@ -69,7 +70,7 @@ export function flecks(scene,most) {
     draw(way,from,{many,along,out:apart,fades,long,radius,much,flow,spin,still,glow=0}) {
       mesh.visible = much>.01;
       if (!mesh.visible) return;
-      tint.value = mix(foam,plankton,glow);
+      tint.value = mix(foam,plankton,Math.max(glow,.9*night.value));
       for (let i=0; i<many; i++) {
         const [a,b,c,d] = own[i];
         const s = from+(((a*along+flow-from)%along)+along)%along, angle = 2*Math.PI*(b+spin), out = radius*between(apart,Math.sqrt(c));
@@ -102,7 +103,7 @@ export function vortex(scene,{ripple},look) {
   geometry.setAttribute('position',position);
   geometry.setAttribute('mark',mark); // How far round, how far along and how bright.
   geometry.setIndex(faces);
-  const uniforms = {ripple,spin:{value:0},flow:{value:0},outside:{value:0},wind:{value:1/pitch}, foam:{value:0}};
+  const uniforms = {ripple,night,spin:{value:0},flow:{value:0},outside:{value:0},wind:{value:1/pitch}, foam:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
@@ -116,7 +117,7 @@ export function vortex(scene,{ripple},look) {
         far = length(p.xyz);
         gl_Position = projectionMatrix*p;
       }`,
-    fragmentShader:`
+    fragmentShader:nightfall+`
       uniform sampler2D ripple;
       uniform float spin, flow, outside, wind, foam;
       varying vec3 v, at;
@@ -140,7 +141,7 @@ export function vortex(scene,{ripple},look) {
         white = max(white,froth*min(1.,foam));
         cover *= ${bright.toFixed(2)}*seen*exp(-.3*(${haze('far')}));
         if (cover<.008) discard;
-        gl_FragColor = vec4(mix(vec3(.50,.86,.97),vec3(.90,1.,1.),white),cover);
+        gl_FragColor = vec4(stirred(mix(vec3(.50,.86,.97),vec3(.90,1.,1.),white)),cover);
       }`
   }));
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:2});

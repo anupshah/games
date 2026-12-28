@@ -1,5 +1,5 @@
 import { guiding } from '../turtle/catching.js';
-import { order } from '../screen/animal-facts.js';
+import { facts } from '../screen/animal-facts.js';
 import { add } from './dives.js';
 import { warning } from '../life/danger.js';
 import { inviting } from '../life/face.js';
@@ -12,7 +12,7 @@ import { decode, encode } from '../rides/ghost.js';
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', nets:'turtleTideNets', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined', coached:'turtleTideCoached',
-  tilting:'turtleTideTilting', shell:'turtleTideShell', prizes:'turtleTidePrizes', paraded:'turtleTideParaded'}; // An older version saved another choice as turtleTideTilt.
+  tilting:'turtleTideTilting', shell:'turtleTideShell', night:'turtleTideNight', prizes:'turtleTidePrizes', paraded:'turtleTideParaded'}; // An older version saved another choice as turtleTideTilt.
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
 const ghostKey = i=>'turtleTideGhost'+(i+1); // One for each ride, so writing one never risks the others.
 const explainedKey = 'turtleTideGhostExplained';
@@ -25,7 +25,7 @@ function list(text) {
 // Storage can be blocked, so every read and write is optional. `open` is the score of a saved dive that
 // hasn't ended yet, if there is one. It joins the list when it ends.
 export function preferences(storage = () => localStorage, open) {
-  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:0, welcomed:0, joined:0, coached:0, sound:true, music:true, tilting:true, shell:shells[0].name, prizes:0, paraded:0};
+  const values = {best:0, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:0, welcomed:0, joined:0, coached:0, sound:true, music:true, tilting:true, shell:shells[0].name, night:'', prizes:0, paraded:0};
   let dives = [];
   function save(key,value) {
     try {
@@ -44,7 +44,7 @@ export function preferences(storage = () => localStorage, open) {
   function animals() {
     try {
       const saved = JSON.parse(storage().getItem(animalsKey));
-      return Object.fromEntries(order.filter(kind=>Number.isSafeInteger(saved[kind]) && saved[kind]>=0).map(kind=>[kind,saved[kind]]));
+      return Object.fromEntries(Object.keys(facts).filter(kind=>Number.isSafeInteger(saved[kind]) && saved[kind]>=0).map(kind=>[kind,saved[kind]]));
     } catch { return {}; }
   }
   const keepAnimals = known=>save(animalsKey,JSON.stringify({...animals(),...known}));
@@ -107,6 +107,8 @@ export function preferences(storage = () => localStorage, open) {
     values.prizes = count('prizes',shells.at(-1).at);
     values.paraded = count('paraded',1);
     values.shell = (shells.find(s=>s.name===storage().getItem(keys.shell)) ?? shells[0]).name;
+    const night = storage().getItem(keys.night);
+    values.night = ['day','night'].includes(night) ? night : '';
     values.tilting = storage().getItem(keys.tilting)!=='false';
     values.sound = storage().getItem(keys.sound)!=='false';
     const music = storage().getItem(keys.music);

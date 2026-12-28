@@ -39,6 +39,7 @@ const paint = `
   if (tint.r<.75) skin = mix(skin,vec3(1.),.22)*(.88+.22*sin(local.y*46.+local.z*9.));
   colour = mix(lit(skin),skin,.70);
   if (tint.r<.3) colour = tint.g>.5 ? vec3(1.4) : tint.b>.5 ? vec3(1.,.97,.86) : vec3(.03,.05,.10);
+  glows = .9;
 `;
 const sway = `
   float back = smoothstep(-.2,1.,p.z);

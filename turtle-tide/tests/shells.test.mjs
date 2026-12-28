@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { preferences } from '../dive/preferences.js';
 import { all, goals } from '../screen/book.js';
-import { due, fitting, owned, shells, words } from '../turtle/shells.js';
+import { due, fitting, nights, owned, shells, words } from '../turtle/shells.js';
 
 test('there’s a shell for each goal, and a star for the whole book', () => {
   assert.deepEqual(shells.map(s => s.at), [0, ...goals, all.length]);
@@ -16,7 +16,10 @@ test('each shell is won once, as its goal is reached', () => {
   assert.deepEqual(names(due(41, 15)), ['night', 'rainbow']);
   assert.deepEqual(names(due(55, 55)), []);
   assert.equal(words.won(due(15, 0)), 'You found 15 things and won the Clownfish shell!');
-  assert.equal(words.won(due(41, 15)), 'You found 40 things and won 2 new shells!');
+  assert.equal(words.won(due(41, 15)), 'You found 40 things and won 2 new shells and night dives!');
+  assert.equal(words.won(due(30, 15)), 'You found 30 things and won the Glowing shell and night dives!');
+  assert.equal(words.won(due(40, 30)), 'You found 40 things and won the Rainbow shell!');
+  assert.deepEqual([0, 29, 30, 55].map(nights), [false, false, true, true]);
   assert.equal(words.won(due(50, 40)), 'You found 50 things! Here’s your golden shell.');
   assert.equal(words.won(due(55, 50)), 'You found 55 things and won a golden star!');
 });
