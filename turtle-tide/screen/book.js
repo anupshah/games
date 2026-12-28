@@ -119,7 +119,6 @@ export const clues = {
 // The words in the book.
 export const words = {
   some:(found,most)=>found===most ? 'You’ve found all '+most+'!' : 'You’ve found '+found+' of '+most,
-  next:({next,left},most=all.length)=>!left ? '' : next===most ? left+' more to find them all!' : left+' more to reach '+next+'!',
   icon:(found,of)=>'Ocean book, '+found+' of '+of+' found',
   fresh:'New in your ocean book!',
   shadow:'What is this?',
@@ -130,17 +129,4 @@ export const words = {
 // The ones already found for `?try=book`.
 export const sample = ['turtle','gold','chromis','clown','octopus','puffer','dolphin','humpback','stingray','coral'];
 
-// "How to play" in the book, each with a picture. The first is for how this player steers.
-const pointer = '<circle cx="12" cy="12" r="3.5"/><path d="M12 5V1M9 3l3-2 3 2M12 19v4m-3-2 3 2 3-2M5 12H1m2-3-2 3 2 3M19 12h4m-2-3 2 3-2 3"/>';
-export const steers = {
-  drag:[pointer,'Slide sideways to turn. Push forward to dive, pull back to rise.'],
-  tilt:['<rect x="7" y="3" width="10" height="18" rx="2.5" transform="rotate(18 12 12)"/><path d="M2 7q-2 5 0 11M22 17q2-5 0-11"/>','Lean or slide sideways to turn. Tilt or push forward to dive, and back to rise.'],
-  keys:[pointer,'Press ← and → to turn, ↑ to dive and ↓ to rise.']
-};
-export const rules = [
-  ['<path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/>','Swim up for air when your oxygen is low.','air'],
-  ['<path d="M7 12Q14 0 23 12Q14 24 7 12L1 18Q4 12 1 6Z"/><circle cx="18" cy="11" r="1"/>','Eat fish for energy and speed.','fish'],
-  ['<path d="M7 12Q14 0 23 12Q14 24 7 12L1 18Q4 12 1 6Z"/><circle cx="18" cy="11" r="1"/>','Catch a rainbow fish to start a race!','race'],
-  ['<path d="M12 3 22 20H2Z"/><path d="M12 9v5m0 3v.1"/>','If you see this sign, swim away!','danger']
-];
 export const little = 4; // The book explains itself while fewer than this many have been found. The turtle and the gold fish come at once.

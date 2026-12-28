@@ -135,7 +135,8 @@ test('goals and controls show whenever the player is about to swim', () => {
   const {game, get} = page();
   for (const phase of ['ready', 'paused', 'rested']) {
     game.update({phase});
-    assert.ok(!get('goals').hidden && !get('controls').hidden && get('info').hidden, phase);
+    // A paused dive has how to play in its own box.
+    assert.ok(!get('goals').hidden && get('controls').hidden === (phase === 'paused') && get('info').hidden, phase);
   }
   for (const phase of ['over', 'finished', 'break']) {
     game.update({phase});
@@ -144,10 +145,16 @@ test('goals and controls show whenever the player is about to swim', () => {
   }
 });
 
+test('a player who’s still learning to swim has the steering words and the lesson on the pause screen', () => {
+  const {game, get} = page();
+  game.update({phase: 'paused', novice: true});
+  assert.ok(!get('controls').hidden && !get('again').hidden);
+});
+
 test('a pause shows the map where the goals were, with words for a screen reader', () => {
   const {game, get} = page(), chart = new Chart(trial), view = size => chart.view({x: 62, z: -520, heading: 0}, size), drawn = [];
   game.update({phase: 'paused', map: {view, draw: (canvas, ...what) => drawn.push(what)}});
-  assert.ok(!get('map').hidden && get('goals').hidden && !get('controls').hidden && !get('finish').hidden);
+  assert.ok(!get('map').hidden && get('goals').hidden && get('controls').hidden && !get('finish').hidden);
   assert.equal(get('map').attributes['aria-label'], 'Map. '+view().words);
   assert.match(get('map').innerHTML, /<canvas.*>You are here<\/text>/s);
   const [[{turtle, width, height}, palm]] = drawn;

@@ -15,8 +15,9 @@
   <canvas aria-label="Turtle Tide" aria-describedby="controls"></canvas>
   <main>
     <div class="audio">
-      <button id="met" class="pill" aria-label="Ocean book" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg> <span><span class="ocean">Ocean </span>book</span></button>
-      <button id="cog" class="pill" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 2h3.6l.5 2.6 1.7.7 2.3-1.5 1.9 1.9-1.5 2.3.7 1.7 2.6.5v3.6l-2.6.5-.7 1.7 1.5 2.3-1.9 1.9-2.3-1.5-1.7.7-.5 2.6h-3.6l-.5-2.6-1.7-.7-2.3 1.5-1.9-1.9 1.5-2.3-.7-1.7-2.6-.5v-3.6l2.6-.5.7-1.7-1.5-2.3 1.9-1.9 2.3 1.5 1.7-.7z"/><circle cx="12" cy="12" r="3.2"/></svg> <span>Settings</span></button>
+      <button id="met" class="pill tool" aria-label="Ocean book" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg> <span><span class="ocean">Ocean </span>book</span></button>
+      <button id="help-button" class="pill tool brief" aria-label="Help" title="How to play" aria-haspopup="dialog" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 8q0-5 5-5t5 5c0 4-5 3.5-5 8m0 5v.1"/></svg> <span>Help</span></button>
+      <button id="cog" class="pill tool brief" aria-label="Settings" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.2 2h3.6l.5 2.6 1.7.7 2.3-1.5 1.9 1.9-1.5 2.3.7 1.7 2.6.5v3.6l-2.6.5-.7 1.7 1.5 2.3-1.9 1.9-2.3-1.5-1.7.7-.5 2.6h-3.6l-.5-2.6-1.7-.7-2.3 1.5-1.9-1.9 1.5-2.3-.7-1.7-2.6-.5v-3.6l2.6-.5.7-1.7-1.5-2.3 1.9-1.9 2.3 1.5 1.7-.7z"/><circle cx="12" cy="12" r="3.2"/></svg> <span>Settings</span></button>
     </div>
     <header>
       <h1 id="title" tabindex="-1" aria-describedby="info">Turtle Tide</h1>
@@ -38,7 +39,7 @@
       <p id="aim" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="153" value="0"></progress></label>
+        <label id="loading">Loading <progress max="154" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly loops aim map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -147,7 +148,6 @@ Push forward to dive, pull back to rise.</p>
     <header><h2 id="found">Ocean book</h2><p></p><div class="goal" aria-hidden="true"></div></header>
     <div class="pages">
       <p class="intro"></p>
-      <details><summary><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg> How to play</summary><ul class="rules"></ul></details>
       <div class="found"></div>
     </div>
     <button class="go">Back</button>
@@ -158,8 +158,18 @@ Push forward to dive, pull back to rise.</p>
       <button id="music" class="pill" role="switch" aria-checked="true">Music <span aria-hidden="true"></span></button>
       <button id="sound" class="pill" role="switch" aria-checked="true">Sound <span aria-hidden="true"></span></button>
       <button id="tilting" class="pill" role="switch" aria-checked="true" hidden>Tilt <span aria-hidden="true"></span></button>
+      <button id="how-to" class="pill" aria-haspopup="dialog">How to play <span aria-hidden="true">?</span></button>
     </div>
     <form method="dialog"><button class="go">Done</button></form>
+  </dialog>
+  <dialog id="help" aria-labelledby="help-title">
+    <h2 id="help-title">How to play</h2>
+    <div id="help-pages" class="pages">
+      <ul id="help-steer" class="rules"></ul>
+      <button id="help-again" class="pill" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg> Show me how</button>
+      <ul id="help-rules" class="rules"></ul>
+    </div>
+    <form method="dialog"><button id="help-back" class="go">Back</button></form>
   </dialog>
   <dialog id="hello" aria-labelledby="hello-title" aria-describedby="hello-says">
     <div class="show" aria-hidden="true">

@@ -4,7 +4,7 @@ import { starting } from './turtle/energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', novice:false, sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -32,6 +32,7 @@ export class GameState {
   get reason() { return this.#values.reason; }
   get place() { return this.#values.place; }
   get practice() { return this.#values.practice; }
+  get novice() { return this.#values.novice; }
   // How many times each danger has been explained.
   get jellyfish() { return this.#values.jellyfish; }
   get shark() { return this.#values.shark; }

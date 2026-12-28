@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { facts, order } from '../screen/animal-facts.js';
-import { all, clues, entries, filled, firsts, goal, goals, homes, little, pages, places, rules, sample, shown, steers, words } from '../screen/book.js';
+import { all, clues, entries, filled, firsts, goal, goals, homes, little, pages, places, sample, shown, words } from '../screen/book.js';
+import { rules, steers } from '../screen/help.js';
+import { page } from '../screen/next-goal.js';
 import { preferences } from '../dive/preferences.js';
 import { wrecks } from '../sea/wrecks.js';
 
@@ -75,7 +77,7 @@ test('the parts of the page that it fills in are there', () => {
   assert.match(html, /<dialog id="animal"[\s\S]*class="where"/);
 });
 
-test('the book can explain itself, and has how to play for each way of steering', () => {
+test('the book can explain itself, and how to play covers each way of steering', () => {
   assert.ok(filled({turtle: 0, gold: 0}).length < little && filled({turtle: 0, gold: 0, octopus: 0, puffer: 0}).length >= little);
   assert.deepEqual(Object.keys(steers), ['drag', 'tilt', 'keys']);
   assert.match(steers.drag[1], /Push forward to dive, pull back to rise/); // The same words as the first lesson and the start screen.
@@ -94,9 +96,9 @@ test('the count goes up to 50, and then to every page', () => {
   assert.deepEqual(goal(50), {next: 55, left: 5, of: 55});
   assert.deepEqual(goal(54), {next: 55, left: 1, of: 55});
   assert.deepEqual(goal(55), {next: 55, left: 0, of: 55});
-  assert.equal(words.next(goal(12)), '3 more to reach 15!');
-  assert.equal(words.next(goal(50)), '5 more to find them all!');
-  assert.equal(words.next(goal(55)), '');
+  assert.match(page(12, 0).words, /^Find 3 more for the .+ shell!$/); // The book says it by its bar.
+  assert.equal(page(50, 0).words, 'Find 5 more to have them all!');
+  assert.equal(page(55, 0), undefined);
   assert.equal(words.some(55, goal(55).of), 'You’ve found all 55!');
 });
 

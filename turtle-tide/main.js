@@ -45,6 +45,7 @@ import { finished, Lesson, links, steps } from './dive/lesson.js';
 import { lessonView } from './screen/lesson-view.js';
 import { welcome } from './screen/welcome.js';
 import { bindHUD } from './screen/hud.js';
+import { helpBox } from './screen/help.js';
 import { position, Shoal } from './life/fish.js';
 import { coming, danger, groups, Race, view } from './rides/race.js';
 import { pilot } from './rides/routes.js';
@@ -290,7 +291,7 @@ if (values) {
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
   if (teaches) game.update({welcomed:0});
   if (params.get('try')==='net') game.update({nets:0});
-  if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
+  if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','book','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 // The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
 const bests = real ? ridden() : [];
@@ -324,6 +325,7 @@ function wear(name) {
   game.update({shell:name});
   model.above(document.querySelector('#compass .turtle'),swim);
 }
+let help; // "How to play", once there is one.
 let resuming = false; // Whether the countdown carries on with a dive that was paused for the panel.
 // How the player last steered without tilting, or probably will on this screen.
 let habit = matchMedia('(pointer: coarse)').matches ? 'drag' : 'keys';
@@ -455,6 +457,7 @@ function transition(phase,values={}) {
     else glance.stop();
   }
   if (phase!=='paused') panel?.hide();
+  help?.hide();
   hello?.hide();
   retime();
   // Record a dive however it ends. A pause or a break doesn't end it.
@@ -569,7 +572,7 @@ function start() {
 
 // The pause screen. The map shows the turtle facing the way the screen and the compass do.
 function rest() {
-  transition('paused',{reason:'',next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time),show:(...what)=>panel?.show(...what),redraw:()=>draw(0)}});
+  transition('paused',{reason:'',novice:novice(),next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time),show:(...what)=>panel?.show(...what),redraw:()=>draw(0)}});
 }
 
 // Pause for the panel about the animal with a box.
@@ -619,7 +622,7 @@ function browse() {
   if (!session.pause()) return clock();
   transition('paused',{learning:'book'});
   audio.mute();
-  panel.choose({dive:true,then:carryOn,how:manner()});
+  panel.choose({dive:true,then:carryOn});
 }
 // The welcome for a new player. Its map is one from many dives, because theirs has nothing on it yet. The turtle is where the thumb doesn't hide it.
 function greet(then) {
@@ -720,10 +723,10 @@ if (testHost(location.hostname)) import('./screen/try-menu.js').then(({tryMenu})
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
 retry.onclick = ()=>rides.retry();
 retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
-document.querySelector('#met').onclick = ()=>panel.choose({how:manner()});
+document.querySelector('#met').onclick = ()=>panel.choose();
 const settings = document.querySelector('#settings');
 document.querySelector('#cog').onclick = ()=>settings.showModal();
-if (params.get('try')==='book' && !study) panel.choose({how:manner()});
+if (params.get('try')==='book' && !study) panel.choose();
 for (const name of ['sound','music']) {
   document.getElementById(name).onclick = ()=>game.update({[name]:!game[name]});
 }
@@ -741,7 +744,7 @@ for (const name of ['pointerdown','pointerup','keydown']) window.addEventListene
 if (!study) for (const name of ['pointerup','click','keydown']) window.addEventListener(name,()=>audio.wake());
 const swimming = ()=>game.phase==='playing' || game.phase==='study';
 window.addEventListener('keydown',event=>{
-  if (panel?.open || hello?.open || settings.open) return; // They have their own buttons, and Escape closes them.
+  if (panel?.open || help?.open || hello?.open || settings.open) return; // They have their own buttons, and Escape closes them.
   if (event.altKey || event.metaKey || event.ctrlKey) return;
   if (event.key.startsWith('Arrow')) {
     event.preventDefault();
@@ -1531,6 +1534,7 @@ const calm = ()=>unhurried() && !pressing() && swim.depth>Math.min(1,deepest(swi
 const inBook = ()=>filled(known,chart.found.keys());
 // Learning to swim is the lesson and then the guide, up to "You've got it!". The book, "What is this?" and the challenges wait for all of it.
 const novice = ()=>!!lesson?.on || game.practice<guiding.enough || praise;
+if (!study) help = helpBox(game,{how:manner,again:relearn});
 let filed = 0, filling = study ? [] : novice() ? ['turtle'] : inBook(); // What the book had in it when it was last looked at.
 const fresh = []; // The first few finds, until each has been shown going into the book.
 const settling = 3; // Seconds after that before one is shown, so "You've got it!" has gone.

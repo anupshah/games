@@ -16,7 +16,7 @@ export const words = {
 };
 
 // The next shell, or after the golden one, every page. The last shell is a surprise, so it isn't named.
-function page(count,prizes) {
+export function page(count,prizes) {
   const {next} = goal(Math.max(count,prizes)), left = next-count;
   if (left<=0) return;
   const shell = shells.find(s=>s.at===next && !s.secret);

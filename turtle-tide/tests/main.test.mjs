@@ -2727,6 +2727,18 @@ test('a link for trying something goes straight to it, even for someone who has 
   }
 });
 
+test('How to play shows on the pause screen, except while the player is still learning to swim', async t => {
+  for (const [saved, hidden] of [[{turtleTidePractice: '20'}, false], [{turtleTideLearnt: '0'}, true]]) {
+    const game = await load('', saved);
+    begin(game);
+    game.run(2);
+    game.get('pause').onclick();
+    assert.equal(game.phase(), 'paused');
+    assert.deepEqual([game.get('help-button').hidden, game.get('how-to').hidden], [hidden, hidden]);
+    assert.equal(game.get('controls').hidden, !hidden); // A learner keeps the words and "Show me how".
+  }
+});
+
 test('Show me how has the welcome and then how to swim again in the same dive, with nothing else about', async t => {
   const seen = taught(t), welcomes = greeting(t), near = company(t, 'shark', 30), game = await load('', {turtleTideDives: '[9]', turtleTidePractice: '20'});
   begin(game);

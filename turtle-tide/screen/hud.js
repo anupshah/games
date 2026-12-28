@@ -126,9 +126,10 @@ export function bindHUD(game,study) {
     // The map takes the place of the goals, which the player has seen by now.
     map.hidden = phase!=='paused' || !game.map;
     if (map.hidden) map.setAttribute('aria-label','');
-    controls.hidden = message!==undefined;
+    // Once a player can swim, How to play has these on the pause screen.
+    controls.hidden = message!==undefined || phase==='paused' && !game.novice;
     again.hidden = phase!=='paused';
-    goals.hidden = controls.hidden || !map.hidden || !!choice;
+    goals.hidden = message!==undefined || !map.hidden || !!choice;
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
     loops.hidden = phase!=='ready' || !game.loops || choice==='sure';

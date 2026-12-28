@@ -194,32 +194,28 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   justify-content: flex-end;
   gap: 8px;
 }
-#met {
+/* The buttons at the top of a menu: an icon and its word. A brief one drops the word where the screen is narrow. */
+.tool {
   gap: .4em;
-  margin-right: auto;
-  white-space: nowrap;
-  & svg { flex: none; width: 1.4em; stroke-width: 2.2; }
-  [data-phase=break] & { display: none; }
-}
-#met, #cog {
   min-width: 88px;
   min-height: 44px;
   padding: 0 14px;
+  white-space: nowrap;
   font-size: 14px;
-}
-#cog {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .4em;
   & svg { flex: none; width: 1.4em; stroke-width: 2.2; }
-  @media (width < 480px) { min-width: 48px; padding: 0; & span { display: none; } }
+  @media (width < 480px) { &.brief { min-width: 48px; padding: 0; & span { display: none; } } }
+}
+#met {
+  margin-right: auto;
+  [data-phase=break] & { display: none; }
 }
 #settings {
   width: min(94vw, 340px);
   padding: 16px 18px 20px;
   & .rows { display: grid; gap: 12px; margin: 14px 0 18px; }
   & .rows button { display: flex; align-items: center; justify-content: space-between; min-height: 64px; padding: 8px 14px 8px 22px; font-size: 22px; }
+  /* The mark goes where the switches are. */
+  & #how-to span { width: 68px; font-size: 30px; font-weight: 1000; color: #ffe77a; }
   /* The switch and its word are drawn here, because aria-checked already says which it is. */
   & [role=switch] span {
     display: flex;
@@ -258,7 +254,7 @@ svg { width: 1.15em; fill: none; stroke: currentColor; stroke-width: 2.7; stroke
   & #tilt svg { width: 1.6em; }
 }
 #way { white-space: pre-line; }
-#again { gap: .4em; min-height: 48px; margin-top: .6em; padding: .3em 1.1em; font-size: clamp(17px, 2.4dvh, 21px); & svg { fill: currentColor; stroke-width: 2; } }
+#again, #help-again { gap: .4em; min-height: 48px; margin-top: 10px; padding: .3em 1.1em; font-size: clamp(17px, 2.4dvh, 21px); & svg { fill: currentColor; stroke-width: 2; } }
 #result { width: fit-content; padding: .45em 1em; margin: 0 auto 1em; }
 /* The best number of rings in each fast ride. Each circle fills up like the ring it stands for. */
 #loops {
@@ -1141,38 +1137,9 @@ dialog {
     & .got { border-color: #fff6b8; background: #ffd34d; color: #124455; }
   }
   & .pages { min-height: 0; padding: 0 14px 14px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c2faff80 transparent; }
-  & .intro { margin: 10px auto 2px; max-width: 24em; font-size: 18px; font-weight: 750; line-height: 1.3; text-wrap: balance; &:empty { display: none; } }
-  & details { margin-top: 12px; border-radius: 16px; background: #0b6f8f; text-align: left; }
-  & summary {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .5em;
-    min-height: 46px;
-    border-radius: 16px;
-    cursor: pointer;
-    font-size: 18px;
-    font-weight: 850;
-    list-style: none;
-    &::-webkit-details-marker { display: none; }
-    &:focus-visible { outline: 3px solid white; outline-offset: 1px; }
-    & svg { transition: rotate .2s; }
-    [open] > & svg { rotate: 90deg; }
-  }
-  & .rules { grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); padding: 2px 12px 14px; }
-  & .rules li {
-    grid-template-columns: 44px 1fr;
-    align-items: center;
-    gap: 12px;
-    font-size: 17px;
-    font-weight: 750;
-    line-height: 1.25;
-    & svg { width: 44px; padding: 7px; border-radius: 12px; background: #06455f; stroke-width: 2.2; color: #a5fff2; }
-    &:is([data-kind=fish], [data-kind=race]) svg { fill: #ffcf35; stroke: none; & circle { fill: #193d4d; } }
-    &[data-kind=race] svg { background: linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff); fill: white; }
-    &[data-kind=danger] svg { fill: #ffc02e; stroke: #2b1500; }
-  }
+  & .intro { margin: 12px auto 0; max-width: 24em; font-size: 18px; font-weight: 750; line-height: 1.3; text-wrap: balance; &:empty { display: none; } }
   & h3 { margin: 14px 0 8px; font-size: 18px; font-weight: 900; }
+  & .shells h3 { margin-top: 2px; } /* Close under the bar, which is how far it is to the next one. */
   & ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(116px, 28vw), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
   & .shells ul { grid-template-columns: repeat(auto-fit, minmax(90px, 1fr)); } /* In as few rows as will fit, because the animals come after them. */
   & .parade { display: block; min-height: 50px; margin: 14px auto 0; padding: 0 24px; font-size: 18px; background: #ffd34d; border-color: #fff6b8; color: #124455; }
@@ -1204,6 +1171,42 @@ dialog {
     }
   }
   & > .go { flex: none; align-self: center; margin: 8px 0 14px; }
+}
+#help {
+  width: min(94vw, 640px);
+  overflow: hidden;
+  /* Only the list scrolls, so Back is always there. */
+  &[open] { display: flex; flex-direction: column; }
+  & h2 { padding: 14px 18px 10px; }
+  & .pages { min-height: 0; padding: 0 14px 4px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #c2faff80 transparent; }
+  & .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; text-align: left; }
+  & #help-rules { margin-top: 12px; }
+  & li {
+    display: grid;
+    grid-template-columns: 52px 1fr;
+    align-items: center;
+    gap: 12px;
+    font-size: 17px;
+    font-weight: 750;
+    line-height: 1.25;
+    & svg { width: 52px; height: 52px; padding: 8px; border-radius: 14px; background: #0b6f8f; stroke-width: 2.2; color: #a5fff2; }
+    &:is([data-kind=fish], [data-kind=race]) svg { fill: #ffcf35; stroke: none; & circle { fill: #193d4d; } }
+    &[data-kind=race] svg { background: linear-gradient(100deg, #ff8fb1, #ffd45e 26%, #8dff9a 46%, #6fe3ff 66%, #c6a2ff); fill: white; }
+    &:is([data-kind=rings], [data-kind=what]) svg { color: #ffe77a; }
+    &[data-kind=danger] svg { fill: #ffc02e; stroke: #2b1500; }
+    &[data-kind=net] svg { color: #ffb36b; }
+  }
+  & form { display: flex; justify-content: center; margin: 8px 0 14px; }
+  /* A phone held sideways has little height, so it's wider, with "Show me how" beside the steering. */
+  @media (max-height: 500px) {
+    width: min(96vw, 820px);
+    & h2 { padding: 8px 18px 6px; }
+    & #help-steer { display: inline-grid; grid-template-columns: minmax(0, 30em); vertical-align: middle; }
+    & #help-again { margin: 0 0 0 14px; vertical-align: middle; }
+    & #help-rules { margin-top: 6px; row-gap: 6px; }
+    & li { font-size: 16px; line-height: 1.2; }
+    & form { margin: 4px 0 8px; }
+  }
 }
 /* The welcome before a first dive. */
 #hello {

@@ -1,6 +1,7 @@
 import { phrases } from './animal-facts.js';
 import { owned, shells, words as prizes } from '../turtle/shells.js';
-import { all as everything, clues, entries, filled, goal, goals, homes, little, pages, rules, steers, words } from './book.js';
+import { all as everything, clues, entries, filled, goal, goals, homes, little, pages, words } from './book.js';
+import { page } from './next-goal.js';
 
 const wary = 450; // Milliseconds before a tap counts, so the one that opened the panel can't also press what's under it.
 
@@ -9,7 +10,7 @@ const wary = 450; // Milliseconds before a tap counts, so the one that opened th
 // been given, a way to `wear` another, whether the parade has been seen (`paraded`) and a way to have the `parade` again.
 export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   const one = document.getElementById('animal'), all = document.getElementById('animals'), book = all.querySelector('.pages');
-  const start = all.querySelector('.intro'), playing = all.querySelector('details'), guide = all.querySelector('.rules'), found = all.querySelector('.found');
+  const start = all.querySelector('.intro'), found = all.querySelector('.found');
   const title = one.querySelector('h2'), picture = one.querySelector('canvas'), photo = one.querySelector('img'), credit = one.querySelector('figcaption');
   const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('button');
   const count = all.querySelector('p'), track = all.querySelector('.goal'), leave = all.querySelector('button'), pictures = new Map();
@@ -93,8 +94,8 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   // How much has been found, how far it is to the next goal, and a bar with a mark for each goal.
   function aim(found) {
     const now = goal(found), {of} = now, more = document.createElement('b');
-    more.textContent = words.next(now);
-    count.replaceChildren(words.some(found,of)+(now.left ? '. ' : ''),more);
+    more.textContent = page(found,wardrobe.prizes)?.words ?? ''; // It says what the next goal wins, as at the end of a dive.
+    count.replaceChildren(words.some(found,of)+(more.textContent ? '. ' : ''),more);
     track.style.setProperty('--full',Math.min(1,found/of));
     track.replaceChildren(...goals.map(at=>{
       const mark = document.createElement('i');
@@ -106,23 +107,15 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   }
 
   // The ocean book. Whatever hasn't been found yet is a shadow, and pressing it gives a clue. `then` is called once it closes,
-  // `dive` is true in the middle of a dive, and `how` is how this player steers.
-  function choose({dive=false,then,how='drag'}={}) {
+  // `dive` is true in the middle of a dive.
+  function choose({dive=false,then}={}) {
     const mine = ++turn, met = new Set(filled(known,places()));
     leaving = then;
     aim(met.size);
     start.textContent = met.size<little ? words.start : '';
     leave.textContent = dive ? phrases.swim : phrases.back;
-    playing.open = false;
-    guide.replaceChildren(...[[...steers[how],'steer'],...rules].map(([icon,text,kind])=>{
-      const item = document.createElement('li');
-      item.dataset.kind = kind;
-      item.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg><span></span>';
-      item.lastChild.textContent = text;
-      return item;
-    }));
     for (const canvas of pictures.values()) if (canvas.dataset.kind==='turtle' && canvas.dataset.shell!==wardrobe.worn) delete canvas.dataset.drawn;
-    found.replaceChildren(shelf(met.size),...pages.map(([title,kinds])=>{
+    found.replaceChildren(shelf(met.size),start,...pages.map(([title,kinds])=>{
       const section = document.createElement('section'), heading = document.createElement('h3'), list = document.createElement('ul');
       heading.textContent = title;
       list.replaceChildren(...kinds.map(kind=>tile(kind,met.has(kind))));

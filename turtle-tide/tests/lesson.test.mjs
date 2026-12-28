@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { Air, capacity } from '../turtle/air.js';
-import { steers } from '../screen/book.js';
+import { steers } from '../screen/help.js';
 import { ease } from '../turtle/catching.js';
 import { Shoal } from '../life/fish.js';
 import { lowAir } from '../turtle/heartbeat.js';
