@@ -1,10 +1,9 @@
 import { facts } from './animal-facts.js';
-import { asking, things } from '../dive/challenges.js';
+import { asking, praise, things } from '../dive/challenges.js';
 import { showButton } from './show-button.js';
 
 const fade = .25; // Seconds to appear or go.
 const apart = 6; // Frames between drawing one picture and the next, on the start screen.
-const praise = {find:'You found it!', other:'You did it!'};
 
 // The small card with a challenge: a picture, a few words and an arrow to where it is. `portraits` draws the pictures. `show`
 // is called by "Show me", for something that's hard to find.

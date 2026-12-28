@@ -5,9 +5,10 @@ import { tappable } from './map-tap.js';
 import { drawMap } from './map.js';
 import { lasts } from '../rides/race.js';
 import { words } from '../rides/rides.js';
+import { stayFor } from './reading.js';
 
 const element = id=>document.getElementById(id);
-const glows = 5000; // Milliseconds that a bar shows what it has won.
+const glows = 5; // Seconds that a bar shows what it has won.
 const ordinal = n=>n+({1:'st',2:'nd',3:'rd'}[n] ?? 'th');
 const format = seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0');
 
@@ -200,7 +201,7 @@ export function bindHUD(game,study) {
     bar.glowing = setTimeout(()=>{
       bar.dataset.won = '';
       hud.style.setProperty('--grown',0);
-    },glows);
+    },1000*stayFor(text,glows));
   }
   game.watch('energy',value=>{
     const shown = Math.round(value*100);

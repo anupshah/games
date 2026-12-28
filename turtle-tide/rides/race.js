@@ -1,6 +1,7 @@
 import { reach } from '../turtle/catching.js';
 import { inView } from '../life/encounters.js';
 import { randomSource } from '../sea/outcrops.js';
+import { stayFor } from '../screen/reading.js';
 import { guideBy, narrowing, routeFor } from './routes.js';
 import { between, turned } from '../sea/sand.js';
 import { flow } from '../sea/surge.js';
@@ -24,12 +25,14 @@ export const view = {
   wider:11, // Degrees added to the view at full speed.
   streaks:.5 // How bright the lines of bubbles rushing past are, from 0 to 1.
 };
+const find = 'Find big schools of fish for more points!';
+const end = n=>'What a race!\n'+(n ? '+'+n+' fish :fish:\n' : '')+'Full energy! :energy:'; // It has been full all along.
 export const words = {
   seen:'Catch the rainbow fish for\na boost of fish and speed!',
-  race:'Find big schools of fish for more points!', // From the "3, 2, 1", so it moves out of the way as the race starts.
-  read:4, // How long that one stays once the race is on.
-  end:n=>'What a race!\n'+(n ? '+'+n+' fish :fish:\n' : '')+'Full energy! :energy:', // It has been full all along.
-  over:4.5 // How long the last one stays.
+  race:find, // From the "3, 2, 1", so it moves out of the way as the race starts.
+  read:stayFor(find,4), // How long that one stays once the race is on.
+  end,
+  over:stayFor(end(99),4.5) // How long the last one stays.
 };
 export const coming = {
   first:[50,64], // The first is due this far into a dive, picked at random. By 35 there's too little air for one.

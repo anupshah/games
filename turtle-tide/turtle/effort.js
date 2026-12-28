@@ -1,6 +1,6 @@
 import { above, plenty, starting } from './energy.js';
 import { pace } from '../rides/race.js';
-import { reading } from '../screen/reading.js';
+import { reading, stayFor } from '../screen/reading.js';
 import { near, smooth } from './swim.js';
 
 // How hard the turtle is swimming, from 0 to 1. The music, the flippers and the
@@ -42,7 +42,7 @@ const plea = 'More fish, please!\nI need energy';
 export const asking = {
   words:plea,
   again:40, // The shortest wait before it asks again, on its next look back. Those in between are quiet, and a fish doesn't shorten it.
-  hold:4.6, // It looks at the player for longer then, so there's time to read.
+  hold:stayFor(plea,4.6), // It looks at the player for longer then, so there's time to read.
   read:reading(plea) // It has been said once it has been up for this long.
 };
 

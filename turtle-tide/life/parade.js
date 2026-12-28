@@ -1,6 +1,6 @@
 import { spheres } from './encounters.js';
 import { randomSource } from '../sea/outcrops.js';
-import { reading, timing } from '../screen/reading.js';
+import { stayFor } from '../screen/reading.js';
 import { turned } from '../sea/sand.js';
 import { bottom, clamp, from, near, place, rocksAround, roomFor, sandDepth, smooth, step } from '../turtle/swim.js';
 import { rate } from './whale.js';
@@ -17,8 +17,7 @@ export const parading = {
   bye:6, // The turtles start to wave goodbye this long before the end.
   retry:.5, // The wait to look for room again.
   holds:45, // Nothing else starts for this long while one is due, so that the sea can clear for it.
-  lost:8, // With no room for this long, the player is told where to go,
-  tells:7, // for this long.
+  lost:8, // With no room for this long, the player is told where to go.
   room:7, onward:[0,12,24,36], sand:12, // It needs this much open water round the turtle's way, this far on, over sand at least this deep.
   behind:-25, // Where the whales start, which is behind the camera.
   faster:5.5, // How much faster than the turtle they can swim.
@@ -32,6 +31,7 @@ export const words = {
   again:{start:['Let’s celebrate again!\nDon’t swim away.'],deeper:'Swim to deep water\nto celebrate again!'},
   follow:'Turn gently, dive or swim up.\nSee if they follow you!'
 };
+const tells = stayFor([words.first.deeper,words.again.deeper],7); // Where to go stays up for this long.
 const pause = .5; // Seconds more than it takes to read each one.
 // Where each whale swims: ahead, to the right and further down. The big ones are far enough out for the dolphins to fit between them.
 const family = [{seat:[17,9.5,1.4],size:1},{seat:[24,1.4,-.6],size:.42},{seat:[20,-10,2.4],size:.93}];
@@ -112,7 +112,7 @@ export class Parade {
 
   #speak() {
     const [now] = this.#lines;
-    if (now && (this.#said += step)>timing.arrive+reading(now)+pause) {
+    if (now && (this.#said += step)>stayFor(now,0,pause)) {
       this.#lines.shift();
       this.#said = 0;
     }
@@ -129,7 +129,7 @@ export class Parade {
       return on('start');
     }
     this.#lost += parading.retry;
-    this.words = this.#lost>parading.lost && (this.#told += parading.retry)<parading.tells ? says.deeper : '';
+    this.words = this.#lost>parading.lost && (this.#told += parading.retry)<tells ? says.deeper : '';
   }
   #open(body) {
     const here = {...body,yaw:body.heading};

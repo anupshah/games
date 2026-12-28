@@ -1,3 +1,4 @@
+import { stayFor } from '../screen/reading.js';
 import { guiding, reach } from '../turtle/catching.js';
 import { clearLine, from, turnRate } from '../turtle/swim.js';
 
@@ -10,6 +11,9 @@ function catchable(body,f) {
     && Math.abs(down)-reach<=guiding.climb*ahead/body.speed
     && clearLine(body,f);
 }
+
+export const says = {arrow:'Follow the arrow to a fish!', gold:'Swim into the gold fish!'};
+export const stays = stayFor(Object.values(says),guiding.words);
 
 // Points the way to one fish at a time for a player who is still learning, or
 // who hasn't caught one for a while.
@@ -40,8 +44,8 @@ export class Guide {
       this.#pointed = true;
       this.#read = 0;
     }
-    this.words = !this.way || this.#read>=guiding.words ? ''
-      : this.#pointed ? 'Follow the arrow to a fish!' : this.told ? '' : 'Swim into the gold fish!';
+    this.words = !this.way || this.#read>=stays ? ''
+      : this.#pointed ? says.arrow : this.told ? '' : says.gold;
     if (this.words) this.#read += dt;
   }
 

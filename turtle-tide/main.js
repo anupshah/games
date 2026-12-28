@@ -37,7 +37,7 @@ import { tank } from './screen/tank.js';
 import { Danger, warning } from './life/danger.js';
 import { sign } from './screen/sign.js';
 import { clearTrail, nudge, nudging, parts, person } from './turtle/nudge.js';
-import { reading, timing } from './screen/reading.js';
+import { stayFor } from './screen/reading.js';
 import { speech } from './screen/speech.js';
 import { message } from './screen/message.js';
 import { Hints, Invitation, befriending } from './dive/hints.js';
@@ -1077,7 +1077,7 @@ function beware() {
   hints.say('danger',threat.words);
   hints.say('bite',threat.alarm);
   const {kind} = threat, group = encounters.current;
-  if (!threat.target || taught===group || !['danger','bite'].includes(hints.from) || hints.age<timing.arrive+reading(hints.text)) return;
+  if (!threat.target || taught===group || !['danger','bite'].includes(hints.from) || hints.age<stayFor(hints.text)) return;
   taught = group;
   if (game[kind]<warning.lessons) game.update({[kind]:game[kind]+1});
 }
@@ -1217,7 +1217,7 @@ function crowd(climbing) {
     audio.slurp();
     if (effort.cheer()) audio.sparkle();
   });
-  if (wall.busy && !wall.taught && hints.from==='wall' && hints.age>=timing.arrive+reading(hints.text)) {
+  if (wall.busy && !wall.taught && hints.from==='wall' && hints.age>=stayFor(hints.text)) {
     wall.taught = true;
     if (params.get('try')!=='wall' && game.walls<crowding.lessons) game.update({walls:game.walls+1});
   }
@@ -1469,7 +1469,7 @@ function playmates() {
 // Say once that the player can swim with them. It's saved once there's been time to read it.
 function invite() {
   if (game.joined && !invitation.words) return;
-  const group = encounters.current, showing = hints.from==='play', read = showing && hints.age>=timing.arrive+reading(hints.text);
+  const group = encounters.current, showing = hints.from==='play', read = showing && hints.age>=stayFor(hints.text);
   if (read) game.update({joined:1});
   invitation.advance({showing,read,met:!game.joined && playmates().some(m=>from(swim,m).away<befriending.near && inPicture(swim,m.x,m.depth,m.z)),
     clear:!hushed() && !pressing() && !snagged() && !race.busy && !rides.busy && !current.on && !visited() && !wall.busy && !parade.busy && !menaced() && !(group && rules[group.kind].danger) && cheer<=0 && !effort.asks},step);
@@ -1483,7 +1483,7 @@ function teach() {
   if (praise && clear && !race.on && !race.words && cheer<=0) {
     praise = false;
     cheer = guiding.praise;
-    game.update({cue:'You’ve got it!'});
+    game.update({cue:guiding.cheer});
   } else if (cheer>0 && !clear && !race.on && !rides.on && !entering) {
     cheer = 0;
     game.update({cue:''});

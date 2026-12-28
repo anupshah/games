@@ -1,3 +1,4 @@
+import { stayFor } from '../screen/reading.js';
 import { homesNear } from '../life/curious-fish.js';
 import { living } from '../life/otter.js';
 import { patchNear } from '../sea/bleaching.js';
@@ -8,31 +9,7 @@ import { clamp, clearLine, deepest, from } from '../turtle/swim.js';
 
 // One small thing to do at a time, such as "Find the octopus". There's no timer and nothing to lose. Some things are further off, with time to get there.
 // Every value about how often one comes and what it asks is here. Distances are in metres and times in seconds.
-export const asking = {
-  first:35, // A first dive has this long without one,
-  returning:8, // An experienced swimmer can set off for a missing page sooner, while there is still plenty of air,
-  soon:1.5, // or this long when trying it.
-  rest:[30,50], // The wait after one is done,
-  ignored:[45,70], // or after one that the turtle didn't do,
-  retry:8, // or after one that something more important ended.
-  apart:3, // It's this long after a "What is this?" box too, and after any words.
-  same:170, // The same thing isn't asked again for this long.
-  stays:45, // One that isn't done goes away after this long,
-  lost:4, // or once what it's about has been gone for this long.
-  reads:6,
-  travelReads:12, // The words show for this long. After that there's only the picture and the arrow.
-  cheers:3.2, // How long the tick shows.
-  air:50, // The least oxygen to start one,
-  travelAir:65, // Plenty of oxygen to set off for a distant place.
-  breathe:43, // Suggest a breath on a long journey before the usual warning.
-  low:34, // and it goes before the low oxygen warning.
-  wide:110, // The furthest round to the side a nearby animal can be at the start, in degrees,
-  deep:17, // and the deepest.
-  search:.75, // How often it looks for a new challenge.
-  look:.25, // How often it looks for things to ask about.
-  nearly:20, // There's no "What is this?" box once the turtle is this close to what it's looking for.
-  fish:3 // What the turtle gets.
-};
+
 // `within` is how far away it has to be to ask, `near` is how close the turtle has to get, and `holds` for how long. A
 // `count` is how many fish to catch. A `plain` one is only for when there's nothing better.
 export const things = {
@@ -59,6 +36,33 @@ export const things = {
   shoe:{words:'Find the lost shoe', within:[9,30], near:8, rare:1},
   gold:{words:'Follow the gold fish', count:5, plain:true},
   sand:{words:'Swim down to the sand', plain:true}
+};
+const asked = Object.values(things).map(t=>t.words); // All that the card can ask.
+export const praise = {find:'You found it!', other:'You did it!'}; // With the tick.
+export const asking = {
+  first:35, // A first dive has this long without one,
+  returning:8, // An experienced swimmer can set off for a missing page sooner, while there is still plenty of air,
+  soon:1.5, // or this long when trying it.
+  rest:[30,50], // The wait after one is done,
+  ignored:[45,70], // or after one that the turtle didn't do,
+  retry:8, // or after one that something more important ended.
+  apart:3, // It's this long after a "What is this?" box too, and after any words.
+  same:170, // The same thing isn't asked again for this long.
+  stays:45, // One that isn't done goes away after this long,
+  lost:4, // or once what it's about has been gone for this long.
+  reads:stayFor(asked,6),
+  travelReads:stayFor(asked,12), // The words show for this long. After that there's only the picture and the arrow.
+  cheers:stayFor(Object.values(praise).map(words=>words+' +3 fish'),3.2), // How long the tick shows.
+  air:50, // The least oxygen to start one,
+  travelAir:65, // Plenty of oxygen to set off for a distant place.
+  breathe:43, // Suggest a breath on a long journey before the usual warning.
+  low:34, // and it goes before the low oxygen warning.
+  wide:110, // The furthest round to the side a nearby animal can be at the start, in degrees,
+  deep:17, // and the deepest.
+  search:.75, // How often it looks for a new challenge.
+  look:.25, // How often it looks for things to ask about.
+  nearly:20, // There's no "What is this?" box once the turtle is this close to what it's looking for.
+  fish:3 // What the turtle gets.
 };
 const homely = ['seahorse','moray','puffer','lionfish','boxfish','garibaldi'];
 const dangerous = {white:26,tiger:26,mauve:12,bag:8,net:12};

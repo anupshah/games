@@ -1,6 +1,7 @@
 import { climbs, guided, Looking, looking, reaches, Staying } from './alongside.js';
 import { aim, faceAt, holds, leading, meets, plans, Rings, sideOf, wayOf } from './family.js';
 import { gazeAt } from '../people/meeting.js';
+import { stayFor } from '../screen/reading.js';
 import { near, turned } from '../sea/sand.js';
 import { clamp, from, place, smooth, step } from '../turtle/swim.js';
 import { raised } from './whale.js';
@@ -43,15 +44,16 @@ export const waving = {
 };
 // The words that lead a player to a whale, and that say how to watch it if they go on steering beside it. They come each time until
 // the player has had the whole look `enough` times.
+const come = 'Swim close to the whale\nto see what it does!', stop = 'Stop steering\nto watch the whale!';
 export const inviting = {
-  text:'Swim close to the whale\nto see what it does!',
-  lets:'Stop steering\nto watch the whale!',
+  text:come,
+  lets:stop,
   after:.5, // The second ones come once the player has steered firmly for this long.
   enough:3,
   from:24, lost:30, // How near the face has to be for them to come, and how far off they go.
   ahead:.5, // The least share of the way there that's straight ahead when they come.
   same:.1, // They only come if the turtle is going much the same way, because then it has time to get there.
-  says:20, rests:8, // The longest they stay, and the wait before they come again.
+  says:stayFor([come,stop],20), rests:8, // The longest they stay, and the wait before they come again.
   gap:2 // The wait after they went for any other reason.
 };
 // Where a whale's eye and the corner of its mouth are.

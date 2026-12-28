@@ -1,13 +1,18 @@
+import { facts } from './animal-facts.js';
+import { stayFor } from './reading.js';
 import { clamp, from } from '../turtle/swim.js';
 
 // When a small box beside an animal asks "What is this?". Every value that sets how often one comes, and which
 // animal it's about, is here. Distances are in metres and times in seconds.
+
+// All that a box can ask.
+const asks = ['What is this?','What was that?',...Object.values(facts).flatMap(f=>f.asks ?? [])];
 export const offering = {
   times:3, // Each kind has a box this many times, and once in a dive. After that it's only in the ocean book.
   first:9, // A dive has this long without one,
   apart:24, // and there's this long between them.
   soon:.5, // Both of those when trying it, once "Swim!" has gone.
-  stays:10, // How long it waits to be opened.
+  stays:stayFor(asks,10), // How long it waits to be opened.
   counts:2, // One that goes sooner than this, because something more important started, doesn't count,
   retry:5, // and the next can come this soon.
   rare:6, // The white coral and anything quick are easy to miss, so they can come this soon after any other.
@@ -17,15 +22,15 @@ export const offering = {
   tries:4, // The most of one kind that it checks each time.
   steady:.5, // An animal has to be easy to see for this long first,
   lost:.6, // and the line to it goes once it hasn't been for this long.
-  lingers:3, // The box stays for this long after that, asking "What was that?", because the turtle soon swims past.
-  helps:8, // One that "Show me" can go back to has this long, because a small animal on a reef is easy to swim past.
+  lingers:stayFor(asks,3), // The box stays for this long after that, asking "What was that?", because the turtle soon swims past.
+  helps:stayFor(asks,8), // One that "Show me" can go back to has this long, because a small animal on a reef is easy to swim past.
   // An animal that goes past quickly. This much of a clear look is enough, and its box can still come this long after that. It asks
   // "What was that?" from the start, with no line, and stays for this long.
   glimpse:.25,
   recalls:3.5,
-  tells:10, // How long the box stays that asks about something that has just happened to the turtle.
+  tells:stayFor(asks,10), // How long the box stays that asks about something that has just happened to the turtle.
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
-  quick:5,
+  quick:stayFor(asks,5),
   met:1, // An animal goes in the ocean book once it's been easy to see for this long.
   air:32, // The least oxygen. The low oxygen warning starts below this.
   danger:26, // No box while a shark or a jellyfish that stings is nearer than this,

@@ -1,4 +1,4 @@
-import { reading, timing } from '../screen/reading.js';
+import { stayFor } from '../screen/reading.js';
 
 // One short message, shared by everything that explains itself in words. It
 // starts by the turtle and then moves up under the bars. The low oxygen warning
@@ -46,7 +46,7 @@ export class Hints {
     this.age += dt;
     const from = quiet ? '' : ranks.findLast(name=>this.#said[name]) ?? '', text = from && this.#said[from];
     if (text===this.text) return;
-    const stays = from===this.from ? least : timing.arrive+reading(this.text);
+    const stays = from===this.from ? least : stayFor(this.text);
     const over = brief.includes(this.from) && !this.#said[this.from];
     if (!quiet && !over && this.text && this.age<stays && rank(from)<=rank(this.from)) return;
     this.text = text;

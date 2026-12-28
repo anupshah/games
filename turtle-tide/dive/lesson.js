@@ -1,3 +1,4 @@
+import { stayFor } from '../screen/reading.js';
 import { guiding, reach } from '../turtle/catching.js';
 import { position } from '../life/fish.js';
 import { clamp, clearLine, deepest, from, openWater, place, turnRate } from '../turtle/swim.js';
@@ -10,6 +11,8 @@ export const steps = ['turn','dive','fish','rise']; // What's saved as learnt.
 export const finished = steps.length;
 // The order they're taught in. The second turn and dive are by dragging, after the fish has given time to try tilting.
 const order = [['turn'],['dive'],['fish'],['turn',true],['dive',true],['rise']];
+export const other = 'Other way!';
+export const did = {turn:'You turned!',dive:'You dived!',fish:'You caught one!',rise:'You got some air!'};
 export const teaching = {
   // Turning, going down and going up this much without a picture means that the player already can.
   turn:40*Math.PI/180,
@@ -28,8 +31,8 @@ export const teaching = {
   does:1.2, // The player has to do it for this long, and not only start to.
   firm:.25, // Pressing less than this, from 0 to 1, doesn't count.
   wrong:.6, // After this long the wrong way it comes at once,
-  other:3, // and says so for this long.
-  praise:1.8, // How long the tick and what the player did show for.
+  other:stayFor(other,3), // and says so for this long.
+  praise:stayFor(Object.values(did),1.8), // How long the tick and what the player did show for.
   rest:.4, // Between one step and the next.
   most:{turn:12,dive:12,fish:10,rise:12}, // It goes on after this long, whatever happens.
   again:8, // By dragging, after tilting, each goes on after this long. Everything still fits in before oxygen is low.
@@ -50,8 +53,6 @@ export const words = {
 };
 // Over the words, so that someone who has just learnt to tilt knows why it's asking again.
 export const titles = {first:'Here’s how to swim',next:'Or use your finger'};
-export const other = 'Other way!';
-export const did = {turn:'You turned!',dive:'You dived!',fish:'You caught one!',rise:'You got some air!'};
 
 // How long a picture stays, even if the player does it at once.
 export const least = (step,how)=>teaching.notice+Math.max(teaching.times*teaching.cycle[step],words[step][how].split(' ').length/teaching.rate);

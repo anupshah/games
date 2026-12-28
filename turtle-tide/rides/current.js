@@ -5,6 +5,7 @@ import { clamp, step, verticalRate } from '../turtle/swim.js';
 import { stroking, swimming } from '../life/turtles.js';
 import { swept } from '../sound/ride-music.js';
 import { level, Way } from './way.js';
+import { stayFor } from '../screen/reading.js';
 
 // The great current: a river of fast water through the open sea. It's a roller coaster: a turtle that swims into it is swept along, down and up,
 // banks round its bends and is swung right round its middle in the corkscrews. It can swim out of any side of it. It's always in the same place. Nothing here draws. Every value about it is here. Distances
@@ -72,11 +73,8 @@ export const riders = {
   clear:2.3, // They keep this far from the player's turtle.
   grows:1 // How long one takes to fade in or out, at the ends of the current.
 };
-export const words = {
-  seen:'A great big current!\nSwim in for a ride',
-  on:'Whoosh! Swim out\nwhenever you like',
-  read:3
-};
+const seen = 'A great big current!\nSwim in for a ride', on = 'Whoosh! Swim out\nwhenever you like';
+export const words = {seen, on, read:stayFor([seen,on],3)};
 
 const dips = share=>river.dips.map(([at,deep])=>[at,0,level+(deep-level)*share]);
 export const way = new Way(river.points,dips(1),river.every), calmer = new Way(river.points,dips(carrying.gentler),river.every);

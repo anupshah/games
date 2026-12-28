@@ -16,11 +16,18 @@ export function reading(text) {
   return Math.max(timing.least,words/timing.rate);
 }
 
+// How long something that goes away by itself has to stay, so that what's on it can be read. `text` can be a list of
+// what it might say, for a time that suits them all. `least` is for one with a reason to stay longer, and `pause` is
+// added to the time it takes to read.
+export function stayFor(text,least=0,pause=0) {
+  return Math.max(least,timing.arrive+Math.max(...[].concat(text).map(reading))+pause);
+}
+
 // Where a message is once it has been up for `age` seconds. `home` runs from 0,
 // by the turtle, to 1, in its usual place. With `still` it fades out of one and
 // into the other. With `up` it appears in its usual place and stays there.
 export function stage(text,age,still,up=false) {
-  const settled = timing.arrive+reading(text);
+  const settled = stayFor(text);
   const home = smooth(settled,settled+timing.leave,age), arrived = smooth(0,timing.arrive,age);
   if (up) return {home:1, alpha:arrived, size:1};
   if (still) return {home:Number(home>=.5), alpha:arrived*Math.abs(1-2*home), size:1};

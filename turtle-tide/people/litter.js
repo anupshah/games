@@ -1,3 +1,4 @@
+import { stayFor } from '../screen/reading.js';
 import { shell } from '../life/encounters.js';
 import { randomSource } from '../sea/outcrops.js';
 import { between, sandDepth } from '../sea/sand.js';
@@ -6,6 +7,11 @@ import { clamp, clearLine, clearOfRock, deepest, from, near, step } from '../tur
 
 // Humans' rubbish, drifting in the sea. It takes some oxygen, and a plastic bag can catch a flipper, but it never
 // ends a dive by itself. Every value about it is here. Distances are in metres and times in seconds.
+export const words = {
+  warning:'Watch out! Litter!',
+  bumped:'Bump! Litter took\nsome oxygen',
+  brushed:'Bump! That’s litter'
+};
 export const littering = {
   // How often. Most dives have a piece or two.
   none:.25, // The share of dives with none at all.
@@ -35,12 +41,7 @@ export const littering = {
   // The warning.
   sight:12, path:1.8, // One this near and this close to the way ahead is warned about,
   above:16, // or one that's still falling, this near.
-  says:2.6 // How long the words after a bump stay.
-};
-export const words = {
-  warning:'Watch out! Litter!',
-  bumped:'Bump! Litter took\nsome oxygen',
-  brushed:'Bump! That’s litter'
+  says:stayFor([words.bumped,words.brushed],2.6) // How long the words after a bump stay.
 };
 
 export class Litter {
