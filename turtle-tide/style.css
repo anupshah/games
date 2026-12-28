@@ -694,9 +694,29 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   width: var(--size);
   height: var(--size);
   visibility: hidden;
+  padding: 0;
+  border-radius: 50%;
+  background: none;
+  pointer-events: auto;
+  touch-action: none;
+  &:active { translate: none; filter: brightness(1.3); }
+  &:focus-visible { outline-offset: 0; }
   /* On a wide screen there's no room under the turtle, and a thumb may be in either corner below. */
   @media (orientation: landscape) { left: auto; right: var(--right); bottom: auto; top: calc(var(--top) + var(--tall) + 4px); }
-  & svg { width: 100%; stroke-linecap: butt; }
+  & .dial { width: 100%; stroke-linecap: butt; }
+  /* A small folded map in the corner, edged like the other buttons, to show that it can be tapped. The palm tree goes over it. */
+  & .opens {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+    width: 28px;
+    height: 28px;
+    padding: 5px;
+    border: 1px solid #c2faff63;
+    border-radius: 50%;
+    background: #002e49d9;
+    stroke-width: 2;
+  }
   & .face { fill: #003a58bf; stroke: #002e49bf; stroke-width: 9; }
   & .ahead { fill: #fff3b8; stroke: none; opacity: .3; }
   & .rim {

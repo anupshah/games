@@ -143,7 +143,7 @@ export function bindHUD(game,study) {
     // Everything else on the screen is in place by now, so this is all the room there is.
     if (!map.hidden) chart();
     // Without a button, the title takes focus, so that a screen reader says why the dive stopped.
-    if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
+    if ([document.body,element('pause'),element('compass'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   }
   // Each ride's best number of rings, with a circle that fills up, and what they give.
   const bestRings = (all,extra,stamina)=>'<span aria-hidden="true">'+all.map(([rings,of])=>'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/>'

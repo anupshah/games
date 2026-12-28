@@ -114,7 +114,7 @@ async function load(search = '', saved = {}, since = 0) {
     return {
       style: {setProperty() {}}, dataset: {}, classList: {add() {}}, firstChild: {}, attributes,
       setAttribute(name, value) { attributes[name] = String(value); },
-      addEventListener(name, run) { if (name === 'click') this.opens = run; }, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
+      addEventListener(name, run) { (this.on ??= {})[name] = run; if (name === 'click') this.opens = run; }, setPointerCapture() {}, blur() {}, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
       animate: () => ({cancel() {}}), focus() {}, closest() {}
     };
   };
@@ -4350,4 +4350,53 @@ test('someone who left before they had learnt to swim is shown the first finds o
   begin(game);
   for (let i = 0; i < 1200 && book.finds.length < 3 && game.phase() === 'playing'; i++) game.frame();
   assert.equal(book.finds.length, 3);
+});
+
+// A finger on the compass, which goes `across` pixels sideways before it lifts, `held` milliseconds after it went down. `while_` runs before it lifts.
+function touch(game, {across = 0, held = 80, while_} = {}) {
+  const {on} = game.get('compass'), at = (type, x, timeStamp) => on[type]?.({pointerId: 9, clientX: x, clientY: 700, button: 0, timeStamp});
+  at('pointerdown', 195, 1000);
+  if (across) at('pointermove', 195+across, 1040);
+  while_?.();
+  at('pointerup', 195+across, 1000+held);
+  on.click({detail: 1});
+}
+
+test('a tap on the compass pauses for the map, and a drag from it steers', async t => {
+  const seen = watch(t), game = await load('?try=map');
+  // Pausing in the countdown would go back to the start, so a tap does nothing.
+  game.get('play').onclick();
+  touch(game);
+  assert.equal(game.phase(), 'countdown');
+  while (game.phase() === 'countdown') game.frame();
+  game.run(2);
+  const {heading} = seen.body;
+  touch(game, {across: 120, while_: () => game.run(1)});
+  assert.equal(game.phase(), 'playing');
+  assert.ok(seen.body.heading > heading+.3);
+  // A thumb that only rests there isn't asking for the map.
+  touch(game, {held: 2000});
+  assert.equal(game.phase(), 'playing');
+  touch(game);
+  assert.deepEqual([game.phase(), game.get('map').hidden], ['paused', false]);
+  game.get('play').onclick();
+  assert.equal(game.phase(), 'playing');
+  game.get('compass').on.click({detail: 0}); // A key press.
+  assert.equal(game.phase(), 'paused');
+});
+
+test('a tap on the compass does nothing in the lesson or over “You’ve got it!”', async () => {
+  let game = await load('', nobodyYet);
+  begin(game);
+  game.run(2);
+  touch(game);
+  assert.equal(game.phase(), 'playing');
+  game = await load('', {turtleTidePractice: '19'});
+  let cue = '';
+  game.get('cue').append = beat => { cue = beat.dataset.cue; };
+  begin(game);
+  for (let i = 0; i < 1200 && cue !== 'You’ve got it!' && game.phase() === 'playing'; i++) game.frame();
+  assert.equal(cue, 'You’ve got it!');
+  touch(game);
+  assert.equal(game.phase(), 'playing');
 });

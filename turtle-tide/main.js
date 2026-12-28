@@ -17,6 +17,7 @@ import { ease, guiding } from './turtle/catching.js';
 import { Guide } from './dive/guide.js';
 import { Homeward } from './dive/homeward.js';
 import { compass } from './screen/compass.js';
+import { mapButton } from './screen/map-button.js';
 import { Chart, charting, plenty, trial } from './screen/chart.js';
 import { arrow } from './screen/arrow.js';
 import { animalsNear, companion, reefHere, risky } from './screen/nearby.js';
@@ -737,6 +738,8 @@ play.onclick = start;
 play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
+// Tapping the compass pauses for the map. Not in the countdown, where pausing goes back to the start, or over the lesson or its praise.
+mapButton(document.getElementById('compass'),{press,slide,lift},()=>{ if (game.phase==='playing' && !lesson?.on && game.cue!==guiding.cheer) pause(); });
 document.querySelector('#again').onclick = relearn;
 if (testHost(location.hostname)) import('./screen/try-menu.js').then(({tryMenu})=>tryMenu());
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
