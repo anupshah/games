@@ -74,10 +74,11 @@ const stubs = {
   './people/trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './rides/ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',
   './rides/current-bodies.js': 'export const currentBodies = () => ({draw(...args) { globalThis.flowed?.(...args); }});',
-  './life/turtle-bodies.js': 'export const turtleBodies = () => members => globalThis.flocked?.(members);',
+  './life/turtle-bodies.js': 'export const turtleBodies = (scene, solid, player, size, ghost) => members => ghost || globalThis.flocked?.(members);',
   './turtle/zap-body.js': 'export const zapBody = () => (...args) => globalThis.jolted?.(...args);',
   './people/paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
+  './screen/ghost-label.js': 'export const ghostLabel = () => turtle => !!turtle;', // As if it were read at once.
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './screen/book-icon.js': `export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {},
@@ -3172,6 +3173,45 @@ test('each link starts in front of its ring, and a ride goes from there to its s
     assert.ok(!/★/.test(game.get('hint').textContent));
     assert.equal(game.phase(), 'playing');
   }
+});
+
+test('a finished ride saves its ghost, which swims it again on the next visit, and a link for trying one saves nothing', async t => {
+  const {game, seen} = await riders(t, '', {...seasoned});
+  const until = (page, done, what) => {
+    for (let i = 0; i < 1500 && !done(); i++) page.frame();
+    assert.ok(done(), what);
+  };
+  begin(game);
+  game.run(4);
+  offer(seen);
+  until(game, () => seen.rides.on, 'not on');
+  assert.equal(seen.rides.ghost, null);
+  until(game, () => !seen.rides.on, 'not over');
+  assert.ok(localStorage.getItem('turtleTideGhost1'));
+
+  // A later visit, with only the ghost left, so the sea is as it is at the start of a dive.
+  const again = await load('', {...seasoned, turtleTideGhost1: localStorage.getItem('turtleTideGhost1')});
+  begin(again);
+  again.run(4);
+  offer(seen);
+  until(again, () => seen.rides.on, 'not on');
+  again.run(1);
+  assert.ok(seen.rides.ghost && seen.options.ghosts[0].points.length > 100);
+  // Once the ride's own words have gone.
+  until(again, () => localStorage.getItem('turtleTideGhostExplained'), 'never explained');
+
+  const link = await load('?try=course1&seed=3', {...seasoned});
+  begin(link);
+  until(link, () => seen.rides.on, 'not on');
+  until(link, () => !seen.rides.on, 'not over');
+  assert.equal(localStorage.getItem('turtleTideGhost1'), null);
+  // Its ghost is there for another try, for this visit only.
+  until(link, () => !link.get('retry').hidden, 'no other try');
+  link.get('retry').onclick();
+  until(link, () => seen.rides.on, 'not on again');
+  link.run(1);
+  assert.ok(seen.rides.ghost);
+  assert.equal(localStorage.getItem('turtleTideGhostExplained'), null);
 });
 
 test('a ride waits through a pause and the ocean book, and the stream builds up again', async t => {

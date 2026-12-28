@@ -740,7 +740,7 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   &[data-facing=true] .ahead { opacity: .75; }
 }
 /* "What is this?" beside an animal, with a thin bright line to a ring round it. what-box.js moves them. */
-#what {
+#what, #rival {
   position: absolute;
   inset: 0;
   & .line, & .ring { position: absolute; top: 0; left: 0; }
@@ -761,6 +761,26 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
     border-radius: 50%;
     box-shadow: 0 0 5px #00537acc, inset 0 0 5px #00537acc;
   }
+}
+/* What the see-through turtle is. ghost-label.js moves the box and its line. */
+#rival p {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  max-width: min(50vw, 260px);
+  margin: 0;
+  padding: .45em .8em;
+  border: 2px solid #dffcff;
+  border-radius: 18px;
+  background: #06587ae6;
+  box-shadow: 0 3px 10px #00274080;
+  font-size: clamp(16px, 2.3dvh, 20px);
+  font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+  text-wrap: balance;
+  white-space: pre-line;
 }
 /* The two buttons are one above the other, and move together. */
 .asks {

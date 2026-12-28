@@ -6,13 +6,16 @@ import { inviting } from '../life/face.js';
 import { crowding } from '../life/jelly-wall.js';
 import { finished } from './lesson.js';
 import { shells } from '../turtle/shells.js';
-import { rides as ways } from '../rides/rides.js';
+import { rides as ways, versions } from '../rides/rides.js';
+import { decode, encode } from '../rides/ghost.js';
 
 // What's saved for each value in the game's state.
 const keys = {best:'turtleTideBest', sound:'turtleTideSound', music:'turtleTideMusic', practice:'turtleTidePractice',
   jellyfish:'turtleTideJellyfish', shark:'turtleTideSharks', friends:'turtleTideFriends', faces:'turtleTideFaces', walls:'turtleTideWalls', bags:'turtleTideBags', nets:'turtleTideNets', learnt:'turtleTideLearnt', welcomed:'turtleTideWelcomed', joined:'turtleTideJoined', coached:'turtleTideCoached',
   tilting:'turtleTideTilting', shell:'turtleTideShell', prizes:'turtleTidePrizes', paraded:'turtleTideParaded'}; // An older version saved another choice as turtleTideTilt.
 const placesKey = 'turtleTidePlaces', animalsKey = 'turtleTideAnimals', ridesKey = 'turtleTideFastRides';
+const ghostKey = i=>'turtleTideGhost'+(i+1); // One for each ride, so writing one never risks the others.
+const explainedKey = 'turtleTideGhostExplained';
 
 const caught = value=>Number.isSafeInteger(value) && value>0;
 function list(text) {
@@ -56,6 +59,17 @@ export function preferences(storage = () => localStorage, open) {
     });
   }
   const keepRides = bests=>save(ridesKey,JSON.stringify(rides().map((r,i)=>({best:Math.max(r.best,bests[i]?.best ?? 0),stars:Math.max(r.stars,bests[i]?.stars ?? 0),rings:Math.max(r.rings,bests[i]?.rings ?? 0)}))));
+  // The best run of one ride, or null. ghost.js says what a run is.
+  function ghost(i) {
+    try { return decode(storage().getItem(ghostKey(i)),versions[i]); } catch { return null; }
+  }
+  // Another tab may have saved a better one.
+  const keepGhost = (i,run)=>{ if (!(ghost(i)?.score>=run.score)) save(ghostKey(i),encode(run,versions[i])); };
+  // Whether the player has had time to read what the see-through turtle is.
+  function explained() {
+    try { return !!storage().getItem(explainedKey); } catch { return false; }
+  }
+  const keepExplained = ()=>save(explainedKey,1);
   // Anything that isn't a proper count is 0.
   function count(name,most) {
     const saved = Number(storage().getItem(keys[name]));
@@ -112,5 +126,5 @@ export function preferences(storage = () => localStorage, open) {
       });
     }
   }
-  return {values,dives,latest,save,remember,places,keepPlaces,animals,keepAnimals,rides,keepRides};
+  return {values,dives,latest,save,remember,places,keepPlaces,animals,keepAnimals,rides,keepRides,ghost,keepGhost,explained,keepExplained};
 }

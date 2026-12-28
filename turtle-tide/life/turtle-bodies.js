@@ -55,8 +55,14 @@ function together({body,joints:{head,fins},hidden}) {
   return {geometry,paints};
 }
 
+// A ghost is pale and see-through, and brightest round its edges, so that its shape shows and so does what's behind it.
+const spectral = `
+            vec3 toEye = normalize(cameraPosition-world);
+            float edged = pow(1.-abs(dot(normalize(norm),toEye)),2.);
+            gl_FragColor = vec4(mix(immerse(colour),vec3(.85,.98,1.),.75),faint*(.5+.4*edged));`;
 // `player` is what `turtle` returns. The first use of this has to be before that turtle has moved, because the shape is made from how it stands.
-export function turtleBodies(scene,solid,player,size=most) {
+// With `ghost`, each one is a ghost, and `shown` in each member is how much of it there is.
+export function turtleBodies(scene,solid,player,size=most,ghost=false) {
   const {geometry,paints} = player.together ??= together(player), {head,fins} = player.joints, roots = {value:fins.map(f=>f.fin.position.clone())};
   const paint = paints.map(({shader,wears},i)=>`${i ? 'else ' : ''}if (kind<${i}.5) {
     ${shader.replaceAll('pigment','dyed')}
@@ -79,16 +85,34 @@ export function turtleBodies(scene,solid,player,size=most) {
   `;
   const bodies = Array.from({length:size},()=>{
     const uniforms = {pattern:player.pattern, finish:{value:new THREE.Vector3(1,0,0)}, edge:{value:new THREE.Vector3(.97,.88,.58)}, turns:{value:Array.from({length:5},()=>new THREE.Matrix3())}, headAt:{value:new THREE.Vector3()}, roots, bent:{value:0},
-      shell:{value:new THREE.Vector3(1,1,1)}, skin:{value:new THREE.Vector3(1,1,1)}};
-    const material = solid(paint,uniforms,sway);
-    material.defines.CREATURE = 1;
-    material.vertexShader = 'attribute vec3 seat, dye; attribute vec2 part; uniform mat3 turns[5]; uniform vec3 headAt, roots[4]; uniform float bent; varying vec3 dyed; varying float kind;\n'
-      +material.vertexShader.replace('normal/vec3(','facing/vec3(');
-    material.fragmentShader = 'varying vec3 dyed; varying float kind; uniform vec3 shell, skin, finish, edge; const float flush = 0., shut = 1.;\n'+material.fragmentShader;
-    const mesh = new THREE.Mesh(geometry,material);
+      shell:{value:new THREE.Vector3(1,1,1)}, skin:{value:new THREE.Vector3(1,1,1)}, faint:{value:0}};
+    const dressed = ()=>{
+      const material = solid(paint,uniforms,sway);
+      material.defines.CREATURE = 1;
+      material.vertexShader = 'attribute vec3 seat, dye; attribute vec2 part; uniform mat3 turns[5]; uniform vec3 headAt, roots[4]; uniform float bent; varying vec3 dyed; varying float kind;\n'
+        +material.vertexShader.replace('normal/vec3(','facing/vec3(');
+      material.fragmentShader = 'varying vec3 dyed; varying float kind; uniform vec3 shell, skin, finish, edge; uniform float faint; const float flush = 0., shut = 1.;\n'+material.fragmentShader;
+      if (ghost) {
+        material.transparent = true;
+        material.fragmentShader = material.fragmentShader.replace('gl_FragColor = vec4(immerse(colour),1.);',spectral);
+      }
+      return material;
+    };
+    const mesh = new THREE.Mesh(geometry,dressed());
     mesh.rotation.order = 'YXZ';
     mesh.visible = false;
     scene.add(mesh);
+    if (ghost) {
+      // It goes on after the rings, so they show through it. Its depth goes first, so that only its near side is drawn and not its insides.
+      // It isn't in the mirror.
+      const first = new THREE.Mesh(geometry,dressed());
+      first.material.colorWrite = false;
+      first.renderOrder = 5;
+      mesh.renderOrder = 6;
+      mesh.material.depthWrite = false;
+      mesh.add(first);
+      for (const part of [mesh,first]) part.layers.set(1);
+    }
     return {mesh,uniforms};
   });
   const angle = new THREE.Euler(), matrix = new THREE.Matrix4(), rest = head.position.clone();
@@ -114,6 +138,7 @@ export function turtleBodies(scene,solid,player,size=most) {
         turns.value[k+1].setFromMatrix4(matrix.makeRotationFromEuler(angle));
       });
       bent.value = p.flex;
+      uniforms.faint.value = m.shown ?? 1;
       shell.value.fromArray(look.shell);
       skin.value.fromArray(look.skin);
     }

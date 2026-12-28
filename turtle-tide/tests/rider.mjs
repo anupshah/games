@@ -49,7 +49,7 @@ export function rider(kind,seed,touch=false) {
 }
 
 // One whole ride, from in front of its ring. `steer` can take over, and `watch` sees every step.
-export function go(n,seed,kind,{touch=false,still=false,steer,watch,heard,start={x:-220,z:-580,heading:2,yaw:2,depth:1.65},seconds=120}={}) {
+export function go(n,seed,kind,{touch=false,still=false,ghosts,steer,watch,heard,start={x:-220,z:-580,heading:2,yaw:2,depth:1.65},seconds=120}={}) {
   const body = Object.assign(swimmer(),start), rides_ = new Rides(seed,n), hand = rider(kind,seed,touch), seen = {start:0,rings:0,hits:[],shoves:[],fish:0,end:null,left:false,time:0,passed:[]};
   rides_.settle(body,[]);
   if (!rides_.ring) return null;
@@ -59,7 +59,7 @@ export function go(n,seed,kind,{touch=false,still=false,steer,watch,heard,start=
     body.speed = rides_.speed(4);
     body.agile = rides_.agility;
     advance(body,across,ease(body,down,'',step),step);
-    rides_.advance(body,{across,hand:touch,still,time},(event,what)=>{
+    rides_.advance(body,{across,hand:touch,still,ghosts,time},(event,what)=>{
       if (event==='start') seen.start = time;
       if (event==='ring') seen.passed.push(what.at), seen.rings++;
       if (event==='hit') seen.hits.push(what.kind+'@'+what.at);

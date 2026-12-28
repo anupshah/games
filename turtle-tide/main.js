@@ -34,6 +34,7 @@ import { testHost } from './screen/test-host.js';
 import { whatPanel } from './screen/what-panel.js';
 import { bookIcon } from './screen/book-icon.js';
 import { rideCard } from './screen/ride-card.js';
+import { ghostLabel } from './screen/ghost-label.js';
 import { portraits } from './screen/portraits.js';
 import { tank } from './screen/tank.js';
 import { Danger, warning } from './life/danger.js';
@@ -121,6 +122,7 @@ const landscape = await reef(scene,sea);
 await globalThis.loadingStep?.('turtle');
 const player = turtle(scene,sea.solid);
 const drawTurtles = turtleBodies(scene,sea.solid,player);
+const drawGhost = turtleBodies(scene,sea.solid,player,1,true);
 
 // `try` brings one kind of animal, or a diver, early in a real dive. A shark is
 // `white`, `tiger` or `shark` for both in turn, and `reefshark` is the harmless one. `whale`
@@ -289,7 +291,7 @@ let saveIn = 0, asked = 0; // The wait until it's saved again, and when the play
 // A link with `try` leaves everything that's saved as it was.
 const trying = {map:trial,places:plenty,book:['wreck/0/0']}[params.get('try')], unsaved = {getItem:key=>localStorage.getItem(key),setItem() {}};
 const keeper = savedDive(), open = study ? null : keeper.read();
-const {values,dives,latest,save,remember,places,keepPlaces,animals:friends,keepAnimals,rides:ridden,keepRides} = study ? {} : preferences(params.has('try') ? ()=>unsaved : undefined,open?.score);
+const {values,dives,latest,save,remember,places,keepPlaces,animals:friends,keepAnimals,rides:ridden,keepRides,ghost,keepGhost,explained,keepExplained} = study ? {} : preferences(params.has('try') ? ()=>unsaved : undefined,open?.score);
 const log = study ? null : diveLog(dives,save,latest);
 if (values) {
   game.update(values);
@@ -301,7 +303,8 @@ if (values) {
   if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','book','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
 // The best score, stars and rings in each fast ride. A link for trying something neither uses nor changes the ones that are saved.
-const bests = real ? ridden() : [];
+const bests = real ? ridden() : [], ghosts = real ? ways.map((_,i)=>ghost(i)) : [];
+let told = !study && explained(); // Whether the player has read what the see-through turtle is.
 strengthen();
 const easy = params.get('try')==='shells' ? ['chromis','anthias','damsel'] : []; // Left for last, because they're right by the start.
 const stocked = !study && params.has('try') && params.has('found') ? [...pages].sort((a,b)=>easy.includes(a)-easy.includes(b)).slice(0,Math.max(1,Number(params.get('found')) || 0)) : null;
@@ -343,7 +346,7 @@ window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings,showMe);
-const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys(),{wear,get worn() { return player.shell; },get prizes() { return game.prizes; },get paraded() { return game.paraded; },parade() { encore = true; }}), icon = study ? null : bookIcon(browse,()=>gentle.matches);
+const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys(),{wear,get worn() { return player.shell; },get prizes() { return game.prizes; },get paraded() { return game.paraded; },parade() { encore = true; }}), icon = study ? null : bookIcon(browse,()=>gentle.matches), rival = study ? null : ghostLabel(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -961,6 +964,7 @@ function draw(dt) {
   }
   animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...pictured(swim,parade.whales),...leap.members],current.dolphins.length ? [...pod.members,...current.dolphins] : pod.members);
   drawTurtles(mates.members,time);
+  drawGhost(rides.ghost?.shown>.01 ? [rides.ghost] : [],time);
   animals.show('reef',tip.members,time);
   animals.show('nurse',harmless.nurse.members,time);
   animals.show('whaleshark',harmless.whale.members,time);
@@ -1291,7 +1295,7 @@ function haul(up) {
 // The fast rides. Everything else waits while there's a ring or the turtle is in the stream.
 function ride(across) {
   const quiet = rides.trying ? !pressing() && !current.on : rides.due && free(rides,litter) && !menaced() && !beset(air.level>=riding.air,'ring');
-  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,time},(event,what,more)=>{
+  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,ghosts,time},(event,what,more)=>{
     if (event==='start') {
       cheer = 1.1;
       game.update({cue:'Go!'});
@@ -1344,10 +1348,15 @@ function sweep(across,down) {
   });
 }
 // The end of a ride. Returns the best score before it.
-function arrived({n,score,bonus,added,stars,rings}) {
+function arrived({n,score,bonus,added,stars,rings,run}) {
   const before = bests[n] ?? {best:0,stars:0,rings:0}, grows = rings>before.rings;
   bests[n] = {best:Math.max(score,before.best),stars:Math.max(stars,before.stars),rings:Math.max(rings,before.rings)};
   if (real) keepRides(bests);
+  // A link for trying a ride keeps its ghost for this visit only.
+  if (!(ghosts[n]?.score>=score)) {
+    ghosts[n] = run;
+    if (real) keepGhost(n,run);
+  }
   strengthen();
   reward(added);
   for (let i=added; i<Math.min(bonus,riding.shows); i++) energy.feed(); // It's as much food as a first try.
@@ -1878,6 +1887,12 @@ function frame(now) {
   icon?.hush(novice());
   showLesson?.draw(lesson,player.body.position,game.phase==='playing',dt);
   const looks = glance.frame;
+  // What the see-through turtle is, until the player has had time to read it. It waits for the ride's own words to go, and low
+  // oxygen matters more.
+  if (!study && rival(told || rides.words || air.warning || glance.on || game.phase!=='playing' ? null : rides.ghost,player.body.position,gentle.matches,dt) && !told) {
+    told = true;
+    keepExplained();
+  }
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);

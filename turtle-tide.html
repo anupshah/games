@@ -91,6 +91,7 @@ Push forward to dive, pull back to rise.</p>
         <button id="show" class="show" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M1.5 12Q12 0 22.5 12 12 24 1.5 12z"/><circle cx="12" cy="12" r="3.6"/></svg><span>Show me</span><kbd aria-hidden="true">V</kbd></button>
       </div>
     </div>
+    <div id="rival" role="status" hidden><i class="line"></i><p></p></div>
     <div id="spotted" role="status"></div>
     <div id="challenge" hidden>
       <figure aria-hidden="true"><canvas width="180" height="120"></canvas><svg class="floor" viewBox="0 0 60 40"><path class="sea" d="M0 0h60v40H0z"/><path class="ground" d="M0 31q15-6 30 0t30 0v9H0z"/><path class="down" d="M30 5v18m-8-8 8 8 8-8"/></svg><svg class="tick" viewBox="0 0 24 24"><circle cx="12" cy="12" r="11"/><path d="m6.5 12.5 4 4 7.5-8.5"/></svg></figure>
@@ -212,7 +213,7 @@ Push forward to dive, pull back to rise.</p>
   </dialog>
   <script type="module">
     // Downloading the scripts fills the start of the bar, and setting up the game fills the rest, roughly by how long each takes on a slow phone.
-    const bar = document.querySelector('#loading progress'), scripts = 156, downloading = 30;
+    const bar = document.querySelector('#loading progress'), scripts = 158, downloading = 30;
     const fill = value => { bar.value = Math.max(bar.value, value); }; // It never goes back.
     let arrived = 0;
     const arrivals = new PerformanceObserver(list => {

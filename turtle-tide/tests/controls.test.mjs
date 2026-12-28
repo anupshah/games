@@ -46,6 +46,7 @@ const stubs = {
   './life/wildlife.js': 'export const raysNear = () => []; export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
   './screen/book-icon.js': 'export const bookIcon = () => ({finding: false, ready: true, tell() {}, hush() {}, find(picture, called, then) { then(); }, drop() {}, bounce() {}, fly() {}});',
   './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
+  './screen/ghost-label.js': 'export const ghostLabel = () => () => false;',
   './screen/what-box.js': 'export const whatBox = () => ({sees: () => false, draw() {}});',
   './screen/what-panel.js': 'export const whatPanel = () => ({open: false, show() {}, choose() {}, hide() {}});',
   './sound/audio.js': 'export const sounds = () => new Proxy({}, {get: () => () => {}});'

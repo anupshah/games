@@ -7,6 +7,8 @@ import { clamp, clearLine, from, maxDepth, place, roomFor, step } from '../turtl
 import { toCurrent } from './current.js';
 import { fade, plenty, resting } from '../turtle/energy.js';
 import { stayFor } from '../screen/reading.js';
+import { strokeSeconds } from '../turtle/motion.js';
+import { fingerprint, replay, Tape } from './ghost.js';
 import { apart, level, twist, Way } from './way.js';
 
 // Fast rides: a ring of light in the open sea, and behind it a stream that carries the turtle through nets, past pillars of
@@ -250,6 +252,9 @@ export const rides = [
       {kind:'below', at:756, deep:7.6}
     ]}
 ];
+// A ghost saved on one version of a ride is dropped once anything that moves the turtle along it changes.
+export const versions = rides.map(({long,own,water,flows,follows,straightens,deep,low,twists,rings,things,shoves})=>
+  fingerprint([long,own,water,flows,follows,straightens,deep,low,twists,rings,things,shoves,stream,shoving,hits]));
 const shoals = [.42,.58]; // Where the gold fish are between one ring and the next, on the way from one to the other.
 
 // A net slopes towards its gap, so a turtle that touches it slides along it and out through the gap.
@@ -405,8 +410,9 @@ export class Rides {
   lean = 0; // How far the turtle rolls with a shove, in radians to the left.
   giant = null; // The huge animal in the dark: where it is, which way it faces and how much of it shows.
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
+  ghost = null; // The best run of this ride, as a turtle for turtle-bodies.js. It's only to look at, and `shown` is how much of it there is.
   seen = false; // Whether a ring has been in view in this dive.
-  #random; #clock = 0; #at; #look = 0; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0; #bests = [];
+  #random; #clock = 0; #at; #look = 0; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0; #bests = []; #ghosts = [];
 
   // `trying` is the number of a ride, from 1, to try it.
   constructor(seed=1,trying=0) {
@@ -463,11 +469,12 @@ export class Rides {
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `racing` when there's a rainbow fish or its race, `turn` when a ring can start to look for room, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score, stars and rings of
-  // each ride, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'near' and 'shove' as a shove is about to come and comes, 'strike' for lightning, 'end' or 'left', and 'again' once the
+  // each ride, `ghosts` the best run of each, as in ghost.js, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'near' and 'shove' as a shove is about to come and comes, 'strike' for lightning, 'end' or 'left', and 'again' once the
   // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
-  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,still=false,bests=[],keep=[],time=0},on=()=>{}) {
+  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,still=false,bests=[],ghosts=[],keep=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#bests = bests;
+    this.#ghosts = ghosts;
     this.#over = Math.max(0,this.#over-step);
     if (ready) this.#come(turtle,quiet && !racing,turn,air,left,bests,keep);
     if (this.ring) this.#wait(turtle,calm && air>=riding.low && left>=riding.leaves,bests,on);
@@ -476,6 +483,7 @@ export class Rides {
     this.#anchor();
     this.#float(turtle);
     this.#sink(turtle);
+    this.#haunt(turtle);
     this.#thunder(still,on);
     const {ride,ring} = this;
     this.result = this.#over ? this.#said : '';
@@ -556,8 +564,11 @@ export class Rides {
     this.points = 0;
     this.ride = {n:ring.n,plan,way,rings:gates,fish,door:{...ring,passed:step},things:plan.things.map(t=>({...t,met:false})),
       s:0,x:0,y:turtle.depth,age:0,drag:0,out:0,over:0,much:0,resumed:Infinity,caught:0,passed:0,hits:0,warned:new Set(),next:0,row:0,left:false,
-      top:this.counted[ring.n]}; // The best try so far in this dive. With one, the fish only count at the end.
+      top:this.counted[ring.n], // The best try so far in this dive. With one, the fish only count at the end.
+      // The clock for ghosts runs slow while the stream builds up again after a pause, so a pause doesn't leave the player behind.
+      clock:0,tape:new Tape(),best:this.#ghosts[ring.n]};
     Object.assign(this.ride,way.find(turtle,0));
+    this.ride.tape.note(0,this.ride.s,this.ride.x,this.ride.y);
     this.#own = turtle.speed;
     on('start',this.ride);
   }
@@ -574,10 +585,13 @@ export class Rides {
     }
     if (r.over) {
       r.over += step;
+      r.clock += step;
       this.lean = near(this.lean,0,step,.1);
       r.much = near(r.much,0,step,.3);
     } else {
       r.resumed += step;
+      const water = flowing(plan,r.s);
+      r.clock += step*(plan.own+water*between([stream.gently,1],smooth(0,stream.resume,r.resumed)))/(plan.own+water);
       r.drag = near(r.drag,0,step,hits.lasts/2);
       r.much = smooth(0,stream.start,r.age)*between([stream.gently,1],smooth(0,stream.resume,r.resumed))*between([.25,1],smooth(plan.long+3,plan.long-stream.finish,r.s))*(1-hits.slows*r.drag);
     }
@@ -627,6 +641,7 @@ export class Rides {
       }
       return;
     }
+    r.tape.note(r.clock,r.s,r.x,r.y);
     this.#pass(was,now,on);
     this.#eat(turtle,hand,time,on);
     this.points = this.#bonus+r.caught;
@@ -714,7 +729,7 @@ export class Rides {
     const bonus = this.#bonus, score = bonus+r.caught;
     r.over = step;
     this.#suggest(r);
-    const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars,rings}) ?? score;
+    const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars,rings,run:{score,points:r.tape.points}}) ?? score;
     this.#rest(this.#rests); // This may have been the last ride to finish.
     this.#tell(top ? words.another({stars,score,added,top,best,...loops}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best,last:r.n===rides.length-1,...loops}));
   }
@@ -811,6 +826,21 @@ export class Rides {
     }
     const {ago} = r.struck;
     this.flash = this.storm*(still ? lightning.steady : smooth(0,lightning.comes,ago)*Math.exp(-Math.max(0,ago-lightning.comes)/lightning.goes));
+  }
+
+  // The best run of this ride goes beside this one. It fades close to the turtle, so it's never in the way, and behind it, where it would fill
+  // the view.
+  #haunt(turtle) {
+    const r = this.ride, now = r?.best && replay(r.best,r.clock);
+    if (!now || now.past>=1) return void (this.ghost = null);
+    const {x,y,ds,dx,dy,past} = now, s = now.s+ds*past; // It swims on while it fades at the end of its run.
+    const {yaw} = r.way.at(s), p = r.way.point(s,x,0), pace = Math.max(6,ds);
+    const me = {x:p.x,z:p.z,depth:y}, {ahead} = from(turtle,me,r.way.at(r.s).yaw);
+    const near = smooth(1,3.5,Math.hypot(p.x-turtle.x,y-turtle.depth,p.z-turtle.z))*smooth(-3,-1,ahead);
+    const heading = yaw+Math.atan2(dx,pace);
+    this.ghost = {own:0,...me,heading,yaw:heading,pitch:clamp(Math.atan2(-dy,pace),-.7,.7),turn:clamp(dx/6,-1,1),roll:0,scale:1,
+      beat:1.3*r.clock/strokeSeconds,nuzzle:0,toward:0,side:1,wave:0,flipper:1,gaze:0,
+      shown:near*(1-past)*(r.over ? Math.max(0,1-r.over/stream.after) : 1)};
   }
 
   // The ships near the turtle, across the stream.
