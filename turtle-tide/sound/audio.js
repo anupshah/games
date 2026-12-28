@@ -555,7 +555,7 @@ export function sounds(game, theme) {
       shocking = undefined;
     }
   }
-  function score(depth, effort, race, drift, danger, ride, landing) {
+  function score(depth, effort, race, drift, danger, ride, landing, along) {
     if (!music || !unlocked || context.state !== 'running') return;
     if (game.phase === 'countdown') music.newDive();
     else if (game.music && audible()) {
@@ -563,11 +563,11 @@ export function sounds(game, theme) {
       const volume = game.warning ? .5 : game.breathing ? .6 : landing && game.sound ? .38 : 1, hush = !!game.warning;
       if (game.phase !== 'playing') music.play(volume, hush, 0, effort);
       // Oxygen and a breath come first.
-      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger, ride);
+      else music.play(volume, hush, depth, effort, race, drift, hush || game.breathing ? undefined : danger, ride, along);
     }
   }
-  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0, landing = false) {
-    score(depth, effort, race, drift, danger, ride, landing);
+  function update(depth, stroke, dt, openWater, effort, race = -1, drift = 0, danger, ride = 0, landing = false, along = 0) {
+    score(depth, effort, race, drift, danger, ride, landing, along);
     if (!enabled()) return;
     if (!shock) charge();
     if (!ocean.length) ocean = [layer(820, .55, .105, 0), layer(310, .55, .067, 3.7), layer(95, .8, .043, 7.1)];

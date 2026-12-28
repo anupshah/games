@@ -920,7 +920,7 @@ function place(dt) {
   tucked = Math.max(wanted,tucked*Math.exp(-2.5*dt));
   trail = Math.max(Math.min(trail,.9),trail-tucked);
   const cameraZ = z+Math.cos(yaw)*trail;
-  const rise = cameraRise(cameraZ,y,(slope+current.tips)*trail,x-Math.sin(yaw)*trail);
+  const rise = cameraRise(cameraZ,y,(slope+current.tips+rides.tips)*trail,x-Math.sin(yaw)*trail);
   camera.position.set(x-Math.sin(yaw)*trail,y+rise,cameraZ);
   // Lift the camera up to the usual limit just under the waves.
   if (surface) camera.position.y += surface*(cameraRise(cameraZ,y,-y,camera.position.x)-rise);
@@ -1881,7 +1881,7 @@ function frame(now) {
     audio.stream(near,side);
   }
   if (air.warning) warn(air.level);
-  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number),leap.members[0]?.landing);
+  if (!study) audio.update(swim.depth,player.stroke,dt,sandDepth(-swim.z)>18,effort.level,rides.on ? rides.since : current.on ? current.since : race.since,effort.drift,threat,rides.number || (race.on ? 0 : current.number),leap.members[0]?.landing,rides.along);
   if (!study) audio.chorus(Math.max(faraway.singing.loud,parade.singing.loud),parade.singing.loud>faraway.singing.loud ? parade.singing.side : faraway.singing.side,dt,race.on || rides.on || current.on,threat.near+threat.coming>0,faraway.singing.close);
   if (!study) audio.engine(ships.near,ships.side,dt);
   if (!study) audio.current(current.near,current.side,current.inside);

@@ -139,6 +139,7 @@ const ocean = common + `
   uniform bool economy;
   uniform float tank;
   uniform float green;
+  uniform float dark; // How much of the daylight is gone, on a ride into the dark. What glows stays as bright.
   varying vec3 world;
   vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
   float caustic(vec3 p) {
@@ -150,8 +151,8 @@ const ocean = common + `
     float gap = pow(max(0., dot(ray,forwardRay)), 18.);
     vec3 water = mix(vec3(.012,.115,.265), vec3(.005,.58,.77), up);
     water = mix(water,mix(vec3(.002,.066,.062),vec3(.025,.50,.385),up),green);
-    return water * mix(vec3(.22,.34,.65),vec3(1.),day)
-      + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.);
+    return (1.-dark) * (water * mix(vec3(.22,.34,.65),vec3(1.),day)
+      + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.)) + dark*vec3(.002,.008,.022);
   }
 
   // March only this far. Opaque geometry writes depth, so even a close
@@ -171,7 +172,7 @@ const ocean = common + `
       light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
     }
     float scatter = .34 - .18*max(ray.y,0.);
-    return light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
+    return (1.-dark) * light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
   }
 
   vec3 immerse(vec3 colour) {
@@ -622,7 +623,7 @@ function reflections(scene, uniforms) {
 // Colours are authored directly in display space throughout the study.
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
-    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 } };
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 }, dark: { value: 0 } };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
   Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
@@ -699,7 +700,7 @@ export function water(scene) {
           vec3 direct = vec3(.71,.58,.39)*shallow*diffuse;
           vec3 glow = vec3(.91,1.,.81)*caustic(world)*diffuse;
           vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
-          return albedo * (fill+direct+glow) + rim + glow*.23;
+          return (1.-.72*dark) * (albedo * (fill+direct+glow) + rim + glow*.23);
         }
         // Out of the water, in plain daylight.
         vec3 sunlit(vec3 albedo) { return albedo*(.86+.14*norm.y+.36*max(0.,dot(normalize(norm),normalize(sun)))); }

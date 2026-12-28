@@ -5,7 +5,7 @@ import { sounds } from '../sound/audio.js';
 import { blend, createMusic } from '../sound/music.js';
 import { preferences } from '../dive/preferences.js';
 import { lasts, windup } from '../rides/race.js';
-import { rides } from '../rides/rides.js';
+import { darkness, flowing, rides } from '../rides/rides.js';
 import { bar as second, chords, metre as beats, score } from '../sound/race-music.js';
 import { piece, round, swept } from '../sound/ride-music.js';
 import * as current from '../sound/tune.js';
@@ -329,12 +329,11 @@ test('the tune makes way for a race within half a second, and starts a new secti
 
 test('the music of the fast rides is in key, clear of the fish, and goes round until the ride ends', () => {
   const scale = [2, 4, 5, 7, 9, 10, 0];
-  const rows = piece(1).score;
-  assert.notDeepEqual(rows, score);
-  assert.ok(piece(1).bar > piece(2).bar && piece(2).bar > piece(3).bar && piece(1).bar < second);
-  for (const [chord, line, full] of rows) {
+  assert.notDeepEqual(piece(1).score, score);
+  assert.ok(piece(1).bar > piece(2).bar && piece(2).bar > piece(3).bar && piece(3).bar > piece(4).bar && piece(1).bar < second);
+  for (const [chord, line, full] of [...piece(1).score, ...piece(4).score]) {
     const steps = line.split(' ');
-    assert.ok(chords[chord] && steps.length === beats && [0, 1, 2, 3].includes(full), line);
+    assert.ok(chords[chord] && steps.length === beats && [0, 1, 2, 3, 'still', 'call', 'awe'].includes(full), line);
     steps.forEach((step, k) => {
       assert.match(step, /^(\d+|-|\.)$/);
       if (step === '-') assert.notEqual(steps[k - 1] ?? '.', '.');
@@ -358,6 +357,36 @@ test('the music of the fast rides is in key, clear of the fish, and goes round u
     assert.ok(rest.length);
     p.music.stop?.();
   }
+});
+
+test('the fourth ride’s music goes by how far along it the turtle is: nearly nothing in the black, then everyone for the climb', () => {
+  const ride = rides[3], {parts, score: rows} = piece(4), kinds = parts.map(([, first]) => rows[first][2]);
+  assert.deepEqual(kinds, [2, 0, 1, 1, 'still', 'call', 'awe', 3]);
+  parts.forEach(([from, first, back], i) => {
+    const next = parts[i+1] ?? [ride.long, rows.length];
+    assert.ok(from < next[0] && first <= back && back < next[1], `part ${i}`);
+  });
+  const starts = kind => parts[kinds.indexOf(kind)][0];
+  assert.ok(darkness(ride, starts('still') + 8) > .97 && starts('call') >= ride.giant.from && starts('awe') < ride.giant.at && starts(3) > ride.giant.at);
+  // How many notes a second there are in each stretch, for a turtle that goes this much slower than usual.
+  const played = slow => {
+    const p = player(), from = p.context.currentTime, before = p.started().length, when = [];
+    for (let s = 0; s < ride.long; s += .02 * (ride.own + flowing(ride, s)) / slow) {
+      p.music.play(1, false, 5, 1, p.context.currentTime - from, 0, undefined, 4, s);
+      when.push([s, p.context.currentTime]);
+      p.context.advance(.02);
+    }
+    const notes = p.started().slice(before), at = s => when.find(w => w[0] >= s)[1];
+    return (a, b) => notes.filter(n => n.started >= at(a) && n.started < at(b)).length / (at(b) - at(a));
+  };
+  for (const slow of [1, 2.5]) {
+    const rate = played(slow), black = rate(325, 334), climb = rate(395, 440);
+    assert.ok(rate(100, 145) > 3 * black && climb > 6 * black, `${slow}: ${black}, ${rate(100, 145)}, ${climb}`);
+  }
+  // After a pause it carries on from the part it was in.
+  const p = player(), before = p.started().length;
+  for (let i = 0; i < 100; i++) { p.music.play(1, false, 5, 1, 27 + i * .02, 0, undefined, 4, 326); p.context.advance(.02); }
+  assert.ok(p.started().length - before < 60);
 });
 
 test('the great current has the race’s own piece, note for note, which goes on for as long as the ride does', () => {

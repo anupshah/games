@@ -50,5 +50,87 @@ const louder = {horn: .19, violins: .12, run: .12, shiver: .12}; // A phone's sm
 // The great current has the race's own piece, which goes round in the same way.
 export const swept = 'swept'; // Never a number, because each ride has one.
 
+// The fourth ride has a piece of its own, whose parts start as the turtle gets to these places along the ride, in metres. Each has its rows, and
+// the one it goes back to if the turtle takes longer than that. A word in place of how much is playing is one of the quiet kinds in race-music.js.
+const early = 3; // A bar is written a moment before it's heard.
+const sinking = [
+  // In the sunlight, the violins run up towards the crest.
+  {from:0, back:4, rows:[
+    ['Dm', '62 - 69 - 74 - 69 -', 2],
+    ['Dm', '74 - 72 - 69 - 65 -', 2],
+    ['Bb', '65 - 70 - 74 - 70 -', 2],
+    ['C',  '67 - 72 - 76 - 72 -', 2],
+    ['Dm', '69 - 74 - 77 - 74 -', 2],
+    ['F',  '72 - 77 - 76 - 72 -', 2]
+  ]},
+  // Everyone holds their breath at the top.
+  {from:62, back:2, rows:[
+    ['Gm', '74 - - - 79 - - -', 0],
+    ['Am', '76 - - - - - - -', 0],
+    ['Am', '81 - - - - - - -', 0]
+  ]},
+  // The drop. The horns play low, and keep leaning on a note a half step up.
+  {from:88, back:0, rows:[
+    ['Dm', '62 . 62 65 - 62 . 60', 1],
+    ['Dm', '57 - - 58 - - 57 -', 1],
+    ['Bb', '58 . 58 62 - 58 . 57', 1],
+    ['Gm', '62 - - 58 - - 57 -', 1],
+    ['Dm', '62 . 62 65 - 62 . 60', 1],
+    ['Am', '57 - - 60 - - 64 -', 1]
+  ]},
+  // Between the pillars, in the dark. It creeps, and then climbs.
+  {from:158, back:8, rows:[
+    ['Dm', '. . 57 - 58 - 57 -', 1],
+    ['Dm', '62 - - - 60 - - -', 1],
+    ['Gm', '. . 58 - 62 - 58 -', 1],
+    ['Am', '57 - - - - - . .', 1],
+    ['Bb', '. . 62 - 65 - 62 -', 1],
+    ['F',  '60 - - - 57 - - -', 1],
+    ['Gm', '62 - 67 - 65 - 62 -', 1],
+    ['Am', '64 - - - - - . .', 1],
+    ['Dm', '69 - 70 - 69 - 65 -', 2],
+    ['Bb', '70 - 74 - 70 - 69 -', 2],
+    ['Gm', '70 - - 67 - - 70 -', 2],
+    ['Am', '72 - 69 - 64 - - -', 2],
+    ['Dm', '74 - 76 - 77 - 76 -', 2],
+    ['Bb', '77 - - 74 - - 70 -', 2]
+  ]},
+  // It's black, and there's almost nothing.
+  {from:313, back:0, rows:[
+    ['Dm', '. . . . . . . .', 'still']
+  ]},
+  // The whale's lights, far off.
+  {from:334, back:0, rows:[
+    ['Dm', '57 - - 69 - - - -', 'call'],
+    ['Dm', '69 - - 65 - - 62 -', 'call']
+  ]},
+  // It goes over.
+  {from:351, back:2, rows:[
+    ['Bb', '74 - - - 77 - - -', 'awe'],
+    ['F',  '77 - - - 81 - - -', 'awe'],
+    ['C',  '76 - - - 79 - - -', 'awe']
+  ]},
+  // Everyone at once, up into the light, and then the tune from the other rides.
+  {from:378, back:8, rows:[
+    ['Dm', '62 - 65 - 69 - 74 -', 3],
+    ['F',  '65 - 69 - 72 - 77 -', 3],
+    ['Gm', '67 - 70 - 74 - 79 -', 3],
+    ['Bb', '70 - 74 - 77 - 81 -', 3],
+    ['Dm', '77 . 77 81 - 77 - 74', 3],
+    ['C',  '79 - - 76 - - 79 -', 3],
+    ['Bb', '77 . 77 74 - 77 - 81', 3],
+    ['C',  '79 - - - 76 - - -', 3],
+    ...score.slice(20)
+  ]}
+];
+const all = sinking.flatMap(part => part.rows);
+const parts = sinking.map(({from, back}, i) => {
+  const first = sinking.slice(0, i).reduce((n, {rows}) => n + rows.length, 0);
+  return [Math.max(0, from - early), first, first + back];
+});
+
 // `n` is which ride it's for, from 1, or `swept`.
-export const piece = n => n === swept ? {bar, windup: 0, lasts: Infinity, score: race, round} : ({bar: quick(n), windup: 0, lasts: Infinity, score, round, louder});
+export const piece = n => {
+  if (n === swept) return {bar, windup: 0, lasts: Infinity, score: race, round};
+  return {bar: quick(n), windup: 0, lasts: Infinity, round, louder, ...n === 4 ? {score: all, parts} : {score}};
+};

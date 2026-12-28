@@ -5,13 +5,15 @@ import { declare, pool, sculpt, surface } from '../sculpt.js';
 import { cell, strung, twisted } from '../people/trawler-bodies.js';
 import { flecks, swirl, vortex } from './vortex.js';
 import { haze } from '../sea/water.js';
+import { humpback } from '../life/humpback.js';
+import { rate, sway } from '../life/whale.js';
 import { shipBody, shipPaint } from '../sea/wreck-bodies.js';
 
 // How the fast rides in rides.js are drawn. Everything is made once, before the dive, from pieces that are used again for each ring,
 // net and rock, so nothing is built when a ring appears. Each kind of piece is one draw.
 const sight = {ahead:78, behind:12}; // Only what's this near along the stream is drawn.
 const appears = 1.2; // How long the things in a ride take to show, once it begins.
-const clearing = {ring:.10, rope:.14, rock:.22}; // How much of the usual haze there is in front of each, so they're seen in good time.
+const clearing = {ring:.10, rope:.14, rock:.22, giant:.16}; // How much of the usual haze there is in front of each, so they're seen in good time.
 const orange = [1.05,.42,.06], cream = [1.05,1.02,.88], yellow = [1.10,.86,.10], rope = [.97,.90,.62], green = [.60,.92,.62], stone = [.50,.56,.60];
 const gold = [1.25,1.05,.42], dim = [.80,.84,.72], white = [1.35,1.32,1.10];
 
@@ -54,8 +56,8 @@ function sheet() {
 
 export function rideBodies(scene,solid,uniforms) {
   const calm = {value:1};
-  function made(geometry,size,haziness,look) {
-    const p = pool(scene,solid,geometry,size,look,'shown = effort;',false), {material} = p.mesh;
+  function made(geometry,size,haziness,look,moves='') {
+    const p = pool(scene,solid,geometry,size,look,'shown = effort;'+moves,false), {material} = p.mesh;
     material.defines.FAINT = 1;
     material.uniforms.clearing = {value:haziness};
     declare(material,'varying float shown;','uniform float clearing;\nvarying float shown;');
@@ -66,13 +68,15 @@ export function rideBodies(scene,solid,uniforms) {
   ball.ball([0,0,0],[1,1,1],[1,1,1],10,8);
   for (const g of [cord,hoop]) g.setAttribute('color',new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count*3).fill(1),3));
   const hoops = made(hoop,26,clearing.ring,'colour = tint*(.86+.14*normalize(norm).y);');
-  const floats = made(ball.geometry(),280,clearing.rope,'colour = lit(tint)+tint*.35;'), ropes = made(cord,220,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
-  const rocks = made(pillar(),8,clearing.rock,`
+  const floats = made(ball.geometry(),460,clearing.rope,'colour = lit(tint)+tint*(.35+.65*dark);'), ropes = made(cord,220,clearing.rope,`colour = (lit(tint)*.8+tint*.42)*${twisted('world')};`);
+  const rocks = made(pillar(),14,clearing.rock,`
     float algae = texture2D(ripple,world.xz*.14+world.y*.07).b, layers = texture2D(ripple,world.zy*vec2(.2,.57)+world.x*.16).b;
     float crust = smoothstep(.50,.66,texture2D(ripple,vec2(world.x+world.z,world.y)*.31).b);
     vec3 skin = tint*(.50+.50*algae+.38*layers);
     skin = mix(skin,mix(vec3(.80,.36,.52),vec3(.92,.56,.32),smoothstep(.42,.58,texture2D(ripple,world.xy*.05).b)),.62*crust);
-    colour = lit(skin)*(.72+.4*smoothstep(-.3,.8,normalize(norm).y))+skin*.14;`);
+    colour = lit(skin)*(.72+.4*smoothstep(-.3,.8,normalize(norm).y))+skin*.14;
+    // What grows on it glows in the dark, in patches, but hardly at all where it's blackest.
+    colour += dark*(1.-.85*smoothstep(.88,1.,dark))*crust*smoothstep(.42,.62,layers)*mix(vec3(.02,.42,.40),vec3(.22,.12,.55),smoothstep(.40,.60,texture2D(ripple,world.xy*.05).b));`);
   const panels = 16, corner = new THREE.InstancedBufferAttribute(new Float32Array(panels*3),3);
   const sheetsOf = strung(scene,solid,sheet(),panels,calm,`
     knots = vec2(p.x*length(instanceMatrix[0].xyz),p.y*length(instanceMatrix[1].xyz))/${cell.toFixed(2)};
@@ -87,6 +91,41 @@ export function rideBodies(scene,solid,uniforms) {
     p.z += knot.z*(.52+calm*(.33*sin(swing)+.12*sin(time*.8+knots.y*.4+beat)));`);
   sheetsOf.mesh.geometry.setAttribute('corner',corner);
   declare(sheetsOf.mesh.material,'attribute vec3 corner;','');
+
+  // The giant in the dark is a humpback, bigger than any real one. There's no light to see it by, only the plankton that glows where the
+  // water rubs against it: round its edges, in the grooves of its throat and in specks all over it.
+  const giant = made(humpback(),1,clearing.giant,`
+    vec3 look = normalize(cameraPosition-world), facing = normalize(norm);
+    float edge = pow(1.-abs(dot(facing,look)),2.4), fade = 1.-.55*smoothstep(1.,6.5,local.z);
+    vec3 blueish = vec3(.10,.55,1.05), greenish = vec3(.20,1.15,1.05);
+    float cloud = texture2D(ripple,local.zy*.09+vec2(time*.05,0.)).b;
+    colour = vec3(.004,.014,.032)+mix(blueish,greenish,cloud)*edge*(.55+.6*cloud);
+    if (part<.5 && around>0.) {
+      float place = (around+.8*around*around)*8.5, groove = abs(fract(place)-.5), wide = fwidth(place);
+      float throat = smoothstep(.12,.3,around)*smoothstep(1.4,-.4,local.z+.8*around)*smoothstep(-6.95,-6.4,local.z);
+      float runs = .35+.65*smoothstep(.35,.75,texture2D(ripple,vec2(local.z*.10-time*.09,floor(place)*.37)).b);
+      colour += greenish*throat*runs*mix(.30,smoothstep(.20,.05,groove),smoothstep(.6,.2,wide))*.95;
+    }
+    // Specks. Each one brightens and dims slowly, in its own time.
+    vec3 cell = local*2.1, seat = floor(cell);
+    float chance = fract(sin(dot(seat,vec3(12.99,78.23,37.72)))*43758.5), own = fract(chance*57.31);
+    vec3 off = fract(cell)-(.3+.4*vec3(own,fract(chance*17.7),fract(chance*31.1)));
+    float speck = smoothstep(.30,.06,length(off))*step(chance,.42)*(.62+.38*sin(time*(.7+1.3*own)+own*40.));
+    colour += mix(vec3(.45,.95,1.35),greenish,own)*speck*1.25*fade;
+    if (part>2.5 && part<3.5) colour = vec3(.10,.30,.36)+tint*.9;`,'around = marks.x; part = marks.y;'+sway);
+  declare(giant.mesh.material,'attribute vec2 marks; varying float around, part;','varying float around, part;');
+  // More of the plankton trails behind its tail and its flippers.
+  const wake = 60;
+  function loom({x:px,z:pz,depth,yaw,pitch,size,shown},time,still) {
+    const beat = time*rate*(still ? .5 : 1), body = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(pitch,-yaw,0,'YXZ')).scale(x.set(size,size,size)).setPosition(px,-depth,pz);
+    giant.add({matrix:body,phase:beat,effort:shown});
+    for (let i=0; i<wake; i++) {
+      const own = i*.618034%1, other = i*.754878%1, t = (own+time*(still ? .05 : .16))%1, tail = i%5<3, side = i%2 ? 1 : -1, a = other*2*Math.PI, wide = (.15+1.3*t)*Math.sqrt(own);
+      const at = new THREE.Vector3((tail ? 2*other-1 : side*3.9)+wide*Math.cos(a),(tail ? 1.1*Math.sin(beat-1.6-3*t) : -2.2)+wide*Math.sin(a),(tail ? 6.8 : .9)+9*t).applyMatrix4(body);
+      const r = (.05+.07*other)*size;
+      floats.add({matrix:new THREE.Matrix4().makeScale(r,r,r).setPosition(at),effort:shown*smooth(0,.08,t)*smooth(1,.5,t),colour:i%3 ? [.25,1.05,1.1] : [.5,.7,1.3]});
+    }
+  }
 
   const wreck = new THREE.Mesh(shipBody(old),shipPaint(solid));
   wreck.layers.set(1);
@@ -129,13 +168,13 @@ export function rideBodies(scene,solid,uniforms) {
 
   const swirling = vortex(scene,uniforms), spray = flecks(scene,Math.max(...plans.map(plan=>plan.rough.flecks))); // Round the whole stream.
   // It turns against its bands, so that a turtle that swims past them sees them turn faster and not slower.
-  function flood(way,s,{rough},{long,much,time,still,few}) {
+  function flood(way,s,{rough},{long,much,time,still,few,dark=0}) {
     const water = {long,radius:stream.wide,flow:still ? s-calmly*time : swirl.flows*time,spin:still ? 0 : -(rough.spins*time%1)};
-    swirling.draw(way,s,{...water,much,foam:rough.foam,wind:still ? 0 : 1/rough.pitch});
-    spray.draw(way,s-swirl.behind,{...foam,...water,many:Math.round(rough.flecks/(few ? 2 : 1)),much,still});
+    swirling.draw(way,s,{...water,much:much*(1-.86*dark),foam:rough.foam,wind:still ? 0 : 1/rough.pitch});
+    spray.draw(way,s-swirl.behind,{...foam,...water,many:Math.round(rough.flecks/(few ? 2 : 1)),much:much*(1-.35*dark)*(1-.85*smooth(.88,1,dark)),still,glow:dark});
   }
 
-  const pools = [hoops,floats,ropes,rocks,sheetsOf], matrix = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
+  const pools = [hoops,floats,ropes,rocks,sheetsOf,giant], matrix = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
   const world = (way,s,side,depth)=>{ const p = way.point(s,side,0); return new THREE.Vector3(p.x,-depth,p.z); };
   // Each part of a thing: which pool it's from, where along the stream it is, where in the world and its colour.
   function rod(a,b,r) {
@@ -156,6 +195,14 @@ export function rideBodies(scene,solid,uniforms) {
     if (kind==='pillar') {
       const p = world(way,at,thing.x,.35), r = thing.r;
       add(rocks,at,new THREE.Matrix4().makeRotationY(at).scale(new THREE.Vector3(r,1,r)).setPosition(p),stone);
+    } else if (kind==='spire') {
+      const {r,top} = thing;
+      add(rocks,at,new THREE.Matrix4().makeRotationY(at).scale(new THREE.Vector3(r,1,r)).setPosition(world(way,at,thing.x,top)),stone);
+      // Lights wind down it, so it can be seen in the dark.
+      for (let i=0; i<20; i++) {
+        const a = i*1.9+at, out = r*1.02, size = .15+.09*(i%3);
+        add(floats,at,new THREE.Matrix4().makeScale(size,size,size).setPosition(world(way,at+out*Math.cos(a),thing.x+out*Math.sin(a),top+1+i)),i%2 ? [.25,1.1,.75] : [.3,.85,1.2]);
+      }
     } else if (kind==='wreck') {
       const {yaw} = way.at(at+stern), p = world(way,at+stern,thing.x,0), rock = world(way,at+hulk.long/2,thing.x,hulk.rock.top);
       add(wreck,at+hulk.long/2,new THREE.Matrix4().makeRotationY(-yaw).setPosition(p));
@@ -227,7 +274,8 @@ export function rideBodies(scene,solid,uniforms) {
     }
   }
   return {
-    draw({ring,ride},swim,time,still,few) {
+    draw({ring,ride,dark=0,giant:huge},swim,time,still,few) {
+      uniforms.dark.value = dark;
       if (!ring && !ride && !hoops.mesh.visible && !swirling.mesh.visible) return;
       for (const p of pools) p.clear();
       lights.count = 0;
@@ -254,6 +302,7 @@ export function rideBodies(scene,solid,uniforms) {
           if (p.from!==wreck) p.from.add({matrix:p.matrix,effort,colour:p.colour,phase:p.at});
           else if (coming>.5) stand(p.matrix);
         }
+        if (huge) loom(huge,time,still);
         // A ring opens out and fades as the turtle goes through it, and one that was missed goes dim.
         const last = ride.rings.length-1;
         if (ride.door.passed<.8) door(ride.door,smooth(.6,0,ride.door.passed),1+(still ? 0 : .5*ride.door.passed));
@@ -264,7 +313,7 @@ export function rideBodies(scene,solid,uniforms) {
           const size = g.r*(1+(g.passed && !still ? .9*g.passed : next && !still ? .02*Math.sin(time*5) : 0));
           hoopAt(g,size,g.missed ? dim : next ? white : gold,coming*gone*(next || g.passed ? 1 : .8)*smooth(sight.ahead,sight.ahead-14,on),i===last ? 1 : 0);
         });
-        flood(ride.way,ride.s,ride.plan,{long:ride.plan.long,much:fading,time,still,few});
+        flood(ride.way,ride.s,ride.plan,{long:ride.plan.long,much:fading,time,still,few,dark});
       } else {
         laid = null;
         parts = [];

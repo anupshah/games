@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { send as upload } from '../sculpt.js';
+import { mix, send as upload } from '../sculpt.js';
 import { between, smooth } from '../sea/sand.js';
 import { haze } from '../sea/water.js';
 
@@ -17,6 +17,7 @@ export const swirl = {
 };
 const rings = 40, sides = 40;
 
+const foam = [.93,1,1], plankton = [.22,.95,1]; // The colours of flecks in the light and in the dark, where they glow.
 // A set of `n` streaks. Each has a place, a width, half of its length and which way that goes, and how bright it is.
 export function streaked(scene,n) {
   const spots = new Float32Array(n*4), ways = new Float32Array(n*4), geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
@@ -24,7 +25,7 @@ export function streaked(scene,n) {
   geometry.setAttribute('spot',spot); // Where it is, and how wide.
   geometry.setAttribute('going',going); // Which way it goes, as long as it is, and how bright.
   geometry.instanceCount = n;
-  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+  const tint = {value:[...foam]}, mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms:{tint}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
       attribute vec4 spot, going;
       varying vec2 v;
@@ -41,31 +42,34 @@ export function streaked(scene,n) {
         gl_Position = projectionMatrix*p;
       }`,
     fragmentShader:`
+      uniform vec3 tint;
       varying vec2 v;
       varying float bright;
       void main() {
         float shape = (1.-smoothstep(.2,1.,abs(v.x)))*(1.-v.y*v.y);
         if (shape*bright<.01) discard;
-        gl_FragColor = vec4(.93,1.,1.,shape*bright);
+        gl_FragColor = vec4(tint,shape*bright);
       }`}));
   Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
   mesh.layers.set(1);
   scene.add(mesh);
-  return {mesh,spots,ways,send(count) { geometry.instanceCount = count; upload(count,spot,going); }};
+  return {mesh,tint,spots,ways,send(count) { geometry.instanceCount = count; upload(count,spot,going); }};
 }
 
 // Flecks of foam that go along and round with the water, `most` of them at once. `long` and `wide` are the sizes of one.
 const fleck = {long:[.2,1.7], wide:[.04,.12], bright:.95};
 export function flecks(scene,most) {
-  const {mesh,spots,ways,send} = streaked(scene,most);
+  const {mesh,tint,spots,ways,send} = streaked(scene,most);
   const own = Array.from({length:most},(_,i)=>[i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,(i*.6180340+.11)%1]);
   return {
     hide() { mesh.visible = false; },
     // `many` of them fill the stream for `along` metres on from `from`, and fade out over the last `fades` of those. `out` is how far from the
     // middle they are, as a share of the way to the side. The rest is as in vortex(). A negative `spin` goes round the other way.
-    draw(way,from,{many,along,out:apart,fades,long,radius,much,flow,spin,still}) {
+    // `glow` is from 0 for white foam to 1 for plankton that glows.
+    draw(way,from,{many,along,out:apart,fades,long,radius,much,flow,spin,still,glow=0}) {
       mesh.visible = much>.01;
       if (!mesh.visible) return;
+      tint.value = mix(foam,plankton,glow);
       for (let i=0; i<many; i++) {
         const [a,b,c,d] = own[i];
         const s = from+(((a*along+flow-from)%along)+along)%along, angle = 2*Math.PI*(b+spin), out = radius*between(apart,Math.sqrt(c));

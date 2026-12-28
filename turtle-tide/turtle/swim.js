@@ -39,8 +39,8 @@ export function depthLimit(distance) {
   const blend = Math.max(0, 1 - Math.abs(maxDepth-floor)/4);
   return Math.min(maxDepth, floor) - blend*blend;
 }
-// The deepest the turtle can be at a point, over sand or a wide reef.
-export const deepest = ({x,z}) => Math.min(depthLimit(-z), reefLimit(x,z));
+// The deepest the turtle can be at a point, over sand or a wide reef. A fast ride can take it further down than it can swim, to `below`.
+export const deepest = ({x,z,below=0}) => Math.min(Math.max(depthLimit(-z), Math.min(below,sandDepth(-z)-3)), reefLimit(x,z));
 // The depth of the sand, or of the coral on a wide reef.
 export const bottom = (x,z) => Math.min(sandDepth(-z), reefTop(x,z));
 

@@ -3151,7 +3151,7 @@ function offer(seen, n = 1) {
 }
 
 test('each link starts in front of its ring, and a ride goes from there to its stars with nobody steering', async t => {
-  for (const [link, n] of [['course', 1], ['course1', 1], ['course2', 2], ['course3', 3]]) for (const saved of players) {
+  for (const [link, n] of [['course', 1], ['course1', 1], ['course2', 2], ['course3', 3], ['course4', 4]]) for (const saved of players) {
     const {game, seen, until} = await riders(t, `?try=${link}&seed=3`, {...saved});
     begin(game);
     until(1, () => seen.rides?.ring, 'no ring');
@@ -3327,7 +3327,7 @@ test('another try at a ride adds only what is better than the best one, also in 
   const old = await load('', localStorage, 60_000);
   begin(old);
   old.run(1);
-  assert.deepEqual(seen.rides.counted, [0, 0, 0]);
+  assert.deepEqual(seen.rides.counted, rides.map(() => 0));
 });
 
 test('a jellyfish on a ride zaps the turtle and costs fish, and the ride goes on', async t => {
@@ -3371,7 +3371,7 @@ test('the best score and stars are saved, and the links never change them', asyn
   const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideFastRides: before});
   begin(game);
   game.run(4);
-  assert.deepEqual(seen.options.bests, JSON.parse(before).map(b => ({...b, rings: 0})));
+  assert.deepEqual(seen.options.bests, rides.map((_, i) => ({best: 0, stars: 0, ...JSON.parse(before)[i], rings: 0})));
   offer(seen, 2);
   until(12, () => seen.rides.on, 'not on');
   until(60, () => !seen.rides.on, 'not over');
@@ -3391,7 +3391,7 @@ test('the best score and stars are saved, and the links never change them', asyn
     const odder = await riders(t, '', {...seasoned, turtleTideFastRides: odd});
     begin(odder.game);
     odder.game.run(.2);
-    assert.deepEqual(odder.seen.options.bests, [0, 1, 2].map(() => ({best: 0, stars: 0, rings: 0})));
+    assert.deepEqual(odder.seen.options.bests, rides.map(() => ({best: 0, stars: 0, rings: 0})));
   }
 });
 
