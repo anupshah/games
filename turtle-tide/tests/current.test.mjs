@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { capacity } from '../turtle/air.js';
 import { ease } from '../turtle/catching.js';
-import { beside, calmer, carrying, Current, riders, river, startBeside, toCurrent, way } from '../rides/current.js';
+import { beside, calmer, carrying, Current, currents, riders, river, startBeforeTurns, startBeside, toCurrent, turns, way } from '../rides/current.js';
 import { turned } from '../sea/sand.js';
 import { advance, bottom, deepest, roomFor, sandDepth, step, swimmer, verticalRate } from '../turtle/swim.js';
 import { lowAir } from '../turtle/heartbeat.js';
@@ -34,7 +34,7 @@ function riding(s = 200, x = 0, down = 0, options = {}) {
 }
 const across = (body, current) => way.find(body, current.s).x;
 
-test('it runs through deep, open water, clear of the reefs, the wrecks, the kelp, the shallows and the seabed', () => {
+for (const {id, river, way, calmer} of currents) test(id + ' runs through deep, open water, clear of the reefs, the wrecks, the kelp, the shallows and the seabed', () => {
   let shallowest = Infinity;
   for (let s = 0; s <= river.long + 12; s += 2) {
     const {x, z} = way.at(s);
@@ -49,7 +49,7 @@ test('it runs through deep, open water, clear of the reefs, the wrecks, the kelp
   // The top of it is under the top of the water, and the points really are as far apart as they should be.
   for (let s = 0; s <= river.long; s += 1) for (const w of [way, calmer]) {
     const deep = w.level(s);
-    assert.ok(deep - river.wide > .4 && deep + river.wide < river.deep - 1 && Math.abs(w.level(s + 1) - deep) < .4, `${s} ${deep}`);
+    assert.ok(deep - river.wide > .4 && deep + river.wide < river.deep - 1 && Math.abs(w.level(s + 1) - deep) < (id === 'current' ? .4 : .5), `${s} ${deep}`);
   }
   for (let s = 0; s < river.long; s += 5) {
     const a = way.at(s), b = way.at(s + 1), off = Math.abs(turned(b.yaw - a.yaw));
@@ -61,24 +61,95 @@ test('it runs through deep, open water, clear of the reefs, the wrecks, the kelp
   }
 });
 
-test('someone who does nothing is carried from the start to the end, fast, and then swims as usual', () => {
+test('the twisty current drops and banks both ways in five seconds, and lets go in half the time', () => {
+  for (const still of [false, true]) {
+    const body = Object.assign(swimmer(), startBeforeTurns()), current = new Current();
+    assert.ok(roomFor(body, 6, 12) && body.depth <= deepest(body));
+    const start = swim(body, current, 8, {still, until: (_, c) => c.on});
+    assert.deepEqual(start.heard, ['in']);
+    assert.equal(current.route, turns);
+    let deep = 0, left = 0, right = 0, crest = Infinity, bottom = 0;
+    const {heard, time} = swim(body, current, 30, {still, until: (_, c) => !c.on, watch(b, _, c) {
+      if (!c.on) return;
+      if (c.s > 40) crest = Math.min(crest, b.depth);
+      bottom = Math.max(bottom, b.depth);
+      if (c.since >= 5) return;
+      deep = Math.max(deep, b.depth);
+      left = Math.min(left, c.lean);
+      right = Math.max(right, c.lean);
+    }});
+    assert.deepEqual(heard.filter(e => e !== 'fish'), ['end']);
+    assert.ok(time > 19 && time < 23 && roomFor(body, 8, 12));
+    if (still) assert.ok(bottom < 13 && !left && !right);
+    else assert.ok(deep > 22 && left < -.5 && right > .5 && crest < 4 && bottom > 25 && bottom < 30);
+  }
+});
+
+test('two dolphins pass on opposite sides, ride the bends and swim on beyond the exit', () => {
+  const body = Object.assign(swimmer(), startBeforeTurns(), {depth: 1.65}), current = new Current(3);
+  let closest = Infinity, alongside = 0;
+  swim(body, current, 30, {until: (_, c) => !c.on && c.s >= turns.river.long, watch(b, _, c, event) {
+    if (event || !c.on) return;
+    assert.equal(c.dolphins.length, 2);
+    const [left, right] = c.dolphins;
+    if (left.distance < 9 && right.distance < 9 && left.s > c.s && right.s > c.s) alongside += step;
+    for (const m of c.dolphins) {
+      closest = Math.min(closest, m.distance);
+      assert.ok(Number.isFinite(m.pitch + m.roll + m.yaw + m.beat) && m.depth > 0 && m.depth < deepest(m));
+    }
+  }});
+  assert.ok(closest > 2 && alongside > 15);
+  assert.ok(current.dolphins.every(m => m.s > turns.river.long));
+  const pair = current.dolphins;
+  swim(body, current, 7);
+  assert.ok(!current.dolphins.length && pair.every(m => m.distance > riders.hidden));
+  for (let s = 0; s <= 75; s += 3) assert.ok(roomFor(turns.way.at(turns.river.long + s), 7, 14));
+});
+
+test('swimming well outside a tight bend never pulls the turtle in', () => {
+  const body = Object.assign(swimmer(), {x: 526, z: -58, depth: 8}), current = new Current();
+  assert.ok(toCurrent(body.x, body.z) > 70);
+  for (let i = 0; i < 6; i++) {
+    current.advance(body, {});
+    assert.ok(!current.busy && current.gap > 50);
+  }
+});
+
+test('both currents keep Training rides away, and the turtle can leave either for air in one dive', () => {
+  const current = new Current();
+  for (const route of currents) {
+    const {way, river} = route;
+    for (let s = 0; s <= river.long; s += 4) {
+      const {x, z} = way.at(s);
+      assert.ok(toCurrent(x, z) <= 4.1);
+      for (const other of currents) if (other !== route) assert.ok(other.nearest(x, z).far > 75);
+    }
+    const {x, z, yaw} = way.at(32), body = Object.assign(swimmer(), {x, z, yaw, heading: yaw, depth: way.level(32)});
+    swim(body, current, .1);
+    assert.ok(current.on && current.route === route && current.words);
+    const {heard} = swim(body, current, 9, {steer: () => [0, -1], warned: true});
+    assert.ok(heard.includes('out') && !current.on && body.depth < .05);
+  }
+});
+
+for (const {id, river, way} of currents) test(id + ' carries the turtle from the start to the end, fast, and then it swims as usual', () => {
   const start = way.at(-6), current = new Current(2);
   const body = Object.assign(swimmer(), {x: start.x, z: start.z, heading: start.yaw, yaw: start.yaw, depth: 6});
   let fastest = 0, slowest = Infinity, most = 0;
   const speeds = [];
-  const {heard, time} = swim(body, current, 120, {until: (_, c) => c.words && false || heard_(c), watch(b, was) {
+  const {heard, time} = swim(body, current, 120, {until: (_, c) => !c.on && c.s >= river.long, watch(b, was) {
     const speed = Math.hypot(b.x - was.x, b.z - was.z, b.depth - was.depth) / step;
-    if (current.s > 40 && current.s < 650) slowest = Math.min(slowest, speed);
+    if (current.s > 40 && current.s < river.long - 54) slowest = Math.min(slowest, speed);
     fastest = Math.max(fastest, speed);
     // Over a tenth of a second.
     speeds.push(speed);
     if (speeds.length > 12) most = Math.max(most, Math.abs(speed - speeds.at(-13)) / .1);
   }});
-  function heard_(c) { return !c.on && c.s > 600; }
   assert.deepEqual(heard.filter(e => e !== 'fish'), ['in', 'end']);
-  assert.ok(time > 38 && time < 50, `${time}`);
+  assert.ok(id === 'current' ? time > 38 && time < 50 : time > 20 && time < 25, `${time}`);
   // It never goes slowly for long, and it's a good deal faster than a race.
-  assert.ok(slowest > 14 && fastest > 18 && fastest < 23, `${slowest} to ${fastest}`);
+  assert.ok(id === 'current' ? slowest > 14 && fastest > 18 && fastest < 23
+    : slowest > 18 && fastest > 30 && fastest < 36, `${slowest} to ${fastest}`);
   // No jolts.
   assert.ok(most < 45, `${most} m/s each second`);
   swim(body, current, 1);

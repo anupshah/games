@@ -3744,6 +3744,20 @@ test('the link to the great current has its words, goes in with a splash, and no
   }
 });
 
+test('the twisty current link leads straight into the first turn and safely out towards the beach', async t => {
+  const {game, seen, others} = await drifters(t, '?try=current2&seed=6', {...seasoned});
+  begin(game);
+  game.run(2);
+  assert.match(game.get('hint').textContent, /twisty current/);
+  for (let i = 0; i < 160 && !seen.current.on; i++) game.frame();
+  assert.ok(seen.current.on && seen.current.route.id === 'current2');
+  for (let i = 0; i < 500 && seen.current.on; i++) {
+    game.frame();
+    assert.deepEqual(others(), []);
+  }
+  assert.ok(seen.events.includes('end') && seen.turtle.z > -110);
+});
+
 test('the great current waits through a pause, and climbing in it reaches the air in a low oxygen warning', async t => {
   const {game, seen, put} = await drifters(t, '', {...seasoned});
   begin(game);

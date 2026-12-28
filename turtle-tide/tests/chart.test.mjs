@@ -269,16 +269,18 @@ test('trying the map has real places and starts in open water', () => {
 test('the great current is a line along the map once it has been found, and is saved like any place', async () => {
   const {river, startBeside, way} = await import('../rides/current.js'), beside = startBeside(12);
   const none = new Chart(['start']);
-  assert.deepEqual(none.view({x: 0, z: -60, heading: 0}).river, []);
+  assert.deepEqual(none.view({x: 0, z: -60, heading: 0}).lines, []);
   none.look(beside);
   assert.ok(none.found.has('current') && none.fresh);
   let kept;
   none.save(() => [], ids => { kept = ids; return true; });
   const view = new Chart(kept).view({...beside, heading: 0});
-  assert.equal(view.river.length, 45);
+  assert.deepEqual(view.lines.map(l => l.id), ['current']);
+  const [{line}] = view.lines;
+  assert.equal(line.length, 45);
   assert.ok(!view.spots.some(s => s.id === 'current'));
   // It's to scale, and goes past the turtle on the right side of it.
-  const [first, last] = [view.river[0], view.river.at(-1)], from = way.at(0), to = way.at(river.long);
+  const [first, last] = [line[0], line.at(-1)], from = way.at(0), to = way.at(river.long);
   assert.ok(Math.sign(last.x - first.x) === Math.sign(to.x - from.x));
-  assert.ok(Math.min(...view.river.map(p => Math.hypot(p.x - view.turtle.x, p.y - view.turtle.y))) < 30);
+  assert.ok(Math.min(...line.map(p => Math.hypot(p.x - view.turtle.x, p.y - view.turtle.y))) < 30);
 });

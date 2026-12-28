@@ -45,6 +45,7 @@ export const groups = [
   ['Training rides and races', [
     ...rides.map((_,i)=>['Training ride '+(i+1),'try=course'+(i+1)]),
     ['The great current','try=current'],
+    ['The twisty current','try=current2'],
     ['Race with dolphins','try=dolphinrace'],
     ['Race in deep water','try=deeprace'],
     ['Race in deep water, with a shark','try=deeprace&rainbow=shark'],

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
+import { turns } from '../rides/current.js';
 import { banks } from '../sea/banks.js';
 import { all, entries, filled } from '../screen/book.js';
 import { Chart, placeAt, plenty, trial } from '../screen/chart.js';
@@ -74,11 +75,30 @@ test('the current can be tapped all along its line, and the sand anywhere for th
 
 test('each picture in a panel has only the thing that was tapped', () => {
   for (const look of looks.filter(l => l !== 'current')) assert.deepEqual(closeUp(sightOf(look), look).view.spots.map(s => s.look), [look]);
-  assert.equal(closeUp('current').view.river.length, 45);
+  for (const id of ['current', 'current2']) assert.equal(closeUp(id).view.lines[0].line.length, 45);
   assert.ok(closeUp('beach').palm.size && !closeUp('reef', 'garden').palm.size);
 });
 
 test('only the pause screen has anything to tap', () => {
   assert.doesNotMatch(readFileSync(new URL('../screen/welcome.js', import.meta.url), 'utf8'), /tappable|map-tap/);
   assert.match(readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8'), /<div id="map" role="group"/);
+});
+
+test('old maps keep the great current, and finding the twisty one saves two separately tappable lines', () => {
+  const body = {...turns.way.at(150), heading: 0};
+  const old = new Chart(['current']);
+  assert.deepEqual(old.view(body).lines.map(l => l.id), ['current']);
+  const fresh = new Chart();
+  fresh.look(body);
+  assert.deepEqual(fresh.view(body).lines.map(l => l.id), ['current2']);
+  let saved;
+  fresh.save(() => [...old.found.keys()], ids => { saved = ids; return true; });
+  const {view, list} = mapOf(saved, body);
+  assert.equal(view.lines.length, 2);
+  for (const id of ['current', 'current2']) {
+    const button = list.find(t => t.id === id);
+    assert.equal(nearest(list, button.x, button.y).sight, id);
+    assert.equal(closeUp(id).view.lines[0].id, id);
+    assert.ok(!view.spots.some(s => s.id === id));
+  }
 });

@@ -82,7 +82,7 @@ import { hull, hullParts, inView, Trawler, trawling } from './people/trawler.js'
 import { trawlerBodies } from './people/trawler-bodies.js';
 import { extraAir, extraEnergy, lasting, rides as ways, Rides, riding, ringsIn } from './rides/rides.js';
 import { rideBodies } from './rides/ride-bodies.js';
-import { Current, startBeside } from './rides/current.js';
+import { Current, startBeforeTurns, startBeside } from './rides/current.js';
 import { currentBodies } from './rides/current-bodies.js';
 import { Zap, zapping } from './turtle/zap.js';
 import { zapBody } from './turtle/zap-body.js';
@@ -174,7 +174,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
 const [firstBank] = sandbanks.at, paddlersAhead = {x:firstBank.x,z:firstBank.z-27,heading:Math.PI,yaw:Math.PI};
-const starts = {parade:roomy, shells:{x:45,z:3,heading:0,yaw:0}, current:startBeside(), course:roomy, ...Object.fromEntries(ways.map((_,i)=>['course'+(i+1),roomy])), litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, turtles:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
+const starts = {parade:roomy, shells:{x:45,z:3,heading:0,yaw:0}, current:startBeside(), current2:startBeforeTurns(), course:roomy, ...Object.fromEntries(ways.map((_,i)=>['course'+(i+1),roomy])), litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, turtles:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
 const challengeTarget = params.get('try')==='challenge' && params.get('target');
 const challengeStarts = {kelp:{x:100,z:-70,heading:1.85,yaw:1.85},paddler:paddlersAhead,stingray:{x:98,z:1,heading:Math.PI,yaw:Math.PI},coral:{x:36,z:31,heading:0,yaw:0}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (challengeStarts[challengeTarget] ?? starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
@@ -959,7 +959,7 @@ function draw(dt) {
     fx.draw(shoal,swim,time,!study,rides.on ? rides.fish : lesson ? [...race.fish,...lesson.treats] : [...race.fish,...current.fish],[...light,...shining()],[...harmless.whale.plankton,...faraway.bubbles(swim)]);
     rushPast(swim,player.body.position,gentle.matches ? 0 : Math.max(race.rush,current.rush,ships.rush,leap.rush)*(air.warning ? .4 : 1),current.on ? current.flows : leap.rush>ships.rush ? leap.flows : ships.rush>race.rush ? ships.flows : undefined);
   }
-  animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...pictured(swim,parade.whales),...leap.members],pod.members);
+  animals.draw(meet ? display(meet,swim,time) : encounters.current,time,gentle.matches,[...whaling() ? faraway.pictured(swim) : [],...pictured(swim,parade.whales),...leap.members],current.dolphins.length ? [...pod.members,...current.dolphins] : pod.members);
   drawTurtles(mates.members,time);
   animals.show('reef',tip.members,time);
   animals.show('nurse',harmless.nurse.members,time);

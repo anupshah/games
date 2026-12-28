@@ -128,7 +128,7 @@ const looks = {
     colour += (1.-own)*.13*exp(min(0.,world.y)*.1)*pow(max(0.,dot(normalize(norm),normalize(normalize(sun)+normalize(cameraPosition-world)))),22.);
     // The mirror under the surface only shows what's in the water.
     if (reflecting && world.y>.05) discard;
-  `,'self = fract(float(gl_InstanceID)*.618);'+rippling,most,7],
+  `,'self = fract(float(gl_InstanceID)*.618);'+rippling,most+2,7], // Room for the pair riding the twisty current as a pod leaves.
   whale:[humpback,skin+`
     if (raised && (jumping<.5 || world.y<-.18)) discard;
     if (jumping>.5 && (reflecting || (!raised && world.y>.18))) discard;

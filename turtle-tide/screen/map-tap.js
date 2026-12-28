@@ -1,3 +1,4 @@
+import { bends } from './chart.js';
 import { entries } from './book.js';
 
 // Tapping the map on the pause screen to find out what each thing is. The welcome screen's map is only a picture.
@@ -23,6 +24,10 @@ export const sights = {
   current:{name:'The great current', link:'Ocean_current', says:[
     ['This is a river of fast water. Swim in and it whooshes you along!'],
     ['Real currents move sea water from one place to another.','https://oceanservice.noaa.gov/facts/current.html']
+  ]},
+  current2:{name:'The twisty current', says:[
+    ['This current twists between the rocks and takes you back towards the beach.'],
+    ['Swim in for a ride. You can swim out at any time!']
   ]},
   beach:{name:'The beach', link:'Beach', says:[
     ['Coconut palms often grow by warm seas.',wiki('Coconut')],
@@ -64,16 +69,17 @@ export function nearest(things,x,y) {
 }
 
 // Everything on a map that can be tapped, in pixels from its top left corner. `x` and `y` are where its button goes.
-export function things({width,height,sand,turtle,spots,river},palm,scale) {
+export function things({width,height,sand,turtle,spots,lines},palm,scale) {
   const px = v=>v*scale;
   const found = spots.map(({id,look,x,y})=>({id,sight:sightOf(look),look,x:px(x),y:px(y)}));
   found.push({id:'turtle',sight:'turtle',x:px(turtle.x),y:px(turtle.y)});
-  const seen = river.filter(p=>p.x>0 && p.x<width && p.y>0 && p.y<height);
-  if (seen.length) {
+  for (const {id,line} of lines) {
+    const seen = line.filter(p=>p.x>0 && p.x<width && p.y>0 && p.y<height);
+    if (!seen.length) continue;
     // Its button goes where it's furthest from everything else.
     const clear = p=>Math.min(...found.map(t=>Math.hypot(px(p.x)-t.x,px(p.y)-t.y)));
     const at = seen.reduce((best,p)=>clear(p)>clear(best) ? p : best);
-    found.push({id:'current',sight:'current',x:px(at.x),y:px(at.y),line:river.map(p=>[px(p.x),px(p.y)])});
+    found.push({id,sight:id,x:px(at.x),y:px(at.y),line:line.map(p=>[px(p.x),px(p.y)])});
   }
   found.push({id:'beach',sight:'beach',x:px(palm.x),y:px(palm.y),sand:Math.min(px(height-sand),px(height)-strip)});
   return found;
@@ -81,13 +87,13 @@ export function things({width,height,sand,turtle,spots,river},palm,scale) {
 
 // A small map with only one thing on it, for the picture in its panel.
 export function closeUp(sight,look) {
-  const beach = sight==='beach', [width,height] = beach || sight==='current' ? [96,64] : [72,48];
-  const view = {width,height,size:1,sand:beach ? 50 : .5,shallows:-12,turtle:{x:-300,y:height/2,turn:0},river:[],
+  const beach = sight==='beach', current = sight==='current' || sight==='current2', [width,height] = beach || current ? [96,64] : [72,48];
+  const view = {width,height,size:1,sand:beach ? 50 : .5,shallows:-12,turtle:{x:-300,y:height/2,turn:0},lines:[],
     spots:look ? [{look,x:width/2,y:height*.55}] : []};
-  if (sight==='current') view.river = Array.from({length:45},(_,i)=>{
-    const t = i/44;
+  if (current) view.lines.push({id:sight,line:Array.from({length:bends},(_,i)=>{
+    const t = i/(bends-1);
     return {x:width*(1.4*t-.2),y:height*(.5+.18*Math.sin(2*Math.PI*t))};
-  });
+  })});
   return {view,palm:{x:width/2,y:height*.8,size:beach ? 1 : 0}};
 }
 

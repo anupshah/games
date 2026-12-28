@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { river } from './current.js';
 import { between, smooth } from '../sea/sand.js';
 import { most, turtleBodies } from '../life/turtle-bodies.js';
 import { flecks, streaked, vortex } from './vortex.js';
@@ -73,7 +72,7 @@ function breaking(scene,{ripple}) {
   Object.assign(sheet,{frustumCulled:false,visible:false,renderOrder:4});
   sheet.layers.set(1);
   scene.add(sheet);
-  return function({burst,way},ready,count) {
+  return function({burst,way,route:{river}},ready,count) {
     const on = burst && burst.age<bursting.lasts;
     drops.visible = on || ready;
     sheet.visible = on && burst.side || ready;
@@ -116,13 +115,13 @@ export function currentBodies(scene,{solid,uniforms},player) {
   return {
     draw(current,time,still,few) {
       // Drawn once as the game starts, too faint to see, so that nothing waits for it later.
-      const first = ready++<2, near = current.gap<seen.far, {inside,s} = current, dt = Math.max(0,Math.min(.1,time-was));
+      const first = ready++<2, near = current.gap<seen.far, {inside,s,route:{river}} = current, dt = Math.max(0,Math.min(.1,time-was));
       const went = Math.max(-2,Math.min(2,s-last));
       [was,last] = [time,s];
       flow += still ? moving.calm*dt*(1-2*inside)+went*inside : between(moving.flows,inside)*dt;
       if (!still) spin = (spin+between(moving.spins,inside)*dt)%1;
       if (near || first) {
-        const much = first && !near ? .02 : current.much*between(seen.bright,inside), behind = between([seen.behind,seen.inside],inside);
+        const much = first && !near ? .02 : current.much*current.visible*between(seen.bright,inside), behind = between([seen.behind,seen.inside],inside);
         water.draw(current.way,s,{long:river.long,radius:river.wide,much,behind,outside:1-inside,flow,spin,foam:froth,wind:still ? 0 : 1/look.pitch});
         spray.draw(current.way,s-behind,{...foam,many:few ? foam.many/2 : foam.many,long:river.long,radius:river.wide,much:Math.min(1,much),flow,spin,still});
       } else {
