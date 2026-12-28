@@ -460,10 +460,10 @@ test('every control the scripts look up by id is in the page', () => {
   for (const [, id] of read('screen/hud.js').matchAll(/element\('([\w-]+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
 });
 
-test('the loading bar is nearly full once every script has arrived', () => {
+test('the loading bar expects about as many scripts as the game loads', () => {
   const read = name => readFileSync(new URL(`../${name}`, import.meta.url), 'utf8'), scripts = new Set(['main.js']);
   for (const name of scripts) for (const [, found] of read(name).matchAll(/from '(\.[^']+)'/g)) scripts.add(new URL(found, `file:///${name}`).pathname.slice(1));
-  const most = Number(read('../turtle-tide.html').match(/<progress max="(\d+)"/)[1]), all = scripts.size+2; // Three.js is two more.
+  const most = Number(read('../turtle-tide.html').match(/scripts = (\d+)/)[1]), all = scripts.size+2; // Three.js is two more.
   assert.ok(all <= most && all > most*.9, `${all} of ${most}`);
 });
 

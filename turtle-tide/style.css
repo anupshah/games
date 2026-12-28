@@ -158,7 +158,7 @@ progress {
   border: 2px solid #c2faff63;
   border-radius: 14px;
   &::-webkit-progress-bar { background: none; }
-  &::-webkit-progress-value { background: var(--fill); border-radius: 14px; transition: inline-size .4s; }
+  &::-webkit-progress-value { background: var(--fill); border-radius: 14px; }
   &::-moz-progress-bar { background: var(--fill); border-radius: 14px; }
   @media (prefers-reduced-motion: no-preference) {
     &::-webkit-progress-value { animation: flow .8s linear infinite; }

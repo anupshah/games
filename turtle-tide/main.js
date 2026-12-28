@@ -105,6 +105,7 @@ const camera = new THREE.PerspectiveCamera(60,1,.045,80);
 camera.rotation.order = 'YXZ';
 camera.layers.enable(1);
 const scene = new THREE.Scene();
+await globalThis.loadingStep?.('sea');
 const sea = water(scene);
 const params = new URLSearchParams(location.search);
 // Only the game's own address saves a dive or brings one back. A link for trying something never touches the player's.
@@ -115,7 +116,8 @@ function assume(values) {
 }
 // `energy` starts every real dive with this much, on the bar's scale.
 const begins = params.has('energy') ? clamp(Number(params.get('energy'))/100 || 0,resting,1) : starting;
-const landscape = reef(scene,sea);
+const landscape = await reef(scene,sea);
+await globalThis.loadingStep?.('turtle');
 const player = turtle(scene,sea.solid);
 const drawTurtles = turtleBodies(scene,sea.solid,player);
 
@@ -179,6 +181,8 @@ let swim = swimmer(seconds*speed, Number(params.get('x')) || 0,
   params.has('depth') ? Number(params.get('depth')) || 0 : startDepth, bearing);
 const study = ['at','hold','still','until','up','study'].some(key=>params.has(key));
 const showFish = !study || params.get('fish')!=='0';
+// The last pause for drawing. After this the start screen is filled in, and it would show while loading.
+await globalThis.loadingStep?.('animals');
 const game = new GameState();
 const session = study ? null : createSession(real ? {} : {places:thisTab});
 const model = study ? null : tank(renderer,sea,landscape,player);

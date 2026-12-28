@@ -362,14 +362,17 @@ function particles(scene, uniforms) {
   };
 }
 
-export function reef(scene, water) {
+export async function reef(scene, water) {
   const sand = beach(scene,water.solid);
   const shallows = cliffs(scene,water.solid,true)(emit=>outcrops(true,emit));
   const deep = cliffs(scene,water.solid);
   const walls = channels.map(style=>deep(emit=>outcrops(false,emit,style)));
   const offshore = banks.map(bank=>deep(emit=>buildBank(bank,emit)));
   const formations = [shallows,...walls,...offshore];
-  const wide = coralBanks(scene,water.solid), kelp = kelpForest(scene,water.solid);
+  await globalThis.loadingStep?.('coral');
+  const wide = coralBanks(scene,water.solid);
+  await globalThis.loadingStep?.('kelp');
+  const kelp = kelpForest(scene,water.solid);
   // Cull separately for the mirror and chase camera. Each colony fits
   // inside its root sphere, including all tips. Compact visible instances
   // into two reusable buffers per form instead of drawing whole patches.

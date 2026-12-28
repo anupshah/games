@@ -39,7 +39,7 @@
       <p id="aim" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="155" value="0"></progress></label>
+        <label id="loading"><span>Finding the ocean…</span> <progress max="100" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly loops aim map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -210,10 +210,24 @@ Push forward to dive, pull back to rise.</p>
     </div>
   </dialog>
   <script type="module">
-    // One step for each script that arrives, which is a little under the full bar. Drawing the sea comes after that.
-    const bar = document.querySelector('#loading progress');
-    const arrivals = new PerformanceObserver(list => { bar.value += list.getEntries().filter(({name}) => name.endsWith('.js')).length; });
+    // Downloading the scripts fills the start of the bar, and setting up the game fills the rest, roughly by how long each takes on a slow phone.
+    const bar = document.querySelector('#loading progress'), scripts = 155, downloading = 30;
+    const fill = value => { bar.value = Math.max(bar.value, value); }; // It never goes back.
+    let arrived = 0;
+    const arrivals = new PerformanceObserver(list => {
+      arrived += list.getEntries().filter(({name}) => name.endsWith('.js')).length;
+      fill(downloading*Math.min(1, arrived/scripts));
+    });
     arrivals.observe({type:'resource', buffered:true});
+    // How full the bar is as each part of setting up starts, and what to say during it.
+    const steps = {sea:[40, 'Filling the sea…'], coral:[44, 'Growing the coral…'], kelp:[61, 'Planting the kelp…'], turtle:[87, 'Waking the turtle…'], animals:[90, 'Calling the animals…']};
+    // Setting up holds the page still, so the game waits for this to be drawn. A hidden page draws nothing.
+    window.loadingStep = step => {
+      const [value, words] = steps[step];
+      fill(value);
+      document.querySelector('#loading span').textContent = words;
+      if (!document.hidden) return new Promise(drawn => { requestAnimationFrame(() => setTimeout(drawn)); setTimeout(drawn, 250); });
+    };
     // Saves every game for playing offline. It waits for the scripts, so that its downloads don't slow this page down.
     const saveOffline = () => navigator.serviceWorker?.register('./worker.js').catch(error => console.warn('Offline setup could not start', error));
     import('./turtle-tide/main.js').then(() => arrivals.disconnect()).finally(saveOffline).catch(error => {
