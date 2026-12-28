@@ -7,7 +7,7 @@ import { turned } from '../sea/sand.js';
 // Every value about it is here. Distances are in metres and times in seconds.
 export const closeup = {
   stays:4, // How long the camera looks,
-  longer:{octopus:8}, // except at one that has more to show. octopus.js has what it does. A challenge looks for as long as at any other,
+  longer:{octopus:10}, // except at one that has more to show. octopus.js has what it does. A challenge looks for as long as at any other,
   creeps:.1, // and how much bigger the animal grows meanwhile.
   glide:[1,.055,.25], // The way there takes this long, and this much more for each metre and for each radian that it turns,
   most:3, // up to this.
@@ -28,7 +28,8 @@ export const closeup = {
   sides:[0,3,-3,7,-7], // and how far round it.
   tries:8, // How many places it looks for a way to.
   follows:[.22,.9], // How soon the view follows an animal that moves, and the camera itself,
-  chases:[.05,.6], // one that's getting away,
+  chases:[.05,.6], // one that's swimming away,
+  goes:4.5, // which it goes along with no further than this, so that the animal gets smaller and smaller,
   darts:[.1,.3], // and a small fish of the reef, which can be quick until it stops for the camera.
   far:29, // The furthest off that an animal can be. A few metres further on they shrink away in the haze.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
@@ -45,7 +46,7 @@ const sizes = {
 // The small fish of a reef never keep still, so they're shown from a little further off.
 const sizeOf = kind=>sizes[kind] ?? (kind!=='silver' && fishes[kind] ? [Math.max(.42,fishes[kind].long[1]*.8),0] : null);
 // Whether an animal, as in nearby.js, is one that a child could need help to find. One that only dashes past isn't, but an octopus
-// that jets away stops at another coral.
+// that jets away stops at another coral, or takes long enough to swim off.
 export const showable = a=>!!a && (!a.quick || a.kind==='octopus') && !!sizeOf(a.kind);
 
 const glide = t=>{ t = clamp(t,0,1); return t*t*t*(t*(6*t-15)+10); };
@@ -195,7 +196,9 @@ export class Closer {
     if (now) Object.assign(this.subject,now);
     const [view,camera] = this.subject.m?.flees ? closeup.chases : fishes[this.subject.kind] ? closeup.darts : closeup.follows, stays = this.#stays, at = middle(this.subject), {there,back,soon} = this.#times;
     for (const k of ['x','z','depth']) this.#at[k] = near(this.#at[k],at[k],dt,view);
-    if (this.#view.eye) this.#follow(at,dt,camera);
+    // It slows to a stop behind one that leaves, and keeps still for that with reduced motion.
+    const lags = this.subject.m?.flees ? (this.#still ? Infinity : camera/Math.max(1e-3,1-apart(this.#eye,this.#first)/closeup.goes)) : camera;
+    if (this.#view.eye) this.#follow(at,dt,lags);
     const want = this.leaving ? -1/(this.#held>=stays ? back : soon) : 1/there;
     this.#rate = this.#still ? want : near(this.#rate,want,dt,.1);
     this.#part = clamp(this.#part+this.#rate*dt,0,1);
@@ -250,10 +253,10 @@ export class Closer {
     return now && from(turtle,now).away<closeup.far ? {...a,...now} : null;
   }
 
-  // Whether the button of a box can show now. The animal has to be there, and once the turtle has gone past, there has to be a clear way
+  // Whether the button of a box can show now. The animal has to be there and not on its way out of sight, and once the turtle has gone past, there has to be a clear way
   // back to it. That's checked now and then.
   offer(a,find,turtle,eye,aspect,dt) {
-    if (!showable(a)) {
+    if (!showable(a) || a.m?.flees) {
       this.#asked = null;
       return this.offered = false;
     }
@@ -273,6 +276,6 @@ export class Closer {
     this.#since = closeup.checks;
     // A challenge can start from where an animal lives, before that animal is out.
     const a = this.#there({...now.at,kind:now.kind},find,turtle);
-    this.sought = showable(a) && from(turtle,a).away>3 && viewOf(eye,turtle,a,aspect) ? a : null;
+    this.sought = showable(a) && !a.m?.flees && from(turtle,a).away>3 && viewOf(eye,turtle,a,aspect) ? a : null;
   }
 }

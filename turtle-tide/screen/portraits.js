@@ -27,7 +27,7 @@ const poses = {
   shell:{wide:2.05, turn:-52, above:48},
   turtle:{wide:2.2, turn:-128, above:24}, ridley:{wide:2.9, turn:-128, above:20}, diver:{wide:3.1, turn:-62, above:6}, paddler:{wide:2.9, turn:-60, above:-2, up:.02}, humpback:{wide:16, turn:-126, above:10}, dolphin:{wide:3.2, turn:-122, above:8},
   whaleshark:{wide:11.5, turn:-125, above:14}, sunfish:{wide:4.6, turn:-114, above:4}, blacktip:{wide:2.3, turn:-126, above:12}, nurse:{wide:3.8, turn:-126, above:8},
-  white:{wide:5.8, turn:-128, above:6}, tiger:{wide:6, turn:-128, above:8}, octopus:{wide:3.5, turn:-160, above:20, up:.27}, stingray:{wide:3.2, turn:-140, above:38},
+  white:{wide:5.8, turn:-128, above:6}, tiger:{wide:6, turn:-128, above:8}, octopus:{wide:3.8, turn:-160, above:20, up:.2}, stingray:{wide:3.2, turn:-140, above:38},
   moonjelly:{wide:1.7, turn:0, above:20}, mauve:{wide:7.6, turn:0, above:4, up:-1.3}, flyingfish:{wide:2.1, turn:-130, above:30}, gold:{wide:.95, turn:-112, above:6},
   puffer:{wide:2, turn:-122, above:8}, lionfish:{wide:1.98, turn:-115, above:10}, boxfish:{wide:1.35, turn:-125, above:12}, seahorse:{wide:2.1, turn:-115, above:4, up:.68}, moray:{wide:3, turn:-140, above:8, up:.2},
   garibaldi:{wide:1.25, turn:-112, above:6}, otter:{wide:2.9, turn:-143, above:14}, urchin:{wide:.62, turn:0, above:30}, kelp:{wide:3.6, turn:0, above:0, up:-.2},
@@ -100,7 +100,7 @@ export function portraits(renderer,sea,landscape,player) {
     puffer:curious, lionfish:curious, boxfish:curious, seahorse:curious, moray:curious, flyingfish:curious, garibaldi:curious, otter:curious,
     octopus:pooled('octopus',scene=>{
       const den = pool(scene,solid,octopus(),1,disguise,curl);
-      dress(den.mesh.material);
+      dress(den.mesh,1);
       return {...den,add:m=>den.add({...m,effort:0,scale:1.5,phase:3})};
     }),
     stingray:pooled('stingray',scene=>pool(scene,solid,stingray(),1,speckled,flapping)),

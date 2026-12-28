@@ -23,7 +23,7 @@ const three = `
   export class BufferGeometry { setAttribute(name, {array}) { this[name] = array; } setIndex(faces) { this.faces = faces; } computeVertexNormals() {} }
   export class PlaneGeometry { rotateX() { return this; } }
   export class ShaderMaterial {}
-  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.material = paint; this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt(i, {x, y, z, scale}) { const o = i*16; this.instanceMatrix.array.set([scale, 0, 0], o); this.instanceMatrix.array.set([x, y, z], o+12); } }
+  export class InstancedMesh { layers = set; constructor(shape, paint, most) { this.geometry = shape; this.material = paint; this.instanceMatrix = new Float32BufferAttribute(new Float32Array(most*16)); this.instanceColor = new Float32BufferAttribute(new Float32Array(most*3)); } setColorAt() {} setMatrixAt(i, {x, y, z, scale}) { const o = i*16; this.instanceMatrix.array.set([scale, 0, 0], o); this.instanceMatrix.array.set([x, y, z], o+12); } }
   export class Color {}
   export class Frustum { setFromProjectionMatrix() {} intersectsSphere() { return true; } }
   export class Matrix4 { multiplyMatrices() {} }
@@ -42,7 +42,7 @@ registerHooks({
     return stub ? {url: 'data:text/javascript,'+encodeURIComponent(stub), shortCircuit: true} : next(name, context);
   }
 });
-const {hiding, Lookout, show} = await import('../life/octopus.js');
+const {groundAt, hiding, leaving, Lookout, show} = await import('../life/octopus.js');
 const {denOf, raysNear, reefDen, wildlife} = await import('../life/wildlife.js');
 const {crabAt, crabsNear, scuttle} = await import('../life/crabs.js');
 const {sculpt} = await import('../sculpt.js');
@@ -77,14 +77,14 @@ test('an octopus at a wreck gets away over the ship and never through it', t => 
   for (const i of sites.keys()) {
     const home = reefDen(reefAt('wreck', i, 0));
     for (const to of home.perches) {
-      const long = Math.hypot(to.x-home.x, to.z-home.z), look = new Lookout(), only = {...home, perches: [to]};
+      const long = Math.hypot(to.x-home.x, to.z-home.z), only = {...home, perches: [to]}, look = new Lookout(only);
       if (long < hiding.hop[0] || long > hiding.hop[1]) continue;
       // The turtle comes from the other side.
-      const near = (hiding.shy-.5)/long, swim = {x: home.x+(home.x-to.x)*near, z: home.z+(home.z-to.z)*near};
-      look.advance(only, swim, .05, () => true);
+      const near = (hiding.shy-.5)/long, swim = {x: home.x+(home.x-to.x)*near, z: home.z+(home.z-to.z)*near, depth: -home.y};
+      look.advance(swim, .05, () => true);
       let went = false;
       for (let s = 0; s < 20; s += .05) {
-        look.advance(only, swim, .05, () => false);
+        look.advance(swim, .05, () => false);
         went ||= !!look.spot;
         if (look.spot) assert.ok(look.spot.y > -reefTop(look.spot.x, look.spot.z)-.4, `wreck ${i}: ${look.spot.y.toFixed(1)}`);
       }
@@ -145,61 +145,100 @@ test('most wide reefs have an octopus too, on top of a big coral', () => {
   for (const den of dens) assert.ok(-den.y > 1.2 && -den.y < 13 && Math.abs(-den.y-reefTop(den.x, den.z)) < 1.2, `${-den.y} on coral at ${reefTop(den.x, den.z)}`);
 });
 
-test('an octopus slips down before one at another den comes up', () => {
-  const life = new Lookout(), one = {x: 0, z: 0}, two = {x: 40, z: 0}, turtle = {x: 19, z: 0}, dt = 1/60, out = () => true;
-  life.advance(one, turtle, dt, out);
-  assert.deepEqual([life.home, life.out], [one, 1]);
-  turtle.x = 21;
-  const seen = [];
-  for (let i = 0; i < 60*7; i++) {
-    const was = {home: life.home, out: life.out};
-    life.advance(two, turtle, dt, out);
-    assert.ok(Math.abs(life.out-was.out) < .05);
-    if (life.home.x !== was.home.x) seen.push(was.out);
+const dens = [...places.map(denOf), ...[[0, 0], [250, -30], [-250, -30], [0, 60], [-66, -450], [300, -700]].flatMap(([x, z]) => reefsNear({x, z}, 150)).map(reefDen)].filter(Boolean);
+
+// What the game draws of the octopuses, from the pool that has their arms.
+const drawnBy = meshes => {
+  const mesh = meshes.find(m => m.material?.vertexShader?.includes('void arm('));
+  return () => Array.from({length: mesh.count}, (_, i) => { const [x, y, z] = mesh.instanceMatrix.array.subarray(i*16+12); return {x, y, z}; });
+};
+
+test('an octopus never appears, vanishes or jumps where the player could see it, however the turtle swims round it', t => {
+  t.mock.method(ReefFish.prototype, 'advance', () => {});
+  const material = () => ({defines: {}, uniforms: {}, vertexShader: '', fragmentShader: ''}), dt = 1/20, visible = 48;
+  let left = 0, most = 0, seen = 0;
+  for (const [n, den] of dens.filter((_, i) => i%4 === 0).entries()) {
+    const meshes = [], life = wildlife({add: m => meshes.push(m)}, material, {}), drawn = drawnBy(meshes), round = n*2.4;
+    // Straight over it from far off, then back past it. The turtle waits beside it for a while on the way.
+    const turtle = {x: den.x+65*Math.sin(round), z: den.z-65*Math.cos(round), depth: Math.max(1, -den.y-1.5), heading: round+Math.PI, yaw: round+Math.PI};
+    let was = null;
+    for (let i = 0; i < 48/dt; i++) {
+      const s = i*dt, pace = s > 14 && s < 24 ? 0 : 5;
+      if (s > 30 && s-dt <= 30) turtle.heading = turtle.yaw += 2.6;
+      turtle.x += Math.sin(turtle.heading)*pace*dt;
+      turtle.z -= Math.cos(turtle.heading)*pace*dt;
+      life.draw(turtle, 30+n*5+s, false, {quiet: false, camera: {position: turtle, updateMatrixWorld() {}}});
+      const now = drawn(), near = p => Math.hypot(p.x-turtle.x, p.z-turtle.z) < visible, same = (p, all) => all.some(q => Math.hypot(p.x-q.x, p.y-q.y, p.z-q.z) < 13*dt);
+      most = Math.max(most, now.length);
+      if (was) {
+        for (const p of was) if (near(p)) assert.ok(same(p, now), `den ${n}: one vanished ${Math.hypot(p.x-turtle.x, p.z-turtle.z).toFixed(1)} m away after ${s.toFixed(1)} s`);
+        for (const p of now) if (near(p)) { seen++; assert.ok(same(p, was), `den ${n}: one appeared ${Math.hypot(p.x-turtle.x, p.z-turtle.z).toFixed(1)} m away after ${s.toFixed(1)} s`); }
+        if (!now.some(p => Math.hypot(p.x-den.x, p.z-den.z) < 20) && was.some(p => Math.hypot(p.x-den.x, p.z-den.z) < 20)) left++;
+      }
+      was = now;
+    }
   }
-  assert.ok(seen.length === 1 && seen[0] < .05);
-  assert.ok(life.home.x === two.x && life.out === 1);
-  // One that's already out of sight doesn't hold up the next.
-  turtle.x = two.x+hiding.seen+15;
-  life.advance({x: turtle.x+5, z: 0}, turtle, dt, out);
-  assert.ok(life.home.x === turtle.x+5 && life.out === 1);
-  life.advance(null, turtle, dt, out);
-  assert.equal(life.out, 0);
+  t.diagnostic(`${left} left, and at most ${most} at once`);
+  assert.ok(left > 2 && seen > 1000 && most <= hiding.most);
 });
 
-test('an octopus that has somewhere to go jets away from the turtle, and otherwise curls up and sinks', () => {
+test('an octopus that leaves goes on until it is out of sight, body first, over everything in its way', () => {
+  const dt = 1/30;
+  for (const [i, den] of dens.entries()) {
+    const life = new Lookout(den), round = i*2.4, turtle = {x: den.x+3*Math.sin(round), z: den.z-3*Math.cos(round), depth: -den.y}, name = `den ${i}`;
+    let was = null, ink = 0, s = 0;
+    for (; s < 40 && !life.gone; s += dt) {
+      life.advance(turtle, dt, () => true);
+      ink += Number(!!life.ink);
+      life.ink = null;
+      const p = life.pose, away = Math.hypot(p.x-turtle.x, p.z-turtle.z), over = p.y+groundAt(p.x, p.z);
+      assert.ok(life.flees && p.y < -.8, `${name} is ${p.y} deep`);
+      // The first part of the way is off the coral that it sat on.
+      if (Math.hypot(p.x-den.x, p.z-den.z) > 3) assert.ok(over > .25, `${name} is ${over.toFixed(2)} over the ground after ${s.toFixed(1)} s`);
+      if (was) {
+        assert.ok(Math.hypot(p.x-was.x, p.y-was.y, p.z-was.z) < 12*dt && Math.abs(turned(p.yaw-was.yaw)) < .35 && Math.abs(p.pitch-was.pitch) < .25, `${name} jumps after ${s.toFixed(1)} s`);
+        // It can go almost straight up for a moment, to get over something tall.
+        const way = Math.atan2(p.x-was.x, was.z-p.z), goes = Math.hypot(p.x-was.x, p.z-was.z) > 1*dt;
+        if (s > 1.5) assert.ok((!goes || Math.abs(turned(way-p.yaw)) > 2.2) && p.effort < -.9 && p.pitch > .7, `${name} doesn't swim body first after ${s.toFixed(1)} s`);
+      }
+      was = {...p, away};
+    }
+    assert.ok(life.gone && was.away > hiding.seen-1 && s < 30, `${name} is ${was.away} m away after ${s} s`);
+    assert.equal(ink, 1);
+  }
+});
+
+test('an octopus that has somewhere to go jets there from the turtle, and otherwise curls up in its place, until the turtle comes closer', () => {
   const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: [{x: 3, z: 10, y: -9}, {x: 0, z: -9, y: -10}, {x: 40, z: -60, y: -9}]};
-  const visit = (home, turtle) => {
-    const life = new Lookout(), wants = () => Math.hypot(home.x-turtle.x, home.z-turtle.z) > hiding.shy, poses = [];
+  const visit = (home, nearest) => {
+    const turtle = {x: 0, z: 14, depth: 7}, life = new Lookout(home, () => 20), wants = () => Math.hypot(home.x-turtle.x, home.z-turtle.z) > hiding.shy, poses = [];
     for (let i = 0; i < 60*12; i++) {
-      turtle.z = Math.max(5, turtle.z-4*dt);
-      life.advance(home, turtle, dt, wants);
-      poses.push({...life.pose, out: life.out, jet: life.jet});
+      turtle.z = Math.max(nearest, turtle.z-4*dt);
+      life.advance(turtle, dt, wants);
+      poses.push({...life.pose, out: life.out, jet: life.jet, flees: life.flees});
     }
     return poses;
   };
-  const away = visit(home, {x: 0, z: 14}), still = visit({...home, perches: []}, {x: 0, z: 14});
-  for (const poses of [away, still]) for (const [i, p] of poses.entries()) if (i && poses[i-1].out > .02) {
+  const away = visit(home, 5), still = visit({...home, perches: []}, 5), left = visit({...home, perches: []}, 2);
+  for (const poses of [away, still, left]) for (const [i, p] of poses.entries()) if (i) {
     const was = poses[i-1];
     // It's always the same size, and every movement is smooth.
     assert.equal(p.scale, home.scale);
-    assert.ok(Math.hypot(p.x-was.x, p.y-was.y, p.z-was.z) < .16 && Math.abs(p.effort-was.effort) < .06 && Math.abs(p.pitch-was.pitch) < .08);
+    assert.ok(Math.hypot(p.x-was.x, p.y-was.y, p.z-was.z) < .16 && Math.abs(p.effort-was.effort) < .15 && Math.abs(p.pitch-was.pitch) < .15);
   }
-  // Away over the coral, with its arms out behind, to the perch on the far side.
+  // Away over the coral, with its arms out behind, to the perch on the far side, where it curls up and can still be seen.
   assert.ok(away.some(p => p.jet > .85 && p.effort < -.85 && p.pitch > 1));
-  assert.ok(away.every(p => p.z < .01 && p.out > .02 || p.out <= .02));
-  const last = away.findLast(p => p.out > .02);
-  assert.ok(Math.hypot(last.x, last.z+9) < .1 && last.effort > .9 && last.y < -10-.8*hiding.deep*home.scale);
-  // Its arms are in and its colour has changed before it sinks.
-  assert.ok(still.every(p => p.jet === 0 && p.x === 0 && (p.y > home.y-.02 || p.effort > .5)));
-  assert.ok(still.at(-1).out === 0 && still.at(-1).y < home.y-1);
+  const last = away.at(-1);
+  assert.ok(Math.hypot(last.x, last.z+9) < .1 && last.effort > .9 && Math.abs(last.y+10) < .01 && !last.flees);
+  assert.ok(still.every(p => p.jet === 0 && p.x === 0 && p.y === home.y) && still.at(-1).effort > .9);
+  assert.ok(left.at(-1).flees && left.at(-1).z < -15);
 });
 
-test('an octopus with a box stays out with the turtle closer than it likes, and comes back up for the camera', () => {
+test('an octopus with a box stays out with the turtle closer than it likes, and comes out of its disguise for one', () => {
   const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: [{x: 0, z: -9, y: -10}]};
-  const turtle = {x: 0, z: 4, depth: 6}, life = new Lookout(), wants = () => Math.hypot(turtle.x, turtle.z) > hiding.shy;
-  const run = (seconds, kept) => { for (let i = 0; i < seconds/dt; i++) life.advance(home, turtle, dt, wants, kept); };
-  life.advance(home, {...turtle, z: 12}, dt, () => true);
+  const turtle = {x: 0, z: 5, depth: 6}, life = new Lookout(home, () => 20), wants = () => Math.hypot(turtle.x, turtle.z) > hiding.shy;
+  const run = (seconds, kept) => { for (let i = 0; i < seconds/dt; i++) life.advance(turtle, dt, wants, kept); };
+  life.advance({...turtle, z: 12}, dt, () => true);
   run(12, 1);
   assert.ok(life.there && !life.spot);
   // Once the box has gone, it jets off as usual. A box that comes then finds it on the other coral, where it stays.
@@ -210,12 +249,15 @@ test('an octopus with a box stays out with the turtle closer than it likes, and 
   assert.ok(life.there && Math.hypot(life.pose.x, life.pose.z+9) < .1);
   run(9, 0);
   assert.equal(life.out, 0);
-  // It's all the way down, with the turtle right on top of it.
-  Object.assign(turtle, {z: 0, depth: 7.5});
-  run(3.4, 1);
-  assert.equal(life.out, 0);
   run(hiding.emerges+.1, 2);
-  assert.ok(life.there);
+  assert.ok(life.there && !life.flees);
+  // It only leaves with a box if the turtle is right on top of it.
+  Object.assign(turtle, {z: -7, depth: 9.5});
+  run(2, 1);
+  assert.ok(!life.flees);
+  turtle.z = -9;
+  run(.1, 1);
+  assert.ok(life.flees);
 });
 
 test('the turtle and the camera find a real octopus where it is, 4 m away', t => {
@@ -231,9 +273,10 @@ test('the turtle and the camera find a real octopus where it is, 4 m away', t =>
   turtle.z = den.z+4;
   run(30); // Longer than all the times it sits out and hides by itself.
   assert.ok(find() && Math.hypot(find().x-den.x, find().z-den.z) < .1 && asked.there);
+  // Without its box it goes, or curls up in disguise.
   asked = null;
   run(10);
-  assert.equal(find(), null);
+  assert.ok(!find()?.m.there || find().m.flees);
 });
 
 // A whole look at the octopus of a den, with the real camera of "Show me". The turtle is `far` from it, on the side that `round` says. Each frame says how long the
@@ -257,27 +300,26 @@ function lookAt(t, den, {far, round, aspect = 1, still = false, seeking = false,
     closer.advance(dt, where());
     camera.position = closer.on ? closer.picture(behind) : behind;
     draw();
-    const {x, y, z, yaw} = asked.out > .02 ? asked.pose : den, eye = camera.position, at = where() ?? den; // Its middle, once it's stretched out to jet.
+    const {x, y, z, yaw} = asked.pose, eye = camera.position, at = where() ?? den; // Its middle, once it's stretched out to jet.
     frames.push({age: closer.watched, on: closer.on, left: closer.leaving, x, y, z, yaw, eye: {...eye}, tone: asked.tone, out: asked.out, jet: asked.jet, spot: asked.spot,
       facing: Math.abs(turned(Math.atan2(eye.x-x, z-eye.z)-yaw)), off: Math.abs(turned(Math.atan2(x-eye.x, eye.z-z)-eye.yaw)),
       across: Math.tan(Math.abs(turned(Math.atan2(at.x-eye.x, eye.z-at.z)-eye.yaw)))/eye.tight/aspect,
-      seen: visible({x: eye.x, z: eye.z, depth: -eye.y}, {x, z, depth: -y-.3}, 'octopus'), near: Math.hypot(x-turtle.x, y+.6+turtle.depth, z-turtle.z)});
+      seen: visible({x: eye.x, z: eye.z, depth: -eye.y}, {x, z, depth: -y-.3}, 'octopus'), near: Math.hypot(x-turtle.x, y+.6+turtle.depth, z-turtle.z), far: Math.hypot(x-eye.x, y-eye.y, z-eye.z)});
   };
   for (let i = 0; i < 60*20 && closer.on && !until(closer); i++) step();
   return {frames, squirts, asked, closer, turtle, step, where};
 }
-const dens = [...places.map(denOf), ...[[0, 0], [250, -30], [-250, -30], [0, 60], [-66, -450], [300, -700]].flatMap(([x, z]) => reefsNear({x, z}, 150)).map(reefDen)].filter(Boolean);
 
-test('for "Show me", an octopus turns to the camera, changes colour twice, squirts ink and gets away, in that order and in view', t => {
+test('for "Show me", an octopus turns to the camera, changes colour twice, squirts ink and swims away in view until it is out of sight', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {});
-  let looks = 0, hops = 0, away = 0;
+  let looks = 0, away = 0;
   for (const [i, den] of dens.entries()) {
-    // Near and far in turn, each on a phone held both ways.
-    const far = i%2 ? 11 : 3.5, look = lookAt(t, den, {far, round: i*2.4+far, aspect: i%4 < 2 ? 844/390 : 390/844});
+    // Near and far in turn, each on a phone held both ways. Some are with reduced motion.
+    const far = i%2 ? 11 : 3.5, still = i%5 === 2, look = lookAt(t, den, {far, round: i*2.4+far, aspect: i%4 < 2 ? 844/390 : 390/844, still});
     if (!look) continue;
     looks++;
-    const {frames, squirts} = look, there = frames.filter(f => f.age > 0), at = age => there.find(f => f.age >= age), hopped = !!there.at(-1).spot, name = `den ${i} from ${far} m`;
-    assert.ok(there.at(-1).age > 7.9 && there.at(-1).age < 8.1, name);
+    const {frames, squirts, asked, step} = look, there = frames.filter(f => f.age > 0), name = `den ${i} from ${far} m`;
+    assert.ok(there.at(-1).age > closeup.longer.octopus-.1 && there.at(-1).age < closeup.longer.octopus+.1, name);
     if (Math.PI-there[0].facing < 1) away++;
     // It stays in its place and out, until it has done everything else.
     for (const f of there.filter(f => f.age < show.goes)) assert.ok(Math.hypot(f.x-den.x, f.z-den.z) < .01 && f.out === 1, `${name} left at ${f.age}`);
@@ -287,58 +329,27 @@ test('for "Show me", an octopus turns to the camera, changes colour twice, squir
     assert.ok(there.filter(f => f.tone === 1).length > (dims-blue)*60-3 && there.filter(f => f.tone === 2).length > (clears-dark)*60-3, name);
     assert.equal(squirts.length, 1);
     assert.ok(squirts[0].age >= show.goes && squirts[0].age < show.goes+.6, `${name} inks at ${squirts[0].age}`);
+    // The camera watches it get smaller.
+    const last = there.at(-1), way = there.filter(f => f.age > show.goes);
+    assert.ok(asked.flees && last.far > 14 && last.far > way[0].far*2, `${name} is ${last.far} m off at the end`);
+    for (const f of way) {
+      assert.ok(f.across < .5, `${name} is ${f.across} of the way to the edge at ${f.age}`);
+      assert.ok(f.near > 1.2, `${name} is ${f.near} m from the turtle`);
+    }
+    const share = way.filter(f => f.seen).length/way.length;
+    assert.ok(share > .75, `${name} is in sight for ${share} of its way`);
+    // It carries on after the camera has gone back, until the water hides it.
+    for (let k = 0; k < 60*25 && !asked.gone; k++) step();
+    assert.ok(asked.gone && !look.where() && Math.hypot(frames.at(-1).x-look.turtle.x, frames.at(-1).z-look.turtle.z) > hiding.seen-1, name);
     for (const [k, f] of frames.entries()) if (k) {
       const was = frames[k-1];
       // Never from one colour to the next in less than a second and a half. After the last it's back to its own.
       if (was.tone < 2.9) assert.ok(f.tone-was.tone > -1e-9 && f.tone-was.tone < 1/60/1.5, `${name} flashes at ${f.age}`);
-      assert.ok(f.out <= .02 || was.out <= .02 || Math.hypot(f.x-was.x, f.y-was.y, f.z-was.z) < .16 && Math.abs(turned(f.yaw-was.yaw)) < .2, `${name} jumps at ${f.age}`);
+      assert.ok(Math.hypot(f.x-was.x, f.y-was.y, f.z-was.z) < .2 && Math.abs(turned(f.yaw-was.yaw)) < .2, `${name} jumps at ${f.age}`);
     }
-    // It's gone, or at its new place, by the time the camera leaves.
-    const last = there.at(-1), end = look.where();
-    if (hopped) {
-      hops++;
-      assert.ok(Math.hypot(last.x-den.x, last.z-den.z) > 3 && last.jet < .2, name);
-      // Two strokes: each time it surges and then slows down to less than half as fast.
-      const way = there.filter(f => f.age > show.goes), pace = way.slice(1).map((f, k) => Math.hypot(f.x-way[k].x, f.z-way[k].z)*60), top = Math.max(...pace);
-      let surges = 0, slow = true;
-      for (const p of pace) if (slow && p > top*.8) { surges++; slow = false; } else if (p < top*.5) slow = true;
-      assert.equal(surges, 2, name);
-      for (const f of there.filter(f => f.age > show.goes)) {
-        assert.ok(f.across < .4, `${name} is ${f.across} of the way to the edge at ${f.age}`);
-        assert.ok(f.near > 1.2, `${name} is ${f.near} m from the turtle`);
-      }
-      const share = there.filter(f => f.age > show.goes && f.seen).length/there.filter(f => f.age > show.goes).length;
-      assert.ok(share > .8, `${name} is in sight for ${share} of its way`);
-    } else assert.ok(last.out < .1, `${name} is still ${last.out} out`);
   }
-  t.diagnostic(`${looks} looks, ${hops} hops, ${away} from behind`);
-  assert.ok(looks > 15 && hops > looks*.3 && hops < looks && away > 3, `${looks} looks, ${hops} hops, ${away} from behind`);
-});
-
-test('an octopus with nowhere to go, or with reduced motion, hides in its den for "Show me" and stays down until it is asked again', t => {
-  t.mock.method(ReefFish.prototype, 'advance', () => {});
-  const looks = dens.map((den, i) => [den, i]).filter(([den]) => den.perches.length);
-  let hid = 0;
-  for (const [den, i] of looks.slice(0, 12)) for (const still of [false, true]) {
-    const {perches} = den;
-    t.after(() => { den.perches = perches; });
-    if (!still) den.perches = [];
-    const look = lookAt(t, den, {far: 9, round: i*2.4, still});
-    if (!look) { den.perches = perches; continue; }
-    hid++;
-    const {frames, squirts, asked, turtle} = look, there = frames.filter(f => f.age > 0);
-    assert.equal(squirts.length, 1);
-    assert.ok(there.every(f => !f.spot && (f.out === 1 || f.age >= squirts[0].age)) && there.at(-1).out < .1);
-    // Its box is still there, but it doesn't come back up as soon as the camera has gone.
-    for (let k = 0; k < 120; k++) look.step();
-    assert.ok(asked.out === 0 && !look.where());
-    assert.ok(look.closer.begin({kind: 'octopus', m: asked, x: den.x, z: den.z, depth: -den.y-.3}, {eye: {x: turtle.x, z: turtle.z, depth: turtle.depth-1}, yaw: turtle.yaw}, turtle, 1, {still}));
-    for (let k = 0; k < 60*20 && look.closer.on; k++) look.step();
-    assert.equal(squirts.length, 2);
-    assert.ok(frames.some(f => f.age > 2 && f.age < 4 && f.tone === 1 && f.out === 1));
-    den.perches = perches;
-  }
-  assert.ok(hid > 8, `${hid}`);
+  t.diagnostic(`${looks} looks, ${away} from behind`);
+  assert.ok(looks > 15 && away > 3, `${looks} looks, ${away} from behind`);
 });
 
 test('a challenge to find an octopus still looks for four seconds, and it turns, goes blue-green and stays where it is', t => {
@@ -361,53 +372,36 @@ test('a challenge to find an octopus still looks for four seconds, and it turns,
 
 test('coming back early from "Show me" stops the octopus before its ink, and lets it finish getting away after that', t => {
   t.mock.method(ReefFish.prototype, 'advance', () => {});
-  let hops = 0;
-  for (const [i, den] of [...dens.entries()].filter(([i]) => i%2 === 0)) for (const after of [1.8, 3.5, show.goes+.6]) {
+  let left = 0;
+  for (const [i, den] of [...dens.entries()].filter(([i]) => i%4 === 0)) for (const after of [1.8, 3.5, show.goes+.6]) {
     const look = lookAt(t, den, {far: 9, round: i*2.4, until: closer => closer.watched > after});
     if (!look) continue;
-    const {asked, squirts, closer} = look, hopping = !!asked.spot;
+    const {asked, squirts, closer} = look;
     closer.leave();
     for (let k = 0; k < 60*5; k++) look.step();
     assert.equal(squirts.length, Number(after > show.goes));
     assert.ok(asked.tone === 0, `${asked.tone}`);
     if (after < show.goes) assert.ok(asked.out === 1 && !asked.spot);
-    else if (hopping) { hops++; assert.ok(asked.there && !asked.flees && Math.hypot(asked.rest.x-den.x, asked.rest.z-den.z) > 3); }
-    else assert.equal(asked.out, 0);
+    else { left++; assert.ok(asked.flees && Math.hypot(asked.pose.x-den.x, asked.pose.z-den.z) > 10); }
   }
-  assert.ok(hops > 3, `${hops}`);
+  assert.ok(left > 3, `${left}`);
 });
 
 test('each stroke for the camera swells the octopus, squeezes it with a surge, and glides', () => {
-  const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: []}, turtle = {x: 0, z: 15, depth: 4};
-  for (const long of show.hop) {
-    home.perches = [{x: long, z: 0, y: -8}];
-    const life = new Lookout(), frames = [];
-    life.advance(home, turtle, dt, () => true);
-    for (let age = 0; age < 8; age += dt) {
-      const was = life.pose.x;
-      life.advance(home, turtle, dt, () => true, 2, {age, eye: {x: 0, z: 9, depth: 6}, sees: () => true});
-      if (life.flees) frames.push({u: frames.length*dt/show.stroke, pace: (life.pose.x-was)/dt, wide: Math.sin(life.pose.phase), jet: life.jet});
-    }
-    for (const k of [0, 1]) {
-      const part = (a, b) => frames.filter(f => f.u >= k+a && f.u < k+b), best = (list, by) => list.reduce((a, b) => by(b) > by(a) ? b : a);
-      const all = part(0, 1), widest = best(all, f => f.wide).u-k, narrowest = best(all, f => -f.wide).u-k, quickest = best(all, f => f.pace);
-      assert.ok(widest < narrowest && Math.abs(quickest.u-k-narrowest) < .1, `${widest} ${narrowest} ${quickest.u}`);
-      assert.ok(narrowest-widest > .15 && narrowest-widest < .3 && all.every(f => f.wide > -1.01));
-      assert.ok(part(.6, .7).every(f => f.jet > .9), 'streamlined as it glides');
-      assert.ok(part(.8, .9).every(f => f.pace > 0 && f.pace < quickest.pace*.8));
-    }
-    assert.ok(Math.abs(life.pose.x-long) < .01 && show.goes+frames.length*dt < 7.8);
+  const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5}, turtle = {x: 0, z: 15, depth: 4}, life = new Lookout(home, () => 20), frames = [];
+  for (let age = 0; age < 9; age += dt) {
+    const {x, z} = life.pose;
+    life.advance(turtle, dt, () => true, 2, {age, eye: {x: 0, z: 9, depth: 6}, sees: () => true});
+    if (life.flees) frames.push({u: frames.length*dt/leaving.shown.long, pace: Math.hypot(life.pose.x-x, life.pose.z-z)/dt, wide: Math.sin(life.pose.phase), jet: life.jet});
   }
-});
-
-test('asked for again on another coral, an octopus only jets back to its den', () => {
-  const dt = 1/60, home = {x: 0, z: 0, y: -8, yaw: 1, scale: 1.5, perches: [{x: 6, z: 0, y: -8}, {x: 12, z: 0, y: -8}]};
-  const life = new Lookout(), turtle = {x: 0, z: 15, depth: 4}, look = () => { for (let age = 0; age < 9; age += dt) life.advance(home, turtle, dt, () => true, 2, {age, eye: {x: 3, z: 6, depth: 6}, sees: () => true}); };
-  life.advance(home, turtle, dt, () => true);
-  look();
-  assert.deepEqual([life.rest.x, life.rest.z], [6, 0]);
-  look();
-  assert.ok(Math.hypot(life.pose.x, life.pose.z) < .05 && life.there);
+  for (const k of [0, 1, 2]) {
+    const part = (a, b) => frames.filter(f => f.u >= k+a && f.u < k+b), best = (list, by) => list.reduce((a, b) => by(b) > by(a) ? b : a);
+    const all = part(.03, 1), widest = best(all, f => f.wide).u-k, narrowest = best(all, f => -f.wide).u-k, quickest = best(all, f => f.pace);
+    assert.ok(widest < narrowest && Math.abs(quickest.u-k-narrowest) < .1, `${widest} ${narrowest} ${quickest.u}`);
+    assert.ok(narrowest-widest > .15 && narrowest-widest < .3 && all.every(f => f.wide > -1.01));
+    assert.ok(part(.6, .7).every(f => f.jet > .9), 'streamlined as it glides');
+    assert.ok(part(.8, .9).every(f => f.pace > 0 && f.pace < quickest.pace*.85));
+  }
 });
 
 // Which way each kind's face points, and how to turn it to point another way. The rest swim the way they face.
@@ -467,7 +461,7 @@ test('every animal that "Show me" goes to turns its face to the camera, smoothly
       for (let i = 0; i < 60*4; i++) step();
       count[kind] = (count[kind] ?? 0)+1;
       assert.ok(looked.length > 3*60 && (kind === 'octopus' ? looked : frames).every(f => !f.lost), `${name} was lost`);
-      // The octopus goes somewhere else after 5 seconds, which has a test of its own.
+      // The octopus swims away after 5 seconds, which has a test of its own.
       const still = looked.filter(f => f.age > 1.8 && f.age < 4);
       assert.ok(Math.abs(looked[0].off) > (kind === 'moray' ? .5 : 1.8), `${name} started ${looked[0].off} from the camera`);
       for (const f of still) {
