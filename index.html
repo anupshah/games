@@ -63,13 +63,53 @@
     }
 
     @layer layout {
-      header, main {
+      header, main, footer {
         width: min(100% - 2rem, 44rem);
         margin-inline: auto;
       }
 
       main {
-        padding-block-end: 3rem;
+        padding-block-end: 2rem;
+      }
+
+      footer {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: center;
+        align-items: center;
+        column-gap: 0.5rem;
+        padding-block: 0.5rem 1rem;
+        border-top: 1px solid var(--line);
+        color: var(--muted);
+        font-size: 0.875rem;
+
+        p, span {
+          margin: 0;
+        }
+
+        /* The dots follow the text, so there's only one while the version is unknown. The empty text after the slash stops screen readers saying them. */
+        p::after, span::after {
+          content: "·" / "";
+          margin-inline-start: 0.5rem;
+        }
+
+        span:empty {
+          display: none;
+        }
+
+        /* The link wraps onto its own line here, so no dot is left hanging before it */
+        @media (width < 22rem) {
+          span::after, p:has(+ span:empty)::after {
+            content: none;
+          }
+        }
+
+        /* The padding makes a link in small print easy to tap */
+        a {
+          color: inherit;
+          padding: 0.75rem 0.5rem;
+          margin-inline: -0.5rem;
+        }
       }
 
       header {
@@ -331,6 +371,12 @@
     </ul>
   </main>
 
+  <footer>
+    <p>Mini Games, by Anup Shah</p>
+    <span id="version"></span>
+    <a href="https://github.com/anupshah/games">Source code</a>
+  </footer>
+
   <script>
     const bestScores = {
       'block-drop': () => JSON.parse(localStorage.getItem('blockdrop_highscores') || '[]')[0]?.score,
@@ -408,6 +454,14 @@
       let pageWorker = workers.controller;
       let registration;
       let checkedAt = Date.now();
+
+      // Each release saves its files in a cache named in worker.js, so that name is the version.
+      // Read it once, as the page opens: a newer worker can take over while this page still shows the old files.
+      workers.ready.then(async () => {
+        // The oldest comes first, and it's the one files come from while a newer one is still being saved
+        const cacheName = (await caches.keys()).find(name => name.startsWith('mini-games-v'));
+        if (cacheName) document.getElementById('version').textContent = cacheName.replace('mini-games-', '');
+      }).catch(() => {});
 
       function showNewVersion() {
         if (!pageWorker) {
