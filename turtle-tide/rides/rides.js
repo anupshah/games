@@ -64,6 +64,17 @@ export const stream = {
   resume:1.6, // After a pause it takes this long to get back to full speed,
   gently:.35 // from this share of it.
 };
+// A shove is a band of white water that crosses the stream and pushes the turtle to one side. The push goes by how far along the band the turtle
+// is, so it moves the turtle just as far at any speed. A turtle that steers against it always gets the better of it.
+export const lightning = {comes:.14, goes:.42, steady:.12}; // Seconds for a strike to come up and to die away, and the steady light in place of it when motion is reduced.
+export const shoving = {
+  push:2.7, long:16, // How far it moves a turtle that does nothing, and how long the band is.
+  fades:[4.4,6.6], // It lets go between these distances from the middle, so it never pushes anyone out of the stream.
+  resists:.5, // Steering all the way against it takes away this much of it.
+  calmer:.6, // How much of it there is with reduced motion.
+  warns:1, // It can be heard this many seconds before it comes.
+  leans:.45 // How far the turtle rolls with it, in radians.
+};
 export const hits = {
   body:.8, // How near the middle of the turtle comes to something before they touch.
   slows:.62, // How much of its speed the turtle loses,
@@ -101,7 +112,7 @@ export const words = {
     : 'No extra oxygen or energy yet. Rings make you fitter, not fish. Swim through as many as you can!',
   // After a ride that was left before the end.
   early:'You left early, so there’s no extra oxygen or energy. Stay to the end and your rings will make you fitter!',
-  over:({stars,score,best,fresh,...loops})=>words.stars(stars)+'\n'+words.rings(loops.rings,loops.of)+'\n:fish: '+score+' fish! '+(fresh ? 'New best!' : 'Best '+best)+'\n'+words.won(loops),
+  over:({stars,score,best,fresh,last,...loops})=>(last ? 'You did it!\nYour training is complete!\n' : '')+words.stars(stars)+'\n'+words.rings(loops.rings,loops.of)+'\n:fish: '+score+' fish! '+(fresh ? 'New best!' : 'Best '+best)+'\n'+words.won(loops),
   // After another try in the same dive. It has to be short, because the rings and what they won come with it. `added` is how many more fish it was worth than the best one there, `top`. `best` is the best of any
   // dive before it. There are no stars or rings for a ride that was left.
   another:({stars,score,added,top,best,...loops})=>(stars ? words.stars(stars)+'\n'+words.rings(loops.rings,loops.of)+'\n' : '')+':fish: '+score+' fish'
@@ -132,6 +143,7 @@ export const prize = {
 // goes `over` it, and `rises` from this far ahead to this, with its nose up by `climbs`. `size` is next to a real humpback. It comes `comes` metres
 // nearer for each one that the turtle swims, and always keeps `clear` metres between their middles. The view tips up by `looks` to watch it: from
 // this far before they meet, all the way by the second of `watched`, and back this far after. The music in ride-music.js goes by these places too.
+// The fifth is a storm, and the fastest. Each of its `shoves` is where a band of white water starts and which way it pushes, 1 for right.
 export const rides = [
   {long:440, own:5, water:5, size:2.25, stars:[.45,.78], rough:{foam:1, flecks:80, spins:.06, pitch:56},
     rings:[[30,3.2,7],[60,-3,7.5],[92,2.8,9.8],[122,-3.4,8.5],[150,3.4,6.5],[179,0,5.9],[212,-4,8.5],[238,2.6,9.6],[262,1.5,8.2],[291,1.5,8.2],[322,-3.6,6.5],[351,2,3.6],[382,-3.2,8.6],[410,3.6,7],[440,0,6]],
@@ -215,7 +227,28 @@ export const rides = [
       {kind:'pillar', at:508, x:-2.4, r:2.2},
       {kind:'sides', at:534, x:-2.4, gap:2.5}
     ],
-    giant:{at:364, side:-.6, over:8.6, comes:.55, rises:[52,18], climbs:2.6, looks:.5, watched:[34,15,8], clear:9.2, size:1.5, from:330, to:420}}
+    giant:{at:364, side:-.6, over:8.6, comes:.55, rises:[52,18], climbs:2.6, looks:.5, watched:[34,15,8], clear:9.2, size:1.5, from:330, to:420}},
+  {long:884, own:5.5, water:9.2, size:2, stars:[.4,.75], follows:.6, straightens:1, looks:.85, sees:13,
+    storm:{gloom:[[0,0],[50,.7],[120,1],[820,1],[884,.5]], strikes:[56,110,160,206,262,318,362,396,452,508,566,622,690,748,812]},
+    rough:{foam:2.3, flecks:190, spins:.23, pitch:36},
+    deep:50, low:[5,7.6], tips:.85,
+    flows:[[0,6.5],[60,6.5],[80,8],[110,13],[128,12],[152,9],[182,6.5],[214,6.5],[245,14],[276,13],[320,8.5],[370,9],[404,7],[434,14],[464,12.5],[510,9],[545,7],[574,6],[605,14],[636,12.5],[674,9],[722,6.5],[756,6],[786,10.5],[814,9],[884,8]],
+    twists:[[0,0,6],[30,0,6],[64,-.5,3.8],[128,.55,32],[214,-.85,4.6],[276,.8,40],[318,-.3,38],[404,.7,4.2],[466,-.8,36],[510,.3,27],[574,-.6,4.6],[636,.6,38],[674,-.2,35],[756,.55,4.8],[800,-.35,19],[844,0,5.2],[884,0,6]],
+    rings:[[30,0,6],[62,-2,4],[96,-2.4,19.9],[128,2.2,33],[160,1.8,22.4],[190,-1.6,7.4],[214,0,4.6],[244,2.4,22.1],[276,-2.4,41.2],[308,-1.8,38.4],[340,2.4,31.4],[372,2.2,12.8],[404,0,4.2],[432,-2.2,19.8],[466,2.2,37.2],[498,.8,28],[526,-2.4,22.8],[554,-1.5,8],[574,0,4.6],[604,-2.2,21.8],[636,2.2,39.2],[668,1.4,35],[698,-2,29.4],[728,-1.4,11.2],[756,0,4.8],[786,-1.8,17.4],[814,-1.4,16.6],[848,0,5.2],[884,0,6]],
+    shoves:[[66,1],[132,-1],[280,1],[344,-1],[407,-1],[470,-1],[530,1],[578,-1],[640,-1],[702,1],[790,1]],
+    things:[
+      {kind:'spire', at:128, x:-3.2, r:2.2, top:20},
+      {kind:'sides', at:190, x:-1.6, gap:2.5},
+      {kind:'below', at:214, deep:7.2},
+      {kind:'spire', at:276, x:3.2, r:2.2, top:27},
+      {kind:'spire', at:340, x:-3, r:2.2, top:17},
+      {kind:'below', at:404, deep:7.2},
+      {kind:'spire', at:466, x:-3.4, r:2.2, top:23},
+      {kind:'spire', at:526, x:3.2, r:2.2, top:10},
+      {kind:'spire', at:636, x:-3.2, r:2.2, top:25},
+      {kind:'spire', at:698, x:3.2, r:2.2, top:15},
+      {kind:'below', at:756, deep:7.6}
+    ]}
 ];
 const shoals = [.42,.58]; // Where the gold fish are between one ring and the next, on the way from one to the other.
 
@@ -366,7 +399,10 @@ export class Rides {
   jellies = []; // The jellyfish in it, as in jelly-wall.js.
   counted = rides.map(()=>0); // How many of the player's fish in this dive are from each ride. Only its best try counts.
   tips = 0; // How steeply it goes down, for the view.
+  storm = 0; // How stormy it is, from 0 to 1.
+  flash = 0; // How much lightning there is, from 0 to 1.
   dark = 0; // How much of the light is gone, from 0 to 1.
+  lean = 0; // How far the turtle rolls with a shove, in radians to the left.
   giant = null; // The huge animal in the dark: where it is, which way it faces and how much of it shows.
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
   seen = false; // Whether a ring has been in view in this dive.
@@ -427,19 +463,20 @@ export class Rides {
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `racing` when there's a rainbow fish or its race, `turn` when a ring can start to look for room, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score, stars and rings of
-  // each ride, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'end' or 'left', and 'again' once the
+  // each ride, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'near' and 'shove' as a shove is about to come and comes, 'strike' for lightning, 'end' or 'left', and 'again' once the
   // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
-  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,bests=[],keep=[],time=0},on=()=>{}) {
+  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,still=false,bests=[],keep=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#bests = bests;
     this.#over = Math.max(0,this.#over-step);
     if (ready) this.#come(turtle,quiet && !racing,turn,air,left,bests,keep);
     if (this.ring) this.#wait(turtle,calm && air>=riding.low && left>=riding.leaves,bests,on);
-    if (this.ride) this.#carry(turtle,across,hand,time,bests,on);
+    if (this.ride) this.#carry(turtle,across,hand,still,time,bests,on);
     if (this.#offer || this.#veil) this.#revisit(turtle,calm && left>=riding.spare,on);
     this.#anchor();
     this.#float(turtle);
     this.#sink(turtle);
+    this.#thunder(still,on);
     const {ride,ring} = this;
     this.result = this.#over ? this.#said : '';
     this.words = ring?.again && !ring.leaving ? words.again(bests[ring.n]?.rings,rides[ring.n].rings.length) : ring && !ring.leaving && ring.age>.5 ? words.seen(ring.n+1,{known:!!bests[ring.n]?.stars || ring.n>0,had:bests[ring.n]?.rings,of:rides[ring.n].rings.length}) : this.on && ride.age<words.read ? words.on : '';
@@ -518,7 +555,7 @@ export class Rides {
     this.ring = null;
     this.points = 0;
     this.ride = {n:ring.n,plan,way,rings:gates,fish,door:{...ring,passed:step},things:plan.things.map(t=>({...t,met:false})),
-      s:0,x:0,y:turtle.depth,age:0,drag:0,out:0,over:0,much:0,resumed:Infinity,caught:0,passed:0,hits:0,next:0,row:0,left:false,
+      s:0,x:0,y:turtle.depth,age:0,drag:0,out:0,over:0,much:0,resumed:Infinity,caught:0,passed:0,hits:0,warned:new Set(),next:0,row:0,left:false,
       top:this.counted[ring.n]}; // The best try so far in this dive. With one, the fish only count at the end.
     Object.assign(this.ride,way.find(turtle,0));
     this.#own = turtle.speed;
@@ -528,7 +565,7 @@ export class Rides {
   get #bonus() { return Math.max(0,this.ride.passed*prize.ring-this.ride.hits*prize.hit); }
 
   // The stream moves the turtle along, and the player steers within it.
-  #carry(turtle,across,hand,time,bests,on) {
+  #carry(turtle,across,hand,still,time,bests,on) {
     const r = this.ride, {plan,way} = r, was = {s:r.s,x:r.x,y:r.y};
     r.age += step;
     for (const g of [r.door,...r.rings]) {
@@ -537,6 +574,7 @@ export class Rides {
     }
     if (r.over) {
       r.over += step;
+      this.lean = near(this.lean,0,step,.1);
       r.much = near(r.much,0,step,.3);
     } else {
       r.resumed += step;
@@ -566,6 +604,7 @@ export class Rides {
       const edge = smooth(.6*stream.wide,stream.wide,Math.abs(now.x));
       now.x -= Math.sign(now.x)*stream.holds*edge*step;
       now.y -= stream.lifts*smooth(...low,now.y)*step;
+      this.#shove(was,now,across,still,on);
       for (const thing of r.things) {
         if (thing.kind==='jelly') {
           if (!thing.met && Math.abs(thing.at-now.s)<4 && this.#stings(thing,turtle,now)) this.#knock(thing,on);
@@ -584,7 +623,7 @@ export class Rides {
     if (r.over) {
       if (r.over>stream.after) {
         this.ride = null;
-        this.rush = this.look = 0;
+        this.rush = this.look = this.lean = 0;
       }
       return;
     }
@@ -602,6 +641,24 @@ export class Rides {
       const {caught:score,top} = r, added = this.#settle(score), best = on('left',{n:r.n,added}) ?? 0;
       this.#tell(words.another({score,added,top,best}));
     }
+  }
+
+  #shove(was,now,across,still,on) {
+    const r = this.ride, speed = (now.s-was.s)/step, share = still ? shoving.calmer : 1;
+    let lean = 0;
+    for (const [at,way] of r.plan.shoves ?? []) {
+      const passes = s=>was.s<s && now.s>=s;
+      // The warning goes by the speed, which changes, so each one is remembered.
+      if (!r.warned.has(at) && now.s<at && at-now.s<=speed*shoving.warns) {
+        r.warned.add(at);
+        on('near',way);
+      }
+      if (passes(at)) on('shove',way);
+      const [from,to] = [was.s,now.s].map(s=>smooth(at,at+shoving.long,s));
+      now.x += way*share*(1-shoving.resists*clamp(-way*across,0,1))*shoving.push*(to-from)*smooth(shoving.fades[1],shoving.fades[0],way*now.x);
+      if (now.s>at && now.s<at+shoving.long && !still) lean = -way*shoving.leans*Math.sin(Math.PI*(now.s-at)/shoving.long);
+    }
+    this.lean = near(this.lean,lean,step,.1);
   }
 
   #knock(thing,on) {
@@ -659,7 +716,7 @@ export class Rides {
     this.#suggest(r);
     const {top} = r, stars = starsFor(r.plan,score), added = this.#settle(score), best = on('end',{n:r.n,score,bonus,added,stars,rings}) ?? score;
     this.#rest(this.#rests); // This may have been the last ride to finish.
-    this.#tell(top ? words.another({stars,score,added,top,best,...loops}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best,...loops}));
+    this.#tell(top ? words.another({stars,score,added,top,best,...loops}) : words.over({stars,score,best:Math.max(best,score),fresh:score>best,last:r.n===rides.length-1,...loops}));
   }
   // Count a try, and return how many more fish that makes.
   #settle(score) {
@@ -694,7 +751,7 @@ export class Rides {
     if (o.taken<comes+stays) return;
     const {n,x,z,depth,yaw,way} = o;
     Object.assign(turtle,{...place({x,z,depth,yaw},-riding.before,0),heading:yaw,yaw,turn:0,push:0,water:undefined,carried:undefined});
-    Object.assign(this,{ride:null,ring:{n,x,z,depth,yaw,way,age:0,leaving:0,was:null,again:true},rush:0,look:0});
+    Object.assign(this,{ride:null,ring:{n,x,z,depth,yaw,way,age:0,leaving:0,was:null,again:true},rush:0,look:0,lean:0});
     this.#offer = null;
     this.#over = 0;
     on('again');
@@ -738,6 +795,22 @@ export class Rides {
     const p = way.point(at,r.x+x,0), slopes = (way.level(at+4)-way.level(at-4))/8+g.climbs*(rising(at-s-2)-rising(at-s+2));
     this.giant = {x:p.x,z:p.z,depth:r.y-up,yaw:way.at(at).yaw+Math.PI,pitch:slopes,size:g.size,
       shown:smooth(g.from,g.from+10,s)*(r.over ? Math.max(0,1-r.over/stream.after) : 1)};
+  }
+
+  // Each strike is one soft glow, which comes up and dies away. They're far enough apart for the last one to have gone.
+  #thunder(still,on) {
+    const r = this.ride, storm = r?.plan.storm;
+    this.storm = storm ? along(storm.gloom,r.s)*(r.over ? Math.max(0,1-r.over/stream.after) : 1) : 0;
+    if (!storm) return void (this.flash = 0);
+    r.struck ??= {next:0,ago:9};
+    r.struck.ago += step;
+    if (this.on && r.s>=storm.strikes[r.struck.next]) {
+      r.struck.next++;
+      r.struck.ago = 0;
+      on('strike');
+    }
+    const {ago} = r.struck;
+    this.flash = this.storm*(still ? lightning.steady : smooth(0,lightning.comes,ago)*Math.exp(-Math.max(0,ago-lightning.comes)/lightning.goes));
   }
 
   // The ships near the turtle, across the stream.

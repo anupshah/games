@@ -123,14 +123,58 @@ const sinking = [
     ...score.slice(20)
   ]}
 ];
-const all = sinking.flatMap(part => part.rows);
-const parts = sinking.map(({from, back}, i) => {
-  const first = sinking.slice(0, i).reduce((n, {rows}) => n + rows.length, 0);
+// The fifth ride's piece is a storm. It holds back at the top of each climb, and everyone comes in for the drop after it.
+const falling = [
+  ['Dm', '81 - 77 - 74 77 74 -', 3],
+  ['Dm', '69 - 74 - 77 - 74 -', 3],
+  ['Bb', '70 - 77 - 74 77 74 -', 3],
+  ['C',  '79 - 76 - 72 - 76 -', 3],
+  ['Gm', '79 - 74 - 70 74 70 -', 3],
+  ['Dm', '77 - 74 - 69 - 74 -', 3],
+  ['Bb', '74 - 77 - 74 - 70 -', 3],
+  ['Am', '76 - 72 - 69 - 72 -', 3]
+];
+const climbing = [
+  ['Dm', '62 - - 65 - - 69 -', 1],
+  ['Gm', '67 - - 70 - - 74 -', 1],
+  ['Bb', '70 - - 74 - - 77 -', 2],
+  ['C',  '72 - - 76 - - 79 -', 2]
+];
+const holding = [
+  ['Bb', '70 - - - 74 - - -', 0],
+  ['C',  '72 - 76 - 79 - 76 -', 0]
+];
+const storming = [
+  {from:0, back:2, rows:[
+    ['Dm', '62 - - - 69 - - -', 1],
+    ['Bb', '65 - - - 70 - - -', 1],
+    ['Gm', '67 - 70 - 74 - 70 -', 2],
+    ['C',  '72 - 76 - 79 - 76 -', 2]
+  ]},
+  {from:62, back:0, rows:falling},
+  {from:150, back:0, rows:climbing},
+  {from:200, back:0, rows:holding},
+  {from:222, back:0, rows:falling},
+  {from:345, back:0, rows:climbing},
+  {from:388, back:0, rows:holding},
+  {from:410, back:0, rows:falling},
+  {from:520, back:0, rows:climbing},
+  {from:560, back:0, rows:holding},
+  {from:580, back:0, rows:falling},
+  {from:700, back:0, rows:climbing},
+  {from:742, back:0, rows:holding},
+  // The last drop, and the horns' tune from the race to finish on.
+  {from:764, back:0, rows:[...falling.slice(0, 4), ...score.slice(-8)]}
+];
+// Each part's first row, and the row it goes back to, are places in the whole score.
+const placed = parts => ({score: parts.flatMap(part => part.rows), parts: parts.map(({from, back}, i) => {
+  const first = parts.slice(0, i).reduce((n, {rows}) => n + rows.length, 0);
   return [Math.max(0, from - early), first, first + back];
-});
+})});
+const own = {4: placed(sinking), 5: placed(storming)};
 
 // `n` is which ride it's for, from 1, or `swept`.
 export const piece = n => {
   if (n === swept) return {bar, windup: 0, lasts: Infinity, score: race, round};
-  return {bar: quick(n), windup: 0, lasts: Infinity, round, louder, ...n === 4 ? {score: all, parts} : {score}};
+  return {bar: quick(n), windup: 0, lasts: Infinity, round, louder, ...own[n] ?? {score}};
 };

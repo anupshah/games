@@ -3151,7 +3151,7 @@ function offer(seen, n = 1) {
 }
 
 test('each link starts in front of its ring, and a ride goes from there to its stars with nobody steering', async t => {
-  for (const [link, n] of [['course', 1], ['course1', 1], ['course2', 2], ['course3', 3], ['course4', 4]]) for (const saved of players) {
+  for (const [link, n] of [['course', 1], ['course1', 1], ['course2', 2], ['course3', 3], ['course4', 4], ['course5', 5]]) for (const saved of players) {
     const {game, seen, until} = await riders(t, `?try=${link}&seed=3`, {...saved});
     begin(game);
     until(1, () => seen.rides?.ring, 'no ring');
@@ -3160,7 +3160,8 @@ test('each link starts in front of its ring, and a ride goes from there to its s
     until(12, () => seen.rides.on, 'not on');
     assert.ok(!game.get('ride').hidden && game.get('main').dataset.phase === 'playing');
     const air = seen.options.air, energy = game.energy();
-    until(60, () => !seen.rides.on, 'not over');
+    until(75, () => !seen.rides.on, 'not over');
+    game.frame(); // The ride can end in the last step of a frame, and its oxygen shows in the next one.
     assert.ok(seen.events.includes('end') && !seen.events.includes('left'));
     // It takes no oxygen or energy, and its rings have just given some.
     assert.ok(Math.abs(seen.options.air-air-extraAir(seen.options.bests[n-1].rings)) < .2, `${air} and then ${seen.options.air}`);

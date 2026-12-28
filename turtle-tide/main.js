@@ -928,7 +928,7 @@ function place(dt) {
   // Lift the camera up to the usual limit just under the waves.
   if (surface) camera.position.y += surface*(cameraRise(cameraZ,y,-y,camera.position.x)-rise);
   camera.rotation.y = -yaw;
-  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean);
+  camera.rotation.z = gentle.matches ? 0 : tipping*Math.sin(current.lean+ships.lean+leap.lean+rides.lean);
   camera.rotation.x = cameraPitch(narrow,rise,trail,tilt,swim.pitch,greeting)+leap.look;
   // A deep turtle normally looks down at its shell. Lift the view to the waterline as the whale comes up.
   const watching = leap.focus;
@@ -1291,7 +1291,7 @@ function haul(up) {
 // The fast rides. Everything else waits while there's a ring or the turtle is in the stream.
 function ride(across) {
   const quiet = rides.trying ? !pressing() && !current.on : rides.due && free(rides,litter) && !menaced() && !beset(air.level>=riding.air,'ring');
-  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',bests,time},(event,what,more)=>{
+  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,time},(event,what,more)=>{
     if (event==='start') {
       cheer = 1.1;
       game.update({cue:'Go!'});
@@ -1301,6 +1301,9 @@ function ride(across) {
       briefing = !game.coached && !novice();
     } else if (event==='fish') gather(what,false,more);
     else if (event==='ring') audio.ring(more);
+    else if (event==='near') audio.warn();
+    else if (event==='strike') audio.thunder();
+    else if (event==='shove') audio.rush('in',!gentle.matches);
     else if (event==='hit') {
       if (what.kind==='jelly') {
         zap.begin();
@@ -1324,7 +1327,7 @@ function ride(across) {
 function sweep(across,down) {
   const open = !hushed() && !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
     && !race.busy && !visited() && !gazing() && !parade.busy;
-  swim.lean = current.lean+ships.lean+leap.lean;
+  swim.lean = current.lean+ships.lean+leap.lean+rides.lean;
   current.advance(swim,{open,across,down,warned:!!air.warning,still:gentle.matches,few:economy,hand:game.steering!=='keys',time},(event,what)=>{
     if (event==='fish') return gather(what);
     if (event==='in') {

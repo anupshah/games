@@ -7,6 +7,7 @@ import { preferences } from '../dive/preferences.js';
 import { lasts, windup } from '../rides/race.js';
 import { darkness, flowing, rides } from '../rides/rides.js';
 import { bar as second, chords, metre as beats, score } from '../sound/race-music.js';
+import { twist } from '../rides/way.js';
 import { piece, round, swept } from '../sound/ride-music.js';
 import * as current from '../sound/tune.js';
 import * as firstVersion from '../themes/golden-trail-first.js';
@@ -387,6 +388,17 @@ test('the fourth ride’s music goes by how far along it the turtle is: nearly n
   const p = player(), before = p.started().length;
   for (let i = 0; i < 100; i++) { p.music.play(1, false, 5, 1, 27 + i * .02, 0, undefined, 4, 326); p.context.advance(.02); }
   assert.ok(p.started().length - before < 60);
+});
+
+test('the storm’s music holds back at the top of each climb, and everyone plays for each drop', () => {
+  const ride = rides[4], {parts, score: rows} = piece(5), full = parts.map(([, first]) => rows[first][2]), level = s => twist(ride.twists, s)[1];
+  parts.forEach(([from, first, back], i) => {
+    const next = parts[i+1] ?? [ride.long, rows.length];
+    assert.ok(from < next[0] && first <= back && back < next[1], `part ${i}`);
+    if (full[i] === 3) assert.ok(level(from + 30) > level(from) + 5, `the drop at ${from}`);
+  });
+  assert.equal(full.filter(n => n === 3).length, 5);
+  assert.equal(full.at(-1), 3);
 });
 
 test('the great current has the race’s own piece, note for note, which goes on for as long as the ride does', () => {

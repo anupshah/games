@@ -187,7 +187,7 @@ test('a dive with more oxygen than a turtle without rings can have is kept, up t
 test('rides saved before rings were counted have none, and keep their scores and stars, and a newer ride starts with nothing', () => {
   const data = store({turtleTideFastRides: JSON.stringify([{best: 70, stars: 2}, {best: 60, stars: 2, rings: 99}, {best: 90, stars: 3, rings: 20}])});
   const {rides, keepRides} = preferences(() => data), newer = {best: 0, stars: 0, rings: 0};
-  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 0}, {best: 60, stars: 2, rings: 0}, {best: 90, stars: 3, rings: 20}, newer]);
+  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 0}, {best: 60, stars: 2, rings: 0}, {best: 90, stars: 3, rings: 20}, newer, newer]);
   keepRides([{best: 60, stars: 1, rings: 12}, undefined, {best: 95, stars: 2, rings: 18}]);
-  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 12}, {best: 60, stars: 2, rings: 0}, {best: 95, stars: 3, rings: 20}, newer]);
+  assert.deepEqual(rides(), [{best: 70, stars: 2, rings: 12}, {best: 60, stars: 2, rings: 0}, {best: 95, stars: 3, rings: 20}, newer, newer]);
 });

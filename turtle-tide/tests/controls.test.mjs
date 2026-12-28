@@ -762,7 +762,7 @@ test('each fast ride can be finished with keys, by dragging and by tilting, by a
   };
   t.after(() => { Rides.prototype.advance = advance; });
   const got = {};
-  for (const n of [1, 2, 3, 4]) for (const how of ['keys', 'drag', 'tilt']) for (const kind of ['good', 'child']) {
+  for (const n of [1, 2, 3, 4, 5]) for (const how of ['keys', 'drag', 'tilt']) for (const kind of ['good', 'child']) {
     seen = {};
     const game = await load({search: `?try=course${n}&seed=3`, saved: {turtleTideCoached: '1'}}), hand = rider(kind, 3, how !== 'keys'), far = reach(390, 844);
     await game.tap('play');

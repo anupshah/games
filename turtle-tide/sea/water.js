@@ -140,6 +140,7 @@ const ocean = common + `
   uniform float tank;
   uniform float green;
   uniform float dark; // How much of the daylight is gone, on a ride into the dark. What glows stays as bright.
+  uniform float storm, flash; // How stormy it is, and how much lightning there is in the water. Both run from 0 to 1.
   varying vec3 world;
   vec2 projection(vec3 p) { return (p.xz - sun.xz*p.y)/24.; }
   float caustic(vec3 p) {
@@ -151,8 +152,10 @@ const ocean = common + `
     float gap = pow(max(0., dot(ray,forwardRay)), 18.);
     vec3 water = mix(vec3(.012,.115,.265), vec3(.005,.58,.77), up);
     water = mix(water,mix(vec3(.002,.066,.062),vec3(.025,.50,.385),up),green);
-    return (1.-dark) * (water * mix(vec3(.22,.34,.65),vec3(1.),day)
-      + vec3(.0,.17,.15)*gap*max(.36,day) + vec3(.16,.21,.18)*pow(max(0.,dot(ray,normalize(sun))),6.)) + dark*vec3(.002,.008,.022);
+    water = mix(water,dot(water,vec3(.2,.5,.3))*vec3(.62,.98,1.22),.5*storm)*(1.-.5*storm);
+    vec3 bolt = flash*vec3(.27,.38,.50)*(.22+.78*up)*max(.45,day);
+    return bolt + (1.-dark) * (water * mix(vec3(.22,.34,.65),vec3(1.),day)
+      + vec3(.0,.17,.15)*gap*max(.36,day)*(1.-.6*storm) + vec3(.16,.21,.18)*(1.-storm)*pow(max(0.,dot(ray,normalize(sun))),6.)) + dark*vec3(.002,.008,.022);
   }
 
   // March only this far. Opaque geometry writes depth, so even a close
@@ -172,7 +175,7 @@ const ocean = common + `
       light += shaft * exp(min(0.,y)*.095 - f*reach*.105);
     }
     float scatter = .34 - .18*max(ray.y,0.);
-    return (1.-dark) * light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
+    return (1.-dark)*(1.-.8*storm) * light * scatter * (1.+.3*green) * stepSize * mix(vec3(.58,.92,.91),vec3(.42,.92,.66),green);
   }
 
   vec3 immerse(vec3 colour) {
@@ -284,6 +287,8 @@ export function surfaceTiles(mesh, extraLift=()=>0) {
   };
 }
 
+// The waves in a storm: how high each is, which way it runs, how close together its crests are, and how fast it goes.
+const squally = [['1.05','.42','.19','2.1'],['.65','-.38','.71','-2.7'],['.34','1.25','-.62','3.9']];
 function surface(uniforms) {
   const geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(cells,cells,cells,cells));
   geometry.rotateX(-Math.PI/2);
@@ -301,6 +306,17 @@ function surface(uniforms) {
       varying vec2 gradient;
       varying float crest;
       ${breakers}
+      uniform float storm;
+      // Steep waves that cross each other. They only lift the water, as the rings do.
+      void heave(inout vec3 world, inout vec2 gradient) {
+        vec2 at = world.xz;
+        ${squally.map(([high,a,b,rate])=>`{
+          vec2 k = vec2(${a},${b});
+          float phase = dot(k,at)+${rate}*time;
+          world.y += storm*${high}*(.5+.5*sin(phase));
+          gradient += storm*${high}*.5*k*cos(phase);
+        }`).join('')}
+      }
       attribute vec2 tile;
       uniform float metre[${half+1}];
       void main() {
@@ -311,6 +327,7 @@ function surface(uniforms) {
         ${broad}
         crest = 0.;
         breakers(world,gradient,crest);
+        if (storm>0.) heave(world,gradient);
         gl_Position = projectionMatrix*viewMatrix*vec4(world,1.);
       }`,
     fragmentShader: ocean + paddled + `
@@ -333,6 +350,14 @@ function surface(uniforms) {
 
       // Wind ripples run across the slower swells. Filter the short waves
       // as they approach a pixel, especially when looking along the surface.
+      // Raindrops hit the water, one at a time in each square, and a ring spreads out from each.
+      vec2 rain(vec2 p, float size, float rate) {
+        vec2 cell = floor(p/size), h = fract(sin(mod(vec2(dot(cell,vec2(127.1,311.7)),dot(cell,vec2(269.5,183.3))),628.318))*4375.85);
+        float t = time*rate+h.x*7., turn = floor(t), age = t-turn;
+        vec2 spot = .3+.4*fract(h+turn*vec2(.618,.382)), d = (fract(p/size)-spot)*size;
+        float r = length(d), front = .3*size*age, wide = .05+.05*age;
+        return d/max(r,.01)*sin((r-front)*40.)*exp(-pow((r-front)/wide,2.))*(1.-age)*1.1;
+      }
       vec2 rippling(vec2 p) {
         vec2 coarse = slope(p);
         vec2 q = p + .055*coarse;
@@ -361,6 +386,7 @@ function surface(uniforms) {
           float r = length(d);
           if (r<4.) normal += d/max(r,.05)*sin(17.*r-time*6.-float(i)*2.)*.13*exp(-1.1*r);
         }
+        if (storm>0.) normal += storm*(rain(p,2.1,1.4)+rain(p+7.3,1.3,1.9));
         return normal;
       }
 
@@ -448,7 +474,16 @@ function surface(uniforms) {
         vec3 air = normalize(1.333*(ray-n*cosine) + n*sqrt(max(k,.0001)));
         float fresnel = .02+.98*pow(1.-sqrt(max(k,.015)),5.);
         vec3 sky = daylight(air,blur);
+        sky = mix(sky,dot(sky,vec3(.3,.4,.3))*vec3(.15,.23,.30)+flash*vec3(.72,.82,.90),storm);
         vec3 colour = mix(reflected(ray,n),sky,transmission*(1.-fresnel));
+        if (storm>0.) {
+          colour *= 1.-.38*storm*(1.-flash);
+          // White caps are torn along the tops of the waves, and each raindrop's ring catches the light.
+          float torn = texture2D(ripple,world.xz*vec2(.11,.19)+time*vec2(.05,-.03)).b+.6*texture2D(ripple,world.xz*.47-time*vec2(.09,.04)).b;
+          float cap = smoothstep(.72,1.12,torn)*smoothstep(.75,1.45,world.y);
+          float wet = min(1.,length(rain(world.xz,2.1,1.4))+length(rain(world.xz+7.3,1.3,1.9)));
+          colour = mix(colour,vec3(.74,.86,.92)*(.75+.5*flash),storm*min(.92,.9*cap+.75*wet));
+        }
         colour = immerse(colour);
         // A split view. As the lens comes up, the water drains down across the view.
         // Project the plane through the crossing, so the bright lip meets the foam at the whale's depth.
@@ -623,7 +658,7 @@ function reflections(scene, uniforms) {
 // Colours are authored directly in display space throughout the study.
 export function water(scene) {
   const uniforms = { time: { value: 0 }, turtle: { value: new THREE.Vector3() },
-    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 }, dark: { value: 0 } };
+    forwardRay: { value: new THREE.Vector3() }, ripple: { value: ripples() }, economy: { value: false }, tank: { value: 0 }, green: { value: 0 }, storm: { value: 0 }, flash: { value: 0 }, dark: { value: 0 } };
   // Where the shared wave in surge.js has got to. Four numbers go together in one uniform.
   for (const [name,{length}] of Object.entries(numbers(0))) uniforms[name] = { value: length===4 ? new THREE.Vector4() : new THREE.Vector2() };
   Object.assign(uniforms,{ waders: { value: 0 }, wader: { value: Array.from({length:most},()=>new THREE.Vector3()) } });
@@ -639,7 +674,7 @@ export function water(scene) {
   const roof = surface(uniforms);
   roof.renderOrder = 3;
   roof.frustumCulled = false;
-  const cullSurface = surfaceTiles(roof,()=>uniforms.takeoff.value.w+uniforms.impact.value.w);
+  const cullSurface = surfaceTiles(roof,()=>uniforms.takeoff.value.w+uniforms.impact.value.w+2.1*uniforms.storm.value);
   const sea = new THREE.Mesh(new THREE.SphereGeometry(65,32,16), new THREE.ShaderMaterial({
     uniforms, side: THREE.BackSide,
     vertexShader: `varying vec3 world;
@@ -700,7 +735,7 @@ export function water(scene) {
           vec3 direct = vec3(.71,.58,.39)*shallow*diffuse;
           vec3 glow = vec3(.91,1.,.81)*caustic(world)*diffuse;
           vec3 rim = vec3(.07,.19,.19)*pow(max(0.,1.-abs(dot(n,normalize(cameraPosition-world)))),3.);
-          return (1.-.72*dark) * (albedo * (fill+direct+glow) + rim + glow*.23);
+          return (1.-.72*dark)*(1.-.22*storm+.5*flash) * (albedo * (fill+direct+glow) + rim + glow*.23);
         }
         // Out of the water, in plain daylight.
         vec3 sunlit(vec3 albedo) { return albedo*(.86+.14*norm.y+.36*max(0.,dot(normalize(norm),normalize(sun)))); }

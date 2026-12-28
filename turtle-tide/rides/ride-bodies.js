@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { hulk, net, rides as plans, riding, sheets, stream } from './rides.js';
-import { smooth } from '../sea/sand.js';
+import { hulk, net, rides as plans, riding, sheets, shoving, stream } from './rides.js';
+import { between, smooth } from '../sea/sand.js';
 import { declare, pool, sculpt, surface } from '../sculpt.js';
 import { cell, strung, twisted } from '../people/trawler-bodies.js';
-import { flecks, swirl, vortex } from './vortex.js';
+import { flecks, streaked, swirl, vortex } from './vortex.js';
 import { haze } from '../sea/water.js';
 import { humpback } from '../life/humpback.js';
 import { rate, sway } from '../life/whale.js';
@@ -52,6 +52,96 @@ function sheet() {
   const geometry = surface(points,faces,points.map(()=>1));
   geometry.setAttribute('knot',new THREE.Float32BufferAttribute(knots,3));
   return geometry;
+}
+
+// The white water of a shove: soft sheets of foam across the stream, one behind another, and spray, which all race the way it pushes. It's
+// thickest on the side that it comes from.
+const squall = {sheets:5, wide:9, tall:7.6, spray:130, most:2, fast:17, calm:3, bright:.82};
+function squalls(scene,{ripple}) {
+  const {mesh:drops,spots,ways,send:spread} = streaked(scene,squall.spray*squall.most), many = squall.sheets*squall.most, faces = [];
+  for (let i=0; i<many*4; i+=4) faces.push(i,i+1,i+2,i+2,i+1,i+3);
+  const geometry = new THREE.BufferGeometry(), [points,marks,holes] = [3,4,4].map(n=>new THREE.BufferAttribute(new Float32Array(many*4*n),n).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('position',points);
+  geometry.setAttribute('mark',marks); // Metres the way it pushes and down, from the middle, then which sheet it is and how bright.
+  geometry.setAttribute('hole',holes); // Where the next ring is, in the same metres, and how far the foam has gone.
+  geometry.setIndex(faces);
+  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({uniforms:{ripple}, transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:`
+      attribute vec4 mark, hole;
+      varying vec4 v, gap;
+      varying float far, high;
+      void main() {
+        v = mark;
+        gap = hole;
+        high = position.y;
+        vec4 p = viewMatrix*vec4(position,1.);
+        far = -p.z;
+        gl_Position = projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      uniform sampler2D ripple;
+      varying vec4 v, gap;
+      varying float far, high;
+      void main() {
+        // It's fainter close to the camera, which goes through it.
+        float seen = v.w*smoothstep(1.5,7.,far)*smoothstep(-.1,-1.2,high)*exp(-.3*(${haze('far')}));
+        if (seen<.01) discard;
+        float on = v.x-gap.z;
+        vec2 bend = vec2(0.,.5*sin(on*.35+v.z*2.)+.25*sin(on*.9+v.z*5.));
+        vec2 q = vec2(on,v.y)+bend;
+        float big = texture2D(ripple,q*vec2(.020,.105)+v.z*.31).b, small = texture2D(ripple,q*vec2(.045,.36)+v.z*.57).b;
+        float rough = big*.5+small*.5, u = v.x/${squall.wide.toFixed(1)};
+        float thick = smoothstep(-1.,-.72,u+.3*(big-.5))*mix(1.,.30,smoothstep(-.45,.75,u))*smoothstep(1.,.6,u);
+        thick *= smoothstep(1.,.45,length(vec2(max(0.,abs(u)-.35),v.y/${squall.tall.toFixed(1)})));
+        float foam = smoothstep(.62-.17*thick,.72-.15*thick,rough);
+        float cover = seen*thick*(foam+.07*smoothstep(.35,.6,big));
+        // The way through to the next ring stays clearer.
+        cover *= mix(.22,1.,smoothstep(1.4,3.6,length(v.xy-gap.xy)));
+        if (cover<.01) discard;
+        gl_FragColor = vec4(mix(vec3(.66,.92,.98),vec3(1.),foam),min(.9,cover));
+      }`}));
+  Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
+  mesh.layers.set(1);
+  scene.add(mesh);
+  function hide() { mesh.visible = drops.visible = false; }
+  return {
+    hide,
+    draw({plan,way,rings,s:here},shown,time,still,few) {
+      const near = (plan.shoves ?? []).filter(([at])=>at-here>-shoving.long-4 && at-here<sight.ahead).slice(0,squall.most), fast = still ? squall.calm : squall.fast;
+      if (!near.length || shown<.02) return hide();
+      let n = 0, k = 0;
+      // The furthest first, because each is drawn over the ones before it.
+      for (const [at,push] of near.toReversed()) {
+        const next = rings.find(g=>g.at>at), effort = shown*smooth(sight.ahead,sight.ahead-24,at-here);
+        for (let i=squall.sheets-1; i>=0; i--) {
+          const on = at+shoving.long*(i+.5)/squall.sheets, {x,z,yaw} = way.at(on), middle = way.level(on);
+          for (const [a,b] of [[-1,-1],[1,-1],[-1,1],[1,1]]) {
+            const across = a*squall.wide, down = b*squall.tall;
+            points.setXYZ(n,x+push*across*Math.cos(yaw),-Math.max(.05,middle+down),z+push*across*Math.sin(yaw));
+            marks.setXYZW(n,across,Math.max(.05-middle,down),i+at*.13,squall.bright*effort);
+            holes.setXYZW(n++,push*next.side,0,time*fast*(.85+.08*i),0);
+          }
+        }
+        const drop = few ? squall.spray/2 : squall.spray;
+        for (let i=0; i<drop; i++, k+=4) {
+          const a = i*.7548777%1, b = i*.5698403%1, c = i*.6180340%1, u = (a+time*fast*(.8+.5*c)/(2*squall.wide))%1, on = at+shoving.long*b, {x,z,yaw} = way.at(on);
+          const side = push*squall.wide*(2*u-1), depth = way.level(on)+squall.tall*.85*(2*((i*.4301597+.37)%1)-1)+.4*Math.sin(u*9+i), half = between([.4,1.7],c*c);
+          spots[k] = x+side*Math.cos(yaw);
+          spots[k+1] = -Math.max(.2,depth);
+          spots[k+2] = z+side*Math.sin(yaw);
+          spots[k+3] = between([.03,.10],a);
+          ways[k] = push*half*Math.cos(yaw);
+          ways[k+1] = -.12*half*Math.cos(u*9+i);
+          ways[k+2] = push*half*Math.sin(yaw);
+          ways[k+3] = .95*effort*smooth(0,.12,u)*smooth(1,.7,u)*smooth(.2,1.2,depth);
+        }
+      }
+      geometry.setDrawRange(0,n/4*6);
+      points.needsUpdate = marks.needsUpdate = holes.needsUpdate = true;
+      mesh.visible = drops.visible = true;
+      spread(k/4);
+    }
+  };
 }
 
 export function rideBodies(scene,solid,uniforms) {
@@ -174,6 +264,8 @@ export function rideBodies(scene,solid,uniforms) {
     spray.draw(way,s-swirl.behind,{...foam,...water,many:Math.round(rough.flecks/(few ? 2 : 1)),much:much*(1-.35*dark)*(1-.85*smooth(.88,1,dark)),still,glow:dark});
   }
 
+  const gusts = squalls(scene,uniforms);
+
   const pools = [hoops,floats,ropes,rocks,sheetsOf,giant], matrix = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
   const world = (way,s,side,depth)=>{ const p = way.point(s,side,0); return new THREE.Vector3(p.x,-depth,p.z); };
   // Each part of a thing: which pool it's from, where along the stream it is, where in the world and its colour.
@@ -264,7 +356,7 @@ export function rideBodies(scene,solid,uniforms) {
     lights.setMatrixAt(lights.count,matrix.makeRotationY(-yaw).scale(x.set(size,size,1)).setPosition(px,-depth,pz));
     look.setXY(lights.count++,alpha,inside);
   }
-  // The ring that starts a ride. It has one, two or three lights on it, which say which ride it is.
+  // The ring that starts a ride. It has a light on it for each ride up to its own, which say which ride it is.
   function door(ring,alpha,size=1) {
     hoopAt(ring,riding.ring*size,white,alpha,1);
     const c = Math.cos(ring.yaw), s = Math.sin(ring.yaw);
@@ -274,8 +366,10 @@ export function rideBodies(scene,solid,uniforms) {
     }
   }
   return {
-    draw({ring,ride,dark=0,giant:huge},swim,time,still,few) {
+    draw({ring,ride,dark=0,storm=0,flash=0,giant:huge},swim,time,still,few) {
       uniforms.dark.value = dark;
+      uniforms.storm.value = storm;
+      uniforms.flash.value = flash;
       if (!ring && !ride && !hoops.mesh.visible && !swirling.mesh.visible) return;
       for (const p of pools) p.clear();
       lights.count = 0;
@@ -303,6 +397,7 @@ export function rideBodies(scene,solid,uniforms) {
           else if (coming>.5) stand(p.matrix);
         }
         if (huge) loom(huge,time,still);
+        gusts.draw(ride,coming,time,still,few);
         // A ring opens out and fades as the turtle goes through it, and one that was missed goes dim.
         const last = ride.rings.length-1;
         if (ride.door.passed<.8) door(ride.door,smooth(.6,0,ride.door.passed),1+(still ? 0 : .5*ride.door.passed));
@@ -319,6 +414,7 @@ export function rideBodies(scene,solid,uniforms) {
         parts = [];
         swirling.hide();
         spray.hide();
+        gusts.hide();
       }
       for (const p of pools) p.done();
       lights.visible = lights.count>0;

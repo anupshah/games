@@ -778,6 +778,28 @@ export function sounds(game, theme) {
       for (let i = 0; i < 5; i++) wash(v, between(1800, 3400), 1200, now + .3 + i * between(.09, .15), .16, .22 * loud, .006, 1.1);
       for (let i = 0; i < 7; i++) tone(v, between(380, 620), between(700, 1050), now + .2 + i * between(.07, .11), .12, .13 * loud, 'sine', .012);
     },
+    // Two deep drums and a rush of water, just before the white water hits.
+    warn() {
+      if (!playing()) return;
+      const v = voice('warn', 2), now = context.currentTime;
+      for (const [at, loud] of [[0, .7], [.24, 1]]) {
+        tone(v, 128, 52, now + at, .5, .85 * loud, 'sine', .005);
+        tone(v, 256, 120, now + at, .24, .4 * loud, 'triangle', .004);
+        wash(v, 900, 320, now + at, .09, .5 * loud, .003, .7);
+      }
+      wash(v, 500, 1700, now + .3, .8, .4, .5, .6);
+    },
+    // Thunder heard through the water: a soft crack, then a long, uneven roll. The higher rumble is for a phone's small speaker.
+    thunder() {
+      if (!playing()) return;
+      const v = voice('thunder', 2), now = context.currentTime + between(.25, .5), loud = between(.75, 1);
+      wash(v, 1300, 260, now, .5, .5 * loud, .02, .5);
+      for (let i = 0, at = 0; i < 6; i++, at += between(.16, .42)) {
+        const left = loud * (1 - i / 7);
+        tone(v, between(74, 96), 38, now + at, 1, .55 * left, 'sine', .04);
+        wash(v, between(240, 420), 110, now + at, 1.1, .9 * left, .06, .6);
+      }
+    },
     // The bag slips off a flipper: a soft swish that rises, and two small bubbles.
     slip() {
       if (!playing()) return;

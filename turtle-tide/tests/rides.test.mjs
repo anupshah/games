@@ -6,7 +6,7 @@ import { Energy, fastest, plenty, slowest } from '../turtle/energy.js';
 import { randomSource } from '../sea/outcrops.js';
 import { lasts, pace as racing } from '../rides/race.js';
 import { capacity } from '../turtle/air.js';
-import { choose, darkness, drifting, extraAir, extraEnergy, flowing, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides/rides.js';
+import { choose, darkness, drifting, extraAir, extraEnergy, flowing, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, shoving, starsFor, stream, touch, words } from '../rides/rides.js';
 import { smooth, turned } from '../sea/sand.js';
 import { body as whale } from '../life/whale.js';
 import { reading, timing } from '../screen/reading.js';
@@ -14,7 +14,7 @@ import { advance, clearLine, deepest, from, maxDepth, roomFor, sandDepth, step, 
 import { twist, Way } from '../rides/way.js';
 import { go, rider } from './rider.mjs';
 
-const numbers = [1, 2, 3, 4], roomy = {x: -220, z: -580, heading: 2, yaw: 2, depth: 6};
+const numbers = [1, 2, 3, 4, 5], roomy = {x: -220, z: -580, heading: 2, yaw: 2, depth: 6};
 const stars = runs => runs.map(r => r.end?.stars ?? 0), mean = list => list.reduce((a, b) => a + b, 0) / list.length;
 const played = (n, kind, touch, seeds = [1, 2, 3, 4]) => seeds.map(seed => go(n, seed, kind, {touch}));
 
@@ -22,15 +22,15 @@ test('someone who does nothing comes out of the far end of every ride, safely, w
   for (const n of numbers) for (const run of played(n, 'nobody')) {
     assert.ok(run.end && !run.left, `ride ${n}`);
     assert.equal(run.end.stars, 1);
-    assert.ok(run.rings <= rides[n-1].rings.length * [.3, .6, .4, .6][n-1], `ride ${n}: ${run.rings} rings`);
-    assert.ok(run.time > 40 && run.time < 56, `${run.time}`);
+    assert.ok(run.rings <= rides[n-1].rings.length * [.3, .6, .4, .6, .6][n-1], `ride ${n}: ${run.rings} rings`);
+    assert.ok(run.time > 40 && run.time < (n === 5 ? 68 : 56), `${run.time}`);
   }
 });
 
 test('a good player, a child and a clumsy one finish every ride with keys and by dragging, and do better in that order', () => {
   for (const n of numbers) for (const touch of [false, true]) {
     const [good, child, clumsy] = ['good', 'child', 'clumsy'].map(kind => played(n, kind, touch));
-    for (const run of [...good, ...child, ...clumsy]) assert.ok(run.end && !run.left && run.time > 40 && run.time < 58, `ride ${n} ${run.time}`);
+    for (const run of [...good, ...child, ...clumsy]) assert.ok(run.end && !run.left && run.time > 40 && run.time < (n === 5 ? 70 : 58), `ride ${n} ${run.time}`);
     const [a, b, c] = [good, child, clumsy].map(runs => mean(runs.map(r => r.end.score)));
     assert.ok(a > b && b > c, `ride ${n}: ${a} ${b} ${c}`);
     assert.ok(good.every(r => r.rings === rides[n-1].rings.length), `ride ${n} missed one`);
@@ -65,7 +65,8 @@ test('three stars can be had in every ride, and a full score is worth about as m
     const {end} = go(n, 2, 'good', {touch: true, steer: exact});
     assert.equal(end.stars, 3, `ride ${n}: ${end.score} of ${most(rides[n-1])}`);
     // A race gives 47 to 155 fish in 30 seconds, for the simulated people in player.mjs.
-    assert.ok(end.score > 60 && end.score <= 155);
+    // The fifth ride is longer, so it can give more.
+    assert.ok(end.score > 60 && end.score <= (n === 5 ? 205 : 155));
   }
 });
 
@@ -73,7 +74,7 @@ const seconds = (ride, from, to) => { let t = 0; for (let s = from; s < to; s++)
 test('every gap is wide enough, and comes long enough after the last one to reach it', () => {
   const reaction = .7, wide = 2 * hits.body; // Seconds, for a slow child.
   for (const [i, ride] of rides.entries()) {
-    for (const [kind, narrowest] of [['sides', [5.4, 4.4, 5, 5][i]]]) for (const t of ride.things) if (t.kind === kind) assert.ok(2 * t.gap >= narrowest && 2 * t.gap > 2 * wide);
+    for (const [kind, narrowest] of [['sides', [5.4, 4.4, 5, 5, 5][i]]]) for (const t of ride.things) if (t.kind === kind) assert.ok(2 * t.gap >= narrowest && 2 * t.gap > 2 * wide);
     // Nets above and below the same place leave a slot that's far taller than the turtle.
     for (const over of ride.things.filter(t => t.kind === 'above' || t.kind === 'ship')) {
       const under = ride.things.find(t => t.kind === 'below' && t.at === over.at);
@@ -336,7 +337,7 @@ test('the next ride opens once the one before it is finished, and unfinished one
   const share = (list, n) => list.filter(m => m === n).length / list.length;
   assert.deepEqual(new Set(of([done, done, done])), new Set([0, 1, 2, 3]));
   assert.ok(share(of([all, done]), 2) > .5);
-  assert.ok(share(of([all, all, all, all]), 0) > .2);
+  assert.ok(share(of(rides.map(() => all)), 0) > .8 / rides.length);
 });
 
 test('stars, words and prices', () => {
@@ -347,6 +348,7 @@ test('stars, words and prices', () => {
   assert.equal(words.stars(2), '★★☆');
   const loops = {rings: 18, of: 22, had: 6, extra: 3, energy: 16};
   const fitter = 'You beat your best by 12 rings! That made you fitter, so you can swim for longer:\n:air: +3 seconds of oxygen\n:energy: +16 seconds of energy';
+  assert.ok(words.over({stars: 3, score: 80, best: 80, fresh: true, last: true, ...loops}).startsWith('You did it!\nYour training is complete!\n★★★'));
   assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true, ...loops}), '★★★\n:ring: 18 of 22 rings\n:fish: 80 fish! New best!\n'+fitter);
   // A try that wins nothing says why, and what would.
   const won = values => words.won({...loops, ...values});
@@ -392,14 +394,14 @@ test('the third stream turns both ways, climbs and dives, and stays clear of the
   for (const ride of rides.slice(0, 2)) assert.equal(twist(ride.twists, 200)[1], stream.middle);
 });
 
-test('the next ring stays at least partly in view on the tight bends of ride three', () => {
+test('the next ring stays at least partly in view on the tight bends of rides three and five', () => {
   // Approximate the sides of a portrait screen at full speed, allowing for the camera behind the turtle.
-  for (const touch of [false, true]) for (const seed of [1, 2, 3, 4]) {
-    go(3, seed, 'good', {touch, watch: ({body, rides}) => {
+  for (const n of [3, 5]) for (const touch of [false, true]) for (const seed of [1, 2, 3, 4]) {
+    go(n, seed, 'good', {touch, watch: ({body, rides}) => {
       if (!rides.on) return;
       const r = rides.ride, next = r.rings[r.next];
       const {ahead, side} = from(body, next, body.yaw + rides.look);
-      assert.ok(Math.abs(side) < .47 * (ahead + 3.2) + next.r, `seed ${seed} at ${r.s}`);
+      assert.ok(Math.abs(side) < .47 * (ahead + 3.2) + next.r, `ride ${n}, seed ${seed} at ${r.s}`);
     }});
   }
 });
@@ -584,7 +586,7 @@ test('the offer goes by itself, and is never there when it could not happen', ()
   assert.ok(riding.spare > riding.leaves + riding.before/3 + 1);
 });
 test('only the most rings in one finished try of each ride count, and every ring gives the same share', () => {
-  assert.equal(rides.reduce((n, ride) => n + ride.rings.length, 0), 78);
+  assert.equal(rides.reduce((n, ride) => n + ride.rings.length, 0), 107);
   assert.deepEqual([[], [{best: 80, stars: 2}], [undefined, {rings: 4}], [{rings: 15}, {rings: 19}, {rings: 22}], [{rings: 15}, {rings: 19}, {rings: 22}, {rings: 22}], [{rings: 99}]].map(ringsIn), [0, 0, 4, 56, 78, 15]);
   assert.deepEqual([0, 28, 56].map(extraAir), [0, stronger.oxygen/2, 15]);
   assert.equal(capacity + extraAir(56), 105);
@@ -730,4 +732,76 @@ test('the giant passes close by and never touches the turtle, wherever it swims'
     }});
     assert.ok(shown === 1 && least > 2 && (steer || least < 6), `${kind}: ${least} m`);
   }
+});
+
+// How far one shove moves a turtle that starts it `x` to the right, and the furthest out that it gets.
+function shoved([at, way], x, {across = 0, still = false} = {}) {
+  let from, to, out = 0;
+  const run = go(5, 3, 'nobody', {still, steer: ride => {
+    // Hold it at `x` until the band starts, and then do what the player does.
+    if (ride.s < at) return [Math.max(-1, Math.min(1, (x - ride.x) * .8)), 0];
+    return [ride.s < at + shoving.long ? across : 0, 0];
+  }, watch: ({rides: r}) => {
+    if (!r.on) return;
+    const {s, x: now} = r.ride;
+    if (s < at) from = now;
+    if (s < at + shoving.long) to = now;
+    if (s > at && s < at + shoving.long + 8) out = Math.max(out, way * now);
+  }});
+  return {moved: way * (to - from), out, run};
+}
+test('a shove really moves the turtle, but steering against it always wins, and it never pushes anyone out of the stream', () => {
+  for (const shove of rides[4].shoves) {
+    const [at, way] = shove;
+    const {moved, run} = shoved(shove, 0);
+    assert.ok(moved > 1.6 && run.end && !run.left, `${at}: ${moved}`);
+    assert.ok(shoved(shove, 0, {across: -way}).moved < 0, `steering against the one at ${at}`);
+    const calm = shoved(shove, 0, {still: true}).moved;
+    assert.ok(calm > .8 && calm < .8 * moved, `${at}: ${calm} with reduced motion`);
+    const edge = shoved(shove, way * 5.5);
+    assert.ok(edge.out < stream.wide && edge.run.end && !edge.run.left, `${at}: ${edge.out}`);
+  }
+});
+test('lightning in the storm is a soft glow, never close together, and a steady light with reduced motion', () => {
+  const storm = (n, kind, still) => {
+    const glow = [], strikes = [];
+    const run = go(n, 3, kind, {still, watch: ({rides: r, time}) => { if (r.ride) glow.push([time, r.flash, r.storm]); }, heard: (event, time) => { if (event === 'strike') strikes.push(time); }});
+    return {run, glow, strikes};
+  };
+  for (const kind of ['good', 'child']) {
+    const {run, glow, strikes} = storm(5, kind, false);
+    assert.ok(run.end);
+    assert.equal(strikes.length, rides[4].storm.strikes.length);
+    for (let i = 1; i < strikes.length; i++) assert.ok(strikes[i] - strikes[i - 1] > 1, `${kind}: ${strikes[i] - strikes[i - 1]}`);
+    // It comes up over several frames, so it never snaps on.
+    for (let i = 1; i < glow.length; i++) assert.ok(glow[i][1] - glow[i - 1][1] < .25);
+    assert.ok(Math.max(...glow.map(g => g[1])) > .8);
+  }
+  const {glow, strikes} = storm(5, 'good', true);
+  assert.ok(strikes.length); // The thunder is still heard.
+  for (let i = 1; i < glow.length; i++) assert.ok(glow[i][1] < .2 && Math.abs(glow[i][1] - glow[i - 1][1]) < .02);
+  assert.ok(storm(4, 'good', false).glow.every(([, flash, much]) => !flash && !much));
+});
+test('each shove is heard about a second before it comes, and none leads straight into anything', () => {
+  const ride = rides[4];
+  for (const kind of ['good', 'child', 'nobody']) {
+    const {shoves} = go(5, 2, kind);
+    assert.equal(shoves.length, 2 * ride.shoves.length);
+    for (let i = 0; i < shoves.length; i += 2) {
+      const [near, comes] = [shoves[i], shoves[i+1]];
+      assert.ok(near.event === 'near' && comes.event === 'shove' && near.way === comes.way);
+      assert.ok(comes.time - near.time > .8 && comes.time - near.time < 1.4, `${comes.time - near.time} s`);
+    }
+  }
+  for (const [at] of ride.shoves) {
+    const over = at + shoving.long, next = ride.rings.find(([s]) => s > at)[0];
+    assert.ok(next - over >= 6, `the ring at ${next}`);
+    assert.ok(!ride.things.some(t => t.at + 3 > at && t.at < over + 10), `something close to the one at ${at}`);
+  }
+  assert.ok(rides.slice(0, 4).every(r => !r.shoves));
+});
+test('the fifth ride is the fastest, with the biggest drops', () => {
+  const quickness = ride => ride.long / seconds(ride, 0, ride.long), drops = ({twists}) => twists.slice(1).map(([, , depth], i) => depth - twists[i][2]);
+  for (const ride of rides.slice(0, 4)) assert.ok(quickness(rides[4]) > 1.15 * quickness(ride));
+  assert.ok(drops(rides[4]).filter(d => d > Math.max(...drops(rides[3]))).length >= 3);
 });
