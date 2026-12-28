@@ -138,5 +138,5 @@ export function whatBox(camera,open,show) {
     const x = clamp(at.x,box.x+18,box.x+size.width-18), y = clamp(at.y,box.y,box.y+size.height), long = Math.hypot(at.x-x,at.y-y)-at.reach;
     line.style.transform = `translate(${x.toFixed(1)}px,${y.toFixed(1)}px) rotate(${Math.atan2(at.y-y,at.x-x).toFixed(4)}rad) scaleX(${(Math.max(0,long)/100).toFixed(4)})`;
   }
-  return {sees,draw};
+  return {sees,draw,get crowded() { return seen===false; }};
 }

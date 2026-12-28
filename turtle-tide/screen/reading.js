@@ -7,6 +7,9 @@ export const timing = {
   least:1.5, // Even one word stays this long.
   arrive:.2, // To appear.
   leave:.6, // To move from the turtle up to its usual place.
+  // On top of reading, for something to tap. A child who's steering has to notice it (their eyes are on the turtle),
+  // decide, then free a finger and reach for it, at just under a second each.
+  answer:2.8,
   bigger:1.35 // The most it grows while it's by the turtle.
 };
 
@@ -21,6 +24,11 @@ export function reading(text) {
 // added to the time it takes to read.
 export function stayFor(text,least=0,pause=0) {
   return Math.max(least,timing.arrive+Math.max(...[].concat(text).map(reading))+pause);
+}
+
+// The same for something that can be tapped, or needs an answer, and goes away by itself. Reading it isn't enough.
+export function stayToTap(text,least=0) {
+  return stayFor(text,least,timing.answer);
 }
 
 // Where a message is once it has been up for `age` seconds. `home` runs from 0,

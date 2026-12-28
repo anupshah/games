@@ -1545,10 +1545,11 @@ function wayfind() {
 
 // Whether there's a danger to point out, near or on its way.
 const menaced = ()=>!!(threat.target || threat.near || threat.coming);
+// What even ends a box that asks "What was that?", because the player has no time to reach for it.
+const urgent = ()=>entering || !!air.warning || lesson?.on || snagged() || air.level<=offering.air || race.busy || rides.busy || current.on || menaced() || risky({encounters,wall},swim);
 // Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first. The box about how
 // the turtle got out of a net can show at the top and during a breath, because that's where the turtle is then.
-const unhurried = ()=>!entering && !air.warning && !lesson?.on && !snagged() && air.level>offering.air && !race.busy && !rides.busy && !current.on && !visit.state && !menaced()
-  && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !parade.busy && !risky({encounters,wall},swim);
+const unhurried = ()=>!urgent() && !visit.state && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !parade.busy;
 // A climb for air comes before the other boxes. Over a sandbank the turtle is near the top all the time.
 const calm = ()=>unhurried() && !pressing() && swim.depth>Math.min(1,deepest(swim)-.2);
 const inBook = ()=>filled(known,chart.found.keys());
@@ -1610,7 +1611,7 @@ function prize() {
 }
 function curious(dt) {
   const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
-  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:since>=settling && !hushed() && (wonder.subject || !fresh.length && !winning().length) && calm() && !challenge.fresh && !challenge.nearly(swim),telling:since>=settling && unhurried(),reef:()=>reefHere(swim),shows:showable});
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:since>=settling && !hushed() && (wonder.subject || !fresh.length && !winning().length) && calm() && !challenge.fresh && !challenge.nearly(swim),telling:since>=settling && unhurried(),keep:since>=settling && !urgent(),crowded:box.crowded,reef:()=>reefHere(swim)});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
   const size = Object.keys(known).length+chart.found.size;

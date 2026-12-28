@@ -1,18 +1,21 @@
 import { facts } from './animal-facts.js';
-import { stayFor } from './reading.js';
+import { stayToTap } from './reading.js';
 import { clamp, from } from '../turtle/swim.js';
 
 // When a small box beside an animal asks "What is this?". Every value that sets how often one comes, and which
 // animal it's about, is here. Distances are in metres and times in seconds.
 
-// All that a box can ask.
-const asks = ['What is this?','What was that?',...Object.values(facts).flatMap(f=>f.asks ?? [])];
+// All that a box can ask. With reduced motion it names the animal.
+const questions = f=>f.asks ?? ['What is '+f.called+'?'];
+const asks = ['What is this?','What was that?',...Object.values(facts).flatMap(questions)];
+// And all that it can ask about an animal that the turtle swims past, which the one about getting out of a net isn't.
+const passing = ['What was that?',...Object.entries(facts).flatMap(([kind,f])=>kind==='hatch' ? [] : questions(f))];
 export const offering = {
   times:3, // Each kind has a box this many times, and once in a dive. After that it's only in the ocean book.
   first:9, // A dive has this long without one,
   apart:24, // and there's this long between them.
   soon:.5, // Both of those when trying it, once "Swim!" has gone.
-  stays:stayFor(asks,10), // How long it waits to be opened.
+  stays:stayToTap(asks,10), // How long it waits to be opened.
   counts:2, // One that goes sooner than this, because something more important started, doesn't count,
   retry:5, // and the next can come this soon.
   rare:6, // The white coral and anything quick are easy to miss, so they can come this soon after any other.
@@ -22,15 +25,13 @@ export const offering = {
   tries:4, // The most of one kind that it checks each time.
   steady:.5, // An animal has to be easy to see for this long first,
   lost:.6, // and the line to it goes once it hasn't been for this long.
-  lingers:stayFor(asks,3), // The box stays for this long after that, asking "What was that?", because the turtle soon swims past.
-  helps:stayFor(asks,8), // One that "Show me" can go back to has this long, because a small animal on a reef is easy to swim past.
+  lingers:stayToTap(passing), // Once the turtle has swum past, the box asks "What was that?" for this long, however long it had before.
   // An animal that goes past quickly. This much of a clear look is enough, and its box can still come this long after that. It asks
-  // "What was that?" from the start, with no line, and stays for this long.
+  // "What was that?" from the start, with no line.
   glimpse:.25,
   recalls:3.5,
-  tells:stayFor(asks,10), // How long the box stays that asks about something that has just happened to the turtle.
+  tells:stayToTap(asks,10), // How long the box stays that asks about something that has just happened to the turtle.
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
-  quick:stayFor(asks,5),
   met:1, // An animal goes in the ocean book once it's been easy to see for this long.
   air:32, // The least oxygen. The low oxygen warning starts below this.
   danger:26, // No box while a shark or a jellyfish that stings is nearer than this,
@@ -88,7 +89,7 @@ const towards = (turtle,a)=>{
 export class What {
   subject = null; // The animal with a box now: its `kind`, where it is, and `m`, the animal itself. It's `gone` once it's out of view, and from the start if it's `quick`.
   age = 0; // How long its box has shown.
-  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #flash = null; #told = null; #reef = {id:null,kinds:new Set(),away:0};
+  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #past = 0; #flash = null; #told = null; #reef = {id:null,kinds:new Set(),away:0};
 
   constructor(known={},soon=false) {
     this.#known = known;
@@ -107,18 +108,19 @@ export class What {
     this.#reef = {id:null,kinds:new Set(),away:0};
   }
 
-  // `find` lists the animals about as {kind,m,x,depth,z,quick}, `shows` says whether "Show me" could go to one, `easy` says whether the player has a clear view of one, and
-  // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more, and `telling` is the same for something from recall(). Returns whether what's known
+  // `find` lists the animals about as {kind,m,x,depth,z,quick}, `easy` says whether the player has a clear view of one, and
+  // `reef` finds the id of the nearest reef. `quiet` is false while anything matters more, `telling` is the same for something from recall(), and `keep` for a box whose
+  // animal is out of view, which only something important ends. `crowded` is true while there's no room to draw the box. Returns whether what's known
   // has changed, so that it can be saved.
-  advance(turtle,dt,{find,easy,quiet,telling=quiet,reef=()=>null,shows=()=>false}) {
+  advance(turtle,dt,{find,easy,quiet,telling=quiet,keep=quiet,crowded=false,reef=()=>null}) {
     this.#wait -= dt;
     this.#since += dt;
-    if (this.subject) return this.#follow(turtle,dt,find,easy,this.subject.told ? telling : quiet,shows(this.subject));
+    if (this.subject) return this.#follow(turtle,dt,find,easy,{quiet:this.subject.told ? telling : quiet,keep,crowded});
     if (this.#told && (this.#told.left -= dt)<=0) this.#told = null;
     if (this.#told && telling) {
       this.subject = {...this.#told,gone:true};
       this.#told = this.#flash = null;
-      this.age = this.#lost = 0;
+      this.age = this.#lost = this.#past = 0;
       if (this.subject.kind in this.#known) return false;
       this.#known[this.subject.kind] = 0;
       return true;
@@ -161,12 +163,12 @@ export class What {
       if (!(flash.kind in this.#known)) this.#known[flash.kind] = 0;
       this.subject = {...flash,gone:true};
       this.#flash = null;
-      this.age = this.#lost = 0;
+      this.age = this.#lost = this.#past = 0;
       return true;
     }
     if (!next || this.#seen.get(next.kind)<offering.steady) return changed;
     this.subject = next;
-    this.age = this.#lost = 0;
+    this.age = this.#lost = this.#past = 0;
     return changed;
   }
 
@@ -203,11 +205,12 @@ export class What {
   }
 
   // Keep to the same animal. The divers are made again each frame, so theirs is the nearest one to where it was.
-  #follow(turtle,dt,find,easy,quiet,shows) {
+  #follow(turtle,dt,find,easy,{quiet,keep,crowded}) {
     const s = this.subject;
     if (s.quick) {
       this.age += dt;
-      return quiet && this.age<(s.told ? offering.tells : shows ? offering.helps : offering.quick) ? false : this.#end();
+      if (!crowded) this.#past += dt;
+      return (s.told ? quiet && this.age<offering.tells : keep && this.#past<offering.lingers) ? false : this.#end();
     }
     const same = find(s.kind).filter(a=>a.kind===s.kind), off = a=>Math.hypot(a.x-s.x,a.z-s.z,a.depth-s.depth);
     const now = same.find(a=>a.m===s.m) ?? same.filter(a=>off(a)<1.5).sort((a,b)=>off(a)-off(b))[0];
@@ -217,8 +220,8 @@ export class What {
     this.#lost = good && !s.gone ? 0 : this.#lost+dt;
     if (this.#lost>=offering.lost) s.gone = true;
     this.age += dt;
-    // The time after it's out of view isn't cut short by how long the box was there before.
-    if (quiet && this.#lost<offering.lost+(shows ? offering.helps : offering.lingers) && (this.age<offering.stays || shows && s.gone)) return false;
+    if (s.gone && !crowded) this.#past += dt;
+    if (s.gone ? keep && this.#past<offering.lingers : (this.#lost ? keep : quiet) && this.age<offering.stays) return false;
     return this.#end();
   }
 

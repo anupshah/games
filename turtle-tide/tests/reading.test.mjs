@@ -10,9 +10,10 @@ import { words as parade } from '../life/parade.js';
 import { littering, words as litter } from '../people/litter.js';
 import { words as current } from '../rides/current.js';
 import { words as race } from '../rides/race.js';
-import { prize, words as rides } from '../rides/rides.js';
+import { prize, riding, words as rides } from '../rides/rides.js';
 import { facts } from '../screen/animal-facts.js';
-import { reading, stayFor, timing } from '../screen/reading.js';
+import { closeup } from '../screen/look-closer.js';
+import { reading, stayFor, stayToTap, timing } from '../screen/reading.js';
 import { offering } from '../screen/what.js';
 import { guiding } from '../turtle/catching.js';
 import { asking as fish } from '../turtle/effort.js';
@@ -49,10 +50,30 @@ test('everything that goes away by itself stays long enough to read', () => {
     ['a challenge', asking.reads, asked],
     ['a distant challenge', asking.travelReads, asked],
     ['a challenge’s tick', asking.cheers, Object.values(praise).map(words => words+' +3 fish')],
-    ...['stays', 'lingers', 'helps', 'tells', 'quick'].map(name => ['a box about an animal, '+name, offering[name], boxes])
+    ...['stays', 'lingers', 'tells'].map(name => ['a box about an animal, '+name, offering[name], name === 'lingers' ? ['What was that?'] : boxes])
   ];
   for (const [name, time, texts] of times)
     for (const text of texts) assert.ok(time >= timing.arrive+reading(text)-1e-9, `${name} stays ${time} s, too short for “${text}”`);
+});
+
+test('something to tap that goes away by itself stays long enough to notice and reach, and not only to read', () => {
+  const questions = kinds => ['What is this?', 'What was that?', ...kinds.flatMap(([, f]) => f.asks ?? 'What is '+f.called+'?')];
+  const boxes = questions(Object.entries(facts)), passing = questions(Object.entries(facts).filter(([kind]) => kind !== 'hatch'));
+  // Every button outside a dialog, which waits for the player, is in one of these two lists.
+  const stays = ['met', 'help-button', 'cog', 'play', 'finish', 'again', 'pause', 'book', 'look']; // These don't go by themselves.
+  const timed = {
+    ask: [[offering.stays, offering.tells], boxes],
+    lingers: [[offering.lingers], passing], // The same button, once the turtle has swum past.
+    show: [[offering.stays, offering.lingers, offering.tells], ['Show me']],
+    seek: [[asking.stays-closeup.asks], ['Show me']],
+    retry: [[riding.offers], ['Try again Your best try counts']]
+  };
+  const buttons = file('../turtle-tide.html').replace(/<dialog[\s\S]*?<\/dialog>/g, '').match(/<button[^>]*>/g).map(tag => tag.match(/ id="([^"]+)"/)?.[1]);
+  assert.deepEqual(buttons.sort(), [...stays, ...Object.keys(timed).filter(id => id !== 'lingers')].sort(), 'Say here whether a new button goes away by itself. If it does, time it with stayToTap() from screen/reading.js.');
+  for (const [id, [times, texts]] of Object.entries(timed))
+    for (const time of times) for (const text of texts) assert.ok(time >= timing.arrive+reading(text)+timing.answer-1e-9, `${id} stays ${time} s, too short to tap “${text}”`);
+  assert.equal(stayToTap('What was that?'), stayFor('What was that?', 0, timing.answer));
+  assert.equal(stayToTap('Go', 20), 20);
 });
 
 test('words by the turtle stay until they’ve been read, however soon their speaker stops', () => {

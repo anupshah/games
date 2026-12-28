@@ -4068,13 +4068,13 @@ test('Show me goes back to an animal that the turtle has swum past, for as long 
   const {game, seen, live: {body, speeds}} = await besideOne(t), at = {depth: 3}, look = beside;
   let far = 20;
   globalThis.beside = (swim, add) => { look(swim, (kind, first) => { Object.assign(at, {x: body.x-far*Math.sin(body.heading), z: body.z+far*Math.cos(body.heading)}); add(kind, first, at); }); };
-  game.run(5);
+  game.run(1.6);
   assert.ok(seen.box.subject.gone && seen.box.shows && !seen.box.looking);
   far = 40;
-  game.run(2);
+  game.run(1);
   assert.ok(seen.box.subject.gone && !seen.box.shows);
   far = 20;
-  game.run(1.6);
+  game.run(1);
   assert.ok(seen.box.shows);
   const steps = speeds.length;
   game.press('KeyV');

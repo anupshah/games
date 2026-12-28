@@ -92,28 +92,33 @@ test('anything that matters more takes the box away at once, and it does not cou
   assert.equal(shown.subject, null);
 });
 
-test('once the turtle has swum past, there are a few seconds left to ask what that was', () => {
+// A box whose animal can be seen for `seen` seconds. Returns how long it then asks "What was that?" on the screen. The others are told how long it's been asking.
+function after(seen, {kind = 'nurse', quick = false, quiet = () => true, keep = () => true, crowded = () => false} = {}) {
   const what = new What({}, true);
-  let gone = 0, about = 0;
-  for (let i = 0; i < 600; i++) {
-    const easy = i < 180;
-    what.advance(turtle, 1/60, {find: () => easy ? [at('lionfish')] : [], easy: () => easy, quiet: true});
-    if (what.subject) about++;
-    if (what.subject?.gone) gone++;
+  let past = 0, shown = 0;
+  for (let i = 0; i < 1800; i++) {
+    const easy = i < seen*60, hidden = crowded(past);
+    what.advance(turtle, 1/60, {find: () => easy ? [{...at(kind), quick}] : [], easy: () => easy, quiet: quiet(past), keep: keep(past), crowded: hidden});
+    if (!what.subject?.gone) continue;
+    past += 1/60;
+    if (!hidden) shown += 1/60;
   }
-  assert.ok(Math.abs(gone/60-offering.lingers) < .1 && about > gone);
+  return shown;
+}
+
+test('once the turtle has swum past, there is the same time to ask what that was, however long the box was there before', () => {
+  for (const kind of ['nurse', 'octopus']) for (const [seen, quick] of [[2, false], [9.2, false], [9.2, true]]) {
+    const long = after(seen, {kind, quick});
+    assert.ok(Math.abs(long-offering.lingers) < .1, `${seen} ${kind} ${quick}: ${long}`);
+  }
 });
 
-test('a small animal that Show me can go back to has a box for longer after the turtle has swum past, however long it had one before', () => {
-  for (const seen of [180, 560]) for (const quick of [false, true]) {
-    const what = new What({}, true);
-    let gone = 0;
-    for (let i = 0; i < 1500; i++) {
-      const easy = i < seen;
-      what.advance(turtle, 1/60, {find: () => easy ? [{...at('octopus'), quick}] : [], easy: () => easy, quiet: true, shows: () => true});
-      if (what.subject?.gone) gone++;
-    }
-    assert.ok(Math.abs(gone/60-offering.helps) < .1, `${gone/60}`);
+test('only something important ends "What was that?" early, and its time waits while there is no room for the box', () => {
+  for (const [seen, quick] of [[2, false], [9.2, true]]) {
+    // A climb or a message, which would stop a new box from coming.
+    assert.ok(Math.abs(after(seen, {quick, quiet: past => !past})-offering.lingers) < .1);
+    assert.ok(after(seen, {quick, keep: past => past < 2}) < 2.1);
+    assert.ok(Math.abs(after(seen, {quick, crowded: past => past > 1 && past < 4})-offering.lingers) < .1);
   }
 });
 
@@ -273,7 +278,7 @@ const screens = [[390, 844], [844, 390], [320, 568], [1280, 800]];
 
 test('the link for the white coral asks about it first, on a tall screen and a wide one', () => {
   for (const screen of screens) {
-    const [[kind, from, to]] = past(Object.assign(swimmer(), bleaching.start), new What({}, true), 12, screen);
+    const [[kind, from, to]] = past(Object.assign(swimmer(), bleaching.start), new What({}, true), 20, screen);
     assert.equal(kind, 'coral', `${screen}`);
     assert.ok(from < 2.5 && to-from > 5, `${screen}: ${from} to ${to}`);
   }
@@ -337,7 +342,7 @@ test('flying fish have a box although they go past in a few seconds, near the st
     const flyers = new FlyingFish(seed, true), [box, ...more] = goBy({flyers}, flyers, openSea, screen, {seconds: 18});
     assert.equal(box?.kind, 'flyingfish', `${screen} ${seed}`);
     assert.ok(box.gone && box.from < 9, `${screen} ${seed}: ${box.from}`); // It says "What was that?" at once.
-    assert.ok(Math.abs(box.to-box.from-offering.quick) < .1);
+    assert.ok(Math.abs(box.to-box.from-offering.lingers) < .1);
     assert.equal(more.length, 0); // Once in a dive.
   }
 });
