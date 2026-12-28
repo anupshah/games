@@ -4159,12 +4159,40 @@ test('the page that reaches a goal wins a shell, once the find has gone into the
   assert.deepEqual(book.finds, []);
   found.push(kinds[14]);
   for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
-  assert.deepEqual([book.finds, globalThis.wore, saved.get('turtleTideShell'), saved.get('turtleTidePrizes')], [['You won a new shell!'], 'clown', 'clown', '15']);
+  assert.deepEqual([book.finds, globalThis.wore, saved.get('turtleTideShell'), saved.get('turtleTidePrizes')], [['You found 15 things and won the Clownfish shell!'], 'clown', 'clown', '15']);
   game.run(5);
   assert.equal(book.finds.length, 1);
   globalThis.wore = '';
   await load('', storage);
   assert.equal(globalThis.wore, 'clown');
+});
+
+test('no rainbow fish comes while a new shell’s card is up or just after it, and one cut short comes back', async t => {
+  const animals = Object.fromEntries(order.slice(0, 15).map(k => [k, 1]));
+  const seen = treats(t, {place: false}), advance = Race.prototype.advance;
+  // A rainbow fish is due all the time.
+  let offered = false;
+  Race.prototype.advance = function(body, time, options, ...rest) {
+    if (offered && !this.busy) this.wait = 0;
+    advance.call(this, body, time, options, ...rest);
+  };
+  t.after(() => { Race.prototype.advance = advance; globalThis.slowly = false; });
+  const game = await load('', {turtleTidePractice: '99', turtleTideAnimals: JSON.stringify(animals)}), book = globalThis.booked;
+  globalThis.slowly = true;
+  begin(game);
+  for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
+  assert.equal(book.finds.length, 1);
+  offered = true;
+  game.run(8);
+  assert.ok(book.finding && !seen.live.floating);
+  book.drop(); // As a danger does.
+  for (let i = 0; i < 40 && book.finds.length < 2; i++) game.frame();
+  assert.deepEqual([book.finds.length, book.finds[1], !!seen.live.floating], [2, book.finds[0], false]);
+  book.arrive();
+  game.run(1.5);
+  assert.ok(!seen.live.floating);
+  for (let i = 0; i < 1200 && !seen.live.floating; i++) game.frame();
+  assert.ok(seen.live.floating);
 });
 
 test('someone who passed goals before there were shells gets the best of them at the start of the next dive', async () => {
@@ -4173,7 +4201,7 @@ test('someone who passed goals before there were shells gets the best of them at
   assert.equal(globalThis.wore, 'olive');
   begin(game);
   for (let i = 0; i < 400 && !book.finds.length; i++) game.frame();
-  assert.deepEqual([book.finds, globalThis.wore], [['You won 3 new shells!'], 'rainbow']);
+  assert.deepEqual([book.finds, globalThis.wore], [['You found 40 things and won 3 new shells!'], 'rainbow']);
 });
 
 test('a new player with enough pages gets a shell only after “You’ve got it!” and the first finds', async () => {
@@ -4184,7 +4212,7 @@ test('a new player with enough pages gets a shell only after “You’ve got it!
     game.frame();
     if (book.finds.length < 4) assert.equal(globalThis.wore, 'olive');
   }
-  assert.deepEqual([book.finds[3], globalThis.wore], ['You won a new shell!', 'clown']);
+  assert.deepEqual([book.finds[3], globalThis.wore], ['You found 15 things and won the Clownfish shell!', 'clown']);
 });
 
 test('the golden shell brings one parade, which waits for “You’ve got it!” and is saved once it has been seen', async () => {

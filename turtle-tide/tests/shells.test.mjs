@@ -15,8 +15,10 @@ test('each shell is won once, as its goal is reached', () => {
   assert.deepEqual(names(due(29, 15)), []);
   assert.deepEqual(names(due(41, 15)), ['night', 'rainbow']);
   assert.deepEqual(names(due(55, 55)), []);
-  assert.match(words.won(due(41, 15)), /2 new shells/);
-  assert.match(words.won(due(50, 0)), /golden shell/);
+  assert.equal(words.won(due(15, 0)), 'You found 15 things and won the Clownfish shell!');
+  assert.equal(words.won(due(41, 15)), 'You found 40 things and won 2 new shells!');
+  assert.equal(words.won(due(50, 40)), 'You found 50 things! Here’s your golden shell.');
+  assert.equal(words.won(due(55, 50)), 'You found 55 things and won a golden star!');
 });
 
 test('a shell that was given stays, and one that wasn’t can’t be worn', () => {

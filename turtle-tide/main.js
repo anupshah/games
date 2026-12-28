@@ -1084,9 +1084,14 @@ const sheltered = ()=>inKelp(swim.x,swim.z,6);
 const whaling = ()=>faraway.kind==='humpbacks', distantShark = ()=>breeds.includes(faraway.kind);
 // Whether the turtle is swimming beside a whale or a whale shark.
 const gazing = ()=>faraway.friend.with || faraway.members.some(m=>m.face) || harmless.gazing;
+// A new shell has to be read, so nothing starts over its card or just after it. One that's due also gets a while of quiet to show in.
+const afterShell = 2, awaitShell = 10; // Seconds.
+let shellRead = 0, shellWait = 0; // The quiet left after a card, and how long a shell has waited for one.
+const owing = ()=>!novice() && due(filling.length,game.prizes).length>0;
+const hushed = ()=>shellRead>0 || owing() && (!!icon?.finding || shellWait<awaitShell);
 // Whether nothing is going on now, so that something new can start. What's only due doesn't count, and nor does anything that's far off
 // or that has already gone past. `own` is the one that's asking, and any others that it doesn't mind.
-const free = (...own)=>!pressing() && !snagged() && !gazing() && !crossing() && (own.includes(visit) || !visit.busy) && !leap.busy && !sheltered()
+const free = (...own)=>!hushed() && !pressing() && !snagged() && !gazing() && !crossing() && (own.includes(visit) || !visit.busy) && !leap.busy && !sheltered()
   && (own.includes(parade) || !parade.waiting) && [race,pod,mates,parade,harmless,wall,litter,paddlers,ships,rides,current].every(a=>own.includes(a) || !a.busy) && (own.includes(rides) || !rides.looking);
 // Whether anything as big as a ship is about: a fishing ship, a whale shark that's staying, or whales. They come one at a time, because
 // the view swings round to whichever is close, and two at once would take it from each other.
@@ -1291,7 +1296,7 @@ function ride(across) {
 }
 // The great current. It only takes the turtle when nothing is going on that it would carry the turtle into, or away from.
 function sweep(across,down) {
-  const open = !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
+  const open = !hushed() && !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
     && !race.busy && !visited() && !gazing() && !parade.busy;
   swim.lean = current.lean+ships.lean+leap.lean;
   current.advance(swim,{open,across,down,warned:!!air.warning,still:gentle.matches,few:economy,hand:game.steering!=='keys',time},(event,what)=>{
@@ -1464,7 +1469,7 @@ function invite() {
   const group = encounters.current, showing = hints.from==='play', read = showing && hints.age>=timing.arrive+reading(hints.text);
   if (read) game.update({joined:1});
   invitation.advance({showing,read,met:!game.joined && playmates().some(m=>from(swim,m).away<befriending.near && inPicture(swim,m.x,m.depth,m.z)),
-    clear:!pressing() && !snagged() && !race.busy && !rides.busy && !current.on && !visited() && !wall.busy && !parade.busy && !menaced() && !(group && rules[group.kind].danger) && cheer<=0 && !effort.asks},step);
+    clear:!hushed() && !pressing() && !snagged() && !race.busy && !rides.busy && !current.on && !visited() && !wall.busy && !parade.busy && !menaced() && !(group && rules[group.kind].danger) && cheer<=0 && !effort.asks},step);
   hints.say('play',invitation.words);
 }
 
@@ -1545,7 +1550,10 @@ if (!study) game.watch('phase',phase=>{
 const pressed = ()=>air.warning || snagged() || race.busy || rides.busy || current.on || !!visit.state || menaced() || !!hints.text || cheer>0 || leap.busy || risky({encounters,wall},swim);
 const showtime = ()=>!entering && since>=settling && !pressed() && !effort.look && !effort.asks && !wonder.subject && !challenge.now && !gazing();
 // Show the next of the first finds, once nothing matters more.
-function introduce() {
+function introduce(dt) {
+  shellRead = Math.max(0,shellRead-dt);
+  // A race or a ride can't be cut short, so the wait starts again after one.
+  shellWait = !owing() || icon.finding || race.busy || rides.busy || current.on ? 0 : shellWait+dt;
   if (icon.finding) {
     if (pressed()) icon.drop();
     return;
@@ -1571,11 +1579,14 @@ function prize() {
   for (const side of [-1,0,1]) fx.burst({x:x+side*Math.cos(swim.yaw)+.5*Math.sin(swim.yaw),y:y+.25,z:z+side*Math.sin(swim.yaw)-.5*Math.cos(swim.yaw)});
   audio.rainbow();
   effort.cheer();
-  icon.find(picture,'',()=>game.update({prizes:best.at}),prizes.won(won));
+  icon.find(picture,'',()=>{
+    shellRead = afterShell;
+    game.update({prizes:best.at});
+  },prizes.won(won));
 }
 function curious(dt) {
   const sea = {encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships};
-  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:since>=settling && (wonder.subject || !fresh.length && !winning().length) && calm() && !challenge.fresh && !challenge.nearly(swim),telling:since>=settling && unhurried(),reef:()=>reefHere(swim),shows:showable});
+  const changed = wonder.advance(swim,dt,{find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position),quiet:since>=settling && !hushed() && (wonder.subject || !fresh.length && !winning().length) && calm() && !challenge.fresh && !challenge.nearly(swim),telling:since>=settling && unhurried(),reef:()=>reefHere(swim),shows:showable});
   if (changed && real) keepAnimals(known);
   // Everything the book has a page for.
   const size = Object.keys(known).length+chart.found.size;
@@ -1587,7 +1598,7 @@ function curious(dt) {
     if (added.length>first.length) icon.bounce();
   }
   since = novice() ? 0 : since+dt;
-  introduce();
+  introduce(dt);
   suggest(sea,dt);
   const {x,y,z} = camera.position;
   glance.offer(wonder.subject,whereabouts,swim,{x,z,depth:-y},camera.aspect,dt);
@@ -1599,7 +1610,7 @@ function suggest(sea,dt) {
   const {current:group} = encounters, fish = shoal.nearby;
   const safe = !entering && !parade.busy && !parade.waiting && !snagged() && !ships.busy && !rides.busy && !current.on && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
     && !(group && rules[group.kind].danger) && since>=settling;
-  const event = challenge.advance(swim,dt,{safe,alone:safe && !icon.finding && !winning().length && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,book:filling,beaches:()=>paddlers.destinations,rays:()=>swim.z>-115 && !('stingray' in known) ? raysNear(swim) : [],fish,
+  const event = challenge.advance(swim,dt,{safe,alone:safe && !hushed() && !icon.finding && !winning().length && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,book:filling,beaches:()=>paddlers.destinations,rays:()=>swim.z>-115 && !('stingray' in known) ? raysNear(swim) : [],fish,
     find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position)});
   if (event!=='done') return;
   wonder.drop();

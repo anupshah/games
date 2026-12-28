@@ -20,7 +20,13 @@ export const fitting = (name,count,prizes)=>owned(count,prizes).some(s=>s.name==
 export const words = {
   title:'My shells',
   parade:'Celebrate again',
-  won:won=>({gold:'You won the golden shell!',star:'You won a golden star!'})[won.at(-1).name] ?? (won.length>1 ? 'You won '+won.length+' new shells!' : 'You won a new shell!'),
+  won:won=>{
+    const {name,at,called} = won.at(-1), found = 'You found '+at+' things';
+    // The parade says that the golden shell has been won, straight after this.
+    if (name==='gold') return found+'! Here’s your golden shell.';
+    if (name==='star') return found+' and won a golden star!';
+    return found+' and won '+(won.length>1 ? won.length+' new shells!' : 'the '+called+' shell!');
+  },
   locked:at=>'Find '+at,
   picture:called=>called+' shell',
   hidden:at=>'A shell to win. Find '+at
