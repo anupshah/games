@@ -3,7 +3,7 @@ import { hulk, net, rides as plans, riding, sheets, stream } from './rides.js';
 import { smooth } from '../sea/sand.js';
 import { declare, pool, sculpt, surface } from '../sculpt.js';
 import { cell, strung, twisted } from '../people/trawler-bodies.js';
-import { vortex } from './vortex.js';
+import { flecks, swirl, vortex } from './vortex.js';
 import { haze } from '../sea/water.js';
 import { shipBody, shipPaint } from '../sea/wreck-bodies.js';
 
@@ -21,6 +21,10 @@ const old = {name:'hulk', form:'wreck', seed:99, sand:hulk.floor, bank:[13,21], 
   pieces:[{from:.18, to:.886, x:0, z:0, yaw:0, heel:0, sunk:0, left:[[.18,.8],[.3,.98],[.5,.86],[.7,1],[.886,.8]], right:[[.18,.95],[.35,.84],[.6,1],[.886,.86]]}],
   way:[[0,12],[0,-12]], loose:[], dens:[]};
 const stern = 10.88;
+
+// The flecks of foam in the water, as in vortex.js. They stay out near the side and fade before the far rings, so they never hide the way ahead.
+const foam = {along:54, out:[.55,1.1], fades:22};
+const calmly = 3; // With reduced motion the water doesn't turn, and goes by this fast.
 
 // A pillar from the bed of the sea almost to the top, 1 m from its middle to its side and with its top at 0. The ledges are in metres down.
 function pillar() {
@@ -123,7 +127,13 @@ export function rideBodies(scene,solid,uniforms) {
   lights.layers.set(1);
   scene.add(lights);
 
-  const swirling = vortex(scene,uniforms); // Round the whole stream.
+  const swirling = vortex(scene,uniforms), spray = flecks(scene,Math.max(...plans.map(plan=>plan.rough.flecks))); // Round the whole stream.
+  // It turns against its bands, so that a turtle that swims past them sees them turn faster and not slower.
+  function flood(way,s,{rough},{long,much,time,still,few}) {
+    const water = {long,radius:stream.wide,flow:still ? s-calmly*time : swirl.flows*time,spin:still ? 0 : -(rough.spins*time%1)};
+    swirling.draw(way,s,{...water,much,foam:rough.foam,wind:still ? 0 : 1/rough.pitch});
+    spray.draw(way,s-swirl.behind,{...foam,...water,many:Math.round(rough.flecks/(few ? 2 : 1)),much,still});
+  }
 
   const pools = [hoops,floats,ropes,rocks,sheetsOf], matrix = new THREE.Matrix4(), x = new THREE.Vector3(), y = new THREE.Vector3(), z = new THREE.Vector3(), up = new THREE.Vector3(0,1,0);
   const world = (way,s,side,depth)=>{ const p = way.point(s,side,0); return new THREE.Vector3(p.x,-depth,p.z); };
@@ -217,7 +227,7 @@ export function rideBodies(scene,solid,uniforms) {
     }
   }
   return {
-    draw({ring,ride},swim,time,still) {
+    draw({ring,ride},swim,time,still,few) {
       if (!ring && !ride && !hoops.mesh.visible && !swirling.mesh.visible) return;
       for (const p of pools) p.clear();
       lights.count = 0;
@@ -227,7 +237,7 @@ export function rideBodies(scene,solid,uniforms) {
       if (ring) {
         const alpha = smooth(0,riding.fades,ring.age)*smooth(riding.fades,0,ring.leaving), beat = still ? 0 : .025*Math.sin(time*2.2);
         door(ring,alpha,1+beat);
-        swirling.draw(ring.way,0,{long:1e3,radius:stream.wide,much:.8*alpha,time,still});
+        flood(ring.way,0,plans[ring.n],{long:1e3,much:.8*alpha,time,still,few});
         lay(ring.way,plans[ring.n].things);
         draft();
       } else if (ride) {
@@ -254,11 +264,12 @@ export function rideBodies(scene,solid,uniforms) {
           const size = g.r*(1+(g.passed && !still ? .9*g.passed : next && !still ? .02*Math.sin(time*5) : 0));
           hoopAt(g,size,g.missed ? dim : next ? white : gold,coming*gone*(next || g.passed ? 1 : .8)*smooth(sight.ahead,sight.ahead-14,on),i===last ? 1 : 0);
         });
-        swirling.draw(ride.way,ride.s,{long:ride.plan.long,radius:stream.wide,much:fading,time,still});
+        flood(ride.way,ride.s,ride.plan,{long:ride.plan.long,much:fading,time,still,few});
       } else {
         laid = null;
         parts = [];
         swirling.hide();
+        spray.hide();
       }
       for (const p of pools) p.done();
       lights.visible = lights.count>0;

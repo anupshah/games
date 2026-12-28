@@ -1,7 +1,7 @@
 import { capacity } from '../turtle/air.js';
 import { resting } from '../turtle/energy.js';
 import { center } from '../sea/outcrops.js';
-import { stronger } from '../rides/rides.js';
+import { mostAir } from '../rides/rides.js';
 import { clamp } from '../sea/sand.js';
 import { swimmer } from '../turtle/swim.js';
 
@@ -28,7 +28,7 @@ export function parse(text) {
     const d = JSON.parse(text), {x,z,depth,heading,air,energy,score,caught,lasted,time,seed,rides=[],waits={}} = d;
     const good = d.version===saving.version && typeof d.id==='string' && count(d.at)
       && number(x,-farthest,farthest) && number(z,-farthest,farthest) && number(depth,0,100) && number(heading,-longest,longest)
-      && number(air,0,capacity+stronger.oxygen+1) && number(energy,0,1) && count(score) && score<=longest && number(lasted,0,longest) && number(time,0,longest)
+      && number(air,0,capacity+mostAir+1) && number(energy,0,1) && count(score) && score<=longest && number(lasted,0,longest) && number(time,0,longest)
       && Number.isSafeInteger(seed) && !!waits && typeof waits==='object' && Object.values(waits).flat().every(w=>w===null || typeof w==='boolean' || number(w,-longest,longest)) && Array.isArray(rides) && rides.every(count) && Array.isArray(caught) && caught.length<=score && caught.every(id=>typeof id==='string');
     return good ? d : null;
   } catch { return null; }

@@ -16,23 +16,21 @@ const format = seconds=>Math.floor(seconds/60)+':'+String(seconds%60).padStart(2
 const pictures = {
   ring:'<svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>',
   fish:'<svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>',
+  air:'<svg class="bubbles" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="6.5"/><circle cx="18.5" cy="6" r="3.5"/></svg>',
   energy:'<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>'
 };
-const picture = /:(ring|fish|energy): ?/g;
+const picture = /:(ring|fish|air|energy): ?/g;
 // The pictures for the next goal, for a player who can't read the words yet.
 const book = '<svg class="pages" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg>';
-const air = '<svg class="bubbles" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="14" r="7"/><circle cx="18" cy="6" r="3.5"/><path d="M7 12q1-3 4-3"/></svg>';
 const aims = {
   shell:({left})=>book+'<b>+'+left+'</b>',
   ride:({n})=>'<span class="ride">'+pictures.ring+'<b>'+n+'</b></span>',
-  rings:({more})=>pictures.ring.repeat(more)+'<b>→</b>'+air
+  rings:({more})=>pictures.ring.repeat(more)+'<b>→</b>'+pictures.air
 };
-// A line that starts with a plus is something the player has won.
+// A line with a plus at the start, or after its picture, is something the player has won.
 const draw = text=>text.split('\n').map(line=>{
   const drawn = line.replace(picture,(_,name)=>pictures[name]+' ');
-  // The energy bar shows this last part, so it's only said.
-  const longer = line.endsWith(' oxygen') ? '<span class="said">, and your energy lasts longer</span>' : '';
-  return line.startsWith('+') ? '<b class="won">'+drawn+longer+'</b>' : drawn;
+  return /^(:\w+: )?\+/.test(line) ? '<b class="won">'+drawn+'</b>' : drawn;
 }).join('\n');
 
 export function bindHUD(game,study) {
@@ -134,7 +132,7 @@ export function bindHUD(game,study) {
     info.hidden = message===undefined;
     info.textContent = phase==='break' ? rest(game.seconds) : message ?? '';
     loops.hidden = phase!=='ready' || !game.loops || choice==='sure';
-    loops.innerHTML = loops.hidden ? '' : bestRings(game.loops,game.extra);
+    loops.innerHTML = loops.hidden ? '' : bestRings(game.loops,game.extra,game.stamina);
     const open = ['ready','paused','break','rested'].includes(phase); // The dive hasn't ended.
     result.textContent = [
       game.score && game.score+' fish',
@@ -148,10 +146,10 @@ export function bindHUD(game,study) {
     if ([document.body,element('pause'),finish,play,title].includes(document.activeElement)) (action ? play : title).focus({preventScroll:true});
   }
   // Each ride's best number of rings, with a circle that fills up, and what they give.
-  const bestRings = (all,extra)=>'<span aria-hidden="true">'+all.map(([rings,of])=>'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/>'
+  const bestRings = (all,extra,stamina)=>'<span aria-hidden="true">'+all.map(([rings,of])=>'<svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18"/>'
     +(rings ? '<circle class="got" cx="22" cy="22" r="18" pathLength="100" stroke-dasharray="'+Math.round(100*rings/of)+' 100"/>' : '')+'<text x="22" y="28">'+rings+'</text></svg>').join('')+'</span>'
-    +'<span class="said">Most rings: '+all.map(([rings,of],i)=>'ride '+(i+1)+', '+rings+' of '+of).join('; ')+'. </span>'
-    +'<b>'+(extra ? '+'+extra+' second'+(extra===1 ? '' : 's')+'\nof oxygen' : 'Rings make\nyou stronger!')+'</b>';
+    +'<span class="said">Most rings: '+all.map(([rings,of],i)=>'training ride '+(i+1)+', '+rings+' of '+of).join('; ')+'. </span>'
+    +'<b>'+(extra ? 'Your training made you fitter!\n+'+extra+' second'+(extra===1 ? '' : 's')+' of oxygen\n+'+stamina+' seconds of energy' : 'Get more rings for\nmore oxygen and energy!')+'</b>';
   // A shell's picture is drawn for it, and goes after how many to find.
   function aimAt(goal) {
     aim.hidden = !goal;

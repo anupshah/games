@@ -8,6 +8,7 @@ import { advance, bottom, deepest, roomFor, sandDepth, step, swimmer, verticalRa
 import { lowAir } from '../turtle/heartbeat.js';
 import { inKelp } from '../sea/kelp.js';
 import { level } from '../rides/way.js';
+import { swept } from '../sound/ride-music.js';
 
 // Someone swimming. `steer` gives [across, down] from how long it has been, and `watch` sees every step.
 function swim(body, current, seconds, {steer = () => [0, 0], watch = () => {}, until = () => false, speed = 4, ...options} = {}) {
@@ -204,7 +205,7 @@ test('it bursts where the turtle breaks through its side, less with reduced moti
     const {burst} = current;
     assert.deepEqual(heard, ['in']);
     assert.ok(burst.into && burst.side && burst.strong === !still && Math.abs(Math.hypot(burst.x, burst.down) - river.wide) < 1);
-    assert.equal(current.number, 4);
+    assert.equal(current.number, swept);
     swim(body, current, 1, {still});
     assert.ok(Math.abs(current.since - 1) < .1 && burst.age > .9);
     swim(body, current, 6, {still, steer: () => [1, 0], until: (_, c) => !c.on});

@@ -1,24 +1,93 @@
 import * as THREE from 'three';
-import { smooth } from '../sea/sand.js';
+import { send as upload } from '../sculpt.js';
+import { between, smooth } from '../sea/sand.js';
 import { haze } from '../sea/water.js';
 
-// Water that swirls round a stream, as seen from inside: a tunnel of long bands that wind round its edge, turn slowly and move along with it. It's
+// Water that swirls round a stream, as seen from inside: a tunnel of long bands that wind round its edge, turn and move along with it. It's
 // one mesh, bent to follow the stream on each frame, so it works for any `way` like the one in rides.js. Distances are in metres.
 export const swirl = {
   behind:9, ahead:62, // How much of the stream it's drawn along, from the turtle.
   pitch:56, // How far along a band goes round once. Longer is calmer, because the turtle swims past them.
-  spins:.035, flows:4, // How many times a second it turns, and how fast it moves along.
+  flows:4, // How fast it moves along.
   wide:1.06, // How wide it is, next to the stream.
   clear:[2.5,9], fades:[30,54], // It's faint this near the camera and gone by the first of these, and it fades out over the other two, so it never hides what's ahead.
   bright:.56,
-  top:[.15,1.5], // It fades out this far under the top of the water.
-  foam:0 // How much white foam there is on it.
+  frothy:[9,27], // Its white foam fades out over these, so that the rings and nets ahead have dark water behind them.
+  top:[.15,1.5] // It fades out this far under the top of the water.
 };
 const rings = 40, sides = 40;
 
+// A set of `n` streaks. Each has a place, a width, half of its length and which way that goes, and how bright it is.
+export function streaked(scene,n) {
+  const spots = new Float32Array(n*4), ways = new Float32Array(n*4), geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
+  const [spot,going] = [spots,ways].map(a=>new THREE.InstancedBufferAttribute(a,4).setUsage(THREE.DynamicDrawUsage));
+  geometry.setAttribute('spot',spot); // Where it is, and how wide.
+  geometry.setAttribute('going',going); // Which way it goes, as long as it is, and how bright.
+  geometry.instanceCount = n;
+  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
+    vertexShader:`
+      attribute vec4 spot, going;
+      varying vec2 v;
+      varying float bright;
+      void main() {
+        vec4 a = viewMatrix*vec4(spot.xyz-going.xyz,1.), b = viewMatrix*vec4(spot.xyz+going.xyz,1.), p = mix(a,b,.5+.5*position.y);
+        float far = length(p.xyz);
+        bright = going.w*smoothstep(1.2,3.5,-max(a.z,b.z))*exp(-.3*(${haze('far')}));
+        vec2 along = b.xy/min(-.1,b.z)-a.xy/min(-.1,a.z);
+        along = length(along)>1e-5 ? -normalize(along) : vec2(0.,1.);
+        // Far ones stay wide enough to see.
+        p.xy += (vec2(-along.y,along.x)*position.x+along*position.y)*(spot.w+.0016*-p.z);
+        v = position.xy;
+        gl_Position = projectionMatrix*p;
+      }`,
+    fragmentShader:`
+      varying vec2 v;
+      varying float bright;
+      void main() {
+        float shape = (1.-smoothstep(.2,1.,abs(v.x)))*(1.-v.y*v.y);
+        if (shape*bright<.01) discard;
+        gl_FragColor = vec4(.93,1.,1.,shape*bright);
+      }`}));
+  Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
+  mesh.layers.set(1);
+  scene.add(mesh);
+  return {mesh,spots,ways,send(count) { geometry.instanceCount = count; upload(count,spot,going); }};
+}
+
+// Flecks of foam that go along and round with the water, `most` of them at once. `long` and `wide` are the sizes of one.
+const fleck = {long:[.2,1.7], wide:[.04,.12], bright:.95};
+export function flecks(scene,most) {
+  const {mesh,spots,ways,send} = streaked(scene,most);
+  const own = Array.from({length:most},(_,i)=>[i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,(i*.6180340+.11)%1]);
+  return {
+    hide() { mesh.visible = false; },
+    // `many` of them fill the stream for `along` metres on from `from`, and fade out over the last `fades` of those. `out` is how far from the
+    // middle they are, as a share of the way to the side. The rest is as in vortex(). A negative `spin` goes round the other way.
+    draw(way,from,{many,along,out:apart,fades,long,radius,much,flow,spin,still}) {
+      mesh.visible = much>.01;
+      if (!mesh.visible) return;
+      for (let i=0; i<many; i++) {
+        const [a,b,c,d] = own[i];
+        const s = from+(((a*along+flow-from)%along)+along)%along, angle = 2*Math.PI*(b+spin), out = radius*between(apart,Math.sqrt(c));
+        const {x,z,yaw} = way.at(s), side = out*Math.cos(angle), depth = way.level(s)+out*Math.sin(angle), k = i*4;
+        const half = between(fleck.long,d*d)/2, turn = still ? 0 : (spin<0 ? -.35 : .35)*out/radius*half;
+        spots[k] = x+side*Math.cos(yaw);
+        spots[k+1] = -Math.max(.2,depth);
+        spots[k+2] = z+side*Math.sin(yaw);
+        spots[k+3] = between(fleck.wide,a);
+        ways[k] = Math.sin(yaw)*half-Math.sin(angle)*Math.cos(yaw)*turn;
+        ways[k+1] = -Math.cos(angle)*turn;
+        ways[k+2] = -Math.cos(yaw)*half-Math.sin(angle)*Math.sin(yaw)*turn;
+        ways[k+3] = much*fleck.bright*(.45+.55*d)*smooth(0,6,s-from)*smooth(along,along-fades,s-from)*smooth(-2,4,s)*smooth(long+3,long-8,s)*smooth(.2,1.2,depth);
+      }
+      send(many);
+    }
+  };
+}
+
 // `look` can have other values, for a stream of another kind.
 export function vortex(scene,{ripple},look) {
-  const {pitch,clear,fades,bright,wide:wider,top,foam} = {...swirl,...look};
+  const {pitch,clear,fades,frothy,bright,wide:wider,top} = {...swirl,...look};
   const many = (rings+1)*(sides+1), points = new Float32Array(many*3), marks = new Float32Array(many*3), faces = [];
   for (let i=1; i<=rings; i++) for (let k=1; k<=sides; k++) {
     const at = i*(sides+1)+k, before = at-sides-1;
@@ -29,7 +98,7 @@ export function vortex(scene,{ripple},look) {
   geometry.setAttribute('position',position);
   geometry.setAttribute('mark',mark); // How far round, how far along and how bright.
   geometry.setIndex(faces);
-  const uniforms = {ripple,spin:{value:0},flow:{value:0},outside:{value:0},wind:{value:1/pitch}};
+  const uniforms = {ripple,spin:{value:0},flow:{value:0},outside:{value:0},wind:{value:1/pitch}, foam:{value:0}};
   const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({
     uniforms, transparent:true, depthWrite:false, side:THREE.DoubleSide,
     vertexShader:`
@@ -45,7 +114,7 @@ export function vortex(scene,{ripple},look) {
       }`,
     fragmentShader:`
       uniform sampler2D ripple;
-      uniform float spin, flow, outside, wind;
+      uniform float spin, flow, outside, wind, foam;
       varying vec3 v, at;
       varying float far;
       void main() {
@@ -60,11 +129,11 @@ export function vortex(scene,{ripple},look) {
         float arms = .5+.5*sin(6.2832*(turn*4.+.35*(soft-.5)));
         float cover = .55*arms*arms*arms+.75*smoothstep(.50,.74,thin)*(.35+.65*arms)+.10*smoothstep(.4,.7,soft);
         float white = smoothstep(.5,.75,thin);
-        ${foam ? `// Clumps of foam that are short enough to be seen going by.
+        // Clumps of foam that are short enough to be seen going by.
         float clumps = texture2D(ripple,vec2(turn*7.+.2,on*.05)).b*.6+texture2D(ripple,vec2(turn*3.,on*.021+.3)).b*.4;
-        float foam = smoothstep(.50,.66,clumps)*(.4+.6*arms);
-        cover += ${foam.toFixed(2)}*foam;
-        white = max(white,foam);` : ''}
+        float froth = smoothstep(.50,.66,clumps)*(.4+.6*arms)*smoothstep(${frothy[1].toFixed(1)},${frothy[0].toFixed(1)},far);
+        cover += foam*froth;
+        white = max(white,froth*min(1.,foam));
         cover *= ${bright.toFixed(2)}*seen*exp(-.3*(${haze('far')}));
         if (cover<.008) discard;
         gl_FragColor = vec4(mix(vec3(.50,.86,.97),vec3(.90,1.,1.),white),cover);
@@ -77,10 +146,10 @@ export function vortex(scene,{ripple},look) {
   return {
     mesh,
     hide() { mesh.visible = false; },
-    // `s` is how far along the `way` the turtle is, `long` how long that is, `radius` how wide, and `much` from 0 to 1. With reduced motion,
-    // `still`, it stays the same all round the turtle. `behind` is more for one that's seen from `outside`, which is from 0 to 1.
+    // `s` is how far along the `way` the turtle is, `long` how long that is, `radius` how wide, and `much` from 0 to 1. `behind` is
+    // more for one that's seen from `outside`, which is from 0 to 1. `foam` is how much white foam there is on it.
     // `flow` is how far the water has moved along, `spin` how many times it has gone round, and `wind` how many times the bands go round in a metre.
-    draw(way,s,{long,radius,much,time,still,behind=swirl.behind,outside=0,flow=still ? s : swirl.flows*time,spin=still ? 0 : swirl.spins*time%1,wind=1/pitch}) {
+    draw(way,s,{long,radius,much,flow,spin,foam=0,behind=swirl.behind,outside=0,wind=1/pitch}) {
       mesh.visible = much>.01;
       if (!mesh.visible) return;
       const wide = radius*wider;
@@ -103,6 +172,7 @@ export function vortex(scene,{ripple},look) {
       uniforms.flow.value = flow;
       uniforms.spin.value = spin;
       uniforms.wind.value = wind;
+      uniforms.foam.value = foam;
     }
   };
 }

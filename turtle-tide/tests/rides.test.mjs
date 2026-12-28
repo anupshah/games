@@ -2,12 +2,13 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { ease } from '../turtle/catching.js';
 import { spheres } from '../life/encounters.js';
-import { fastest, slowest } from '../turtle/energy.js';
+import { Energy, fastest, plenty, slowest } from '../turtle/energy.js';
 import { randomSource } from '../sea/outcrops.js';
 import { lasts, pace as racing } from '../rides/race.js';
 import { capacity } from '../turtle/air.js';
-import { choose, drifting, extraAir, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides/rides.js';
+import { choose, drifting, extraAir, extraEnergy, lasting, ringsIn, stronger, hits, hulk, lay, most, net, pace, prize, rides, Rides, riding, sheets, starsFor, stream, touch, words } from '../rides/rides.js';
 import { turned } from '../sea/sand.js';
+import { reading, timing } from '../screen/reading.js';
 import { advance, clearLine, deepest, from, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
 import { twist, Way } from '../rides/way.js';
 import { go, rider } from './rider.mjs';
@@ -339,27 +340,31 @@ test('stars, words and prices', () => {
     assert.equal(starsFor(ride, most(ride)), 3);
   }
   assert.equal(words.stars(2), '★★☆');
-  const loops = {rings: 18, of: 22, had: 6, extra: 3};
-  assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true, ...loops}), '★★★\n:ring: 18 of 22 rings\n:fish: 80 fish! New best!\n+3 seconds of oxygen');
-  assert.equal(words.over({stars: 1, score: 20, best: 80, fresh: false, ...loops, had: 20}), '★☆☆\n:ring: 18 of 22 rings\n:fish: 20 fish! Best 80\nBeat 20 rings to get stronger!');
+  const loops = {rings: 18, of: 22, had: 6, extra: 3, energy: 16};
+  const fitter = 'You beat your best by 12 rings! That made you fitter, so you can swim for longer:\n:air: +3 seconds of oxygen\n:energy: +16 seconds of energy';
+  assert.equal(words.over({stars: 3, score: 80, best: 80, fresh: true, ...loops}), '★★★\n:ring: 18 of 22 rings\n:fish: 80 fish! New best!\n'+fitter);
+  // A try that wins nothing says why, and what would.
   const won = values => words.won({...loops, ...values});
-  assert.equal(won({extra: 1}), '+1 second of oxygen');
-  assert.equal(won({extra: 0}), '+ a little more oxygen');
-  assert.equal(won({had: 18}), 'Beat 18 rings to get stronger!');
-  assert.equal(won({rings: 1, had: 1}), 'Beat 1 ring to get stronger!');
-  assert.equal(won({rings: 0, had: 0}), 'Each ring makes you stronger!');
-  assert.equal(won({rings: 22, had: 22}), 'You have every ring!');
-  assert.equal(words.seen(1, false), 'Swim through the ring!\n:ring: Rings make you stronger!');
-  assert.equal(words.seen(2, true), 'Fast ride 2!\n:ring: Rings make you stronger!');
-  assert.equal(words.seen(2, true, true), 'Fast ride 2!\nSwim through the ring');
+  assert.match(won({had: 0, extra: 1}), /^Your training ride made you fitter.*\n:air: \+1 second of oxygen\n/);
+  assert.match(won({extra: 0}), /\n:air: \+ a little more oxygen\n:energy: \+16 seconds of energy$/);
+  assert.match(won({had: 18}), /^No extra oxygen or energy this time\. Rings make you fitter, not fish\. Get more than 18 rings to win more!$/);
+  assert.match(won({rings: 1, had: 1}), /more than 1 ring to win/);
+  assert.match(won({rings: 0, had: 0}), /^No extra oxygen or energy yet\. Rings make you fitter, not fish\./);
+  assert.match(won({rings: 22, had: 22}), /^You’ve had every ring here before/);
+  // Before a ride, they say what it's for.
+  assert.match(words.seen(1, {known: false, of: 15}), /Swim through the ring to train!\nTraining gives you more oxygen and energy$/);
+  assert.match(words.seen(2, {known: true, had: 0, of: 19}), /^Training ride 2!\n:ring: Get rings for more oxygen and energy$/);
+  assert.match(words.seen(2, {known: true, had: 9, of: 19}), /Get more than 9 rings for more oxygen and energy$/);
+  assert.match(words.seen(2, {known: true, had: 19, of: 19}), /You have all its rings/);
   const more = values => words.another({stars: 2, top: 72, best: 72, added: 0, ...loops, ...values});
-  const around = middle => '★★☆\n:ring: 18 of 22 rings\n:fish: '+middle+'\n+3 seconds of oxygen';
+  const around = middle => '★★☆\n:ring: 18 of 22 rings\n:fish: '+middle+'\n'+fitter;
   assert.equal(more({score: 84, added: 12}), around('84 fish! New best!'));
   // Better than the first one in this dive, but not than one in another dive.
   assert.equal(more({score: 84, added: 12, best: 100}), around('84 fish! 12 more!'));
   assert.equal(more({score: 40}), around('40 fish. Best 72'));
   assert.equal(more({score: 40, best: 100}), around('40 fish. Best this dive 72'));
-  assert.equal(more({stars: 0, score: 9}), ':fish: 9 fish. Best 72');
+  assert.equal(more({stars: 0, score: 9}), ':fish: 9 fish. Best 72\n'+words.early);
+  assert.equal(more({stars: 0, score: 9, top: 0}), ':fish: 9 fish\n'+words.early);
   assert.ok(prize.hit <= prize.ring);
   // The turtle's own speed on a ride is near what a well fed one has, whatever its energy is.
   for (const ride of rides) assert.ok(ride.own > slowest && ride.own <= fastest + .5);
@@ -534,7 +539,7 @@ test('only the best try of a ride counts, whether it is finished or left', () =>
   assert.equal(again(0).added, 0);
   assert.match(results.at(-1), /Best (this dive )?90/);
   assert.equal(again(1).added, 0);
-  assert.match(results.at(-1), /^:fish: \d+ fish\. Best (this dive )?90$/);
+  assert.match(results.at(-1), /^:fish: \d+ fish\. Best (this dive )?90\nYou left early/);
   assert.deepEqual(r.counted.slice(1), [0, 0]);
 });
 test('in a first try the fish count along the way, and leaving it keeps them', () => {
@@ -552,14 +557,16 @@ test('in a first try the fish count along the way, and leaving it keeps them', (
     });
     assert.equal(r.counted[0], counted);
   }
-  assert.ok(counted > 0 && left.added === 0 && !r.result);
+  assert.ok(counted > 0 && left.added === 0 && r.result.endsWith(words.early));
 });
 test('the offer goes by itself, and is never there when it could not happen', () => {
   const {r, swim, heard} = after(1);
   swim(riding.offers - .1);
   assert.ok(r.offering);
   swim(.3);
-  assert.ok(!r.offering && !r.busy);
+  assert.ok(!r.offering);
+  swim(prize.shown - riding.offers);
+  assert.ok(!r.result && !r.busy);
   r.retry();
   swim(1);
   assert.ok(!heard.includes('again') && !r.veil);
@@ -576,8 +583,8 @@ test('only the most rings in one finished try of each ride count, and every ring
   assert.deepEqual([[], [{best: 80, stars: 2}], [undefined, {rings: 4}], [{rings: 15}, {rings: 19}, {rings: 22}], [{rings: 99}]].map(ringsIn), [0, 0, 4, 56, 15]);
   assert.deepEqual([0, 28, 56].map(extraAir), [0, stronger.oxygen/2, 15]);
   assert.equal(capacity + extraAir(56), 105);
-  assert.deepEqual([0, 28, 56].map(lasting), [1, 1.125, 1.25]);
-  for (const [had, says] of [[0, /\n\+\d seconds? of oxygen$/], [15, /\n(Beat 15 rings to get stronger|You have every ring)!$/]]) {
+  assert.deepEqual([0, 28, 56].map(lasting), [1, 1.5, 2]);
+  for (const [had, says] of [[0, /\nYour training ride made you fitter.*\n:air: \+\d seconds? of oxygen\n:energy: \+\d+ seconds of energy$/], [15, /\nYou’ve had every ring here before/]]) {
     let end = null, result = '';
     const body = Object.assign(swimmer(), roomy), r = new Rides(3, 1), hand = rider('good', 1), bests = [{best: 10, stars: 1, rings: had}];
     r.settle(body, bests);
@@ -597,5 +604,77 @@ test('only the most rings in one finished try of each ride count, and every ring
     assert.ok(end && end.rings === rings && rings > 8);
     assert.match(result, new RegExp(`:ring: ${rings} of 15 rings`));
     assert.match(result, says);
+  }
+});
+test('each ring is worth what it was with 56 of them, however many rides there are', () => {
+  for (let rings = 0; rings <= 56; rings++) {
+    assert.equal(extraAir(rings), 15*rings/56);
+    assert.equal(lasting(rings), 1 + rings/56);
+    // Nobody has less than when all of the rings made it last a quarter longer.
+    assert.ok(lasting(rings) >= 1 + .25*rings/56);
+  }
+  const before = [7, 19, 22].map((rings, i) => ({best: 40, stars: 1, rings})), had = extraAir(ringsIn(before));
+  const {length} = rides;
+  try {
+    rides.push({...rides[0]});
+    assert.equal(extraAir(ringsIn(before)), had);
+    assert.equal(extraAir(ringsIn([...before, {best: 40, stars: 1, rings: 1}])), 15*49/56);
+  } finally { rides.length = length; }
+});
+test('the words for a ride stay long enough to read, at the length of the longest ones', () => {
+  const needs = text => timing.arrive+reading(text), longest = 22, slowly = 4.5;
+  assert.ok(words.read >= needs(words.on));
+  // The way to a ring, less the half second before the words come. Another try starts much nearer.
+  for (const at of [{known: false}, {known: true, had: 0}, {known: true, had: 21}, {known: true, had: 22}])
+    assert.ok((riding.trying/slowly)-.5 >= needs(words.seen(3, {...at, of: longest})), words.seen(3, {...at, of: longest}));
+  for (const had of [0, 21, 22]) assert.ok(riding.before/slowly >= needs(words.again(had, longest)), words.again(had, longest));
+  // Every result fits in the one time that they all stay for.
+  const ends = {score: 999, best: 999, added: 0, top: 99, of: longest, extra: 6, energy: 30};
+  for (const values of [{rings: 22, had: 10}, {rings: 22, had: 0}, {rings: 12, had: 21}, {rings: 0, had: 0}, {rings: 5, had: 22}, {stars: 0}])
+    for (const text of [words.another({stars: 3, ...ends, ...values}), ...values.stars === 0 ? [] : [words.over({stars: 3, ...ends, ...values})]])
+      assert.ok(prize.shown >= needs(text), text);
+});
+test('the extra seconds of energy are how much longer a full bar takes to turn amber', () => {
+  const lasts = rings => {
+    const energy = new Energy(1, lasting(rings));
+    let t = 0;
+    while (energy.level > plenty/100) { energy.advance(step); t += step; }
+    return t;
+  };
+  for (const rings of [1, 12, 56]) assert.ok(Math.abs(lasts(rings)-lasts(0)-extraEnergy(rings)) < .05, `${rings}`);
+  assert.ok(extraEnergy(12) > 15);
+});
+test('the next ring comes sooner once every ride has been finished, starting with the last of them', () => {
+  const finished = {best: 40, stars: 1, rings: 4}, bests = [finished, finished];
+  const wait = side => {
+    const body = Object.assign(swimmer(), roomy), r = new Rides(3), made = new Rides(3, 3);
+    made.settle(body, []);
+    r.ring = made.ring;
+    let ended = '';
+    for (let t = 0; t < 80 && !ended; t += step) {
+      body.speed = r.speed(4);
+      body.agile = r.agility;
+      const across = r.on ? side : 0;
+      advance(body, across, 0, step);
+      r.advance(body, {across, bests}, event => {
+        if (event === 'end') bests[2] = finished;
+        if (event === 'end' || event === 'left') ended = event;
+      });
+    }
+    // Once the offer to try again has gone.
+    const over = r.ride.over;
+    let time = 0;
+    for (; !r.due && time < 140; time += step) r.advance(body, {quiet: false, bests});
+    return [ended, time + over];
+  };
+  const [left, long] = wait(1), [end, short] = wait(0);
+  assert.ok(left === 'left' && long >= riding.again[0] - 1, `${left} ${long}`);
+  assert.ok(end === 'end' && short >= riding.often[0] - 1 && short <= riding.often[1] + 1, `${end} ${short}`);
+});
+test('each ride has wilder water than the one before', () => {
+  for (let i = 1; i < rides.length; i++) {
+    const [calm, wild] = [rides[i-1].rough, rides[i].rough];
+    for (const key of ['foam', 'flecks', 'spins']) assert.ok(wild[key] > calm[key], `ride ${i+1}: ${key}`);
+    assert.ok(wild.pitch < calm.pitch);
   }
 });

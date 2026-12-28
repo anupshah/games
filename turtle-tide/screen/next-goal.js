@@ -11,7 +11,7 @@ export const effort = {ride:6, again:3};
 export const words = {
   shell:(left,called)=>'Find '+left+' more for the '+called+' shell!',
   all:left=>'Find '+left+' more to have them all!',
-  ride:n=>n===1 ? 'Swim through a ring to try a fast ride!' : 'Fast ride '+n+' is waiting! Swim through a ring.',
+  ride:n=>n===1 ? 'Swim through a ring to try a training ride!' : 'Training ride '+n+' is waiting! Swim through a ring.',
   rings:(more,seconds)=>more+' more ring'+(more===1 ? '' : 's')+' for '+seconds+' more second'+(seconds===1 ? '' : 's')+' of oxygen!'
 };
 

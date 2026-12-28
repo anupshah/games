@@ -33,7 +33,7 @@ import { reefTop } from '../sea/reef-places.js';
 import { titles } from '../dive/lesson.js';
 import { ReefShark } from '../life/reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../turtle/swim.js';
-import { extraAir, rides, Rides, riding, starsFor } from '../rides/rides.js';
+import { extraAir, prize, rides, Rides, riding, starsFor } from '../rides/rides.js';
 import { hull, Trawler, words as netWords } from '../people/trawler.js';
 import { What } from '../screen/what.js';
 import { Turtles } from '../life/turtles.js';
@@ -62,6 +62,7 @@ const stubs = {
   './screen/message.js': 'export const message = () => (...args) => globalThis.written?.(...args);',
   './screen/lesson-view.js': 'export const lessonView = (camera, hand, skip) => { globalThis.skipped = skip; return {draw(...args) { globalThis.lessoned?.(...args); }}; };',
   './screen/welcome.js': 'export const welcome = () => ({open: false, show(then) { this.open = true; const go = () => { this.open = false; then(); }; globalThis.greeted ? globalThis.greeted(go) : go(); }, hide() { this.open = false; }});',
+  './screen/ride-card.js': 'export const rideCard = () => ({open: false, show(then) { this.open = true; globalThis.trained(() => { this.open = false; then(); }); }, hide() { this.open = false; }});',
   './sea/effects.js': `export const effects = () => ${only(effectNames, 'showed')};`,
   './rides/rainbow.js': 'export const rainbowFish = () => () => [];',
   './sea/streaks.js': 'export const streaks = () => () => {};',
@@ -103,8 +104,8 @@ const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, 
   .map(({prototype}) => [prototype, Object.getOwnPropertyDescriptors(prototype)]);
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
-// Someone who has had the first lesson, and has read that they can swim with friendly animals. A test about a new player passes its own.
-const played = {turtleTideLearnt: '4', turtleTideJoined: '1'};
+// Someone who has had the first lesson, and has read that they can swim with friendly animals and what fast rides are for. A test about a new player passes its own.
+const played = {turtleTideLearnt: '4', turtleTideJoined: '1', turtleTideCoached: '1'};
 let games = 0;
 async function load(search = '', saved = {}, since = 0) {
   const elements = new Map(), frames = [], events = {};
@@ -2590,7 +2591,7 @@ function taught(t) {
   t.after(() => { delete globalThis.lessoned; });
   return seen;
 }
-const nobodyYet = {turtleTideLearnt: undefined, turtleTideJoined: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
+const nobodyYet = {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
 
 test('a new player gets the lesson by themselves, once, and it holds back the guide', async t => {
   const seen = taught(t), guided = lesson(t), game = await load('', nobodyYet);
@@ -3166,7 +3167,7 @@ test('each link starts in front of its ring, and a ride goes from there to its s
     assert.ok(game.energy() >= energy-1);
     until(2, () => /★[★☆]{2}\n\d+ of \d+ rings\n\d+ fish!/.test(game.get('hint').textContent), 'no stars');
     assert.ok(game.get('ride').hidden);
-    game.run(8);
+    game.run(prize.shown+.5);
     assert.ok(!/★/.test(game.get('hint').textContent));
     assert.equal(game.phase(), 'playing');
   }
@@ -3409,7 +3410,7 @@ test('more rings than ever give more oxygen and longer energy at once, and in la
   const {rings} = JSON.parse(localStorage.getItem('turtleTideFastRides'))[0], full = capacity + extraAir(rings);
   assert.ok(rings >= 12 && rings <= rides[0].rings.length);
   game.frame();
-  assert.match(game.get('hint').textContent, new RegExp(`${rings} of 15 rings\\n.*\\n\\+\\d seconds of oxygen`));
+  assert.match(game.get('hint').textContent, new RegExp(`${rings} of 15 rings\\n.*\\nYou beat your best by ${rings-1} rings! That made you fitter.*\\n\\+\\d seconds of oxygen\\n\\+\\d+ seconds of energy`));
   assert.ok(heard.includes('rainbow'));
   assert.equal(game.get('reserve').dataset.won, `+${Math.round(extraAir(rings) - extraAir(1))}s`);
   assert.ok(Math.abs(bar() - Math.ceil(seen.options.air*10)/10/full) < .02);
@@ -3418,7 +3419,7 @@ test('more rings than ever give more oxygen and longer energy at once, and in la
   const saved = JSON.parse(localStorage.getItem(saving.key));
   localStorage.setItem(saving.key, JSON.stringify({...saved, air: full - .5}));
   const again = await load('', localStorage, 60_000);
-  assert.match(again.get('loops').innerHTML, new RegExp(`ride 1, ${rings} of 15; ride 2, 0 of 19`));
+  assert.match(again.get('loops').innerHTML, new RegExp(`training ride 1, ${rings} of 15; training ride 2, 0 of 19`));
   begin(again);
   again.run(.5);
   assert.ok(seen.options.air > capacity && seen.options.air <= full);
@@ -3447,7 +3448,7 @@ test('fewer rings than the best try change nothing, and nor does a ride that is 
     } else {
       until(60, () => !seen.rides.on, 'not over');
       game.frame();
-      assert.match(game.get('hint').textContent, /Beat 15 rings|You have every ring/);
+      assert.match(game.get('hint').textContent, /You’ve had every ring here before/);
     }
     assert.ok(!game.get('reserve').dataset.won);
     assert.equal(seen.options.bests[0].rings, before[0].rings);
@@ -3455,7 +3456,7 @@ test('fewer rings than the best try change nothing, and nor does a ride that is 
 });
 
 test('a first game has no ring in the lesson, even when one is due', async t => {
-  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined});
+  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined});
   begin(game);
   game.run(1);
   seen.rides.wait = 0;
@@ -3569,6 +3570,103 @@ test('a few turtles come to swim along, nothing else comes with them, and they g
     again.frame();
     assert.equal(live.turtles.state, 'leaving');
   }
+});
+
+test('a rainbow fish and a fast ride never overlap, whichever is due first, from a link or in an ordinary dive', async t => {
+  let race;
+  const {advance} = Race.prototype;
+  Race.prototype.advance = function(...args) { race = this; return advance.apply(this, args); };
+  // No shark or wall of jellyfish comes, or it would take the turn of whichever is due.
+  for (const type of [Encounters, JellyWall]) type.prototype.advance = function() { this.wait = 999; };
+  for (const link of ['?try=course1&seed=2', '?seed=2', '?try=deeprace&seed=2']) {
+    const {game, seen, until} = await riders(t, link, {...seasoned}), both = () => race.busy && seen.rides.busy;
+    begin(game);
+    game.run(1);
+    // Both are due all the time from here, during the ride, the offer of another try, the try itself and the race.
+    const keen = (seconds, done, what) => until(seconds, () => {
+      if (!race.busy) race.wait = 0;
+      if (!seen.rides.busy) seen.rides.wait = 0;
+      assert.ok(!both(), `${link}: both ${what}`);
+      return done();
+    }, what);
+    if (!link.includes('race')) {
+      if (!seen.rides.ring) offer(seen);
+      keen(16, () => seen.rides.on, 'on the way to the ring');
+      keen(60, () => seen.rides.offering, 'on the ride');
+      keen(5, () => seen.rides.ride === null, 'during the offer');
+      game.get('retry').onclick();
+      keen(16, () => seen.rides.on, 'after Try again');
+      keen(60, () => seen.rides.offering, 'on the second try');
+    }
+    keen(80, () => !seen.rides.busy, 'before the race');
+    // A rainbow fish that's caught, with the ring due all through its race.
+    seen.rides.wait = 999;
+    if (!race.busy) {
+      Object.assign(seen.turtle, {x: -220, z: -580, heading: 2, yaw: 2, depth: 5, turn: 0});
+      const live = race, made = new Race(3, 'soon');
+      for (let i = 0; i < 6000 && !made.floating; i++) made.advance(seen.turtle, 0, {air: 90, calm: true, alone: true}, () => {});
+      race = live;
+      race.floating = made.floating;
+    }
+    // The turtle waits in front of it for ten seconds, which is long enough for a ring to come, and then goes after it.
+    const {x, z} = seen.turtle;
+    for (let i = 0; i < 500 && !race.on; i++) {
+      const f = race.floating;
+      if (i < 200) Object.assign(seen.turtle, {x, z});
+      Object.assign(seen.turtle, {heading: Math.atan2(f.x-seen.turtle.x, seen.turtle.z-f.z), depth: f.depth});
+      seen.rides.wait = 0;
+      game.frame();
+      assert.ok(!both(), `${link}: both with a rainbow fish about`);
+    }
+    assert.ok(race.on, `${link}: no race`);
+    for (let i = 0; i < 660; i++) {
+      if (!seen.rides.busy) seen.rides.wait = 0;
+      game.frame();
+      assert.ok(!both(), `${link}: both in the race`);
+    }
+    // A link for trying a race starts one by itself, and that has to wait for a ride too.
+    if (link.includes('race')) {
+      race.wait = 999;
+      until(10, () => !race.busy && !seen.rides.busy, 'still going');
+      offer(seen);
+      keen(16, () => seen.rides.on, 'on the way to the ring');
+      keen(60, () => seen.rides.offering, 'on the ride');
+    }
+  }
+});
+
+test('the first fast ride waits while a card says what it is for, once, and never for someone still learning to swim', async t => {
+  const cards = [];
+  globalThis.trained = then => cards.push(then);
+  t.after(() => { delete globalThis.trained; });
+  const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideCoached: '0'});
+  begin(game);
+  game.run(4);
+  offer(seen);
+  until(12, () => cards.length, 'no card');
+  assert.equal(game.phase(), 'paused');
+  assert.ok(seen.rides.on && game.get('main').hidden);
+  const {s} = seen.rides.ride;
+  game.run(20);
+  assert.equal(seen.rides.ride.s, s);
+  assert.notEqual(localStorage.getItem('turtleTideCoached'), '1');
+  cards[0]();
+  assert.equal(game.phase(), 'countdown');
+  while (game.phase() === 'countdown') game.frame();
+  assert.equal(localStorage.getItem('turtleTideCoached'), '1');
+  until(60, () => seen.rides.offering, 'not over');
+  assert.match(game.get('hint').textContent, /Your training ride made you fitter, so you can swim for longer:\n\+\d seconds? of oxygen\n\+\d+ seconds of energy/);
+  game.get('retry').onclick();
+  until(16, () => seen.rides.on, 'not on again');
+  game.run(1);
+  assert.ok(cards.length === 1 && game.phase() === 'playing');
+  const learner = await riders(t, '', {turtleTideDives: '[2]', turtleTidePractice: '2', turtleTideCoached: '0'});
+  begin(learner.game);
+  learner.game.run(4);
+  offer(learner.seen);
+  learner.until(12, () => learner.seen.rides.on, 'not on');
+  learner.game.run(1);
+  assert.ok(cards.length === 1 && learner.game.phase() === 'playing' && localStorage.getItem('turtleTideCoached') !== '1');
 });
 
 test('nothing else comes while there is a ring or a ride', async t => {
@@ -3719,7 +3817,7 @@ test('the great current never takes the turtle with a shark or a ship about, or 
   put();
   game.run(.3);
   assert.ok(seen.current.on);
-  const learner = await drifters(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined});
+  const learner = await drifters(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined});
   begin(learner.game);
   learner.game.run(6);
   learner.put();

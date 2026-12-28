@@ -4,7 +4,7 @@ import { stayFor } from '../screen/reading.js';
 // starts by the turtle and then moves up under the bars. The low oxygen warning
 // isn't in this list, because it always comes first: pass `quiet` while it shows.
 export const ranks = ['guide','play','parade','whale','friend','treat','current','ride','stars','wall','litter','ship','danger','bite']; // Later ones win.
-const brief = ['play','whale','bite']; // These go as soon as they're out of date, even if there hasn't been time to read them.
+const brief = ['play','whale','stars','bite']; // These go as soon as they're out of date, even if there hasn't been time to read them.
 export const least = 1.2; // Seconds before the same speaker can say something else.
 
 // The first time a friendly animal comes to swim with the turtle, once for all of them. Distances are in metres and times in seconds.

@@ -3,8 +3,8 @@ import { starting } from './turtle/energy.js';
 
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', novice:false, sound:true, music:true,
+    phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, stamina:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, shell:'olive', prizes:0, paraded:0, snag:'', lost:0, asking:false, learning:'', novice:false, sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -22,9 +22,10 @@ export class GameState {
   get air() { return this.#values.air; }
   // The most oxygen the turtle can have.
   get full() { return this.#values.full; }
-  // The most rings in one try of each fast ride, as [rings, of], or null before the first one. `extra` is the seconds of oxygen they give.
+  // The most rings in one try of each fast ride, as [rings, of], or null before the first one. `extra` is the seconds of oxygen they give, and `stamina` of energy.
   get loops() { return this.#values.loops; }
   get extra() { return this.#values.extra; }
+  get stamina() { return this.#values.stamina; }
   get score() { return this.#values.score; }
   get best() { return this.#values.best; }
   // The best score before a dive that's being carried on with, or null for a new one.
@@ -52,6 +53,8 @@ export class GameState {
   get welcomed() { return this.#values.welcomed; }
   // Whether the player has read that they can swim with the friendly animals.
   get joined() { return this.#values.joined; }
+  // Whether the player has read what fast rides are for.
+  get coached() { return this.#values.coached; }
   // The shell the player last put on or won, and the most pages in the ocean book that one has been given for.
   get shell() { return this.#values.shell; }
   get prizes() { return this.#values.prizes; }

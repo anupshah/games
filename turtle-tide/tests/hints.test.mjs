@@ -249,3 +249,14 @@ test('the invitation stays for long enough to read when its animal is out of vie
   assert.ok(more > befriending.keeps-1 && more <= befriending.keeps);
   assert.ok(reading(befriending.text) < 5);
 });
+
+test('the last ride’s stars make way for the next one’s words as soon as Try again is pressed', () => {
+  const hints = new Hints(), stars = '★☆☆\nYour training ride made you fitter, so you can swim for longer';
+  hints.say('stars', stars);
+  hints.advance(.1);
+  assert.equal(hints.text, stars);
+  hints.say('stars', '');
+  hints.say('ride', 'Beat 10 rings!');
+  hints.advance(.1);
+  assert.equal(hints.text, 'Beat 10 rings!');
+});

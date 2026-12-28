@@ -1,10 +1,8 @@
 import * as THREE from 'three';
 import { river } from './current.js';
 import { between, smooth } from '../sea/sand.js';
-import { send as upload } from '../sculpt.js';
 import { most, turtleBodies } from '../life/turtle-bodies.js';
-import { vortex } from './vortex.js';
-import { haze } from '../sea/water.js';
+import { flecks, streaked, vortex } from './vortex.js';
 
 // How the great current is drawn: a turning tunnel of water like the one round a fast ride but wilder, seen from outside as well as from inside,
 // the flecks of foam it carries, and the other turtles in it. Its fish are drawn with all the others.
@@ -13,17 +11,14 @@ const seen = {
   bright:[1.6,.95], // How bright it is from outside and from inside.
   far:60 // It isn't drawn from further away than this.
 };
-// The bands go round the other way from those in a fast ride, so that a turtle that swims past them sees them turn faster and not slower.
-const look = {pitch:-52, clear:[1.6,6], fades:[34,60], foam:1.5};
+// The bands wind the other way from those in a fast ride. It turns against them, as a ride does, so that a turtle that swims past them sees
+// them turn faster and not slower.
+const look = {pitch:-52, clear:[1.6,6], fades:[34,60], frothy:[60,90]};
+const froth = 1.5; // How much white foam there is on it.
 // How fast it moves along and how many times a second it turns, from outside and from inside. In it, the water that goes by is what shows how
 // fast the turtle is, so it moves along slowly there. With reduced motion it goes by at `calm` and doesn't turn.
 const moving = {flows:[24,3], spins:[.14,.2], calm:3};
-const flecks = {
-  many:220, along:80, // How many there are, and how much of the current they fill.
-  out:[.3,1.12], // How far from the middle they are, as a share of the way to the side.
-  long:[.2,1.7], wide:[.04,.12], // How long and wide one is.
-  bright:.95
-};
+const foam = {many:220, along:80, out:[.3,1.12], fades:14}; // Its flecks, as in vortex.js.
 
 // Where the turtle breaks through the side: a ring of white water that spreads over it, and spray.
 const bursting = {
@@ -32,71 +27,6 @@ const bursting = {
   spray:110, throws:[3,11], // How many drops there are, and how fast they fly.
   small:.45 // All of it is this much of that with reduced motion.
 };
-
-// A set of `n` streaks. Each has a place, a width, half of its length and which way that goes, and how bright it is.
-function streaked(scene,n) {
-  const spots = new Float32Array(n*4), ways = new Float32Array(n*4), geometry = new THREE.InstancedBufferGeometry().copy(new THREE.PlaneGeometry(2,2));
-  const [spot,going] = [spots,ways].map(a=>new THREE.InstancedBufferAttribute(a,4).setUsage(THREE.DynamicDrawUsage));
-  geometry.setAttribute('spot',spot); // Where it is, and how wide.
-  geometry.setAttribute('going',going); // Which way it goes, as long as it is, and how bright.
-  geometry.instanceCount = n;
-  const mesh = new THREE.Mesh(geometry,new THREE.ShaderMaterial({transparent:true, depthWrite:false, side:THREE.DoubleSide,
-    vertexShader:`
-      attribute vec4 spot, going;
-      varying vec2 v;
-      varying float bright;
-      void main() {
-        vec4 a = viewMatrix*vec4(spot.xyz-going.xyz,1.), b = viewMatrix*vec4(spot.xyz+going.xyz,1.), p = mix(a,b,.5+.5*position.y);
-        float far = length(p.xyz);
-        bright = going.w*smoothstep(1.2,3.5,-max(a.z,b.z))*exp(-.3*(${haze('far')}));
-        vec2 along = b.xy/min(-.1,b.z)-a.xy/min(-.1,a.z);
-        along = length(along)>1e-5 ? -normalize(along) : vec2(0.,1.);
-        // Far ones stay wide enough to see.
-        p.xy += (vec2(-along.y,along.x)*position.x+along*position.y)*(spot.w+.0016*-p.z);
-        v = position.xy;
-        gl_Position = projectionMatrix*p;
-      }`,
-    fragmentShader:`
-      varying vec2 v;
-      varying float bright;
-      void main() {
-        float shape = (1.-smoothstep(.2,1.,abs(v.x)))*(1.-v.y*v.y);
-        if (shape*bright<.01) discard;
-        gl_FragColor = vec4(.93,1.,1.,shape*bright);
-      }`}));
-  Object.assign(mesh,{frustumCulled:false,visible:false,renderOrder:3});
-  mesh.layers.set(1);
-  scene.add(mesh);
-  return {mesh,spots,ways,send(count) { geometry.instanceCount = count; upload(count,spot,going); }};
-}
-
-// Streaks of foam that go along and round with the water.
-function foam(scene) {
-  const {mesh,spots,ways,send} = streaked(scene,flecks.many);
-  const own = Array.from({length:flecks.many},(_,i)=>[i*.7548777%1,i*.5698403%1,(i*.4301597+.37)%1,(i*.6180340+.11)%1]);
-  return {
-    hide() { mesh.visible = false; },
-    draw(way,from,{much,flow,spin,still},count) {
-      mesh.visible = much>.01;
-      if (!mesh.visible) return;
-      for (let i=0; i<count; i++) {
-        const [a,b,c,d] = own[i];
-        const s = from+(((a*flecks.along+flow-from)%flecks.along)+flecks.along)%flecks.along, angle = 2*Math.PI*(b+spin), out = river.wide*between(flecks.out,Math.sqrt(c));
-        const {x,z,yaw} = way.at(s), side = out*Math.cos(angle), depth = way.level(s)+out*Math.sin(angle), k = i*4;
-        const half = between(flecks.long,d*d)/2, turn = still ? 0 : .35*out/river.wide*half;
-        spots[k] = x+side*Math.cos(yaw);
-        spots[k+1] = -Math.max(.2,depth);
-        spots[k+2] = z+side*Math.sin(yaw);
-        spots[k+3] = between(flecks.wide,a);
-        ways[k] = Math.sin(yaw)*half-Math.sin(angle)*Math.cos(yaw)*turn;
-        ways[k+1] = -Math.cos(angle)*turn;
-        ways[k+2] = -Math.cos(yaw)*half-Math.sin(angle)*Math.sin(yaw)*turn;
-        ways[k+3] = much*flecks.bright*(.45+.55*d)*smooth(0,6,s-from)*smooth(flecks.along,flecks.along-14,s-from)*smooth(-2,4,s)*smooth(river.long+3,river.long-8,s)*smooth(.2,1.2,depth);
-      }
-      send(count);
-    }
-  };
-}
 
 function breaking(scene,{ripple}) {
   const {mesh:drops,spots,ways,send} = streaked(scene,bursting.spray), rings = 8, sides = 40;
@@ -181,7 +111,7 @@ function breaking(scene,{ripple}) {
 }
 
 export function currentBodies(scene,{solid,uniforms},player) {
-  const water = vortex(scene,uniforms,look), spray = foam(scene), drawBurst = breaking(scene,uniforms), drawTurtles = turtleBodies(scene,solid,player,Math.min(most,3));
+  const water = vortex(scene,uniforms,look), spray = flecks(scene,foam.many), drawBurst = breaking(scene,uniforms), drawTurtles = turtleBodies(scene,solid,player,Math.min(most,3));
   let ready = 0, flow = 0, spin = 0, was = 0, last = 0;
   return {
     draw(current,time,still,few) {
@@ -193,8 +123,8 @@ export function currentBodies(scene,{solid,uniforms},player) {
       if (!still) spin = (spin+between(moving.spins,inside)*dt)%1;
       if (near || first) {
         const much = first && !near ? .02 : current.much*between(seen.bright,inside), behind = between([seen.behind,seen.inside],inside);
-        water.draw(current.way,s,{long:river.long,radius:river.wide,much,behind,outside:1-inside,flow,spin,wind:still ? 0 : 1/look.pitch});
-        spray.draw(current.way,s-behind,{much:Math.min(1,much),flow,spin,still},few ? flecks.many/2 : flecks.many);
+        water.draw(current.way,s,{long:river.long,radius:river.wide,much,behind,outside:1-inside,flow,spin,foam:froth,wind:still ? 0 : 1/look.pitch});
+        spray.draw(current.way,s-behind,{...foam,many:few ? foam.many/2 : foam.many,long:river.long,radius:river.wide,much:Math.min(1,much),flow,spin,still});
       } else {
         water.hide();
         spray.hide();

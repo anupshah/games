@@ -472,7 +472,7 @@ test('a whole breath fills the oxygen bar however long the rings have made it, a
   game.update({phase: 'ready', reason: ''});
   assert.ok(get('loops').hidden);
   assert.equal(get('fill').style.transform, 'scaleX(1)');
-  game.update({loops: [[15, 15], [9, 19], [0, 22]], extra: 6, full: 96.4, air: 96.4});
+  game.update({loops: [[15, 15], [9, 19], [0, 22]], extra: 6, stamina: 32, full: 96.4, air: 96.4});
   game.update({phase: 'countdown'});
   assert.ok(!get('reserve').dataset.won, 'nothing is new');
   assert.equal(get('fill').style.transform, 'scaleX(1)');
@@ -480,7 +480,7 @@ test('a whole breath fills the oxygen bar however long the rings have made it, a
   assert.equal(get('fill').style.transform, 'scaleX(0.5)');
   game.update({phase: 'ready'});
   assert.ok(!get('loops').hidden);
-  assert.match(get('loops').innerHTML, /ride 1, 15 of 15; ride 2, 9 of 19; ride 3, 0 of 22\. .*\+6 seconds\nof oxygen/);
+  assert.match(get('loops').innerHTML, /training ride 1, 15 of 15; training ride 2, 9 of 19; training ride 3, 0 of 22\. [^]*\+6 seconds of oxygen\n\+32 seconds of energy/);
   game.update({reason: 'sure'});
   assert.ok(get('loops').hidden);
 });
@@ -489,7 +489,7 @@ test('words can have small pictures, and what was won stands out', () => {
   const {game, get} = page(), hint = get('hint');
   game.update({hint: 'Swim up'});
   assert.equal(hint.textContent, 'Swim up');
-  game.update({hint: ':ring: 3 of 15 rings\n+1 second of oxygen'});
+  game.update({hint: ':ring: 3 of 15 rings\n:air: +1 second of oxygen'});
   assert.equal(hint.textContent, '3 of 15 rings\n+1 second of oxygen');
-  assert.match(hint.innerHTML, /^<svg class="loop".*3 of 15 rings\n<b class="won">\+1 second of oxygen<span class="said">, and your energy lasts longer<\/span><\/b>$/);
+  assert.match(hint.innerHTML, /^<svg class="loop".*3 of 15 rings\n<b class="won"><svg class="bubbles".*<\/svg> \+1 second of oxygen<\/b>$/);
 });

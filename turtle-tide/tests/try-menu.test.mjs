@@ -5,6 +5,7 @@ import { kinds as curious } from '../life/curious-fish.js';
 import { animals, breeds } from '../life/encounters.js';
 import { kinds as harmless } from '../life/harmless.js';
 import { links } from '../dive/lesson.js';
+import { rides } from '../rides/rides.js';
 import { testHost } from '../screen/test-host.js';
 import { current, modes, tryMenu } from '../screen/try-menu.js';
 
@@ -17,7 +18,7 @@ function recognised() {
   for (const [, name] of main.matchAll(/params\.get\('try'\)[!=]==\s*'(\w+)'/g)) names.push(name);
   for (const [, list] of main.matchAll(/\[([^\]]*)\]\.includes\(params\.get\('try'\)\)/g)) names.push(...list.match(/\w+/g));
   names.push(...main.match(/\{(animals:\w+,book:\w+)\}/)[1].split(',').map(pair => pair.split(':')[0]));
-  return new Set([...names, ...Object.keys(animals), ...breeds, ...Object.keys(curious), ...harmless, ...links]);
+  return new Set([...names, ...Object.keys(animals), ...breeds, ...Object.keys(curious), ...harmless, ...links, ...rides.map((_, i) => `course${i+1}`)]);
 }
 const tries = modes.slice(1).map(([, query]) => new URLSearchParams(query).get('try'));
 

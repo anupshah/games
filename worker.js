@@ -1,7 +1,7 @@
 // worker.js - Service Worker for Mini Games PWA
 // Caches all static assets for offline use and updates cache on new deploy
 
-const CACHE_NAME = 'mini-games-v51';
+const CACHE_NAME = 'mini-games-v52';
 
 // Dynamically determine base path from service worker location to support
 // localhost vs GitHub Pages deployment without hardcoding paths
@@ -173,6 +173,7 @@ const ASSETS = [
   basePath + 'turtle-tide/screen/phone.js',
   basePath + 'turtle-tide/screen/portraits.js',
   basePath + 'turtle-tide/screen/reading.js',
+  basePath + 'turtle-tide/screen/ride-card.js',
   basePath + 'turtle-tide/screen/screen.js',
   basePath + 'turtle-tide/screen/show-button.js',
   basePath + 'turtle-tide/screen/sign.js',

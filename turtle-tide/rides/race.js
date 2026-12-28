@@ -263,8 +263,8 @@ export class Race {
   // race. `on` hears 'found', then 'start', and 'fish' with what was
   // caught and whether it was one mouthful of a ball.
   // `hand` is true for a finger or tilting, and `narrow` is how narrow the screen is,
-  // from 0 to 1.
-  advance(body,time,{air,calm,alone,turn=true,singles=[],animals=[],hand=false,narrow=0},on) {
+  // from 0 to 1. `riding` is true while there's a fast ride or its ring, and nothing here starts then.
+  advance(body,time,{air,calm,alone,riding=false,turn=true,singles=[],animals=[],hand=false,narrow=0},on) {
     this.#hand = hand;
     this.#narrow = hand ? narrow : 0;
     if (hand && calm && this.rush) this.#drift(body,animals);
@@ -272,8 +272,8 @@ export class Race {
     this.#after = Math.max(0,this.#after-step);
     this.#over = Math.max(0,this.#over-step);
     if (this.floating) this.#float(body,air,time,on);
-    else if (this.due && turn && calm && alone && air>=coming.air && this.#clock>=this.#look) this.#offer(body,singles);
-    if (typeof this.#vary==='string' && !this.on && calm && this.#clock>=this.#next && air>=coming.air) {
+    else if (this.due && turn && calm && alone && !riding && air>=coming.air && this.#clock>=this.#look) this.#offer(body,singles);
+    if (typeof this.#vary==='string' && !this.on && calm && !riding && this.#clock>=this.#next && air>=coming.air) {
       this.floating = null;
       this.#catch(body,air,{x:body.x+4*Math.sin(body.heading),z:body.z-4*Math.cos(body.heading),depth:body.depth,yaw:body.heading},on);
     }

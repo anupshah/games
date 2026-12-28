@@ -11,7 +11,7 @@ export const rules = [
   [fish,'Eat fish for energy and speed.','fish'],
   ['<path d="M2 6q2.5-3 5 0t5 0 5 0 5 0M12 21V11M7 16l5-5 5 5"/>','Swim up for air when your oxygen is low.','air'],
   [fish,'Catch a rainbow fish to start a race!','race'],
-  ['<path d="M1 12h14m-4-4 4 4-4 4M15 2c-8 0-8 20 0 20s8-20 0-20"/>','Swim through a ring for a fast ride. Rings make you stronger!','rings'],
+  ['<path d="M1 12h14m-4-4 4 4-4 4M15 2c-8 0-8 20 0 20s8-20 0-20"/>','Swim through a ring for a training ride. You’ll get fitter and swim for longer!','rings'],
   ['<circle cx="12" cy="13" r="5.5"/><circle cx="12" cy="4" r="2.5"/><path d="M7.5 10 2 8m14.5 2L22 8M8 17l-3 4m11-4 3 4"/>','Swim close to whales, dolphins and turtles to play with them.','friends'],
   ['<circle cx="12" cy="12" r="10.5"/><path d="M8.5 9q.5-3 3.5-3t3.5 3q0 2-3.5 3.5V14m0 4v.1"/>','Tap “What is this?” to find out. Tap “Show me” to look closer.','what'],
   ['<path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/>','Every animal you meet goes in your book. Find more to win shells!','book'],

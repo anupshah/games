@@ -3,7 +3,7 @@ import { bar, score as race } from './race-music.js';
 // An original piece for the fast rides, for the same players as the race's, whose instruments and drums in race-music.js it uses. It's in the
 // same key, so it fits Golden trail and the fish too, and it's quicker: a bar takes less than a second, and less again in each harder ride.
 // There's no countdown, and nobody knows how long a ride will take, so it goes round until the turtle comes out of the far end.
-const bars = [.92, .87, .82]; // Seconds.
+const quick = n => (97 - 5*n) / 100; // How many seconds a bar lasts in ride `n`.
 
 // The rows are like the ones in race-music.js: a chord, the tune in sixteenth notes, and how much is playing.
 export const score = [
@@ -48,7 +48,7 @@ export const round = 8; // After the last row it goes back to this one.
 const louder = {horn: .19, violins: .12, run: .12, shiver: .12}; // A phone's small speaker plays these players but hardly any of the drums, so they're louder than in a race.
 
 // The great current has the race's own piece, which goes round in the same way.
-export const swept = 4;
+export const swept = 'swept'; // Never a number, because each ride has one.
 
 // `n` is which ride it's for, from 1, or `swept`.
-export const piece = n => n === swept ? {bar, windup: 0, lasts: Infinity, score: race, round} : ({bar: bars[n - 1], windup: 0, lasts: Infinity, score, round, louder});
+export const piece = n => n === swept ? {bar, windup: 0, lasts: Infinity, score: race, round} : ({bar: quick(n), windup: 0, lasts: Infinity, score, round, louder});

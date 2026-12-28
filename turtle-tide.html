@@ -39,7 +39,7 @@
       <p id="aim" class="pill" hidden></p>
       <p id="welcome" hidden></p>
       <div class="choices">
-        <label id="loading">Loading <progress max="154" value="0"></progress></label>
+        <label id="loading">Loading <progress max="155" value="0"></progress></label>
         <button id="play" aria-describedby="title welcome result nearly loops aim map info" disabled>Loading <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button>
         <button id="finish" class="pill" hidden>Finish</button>
         <p id="steering" class="touch">
@@ -108,8 +108,8 @@ Push forward to dive, pull back to rise.</p>
     <div id="ride" class="pill" hidden>
       <div class="reading"><span id="stars" aria-hidden="true"></span> <small id="top" hidden></small></div>
       <div class="reading">
-        <span id="passed"><svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg> <output id="rings" aria-label="Rings in this ride" aria-live="off">0</output></span>
-        <span><svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg> <output id="points" aria-label="Fish from this ride" aria-live="off"></output></span>
+        <span id="passed"><svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg> <output id="rings" aria-label="Rings in this training ride" aria-live="off">0</output></span>
+        <span><svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg> <output id="points" aria-label="Fish from this training ride" aria-live="off"></output></span>
       </div>
       <div class="gauge"><div id="along"></div></div>
     </div>
@@ -188,6 +188,25 @@ Push forward to dive, pull back to rise.</p>
       </div>
       <div class="dots" aria-hidden="true"><i></i><i></i><i></i></div>
       <div class="choices"><button class="skip pill">Skip</button><button class="go">Next <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></div>
+    </div>
+  </dialog>
+  <dialog id="training" aria-labelledby="training-title" aria-describedby="training-says">
+    <div class="show" aria-hidden="true">
+      <svg class="hoop" viewBox="0 0 300 200"><path d="M150 14a44 86 0 0 1 0 172"/></svg>
+      <canvas width="600" height="400"></canvas>
+      <svg class="hoop" viewBox="0 0 300 200"><path d="M150 14a44 86 0 0 0 0 172"/></svg>
+    </div>
+    <div class="words">
+      <h2 id="training-title">Time to train!</h2>
+      <div id="training-says">
+        <p>Swim through the rings to get fitter. A fitter turtle can swim for longer!</p>
+        <ul>
+          <li><svg class="bubbles" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="6.5"/><circle cx="18.5" cy="6" r="3.5"/></svg><b aria-hidden="true">+</b><span>You hold your breath longer</span></li>
+          <li><svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg><b aria-hidden="true">+</b><span>Your energy lasts longer</span></li>
+        </ul>
+        <p class="rule"><svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg> Only rings make you fitter. <svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg> Fish add to your score.</p>
+      </div>
+      <button class="go">I’m ready!</button>
     </div>
   </dialog>
   <script type="module">

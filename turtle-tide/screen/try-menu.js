@@ -1,5 +1,7 @@
 // The menu for moving between `try` links in one tab. main.js only loads it on test addresses.
 // Every query has a `try`, because a link without one saves to the player's own preferences.
+import { rides } from '../rides/rides.js';
+
 export const groups = [
   ['Animals', [
     ['Jellyfish','try=jellyfish'],
@@ -40,10 +42,8 @@ export const groups = [
     ['Nurse shark','try=nurse'],
     ['Whale shark','try=whaleshark']
   ]],
-  ['Rides and races', [
-    ['Fast ride 1','try=course1'],
-    ['Fast ride 2','try=course2'],
-    ['Fast ride 3','try=course3'],
+  ['Training rides and races', [
+    ...rides.map((_,i)=>['Training ride '+(i+1),'try=course'+(i+1)]),
     ['The great current','try=current'],
     ['Race with dolphins','try=dolphinrace'],
     ['Race in deep water','try=deeprace'],
