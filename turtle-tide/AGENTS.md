@@ -2,9 +2,7 @@
 
 A 3D swimming game for children. You're a sea turtle: explore the reef, catch fish, come up for air, meet animals and ride fast currents.
 
-These rules come from comments the player has had to make more than once. "The player" is the repo's owner, who tests the game with children. For what's being built now, read [the plan](PLAN.md) and [the handover](progress-log/handover.md). Read other files in `progress-log/` only when your task needs them.
-
-The progress log is private to the owner's computer. `progress-log/` is a worktree of the local branch `turtle-tide-log`, and this branch ignores it. Commit changes to the log from inside that folder, separately from the game. Never push `turtle-tide-log` or `turtle-tide/post-release-plan`, and never add the log to this branch. If the folder is missing in your worktree, read a file with `git show turtle-tide-log:handover.md`.
+"The player" is the repo's owner, who tests the game with children.
 
 ## Exciting, not cautious
 
@@ -40,7 +38,14 @@ The progress log is private to the owner's computer. `progress-log/` is a worktr
 - Up dives and down rises, for keys, dragging and tilting. Never swap them.
 - Only a great white, a tiger shark and purple jellyfish end a dive.
 - Dragging and tilting both work without choosing one. Tilting can be turned off in Settings.
-- Don't change approved sounds, animals or rides as a side effect of other work. The handover has the full list. If your task needs one changed, ask first.
+- Don't change approved sounds, animals or rides as a side effect of other work. If your task needs one changed, ask first. The player has approved:
+  - **The turtle and controls:** the friendly head, soft eyes and shell, the swimming strokes, how tilting steers (the values in `tilting`), and the tilt switch.
+  - **Learning and words:** the welcome, the quick lesson, the first lesson's pictures and words, "You can swim with them!", "Swim up for air" and the low oxygen warning, the written "Watch out!" with no voice, the words about the animals, and "Show me" on a challenge.
+  - **Animals:** how easy fish and the rainbow fish are to catch, the stingrays and sharks, the sea otter, the other turtles, the octopus, the moray eel, when the great white arrives and how it attacks, its body and its music, the humpbacks' looks and song, the leaping humpback's looks, and the whale shark's size, eyes, food and camera views.
+  - **Sea and people:** the coral pillars, the reef's speed, the kelp forest and the map with it, the waves at their present strength, the fishing ship, its engine sound, its net and the white water round it, the zap, the people paddling and the children heard there.
+  - **Sounds and music:** what was in the game on 2026-12-22, and how loud the danger music is.
+  - **Rides:** the sound of the rings and what they give, the difficulty of training ride 1, training ride 3's drops, turns and difficulty, the storm ride, the race against your best run, the great current with its five rolls, and the second current.
+  - **Night dives and the ocean book:** how night looks, and the book's pictures, which face the player. Nobody has said how the night sounds and music are to listen to.
 - No fast flashing, and respect reduced motion.
 
 ## Asking the player to try something
@@ -51,10 +56,31 @@ The progress log is private to the owner's computer. `progress-log/` is a worktr
 - Follow [Previews](../AGENTS.md#previews) for which address to use.
 - Say what nobody has checked, such as how something sounds or how it runs on a real phone.
 
+## Technical choices
+
+Use Three.js 0.180.0 and WebGLRenderer. Both games share one copy, in `third-party/three-0.180.0/`. The main visual challenge is looking *up* through moving water. Use a custom [ShaderMaterial](https://threejs.org/docs/pages/ShaderMaterial.html) for the underside. The [r180 Water helper](https://github.com/mrdoob/three.js/blob/r180/examples/jsm/objects/Water.js) spends a render pass on planar reflection. The refined study refracts a procedural sky and uses a small reflection pass near the surface on high quality. Low quality keeps the sky, ripples and reflected water colours without that pass. Check the trade-off on a phone before investing in more effects.
+
+- Use `turtle-tide.html` at the root and `turtle-tide/` for CSS, native JS modules and tests. Use a pinned import map, procedural geometry and Web Audio, with short edited recordings in `turtle-tide/sounds/`. Keep the site build-free. Leave Meadow Hop independent, apart from the shared copy of Three.js.
+- Put each new script in the folder that suits it. `main.js`, `state.js` and `sculpt.js`, which every drawn thing is made with, stay at the top of `turtle-tide/`.
+  - `turtle/` - the player's turtle: swimming, steering, oxygen, energy and catching fish
+  - `sea/` - water, sand, reefs, kelp, wrecks and effects
+  - `life/` - the animals, how they behave and how they're drawn
+  - `people/` - divers, paddlers, the submarine, the fishing ship and litter
+  - `rides/` - races, fast rides and the great current
+  - `sound/` - sound effects and music. The recordings are in `sounds/`.
+  - `screen/` - everything on top of the picture: the bars, messages, map, ocean book, "What is this?" and "Show me"
+  - `dive/` - how a dive goes: the lesson, challenges, hints, whose turn is next, scores and saving
+- Add each new file that the game loads to `ASSETS` in `worker.js`, so the game works offline. A test fails if one is missing.
+- Add each new `try` mode to the list in `screen/try-menu.js`, which is the menu behind the **Try** button in the Settings panel on test addresses. A test fails if a mode is missing.
+- Follow [Meadow Hop's state pattern](../meadow-hop/state.js). Let `main.js` coordinate the loop. Publish phase, score, displayed air, urgent cue, snag status, end reason, session seconds and audio preferences through a local `GameState`. Apply a whole update before notifying watchers. Bind the HUD once.
+- Keep precise air, movement, collision and current timers in testable simulation modules. Advance in bounded fixed steps during play only. Reset elapsed time on resume. Keep mesh transforms and shader time out of reactive state.
+- Mirror [session timing](../meadow-hop/session.js) with game-specific storage keys. Keep the 10-minute session across replay and same-tab reload, exclude paused time and enforce a 1-minute break. Store the best score, the ten best dives and sound preferences separately in localStorage.
+
 ## Code and tests
 
-- [Technical choices](PLAN.md#technical-choices) says which folder each script goes in.
-- Add each new file that the game loads to `ASSETS` in `worker.js`, and each new `try` mode to `screen/try-menu.js`. Tests fail if one is missing.
+- Before writing something new, look for code or a pattern that already does it. Reuse or refactor where that makes the code simpler to follow and change.
+- When what's on screen has to follow a value, use the reactive state in `state.js` where it suits, not code that updates each element by hand. Keep it plain JavaScript, with no third-party libraries. Values that change every frame, such as positions and shader time, stay out of it.
+- Add tests alongside each change. Use browser checks for visuals, input and frame pacing.
 - If several agents are working at once, only the coordinating session changes `worker.js`. The others list their new files in their report.
 - While you work, run only the test files you need, such as `node turtle-tide/tests/run.mjs book main`. Once at the end, and again after a rebase, run it without names:
 
@@ -72,7 +98,5 @@ node turtle-tide/tests/run.mjs
 
 ## Finishing
 
-- Commit checked work without asking, as one line with no body or trailers. Start it with `Phase <number>:` if it belongs to a phase. Aim for one commit per phase: while it's being built, amend that commit with each tweak. Add a second commit only when amending isn't worth the trouble, such as after the branch has been pushed for testing on a phone. A subagent leaves its changes for the coordinating session to commit.
+- Commit checked work without asking, as one line with no body or trailers. Aim for one commit per piece of work: while it's being built, amend that commit with each tweak. Add a second commit only when amending isn't worth the trouble, such as after the branch has been pushed for testing on a phone. A subagent leaves its changes for the coordinating session to commit.
 - Never push to `main` or merge into it without the player's yes.
-- Tick finished tasks in the phase file. Tick the phase in `PLAN.md` once its checks pass. These have been missed several times.
-- Save the player's comments in the progress log before acting on them.
