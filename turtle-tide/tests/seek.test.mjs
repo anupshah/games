@@ -96,3 +96,10 @@ test('a reef animal that is asked for moves in on coral close by, and the arrow 
     assert.equal(homeOf(kind,turtle),home);
   }
 });
+
+test('swimming past one counts while something else has the player’s attention, though there’s no arrow',()=>{
+  const seek = new Seek();
+  seek.start('seahorse');
+  const found = seek.advance({...body},{clear:false,about:()=>[{x:body.x+3.5,z:body.z,depth:body.depth}],call:()=>{},world:1},.1);
+  assert.deepEqual([found,seek.way,seek.words],[true,'','']);
+});

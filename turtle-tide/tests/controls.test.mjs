@@ -46,7 +46,7 @@ const stubs = {
   './turtle/zap-body.js': 'export const zapBody = () => () => {};',
   './people/paddler-bodies.js': 'export const paddlerBodies = () => ({draw() {}});',
   './life/wildlife.js': 'export const raysNear = () => []; export const reefDen = () => null; export const wildlife = () => ({draw() {}, near() {}, reset() {}, spot() {}, busy: false});',
-  './screen/book-icon.js': 'export const bookIcon = () => ({finding: false, ready: true, tell() {}, hush() {}, find(picture, called, then) { then(); }, drop() {}, bounce() {}, fly() {}});',
+  './screen/book-icon.js': 'export const peeking = {stays: 6}; export const bookIcon = () => ({finding: false, ready: true, tell() {}, hush() {}, find(picture, called, then) { then(); }, drop() {}, bounce() {}, fly() {}});',
   './screen/portraits.js': 'export const portraits = () => ({draw() {}});',
   './screen/ghost-label.js': 'export const ghostLabel = () => () => false;',
   './screen/what-box.js': 'export const whatBox = () => ({sees: () => false, draw() {}});',

@@ -29,10 +29,10 @@ import { bleaching } from './sea/bleaching.js';
 import { offering, subjects, What } from './screen/what.js';
 import { closest } from './screen/next-goal.js';
 import { whatBox } from './screen/what-box.js';
-import { Closer, showable } from './screen/look-closer.js';
+import { Closer, closeup, showable } from './screen/look-closer.js';
 import { testHost } from './screen/test-host.js';
 import { whatPanel } from './screen/what-panel.js';
-import { bookIcon } from './screen/book-icon.js';
+import { bookIcon, peeking } from './screen/book-icon.js';
 import { rideCard } from './screen/ride-card.js';
 import { ghostLabel } from './screen/ghost-label.js';
 import { portraits } from './screen/portraits.js';
@@ -241,7 +241,8 @@ const freshAir = (level=fullAir())=>new Air(level,fullAir());
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation, explore;
 const seek = new Seek(); // The way to something from the ocean book, which lasts from one dive to the next.
 let starred = ''; // Which one the arrow's star is up for.
-let sought = ''; // The one that was looked for, until it has been shown going into the book.
+let sought = '';
+let peek = null; // An animal that the camera goes to look at once the dive is on again. // The one that was looked for, until it has been shown going into the book.
 let untouched = false; // Whether the sea is still as it was when the break began, so the dive can go on in it.
 // Everything that starts again with each dive.
 function renew(seed) {
@@ -497,6 +498,7 @@ function transition(phase,values={}) {
     // The camera is back by the end of the countdown after the panel.
     if (['paused','countdown'].includes(phase)) glance.leave();
     else glance.stop();
+    if (!['paused','countdown','playing'].includes(phase)) peek = null;
   }
   if (phase!=='paused') panel?.hide();
   help?.hide();
@@ -638,18 +640,18 @@ function openMap() {
 function ask() {
   if (game.phase!=='playing' || !wonder.subject) return;
   if (!session.pause()) return clock();
-  const why = wonder.subject.why && whys[wonder.subject.kind], kind = wonder.open();
+  const animal = wonder.subject, why = animal.why && whys[animal.kind], kind = wonder.open();
   if (real) keepAnimals(known);
   transition('paused',{learning:kind});
   audio.mute();
-  panel.show(why ? why.picture : kind,{dive:true,own:why || undefined,then:size=>{
+  panel.show(why ? why.picture : kind,{dive:true,own:why || undefined,look:!why && !animal.found && lookable(animal) ? ()=>{ peek = animal; } : undefined,then:size=>{
     carryOn();
     if (game.phase==='countdown' && !why) icon.fly(size); // Only what has a page goes into the book.
   }});
 }
 // Take the camera to the animal with a box, or that a challenge asks for, while the dive waits. Pressed again, it comes back.
 function showMe() {
-  if (game.phase!=='playing') return;
+  if (game.phase!=='playing' || !glance.on && icon?.peek()) return;
   if (glance.on) return glance.leave();
   const {x,y,z} = camera.position, seeking = !wonder.subject, a = wonder.subject ?? glance.sought;
   if (seeking ? !showable(a) : !glance.offered) return;
@@ -664,6 +666,24 @@ function showMe() {
   looked.textContent = 'Looking at '+facts[a.kind].called+'.';
 }
 const looked = document.getElementById('looking');
+// Whether the camera could go and look at an animal: a small one that's still near enough.
+function lookable(a) {
+  if (!showable(a) || a.m?.flees) return false;
+  const now = whereabouts(a);
+  return !!now && from(swim,now).away<closeup.far;
+}
+// Take the camera to one with no box, when it's been asked for by the words about it.
+function lookAt(a) {
+  if (game.phase!=='playing' || glance.on || !lookable(a)) return;
+  const {x,y,z} = camera.position;
+  Object.assign(a,whereabouts(a));
+  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:true,steering:steering(),stays:a.found ? peeking.stays : undefined,steady:a.found ? closeup.steady : 0})) return;
+  // One that has just been found has a box, for the words about it, until the camera leaves.
+  if (a.found) wonder.subject = Object.assign(a,subjects[a.kind],{quick:false,gone:false});
+  looked.textContent = 'Looking at '+facts[a.kind].called+'.';
+}
+// The nearest one of a kind that the camera could look at, or nothing.
+const onShow = kind=>sighted(kind).filter(lookable).sort((a,b)=>from(swim,a).away-from(swim,b).away)[0];
 // Where an animal is now, however far it is from the turtle, or null.
 function whereabouts(a) {
   if (a.kind==='urchin') return {x:a.x,depth:a.depth,z:a.z}; // They never move.
@@ -871,7 +891,7 @@ window.addEventListener('keydown',event=>{
       event.preventDefault();
       if (!swimming()) start();
       else if (game.visiting) swimOn();
-      else if (event.key==='Enter' && !study) rides.offering ? rides.retry() : icon.asking ? icon.answer(true) : ask();
+      else if (event.key==='Enter' && !study) rides.offering ? rides.retry() : icon.asking ? icon.answer(true) : icon.peek() || ask();
     }
     if (event.code==='KeyV') showMe();
     if (!study && ['Escape','KeyP'].includes(event.code)) {
@@ -1721,26 +1741,37 @@ if (!study) game.watch('phase',phase=>{
 // What takes one of them off the screen at once. A tired turtle's look back can wait until it's gone.
 const pressed = ()=>air.warning || snagged() || race.busy || rides.busy || current.on || !!visit.state || menaced() || !!hints.text || cheer>0 || leap.busy || risky({encounters,wall},swim);
 const showtime = ()=>!entering && since>=settling && !pressed() && !effort.look && !effort.asks && !wonder.subject && !challenge.now && !gazing();
+// The one that was looked for can't wait for the turtle to stop talking, or it's left far behind. Only danger and rides come first.
+const perilous = ()=>entering || air.warning || snagged() || race.busy || rides.busy || current.on || menaced();
+let telling = ''; // The find that's being shown.
 // Show the next of the first finds, once nothing matters more.
 function introduce(dt) {
   shellRead = Math.max(0,shellRead-dt);
   // A race or a ride can't be cut short, so the wait starts again after one.
   shellWait = !owing() || icon.finding || race.busy || rides.busy || current.on ? 0 : shellWait+dt;
   if (icon.finding) {
-    if (pressed()) icon.drop();
+    if (telling && telling===sought ? perilous() : pressed()) icon.drop();
     return;
   }
-  if (!icon.ready || !showtime()) return;
+  telling = '';
+  const next = fresh.includes(sought) ? sought : '';
+  if (!icon.ready || !(next ? !perilous() : showtime())) return;
   if (!fresh.length) return prize();
-  const [kind] = fresh, picture = Object.assign(document.createElement('canvas'),{width:240,height:160});
+  const kind = telling = next || fresh[0], picture = Object.assign(document.createElement('canvas'),{width:240,height:160});
   try { drawings.draw(picture,kind); } catch (error) { console.error(error); }
   const {called} = entries[kind], done = ()=>{
-    fresh.shift();
+    fresh.splice(fresh.indexOf(kind),1);
     if (kind===sought) sought = '';
     icon.tell(filling.length-fresh.length);
   };
-  if (kind===sought) icon.find(picture,'',done,words.found(called));
-  else icon.find(picture,called,done);
+  const animal = onShow(kind), show = animal && (()=>lookAt(animal));
+  if (animal) animal.found = true;
+  // The camera turns to what was asked for by itself, or it's easy to miss among the coral.
+  if (kind===sought) {
+    icon.find(picture,'',done,words.found(called));
+    if (animal) peek = animal;
+  }
+  else icon.find(picture,called,done,undefined,null,show);
 }
 // The shells won since the last one was given. They wait for the finds that won them to be in the book.
 const winning = ()=>fresh.length ? [] : due(filling.length,game.prizes);
@@ -1749,6 +1780,7 @@ function prize() {
   const won = winning();
   if (!won.length) return;
   const best = won.at(-1), picture = Object.assign(document.createElement('canvas'),{width:240,height:160}), {x,y,z} = player.body.position;
+  telling = '';
   wear(best.name);
   try { drawings.draw(picture,'turtle',best.name); } catch (error) { console.error(error); }
   for (const side of [-1,0,1]) fx.burst({x:x+side*Math.cos(swim.yaw)+.5*Math.sin(swim.yaw),y:y+.25,z:z+side*Math.sin(swim.yaw)-.5*Math.cos(swim.yaw)});
@@ -1774,6 +1806,7 @@ function curious(dt) {
       seek.stop();
       if (!fresh.includes(sought)) fresh.push(sought);
       audio.sparkle();
+      icon.drop(); // Whatever else it was showing comes again afterwards.
     }
     [filling,filed] = [now,size];
     icon.tell(filling.length-fresh.length);
@@ -1814,7 +1847,7 @@ function wait(across,down,dt) {
   if (!glance.on) return;
   glance.steer(across,down,dt);
   if (!glance.leaving) return;
-  if (glance.seeking) wonder.drop();
+  if (glance.seeking || glance.subject?.found) wonder.drop();
   if (looked.textContent) looked.textContent = '';
 }
 
@@ -2024,6 +2057,10 @@ function frame(now) {
       if (cheer>0 && (cheer -= dt)<=0) game.update({cue:''});
       const [horizontal,vertical] = steering(), before = game.score;
       remainder += dt;
+      if (peek && game.phase==='playing') {
+        lookAt(peek);
+        peek = null;
+      }
       const waits = glance.on || !!icon?.asking;
       if (waits) wait(horizontal,vertical,dt);
       while (!waits && !held && swimming() && remainder>=step) {

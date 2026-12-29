@@ -1,8 +1,10 @@
 import { goal, words } from './book.js';
-import { reading } from './reading.js';
+import { reading, stayToTap } from './reading.js';
 
 const flight = .7, bounce = .55, lit = 1.2; // Seconds.
 const apart = 6000; // The least time between two bounces for something new, in milliseconds.
+// Seconds that something which can be looked at stays, so there's time to press.
+export const peeking = {stays:stayToTap(words.peek,6)};
 const arrive = .25, between = 1200; // Seconds for a find to appear, and the milliseconds after one before the next.
 
 // The little book on the game screen, which opens the ocean book over a paused dive. A panel that closes flies into it, and
@@ -10,7 +12,8 @@ const arrive = .25, between = 1200; // Seconds for a find to appear, and the mil
 export function bookIcon(open,still) {
   const button = document.getElementById('book'), card = document.getElementById('flight');
   const badge = button.querySelector('b'), label = card.querySelector('p'), news = document.getElementById('news');
-  const offers = card.querySelector('.offer'), [yes,no] = offers.children;
+  const offers = card.querySelector('.offer'), [yes,no] = offers.children, peek = card.querySelector('.peek');
+  let look = null;
   let last = -Infinity, moving = null, finding = null, answer = null;
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
@@ -40,6 +43,8 @@ export function bookIcon(open,still) {
   }
   // The box has nothing left to choose.
   function settle() {
+    look = null;
+    peek.hidden = true;
     answer = null;
     offers.hidden = true;
     delete card.dataset.asks;
@@ -57,7 +62,24 @@ export function bookIcon(open,still) {
     });
   }
 
+  // It doesn't stop the dive, and it's pressed as the finger lifts, like the book.
+  function peeked() {
+    if (!look) return false;
+    const then = look, was = finding;
+    look = null;
+    peek.hidden = true;
+    card.setAttribute('aria-hidden',true);
+    peek.blur();
+    if (was) was.currentTime = Math.max(was.currentTime,was.stayed); // On into the book.
+    then();
+    return true;
+  }
+  peek.addEventListener('pointerup',event=>{ if (event.button===0) peeked(); });
+  peek.addEventListener('click',peeked);
+
   return {
+    // As if the "Show me" on the box had been pressed. Says whether there was one.
+    peek:peeked,
     // How many have been found.
     tell(count) {
       const {of} = goal(count);
@@ -75,7 +97,8 @@ export function bookIcon(open,still) {
     // sentence, and `then` is called as it arrives. `says` has other words to show,
     // for something on the turtle itself. On a wide screen that goes to one side, so it doesn't cover the turtle.
     // `offer` is something to choose, as {yes, no, stays, chosen}: two buttons, how long it waits, and what hears that the player said yes.
-    find(picture,called,then,says=words.fresh,offer=null) {
+    // `show` is for one that the camera can be taken to look at: it gives the box a "Show me" button.
+    find(picture,called,then,says=words.fresh,offer=null,show=null) {
       moving?.cancel();
       moving = null; // Or its `oncancel`, which comes later, would hide this.
       paint(picture);
@@ -88,10 +111,16 @@ export function bookIcon(open,still) {
         card.dataset.asks = true;
         card.setAttribute('aria-hidden',false);
       }
+      look = show;
+      peek.hidden = !show;
+      if (show) {
+        peek.textContent = words.peek;
+        card.setAttribute('aria-hidden',false);
+      }
       card.style.width = card.style.height = '';
       card.hidden = false;
       const to = button.getBoundingClientRect(), bars = button.parentElement.getBoundingClientRect(), {offsetWidth:width,offsetHeight:height} = card;
-      const x = innerWidth*(!offer && says!==words.fresh && innerWidth>innerHeight ? .24 : .5), least = Math.max(bars.bottom,to.bottom)+12+height/2, y = offer ? Math.max(height/2+8,Math.min(Math.max(least,.5*innerHeight),innerHeight-height/2-8)) : Math.max(least,.3*innerHeight), stays = offer?.stays ?? reading(says)+.4;
+      const x = innerWidth*(!offer && says!==words.fresh && innerWidth>innerHeight ? .24 : .5), least = Math.max(bars.bottom,to.bottom)+12+height/2, y = offer ? Math.max(height/2+8,Math.min(Math.max(least,.5*innerHeight),innerHeight-height/2-8)) : Math.max(least,.3*innerHeight), stays = offer?.stays ?? Math.max(reading(says)+.4,show ? peeking.stays : 0);
       const quiet = still(), total = arrive+stays+flight, at = size=>place(x,y,width,height,size);
       finding = card.animate([
         {transform:at(quiet ? 1 : .5),opacity:0,easing:'ease-out'},
@@ -101,6 +130,7 @@ export function bookIcon(open,still) {
         {transform:quiet ? at(1) : place(to.left+to.width/2,to.top+to.height/2,width,height,to.width*.6/width),opacity:quiet ? 0 : .7}
       ],{duration:1000*total,fill:'both'});
       finding.asks = !!offer;
+      finding.stayed = 1000*(arrive+stays);
       if (offer) {
         answer = agreed=>{
           answer = null; // The buttons go into the book with the rest of the box.

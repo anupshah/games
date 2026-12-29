@@ -7,7 +7,6 @@ import { reefAt, reefsNear, wrecksNear } from '../sea/reef-places.js';
 import { entries } from '../screen/book.js';
 import { inView } from '../life/encounters.js';
 import { inSight } from '../screen/nearby.js';
-import { subjects } from '../screen/what.js';
 import { advance, clearLine, deepest, from, turnRate } from '../turtle/swim.js';
 
 // The way to something that isn't in the ocean book yet, for a player who has asked to be shown. It leads to the thing itself
@@ -20,9 +19,8 @@ export const seeking = {
   look:.5, // How often it looks.
   close:35, // A reef animal that lives further off than this moves in on the nearest coral instead,
   coral:250, // if there's any this near.
-  touching:5, // This near one, it counts as found even with coral in the way.
-  reach:7, // This near one that's in sight, it's found. Animals that can have a box from further off count from further off,
-  share:.6, // this much of that.
+  touching:4, // This near one, it counts as found even if it's off the screen or behind coral. "Show me" goes to see it.
+  reach:6, // This near one that's in sight, it's found. From further off it's too small among the coral to be sure of.
   hold:.8, // An arrow stays at least this long, so that it doesn't flicker.
   detour:60, // Nearer than this, it leads round whatever is in the way,
   steps:[6,11,18], // by way of a place this far off.
@@ -136,13 +134,17 @@ export class Seek {
   }
   stop() { this.start(''); }
 
-  // `clear` is false while anything else needs the player, and `about` gives each one of this kind that's in the water,
+  // `clear` is false while anything else needs the player, which hides the arrow and not the find, and `about` gives each one of this kind that's in the water,
   // as {x, depth, z}. `call` is told when to bring one. Returns true once the turtle has got to one, and can see it.
   advance(body,{clear,about,call,world,finders},dt) {
     if (!this.kind) return false;
     if (!clear) {
       this.way = this.words = '';
-      return false;
+      if ((this.#look -= dt)<=0) {
+        this.#look = seeking.look;
+        this.#live = nearest(body,about(this.kind));
+      }
+      return this.#reached(body);
     }
     if ((this.#look -= dt)<=0) {
       this.#look = seeking.look;
@@ -171,10 +173,11 @@ export class Seek {
   }
 
   #reached(body) {
-    const at = this.#live, far = subjects[this.kind]?.near*seeking.share || seeking.reach;
+    const at = this.#live;
     // The hatch is only found by going through it.
-    return !!at && this.kind!=='hatch' && from(body,at).away<Math.max(far,seeking.reach)
-      && (from(body,at).away<seeking.touching || inView(body,at.x,at.depth,at.z) && inSight(body,at));
+    if (!at || this.kind==='hatch') return false;
+    const {away} = from(body,at);
+    return away<seeking.touching || away<seeking.reach && inView(body,at.x,at.depth,at.z) && inSight(body,at);
   }
 
   #aim(body) {

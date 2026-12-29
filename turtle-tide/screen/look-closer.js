@@ -34,6 +34,7 @@ export const closeup = {
   far:29, // The furthest off that an animal can be. A few metres further on they shrink away in the haze.
   waits:6, // The longest it looks at a place for an animal that's still coming out.
   steers:[.7,.15], // Steering changed by this much, for this long, brings the camera back.
+  steady:2.5, // For one that has just been found, steering only counts once it's been looked at this long, because the player was busy getting there.
   asks:3, // A challenge's button comes this long after its words,
   checks:1.5 // and is checked this often, because the turtle swims on.
 };
@@ -144,7 +145,7 @@ export class Closer {
   veil = 0; // How much the picture is hidden, with reduced motion.
   sought = null; // What a challenge asks for, once there's a way to show it.
   offered = false; // Whether the animal with a box can be shown now.
-  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #stays = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #past = false; #again = 0; #waited = 0;
+  #view; #at; #eye; #first; #still; #part = 0; #rate = 0; #times; #held = 0; #stays = 0; #turn = 0; #was; #firm = 0; #since = 0; #asked = null; #past = false; #again = 0; #waited = 0; #steady = 0;
 
   // The dive waits for as long as this is true.
   get on() { return !!this.subject; }
@@ -155,7 +156,7 @@ export class Closer {
   get watched() { return this.on && !this.leaving ? this.#held : null; }
 
   // `eye` is where the camera is now, and `steering` what the player's hand is doing. `see` is as for viewOf().
-  begin(subject,{eye,yaw=0},turtle,aspect,{still=false,see=false,steering=[0,0],seeking=false}={}) {
+  begin(subject,{eye,yaw=0},turtle,aspect,{still=false,see=false,steering=[0,0],seeking=false,stays,steady=0}={}) {
     const view = viewOf(eye,turtle,subject,aspect,see);
     if (!view) return false;
     const {glide:[least,each,turning],most,back,leaves,fades} = closeup, at = middle(subject);
@@ -163,7 +164,8 @@ export class Closer {
     this.#still = still || !!view.eye && !view.way;
     Object.assign(this,{subject,seeking,leaving:false,sought:null});
     this.#view = view;
-    this.#stays = !seeking && closeup.longer[subject.kind] || closeup.stays;
+    this.#steady = steady;
+    this.#stays = stays ?? (!seeking && closeup.longer[subject.kind] || closeup.stays);
     this.#at = at;
     this.#eye = this.#first = {...at};
     this.#times = this.#still ? {there:fades,back:fades,soon:fades} : {there,back:back*there,soon:clamp(.5*there,...leaves)};
@@ -183,6 +185,10 @@ export class Closer {
 
   // Light steering, or a finger that has been steering all along, doesn't bring the camera back.
   steer(across,down,dt) {
+    if (this.#held<this.#steady) {
+      [this.#was,this.#firm] = [[across,down],0];
+      return;
+    }
     const [much,long] = closeup.steers, less = (was,now)=>clamp(was,Math.min(0,now),Math.max(0,now));
     // Once the hand has let go, anything firm is new.
     this.#was = [less(this.#was[0],across),less(this.#was[1],down)];

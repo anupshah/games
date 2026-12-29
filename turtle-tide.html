@@ -136,7 +136,7 @@ Push forward to dive, pull back to rise.</p>
       <svg class="opens" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/></svg>
       <canvas class="beach" width="240" height="215"></canvas>
     </button>
-    <div id="flight" aria-hidden="true" hidden><canvas width="240" height="160"></canvas><div class="told"><p></p><div class="offer" hidden><button id="nightfall"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.600 8.600 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg> <span>Try night time now</span></button><button id="later" class="pill">Later</button></div></div></div>
+    <div id="flight" aria-hidden="true" hidden><canvas width="240" height="160"></canvas><div class="told"><p></p><button type="button" id="peek" class="peek" hidden></button><div class="offer" hidden><button id="nightfall"><svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 14.500A8.600 8.600 0 1 1 9.500 4a7 7 0 0 0 10.500 10.500z"/></svg> <span>Try night time now</span></button><button id="later" class="pill">Later</button></div></div></div>
     <svg id="danger" viewBox="0 0 64 64" aria-hidden="true"><g class="pointer"><path d="M32 -9 45 7Q32 2 19 7Z"/></g><path class="face" d="M32 9 57 53H7Z"/><path class="mark" d="M32 25v13m0 7v.5"/></svg>
     <div id="cue" role="status"></div>
     <div id="news" role="status"></div>
@@ -151,6 +151,7 @@ Push forward to dive, pull back to rise.</p>
       <p class="where" hidden></p>
       <div id="says" class="says"></div>
       <p class="more"><a target="_blank" rel="noopener" aria-describedby="opens"></a> <small id="opens"></small></p>
+      <button type="button" class="peek" hidden></button>
       <button type="button" class="seek" hidden></button>
       <button class="go"></button>
     </div>

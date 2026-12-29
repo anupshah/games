@@ -14,6 +14,7 @@ import { words as current } from '../rides/current.js';
 import { words as race } from '../rides/race.js';
 import { prize, riding, words as rides } from '../rides/rides.js';
 import { facts } from '../screen/animal-facts.js';
+import { peeking } from '../screen/book-icon.js';
 import { closeup } from '../screen/look-closer.js';
 import { reading, stayFor, stayToTap, timing } from '../screen/reading.js';
 import { offering } from '../screen/what.js';
@@ -71,6 +72,7 @@ test('something to tap that goes away by itself stays long enough to notice and 
     seek: [[asking.stays-closeup.asks], ['Show me']],
     nightfall: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
     later: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
+    peek: [[peeking.stays], ['Show me']],
     retry: [[riding.offers], ['Try again Your best try counts']]
   };
   const buttons = file('../turtle-tide.html').replace(/<dialog[\s\S]*?<\/dialog>/g, '').match(/<button[^>]*>/g).map(tag => tag.match(/ id="([^"]+)"/)?.[1]);

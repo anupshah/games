@@ -370,6 +370,8 @@ aside {
   & canvas { display: block; width: 100%; background: linear-gradient(#5fdbe6, #0f7fae); }
   & p { margin: 0; padding: .35em .6em .45em; font-size: clamp(18px, 2.6dvh, 23px); font-weight: 900; line-height: 1.15; text-align: center; text-wrap: balance; &:empty { display: none; } }
   &[data-find] { width: min(56vw, 40dvh, 260px); border-color: #ffe77a; color: #ffe77a; }
+  /* It can be pressed, on the way to the book. */
+  & .peek:not([hidden]) { display: block; min-height: 48px; margin: 0 auto .55em; padding: 0 1.4em; border: 3px solid #fffbe6; border-radius: 30px; background: #ffe77a; color: #124455; font-size: clamp(18px, 2.6dvh, 23px); font-weight: 1000; pointer-events: auto; touch-action: none; }
   /* One with something to choose is in the middle, and bigger, because the dive waits for it. */
   &[data-asks] {
     width: min(86vw, 52dvh, 400px);
@@ -1191,7 +1193,7 @@ dialog {
   box-shadow: 0 10px 40px #001b2eb3;
   &::backdrop { background: #00274099; }
   & h2 { margin: 0; font-size: clamp(24px, 3.8dvh, 34px); font-weight: 1000; line-height: 1.1; letter-spacing: -.02em; }
-  & .seek {
+  & .seek, & .peek {
     display: block;
     width: 100%;
     min-height: 50px;
@@ -1430,8 +1432,8 @@ dialog {
     & .words { padding: 9px 12px 13px; }
     & .says { gap: .3em; margin: .3em 0 .25em; & p { font-size: 17px; line-height: 1.22; } }
     & .more { margin-bottom: .55em; & small { margin-top: 0; font-size: 13px; } }
-    & .go, & .seek { min-height: 46px; }
-    & .seek { margin-bottom: 7px; font-size: 18px; }
+    & .go, & .seek, & .peek { min-height: 46px; }
+    & .seek, & .peek { margin-bottom: 7px; font-size: 18px; }
   }
 }
 /* Side by side, the bars leave a short screen's height for the water. */
@@ -1462,8 +1464,8 @@ dialog {
     & .says { margin: .35em 0 .4em; & p { font-size: 18px; } }
     & .more { margin-bottom: .6em; font-size: 16px; }
     & h2 { font-size: 25px; }
-    & .go, & .seek { min-height: 46px; }
-    & .seek { margin-bottom: 7px; font-size: 18px; }
+    & .go, & .seek, & .peek { min-height: 46px; }
+    & .seek, & .peek { margin-bottom: 7px; font-size: 18px; }
   }
   #hello {
     width: min(94vw, 760px);

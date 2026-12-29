@@ -8,6 +8,7 @@ const margin = 12; // Pixels to leave clear on every side.
 const least = 8; // An animal has to look at least this many pixels from its middle to its edge.
 const fade = .18; // Seconds to appear or go.
 const settle = .25; // How often the box looks for a better place.
+const telling = 'Tell me more';
 const follow = 14, slide = 6; // More keeps the ring closer to the animal, and the box to its place. Less is smoother.
 const ring = 40; // How wide the ring is before it's made larger or smaller, as in style.css.
 const rows = 8; // The most places there are down each side.
@@ -20,7 +21,7 @@ const middle = 450, high = .18; // There, the furthest the box goes from the mid
 export function whatBox(camera,open,show) {
   const element = document.getElementById('what'), pair = element.querySelector('.asks'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
   const label = button.querySelector('span'), said = document.getElementById('spotted'), bars = document.querySelector('.instruments');
-  const others = ['notice','hint','race','compass','stats','book','challenge'].map(id=>document.getElementById(id)), project = screen(camera), more = showButton(document.getElementById('show'),show);
+  const others = ['notice','hint','race','compass','stats','book','challenge','flight'].map(id=>document.getElementById(id)), project = screen(camera), more = showButton(document.getElementById('show'),show);
   let kind = '', asked = false, alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0,step:0}, measured = -Infinity, bottom = 0, drawn = '';
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
@@ -95,7 +96,9 @@ export function whatBox(camera,open,show) {
       return;
     }
     if (subject) {
-      const why = subject.why && whys[subject.kind].name, {called,asks:[here,past,full] = why ? [why,why,why] : ['What is this?','What was that?','What is '+called+'?']} = subject.why ? {} : facts[subject.kind];
+      const why = subject.why && whys[subject.kind].name, {called,asks = why ? [why,why,why] : ['What is this?','What was that?','What is '+called+'?']} = subject.why ? {} : facts[subject.kind];
+      // One that has just been found already has its name on the screen.
+      const [here,past,full] = subject.found ? [telling,telling,telling] : asks;
       element.hidden = false;
       const fresh = !kind;
       if (kind!==subject.kind || asked!==!!subject.why) {
@@ -104,7 +107,7 @@ export function whatBox(camera,open,show) {
         element.dataset.why = asked;
         label.textContent = still ? full : here;
         button.setAttribute('aria-label',full);
-        said.textContent = why ? why+' Press Enter to find out.' : (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
+        said.textContent = why ? why+' Press Enter to find out.' : subject.found ? 'Press Enter to find out more about '+called+'.' : (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
         spot = at = box = null;
         look = 0;
         aim = Number(!subject.quick);

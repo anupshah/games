@@ -127,6 +127,7 @@ export const words = {
   icon:(found,of)=>'Ocean book, '+found+' of '+of+' found',
   fresh:'New in your ocean book!',
   shadow:'What is this?',
+  peek:'Show me',
   seek:'Show me the way',
   unseek:'Stop showing me',
   found:called=>'You found '+called+'!',

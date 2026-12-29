@@ -12,9 +12,9 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   const one = document.getElementById('animal'), all = document.getElementById('animals'), book = all.querySelector('.pages');
   const start = all.querySelector('.intro'), found = all.querySelector('.found');
   const title = one.querySelector('h2'), picture = one.querySelector('canvas'), photo = one.querySelector('img'), credit = one.querySelector('figcaption');
-  const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('.go'), way = one.querySelector('.seek');
+  const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('.go'), way = one.querySelector('.seek'), peek = one.querySelector('.peek');
   const count = all.querySelector('p'), track = all.querySelector('.goal'), leave = all.querySelector('button'), pictures = new Map();
-  let opened = 0, after, leaving, was, diving = false, turn = 0;
+  let opened = 0, after, looker, leaving, was, diving = false, turn = 0;
 
   for (const dialog of [one,all]) {
     dialog.addEventListener('click',event=>{
@@ -32,6 +32,12 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
     one.close();
   });
   one.addEventListener('cancel',measure);
+  // The dive goes on, and then the camera goes to look.
+  peek.addEventListener('click',()=>{
+    looker?.();
+    measure();
+    one.close();
+  });
   // The book closes too, and the dive goes on towards it.
   way.addEventListener('click',()=>{
     measure();
@@ -61,8 +67,8 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
     try { own ? own(canvas) : portraits.draw(canvas,kind,shell); } catch (error) { console.error(error); } // The words matter more than the picture.
   }
   // `then` is called once it closes, with how big it was. `dive` is true in the middle of a dive. A `shadow` has a clue, and never says what it is.
-  // `own` has the words and the picture for something that isn't in the ocean book.
-  function show(kind,{dive=false,then,shadow=false,own}={}) {
+  // `own` has the words and the picture for something that isn't in the ocean book, and `look` is given if the camera can go to see it.
+  function show(kind,{dive=false,then,shadow=false,own,look}={}) {
     const [home,clue] = clues[kind] ?? [], [where,icon] = homes[home] ?? [], entry = own ?? entries[kind], {link} = entry;
     const name = shadow ? words.shadow : entry.name, says = shadow ? [[clue]] : entry.says, real = shadow ? null : entry.photo;
     after = then;
@@ -80,6 +86,9 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
     more.textContent = phrases.more;
     back.textContent = dive ? phrases.swim : phrases.back;
     way.hidden = !shadow || !wardrobe?.seekable;
+    looker = look;
+    peek.hidden = !look;
+    peek.textContent = words.peek;
     way.textContent = wardrobe?.seeking===kind ? words.unseek : words.seek;
     picture.hidden = !!real;
     photo.hidden = credit.hidden = !real;

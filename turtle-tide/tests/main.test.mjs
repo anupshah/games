@@ -84,11 +84,12 @@ const stubs = {
   './screen/ghost-label.js': 'export const ghostLabel = () => turtle => !!turtle;', // As if it were read at once.
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
-  './screen/book-icon.js': `export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {},
+  './screen/book-icon.js': `export const peeking = {stays: 6}; export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {}, peek() { return false; },
     find(picture, called, then, says, offer) { this.finding = true; this.offer = offer; this.asking = !!offer && !!globalThis.slowly; this.finds.push(called || says); this.arrive = () => { this.finding = this.asking = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = this.asking = false; }}; };`,
-  './screen/what-panel.js': `export const whatPanel = (portraits, known) => {
+  './screen/what-panel.js': `export const whatPanel = (portraits, known, places, wardrobe) => {
+    globalThis.wardrobe = wardrobe;
     globalThis.met = known;
-    return {open: false, show(kind, {then}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
+    return {open: false, show(kind, {then, look}) { Object.assign(this, {open: true, then}); globalThis.shown = kind; globalThis.peeked = look; globalThis.shut = () => { this.open = false; then(); }; }, choose({then} = {}) { Object.assign(this, {open: true, then}); globalThis.shown = 'book'; globalThis.shut = () => { this.open = false; then?.(); }; }, hide() { if (this.open) globalThis.shut = null; this.open = false; }};
   };`,
   './sound/audio.js': `export const sounds = () => ${only(soundNames, 'heard')};`
 };
@@ -118,6 +119,7 @@ async function load(search = '', saved = {}, since = 0) {
     return {
       style: {setProperty() {}}, dataset: {}, classList: {add() {}}, firstChild: {}, attributes,
       setAttribute(name, value) { attributes[name] = String(value); },
+      toggleAttribute(name, on) { if (on) attributes[name] = ''; else delete attributes[name]; },
       addEventListener(name, run) { (this.on ??= {})[name] = run; if (name === 'click') this.opens = run; }, setPointerCapture() {}, blur() {}, append() {}, replaceChildren() {}, remove() {}, querySelector() {},
       animate: () => ({cancel() {}}), focus() {}, closest() {}
     };
@@ -4385,6 +4387,42 @@ test('steering, Escape or Show me again ends the look early, and none of them pa
     assert.equal(game.phase(), 'playing');
     assert.ok(speeds.length > steps);
   }
+});
+
+test('the words about the animal have their own Show me, which looks once the dive is on again', async t => {
+  const {game, seen, live: {speeds}} = await besideOne(t);
+  asked();
+  peeked();
+  shut();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(2);
+  const steps = speeds.length;
+  game.run(1);
+  assert.ok(seen.box.looking && speeds.length === steps);
+  game.run(8);
+  assert.ok(!seen.box.looking && speeds.length > steps);
+});
+
+test('finding what was asked for from the ocean book turns the camera to it, and then the dive goes on', async t => {
+  const {game, seen, live: {speeds}} = await besideOne(t);
+  wardrobe.seek('seahorse');
+  for (let i = 0; i < 400 && !seen.box.looking; i++) game.frame();
+  assert.ok(seen.box.looking);
+  const steps = speeds.length;
+  // Still pressing to turn there doesn't send the camera back.
+  for (let i = 0; i < 5; i++) {
+    game.press('ArrowRight');
+    game.run(.3);
+  }
+  assert.ok(seen.box.looking);
+  assert.equal(speeds.length, steps);
+  assert.ok(seen.box.subject.found && seen.box.shows); // With a box for the words about it, and "Go back".
+  asked();
+  assert.ok(shown==='seahorse' && !peeked); // The camera has just shown it, so the words have no "Show me".
+  shut();
+  while (game.phase() === 'countdown') game.frame();
+  game.run(14);
+  assert.ok(!seen.box.looking && !seen.box.subject?.found && speeds.length > steps);
 });
 
 test('opening the facts, pausing or leaving the game in the middle of a look is safe', async t => {
