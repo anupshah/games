@@ -22,7 +22,7 @@ import { Chart, charting, plenty, trial } from './screen/chart.js';
 import { arrow } from './screen/arrow.js';
 import { animalsNear, companion, reefHere, risky } from './screen/nearby.js';
 import { facts, order, whys } from './screen/animal-facts.js';
-import { all as pages, entries, filled, firsts, sample } from './screen/book.js';
+import { all as pages, entries, filled, firsts, sample, words } from './screen/book.js';
 import { asking, Challenges } from './dive/challenges.js';
 import { challengeCard } from './screen/challenge-card.js';
 import { bleaching } from './sea/bleaching.js';
@@ -241,6 +241,7 @@ const freshAir = (level=fullAir())=>new Air(level,fullAir());
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation, explore;
 const seek = new Seek(); // The way to something from the ocean book, which lasts from one dive to the next.
 let starred = ''; // Which one the arrow's star is up for.
+let sought = ''; // The one that was looked for, until it has been shown going into the book.
 let untouched = false; // Whether the sea is still as it was when the break began, so the dive can go on in it.
 // Everything that starts again with each dive.
 function renew(seed) {
@@ -708,7 +709,11 @@ function lead() {
   if (!seek.kind) return;
   const clear = game.phase==='playing' && !novice() && !lesson?.on && !entering && !air.warning && !air.breathing && !race.on && !rides.busy && !current.on
     && !visited() && !gazing() && !menaced() && !snagged() && !wonder.subject && cheer<=0 && !explore.words;
-  seek.advance(swim,{found:filled(known,chart.found.keys()).includes(seek.kind),clear,about:sighted,call:summon,world,finders},step);
+  // Getting there is enough to go in the book, without the second's clear look that others take.
+  if (seek.advance(swim,{clear,about:sighted,call:summon,world,finders},step) && !(seek.kind in known) && facts[seek.kind]) {
+    known[seek.kind] = 0;
+    if (real) keepAnimals(known);
+  }
 }
 
 // Pause to say what fast rides are for, as the first one starts. It's saved once it has been read.
@@ -1656,7 +1661,6 @@ function teach() {
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited() && !game.visiting && !explore.words,step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
-  hints.say('seek',effort.look || effort.asks ? '' : seek.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
   invite();
@@ -1730,10 +1734,13 @@ function introduce(dt) {
   if (!fresh.length) return prize();
   const [kind] = fresh, picture = Object.assign(document.createElement('canvas'),{width:240,height:160});
   try { drawings.draw(picture,kind); } catch (error) { console.error(error); }
-  icon.find(picture,entries[kind].called,()=>{
+  const {called} = entries[kind], done = ()=>{
     fresh.shift();
+    if (kind===sought) sought = '';
     icon.tell(filling.length-fresh.length);
-  });
+  };
+  if (kind===sought) icon.find(picture,'',done,words.found(called));
+  else icon.find(picture,called,done);
 }
 // The shells won since the last one was given. They wait for the finds that won them to be in the book.
 const winning = ()=>fresh.length ? [] : due(filling.length,game.prizes);
@@ -1761,6 +1768,13 @@ function curious(dt) {
   if (size>filed && !novice() && !air.warning && !race.busy && !rides.busy) {
     const now = inBook(), met = Object.keys(known), added = now.filter(kind=>!filling.includes(kind)).sort((a,b)=>met.indexOf(a)-met.indexOf(b)), first = curiosity ? [] : firsts(filling.length,added); // A link for trying a box brings it straight away.
     fresh.push(...first);
+    // The one that was looked for is always shown going into the book, and says so.
+    if (added.includes(seek.kind)) {
+      sought = seek.kind;
+      seek.stop();
+      if (!fresh.includes(sought)) fresh.push(sought);
+      audio.sparkle();
+    }
     [filling,filed] = [now,size];
     icon.tell(filling.length-fresh.length);
     if (added.length>first.length) icon.bounce();
@@ -2046,7 +2060,7 @@ function frame(now) {
   }
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
-  point(effort.look || effort.asks ? '' : seek.kind ? seek.way : guide.way,(seek.kind ? !!seek.way : guide.clear) && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
+  point(effort.look || effort.asks ? '' : seek.kind ? seek.way : guide.way,(seek.kind ? !!seek.way : guide.clear) && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current,seek.words);
   if (!study && seek.kind!==starred) document.getElementById('guide').toggleAttribute('data-seek',!!(starred = seek.kind));
   if (!study) show({shown:homeward.shown,angle:homeward.angle,calls:explore.calls && hints.from==='explore'},game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {

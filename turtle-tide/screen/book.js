@@ -129,6 +129,7 @@ export const words = {
   shadow:'What is this?',
   seek:'Show me the way',
   unseek:'Stop showing me',
+  found:called=>'You found '+called+'!',
   start:'Swim close to an animal and it goes in your book. Tap a shadow for a clue!', // While there's little in it.
   hidden:'Not found yet. Get a clue',
   picture:'A dark shape'

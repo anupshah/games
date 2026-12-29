@@ -149,6 +149,17 @@ export function pillarHomes(pillars) {
   const random = chance(4057,...[...pillars.key].map(c=>c.charCodeAt(0)));
   return pillars.curious = settle(castOf(pillars.key,'pillars',random),many.pillars,random,(kind,random)=>(kind.fixed ? ledge : crest)(pillars,random,kind));
 }
+// Have one move in at a reef or a pillar, for a player who has asked to be shown one. `place` is from reefsInSight or
+// pillarsNear. Returns where it lives, or null if there's no spot for it there. It stays for as long as the page does.
+export function moveIn(kind,place,pillars=false) {
+  const homes = pillars ? pillarHomes(place) : reefHomes(place);
+  const had = homes.find(h=>h.kind===kind);
+  if (had) return had;
+  const random = chance(9001,...[...(pillars ? place.key : place.id)+kind].map(c=>c.charCodeAt(0)));
+  const [found] = settle([kind],1,random,(about,random)=>pillars ? (about.fixed ? ledge : crest)(place,random,about) : (about.fixed ? nook : hover)(place,random,about,kind));
+  if (found) homes.push(found);
+  return found ?? null;
+}
 // The garibaldis in the kelp forest, one for each nest.
 let guards;
 const kelpHomes = ()=>guards ??= nests.map((n,i)=>({kind:'garibaldi',wide:kinds.garibaldi.wide,x:n.x,z:n.z,depth:n.depth-1.1,nest:n.depth-.42,yaw:i*2.1,seed:17+i*23.7}));

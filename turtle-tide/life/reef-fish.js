@@ -235,6 +235,18 @@ function hauntsOf({n,place,rocks,ledges}) {
 export const groupsNear = swim=>[...reefsInSight(swim).map(place=>place.haunts ??= onReef(place)),
   ...pillarsNear(swim).map(pillars=>pillars.haunts ??= hauntsOf(pillars))].flat();
 
+// The same for a group of small fish. It shares the coral of a group that's already there.
+export function joinReef(kind,place) {
+  const groups = place.haunts ??= onReef(place), had = groups.find(g=>g.kind===kind);
+  if (had) return had;
+  const host = groups.find(g=>g.spots.length);
+  if (!host) return null;
+  const random = chance(9002,...[...place.id+kind].map(c=>c.charCodeAt(0))), {x,z,depth,wide,floor,rocks,spots} = host;
+  const group = haunt(random,kind,fishes[kind].ways ? wayOf(kind,random) : 'cloud',{x,z,depth,wide,floor,rocks,spots});
+  groups.push(group);
+  return group;
+}
+
 // Fish circle around a bank at the height of its crests, and part around the
 // tallest ones. Returns [x, depth, z].
 export function roundTheBank(place,n,time,lap=0) {

@@ -682,6 +682,26 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
 /* The guide is a bubble with a pointer in it, so it isn't mistaken for the
    arrow in the low oxygen warning. The pointer turns into a gold fish once the
    turtle is lined up with one. */
+/* The words by the arrow, on the way to something from the ocean book. */
+#guide-label {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: max-content;
+  padding: .25em .6em;
+  border-radius: 14px;
+  background: #002e49d9;
+  color: white;
+  font-size: 15px;
+  font-weight: 850;
+  line-height: 1.2;
+  text-align: center;
+  white-space: pre-line;
+
+  &:empty {
+    display: none;
+  }
+}
 #guide {
   position: absolute;
   top: 0;

@@ -17,19 +17,23 @@ const tiny = 8; // Other fish can be behind it if they look smaller than this, i
 // others use whichever side is clearer. It slides up or down past whatever is
 // behind it, and fades out before it changes sides.
 export function arrow(camera) {
-  const element = document.getElementById('guide');
+  const element = document.getElementById('guide'), label = document.getElementById('guide-label');
+  let shown = '';
   const above = [document.querySelector('.instruments'),document.getElementById('hint')], dial = document.getElementById('compass');
   const project = screen(camera);
   let side = 1, home = 1, alpha = 0, stayed = 0, slide = 0, small = 1;
 
   // `clear` is false when the bubble has to go at once. `target` is the fish it
-  // points to, and `group` is any animal about, which can be far off at the edge
+  // points to, `words` are written by it, and `group` is any animal about, which can be far off at the edge
   // of a wide screen before the guide hides for it.
-  return function(wanted,clear,swim,y,fish,time,dt,target,group) {
+  return function(wanted,clear,swim,y,fish,time,dt,target,group,words='') {
+    // The words stay with it as it fades.
+    if (wanted) shown = words;
     if (!clear || !wanted && !alpha) {
       alpha = 0;
       element.style.opacity = 0;
       element.style.visibility = 'hidden'; // Or it would throb unseen.
+      label.style.visibility = 'hidden';
       return;
     }
     const size = element.clientWidth || 56, half = size/2, reach = half*swell;
@@ -92,5 +96,12 @@ export function arrow(camera) {
     element.style.opacity = alpha.toFixed(2);
     element.style.transform = small<1 ? `scale(${small.toFixed(2)})` : '';
     element.style.translate = (at.x-half).toFixed(1)+'px '+(at.y-half).toFixed(1)+'px';
+    label.style.visibility = shown ? '' : 'hidden';
+    if (!shown) return;
+    if (label.textContent!==shown) label.textContent = shown;
+    // Above the bubble, and kept on the screen.
+    const wide = (label.offsetWidth || 0)/2, tall = label.offsetHeight || 0;
+    label.style.opacity = element.style.opacity;
+    label.style.translate = (clamp(at.x,wide+margin,innerWidth-wide-margin)-wide).toFixed(1)+'px '+(at.y-reach-tall).toFixed(1)+'px';
   };
 }
