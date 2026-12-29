@@ -329,15 +329,21 @@ test('no ring comes where its way would go close by a whale', () => {
   assert.ok(some > 8 && !near, `${some} ${near}`);
 });
 
-test('the next ride opens once the one before it is finished, and unfinished ones come more often', () => {
-  const random = randomSource(4), done = {best: 40, stars: 1}, all = {best: 100, stars: 3}, of = bests => Array.from({length: 300}, () => choose(bests, random));
-  assert.deepEqual(new Set(of([])), new Set([0]));
-  assert.deepEqual(new Set(of([done])), new Set([0, 1]));
-  assert.deepEqual(new Set(of([done, done])), new Set([0, 1, 2]));
-  const share = (list, n) => list.filter(m => m === n).length / list.length;
-  assert.deepEqual(new Set(of([done, done, done])), new Set([0, 1, 2, 3]));
-  assert.ok(share(of([all, done]), 2) > .5);
-  assert.ok(share(of(rides.map(() => all)), 0) > .8 / rides.length);
+test('the ring is for the first unfinished ride, and once all are finished they come round in order', () => {
+  const done = {best: 40, stars: 1}, all = {best: 100, stars: 3}, finished = rides.map(() => done);
+  const ring = (seed, bests, last = 0) => {
+    const body = Object.assign(swimmer(), roomy), r = new Rides(seed);
+    r.wait = 0;
+    for (let time = 0; time < 12 && !r.ring; time += step) r.advance(body, {bests, last});
+    return r.ring?.n;
+  };
+  for (let seed = 1; seed <= 8; seed++) {
+    for (const [bests, n] of [[[], 0], [[done], 1], [[done, done], 2], [[done, done, done], 3], [[done, {stars: 0}, all], 1]])
+      assert.equal(ring(seed, bests, 3), n, `seed ${seed}`);
+  }
+  // `last` counts from 1, and 0 is for a player who hasn't had one saved.
+  for (let last = 0; last <= rides.length; last++) assert.equal(choose(finished, last), last % rides.length);
+  assert.equal(ring(1, finished, 2), 2);
 });
 
 test('stars, words and prices', () => {

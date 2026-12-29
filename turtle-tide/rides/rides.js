@@ -284,13 +284,11 @@ function along(list,s) {
 export const flowing = (ride,s)=>ride.flows ? along(ride.flows,s) : ride.water;
 export const darkness = (ride,s)=>ride.dark ? along(ride.dark,s) : 0;
 
-// Which ride a ring is for, from 0. The next one opens once the one before it is finished. `bests` has the best score and stars of each.
-export function choose(bests,random) {
-  let open = 1;
-  while (open<rides.length && bests[open-1]?.stars) open++;
-  const chances = rides.slice(0,open).map((_,i)=>!bests[i]?.stars ? 4 : bests[i].stars<3 ? 2 : 1);
-  let t = random()*chances.reduce((a,b)=>a+b);
-  return Math.max(0,chances.findIndex(c=>(t -= c)<0));
+// Which ride a ring is for, from 0: the first one that isn't finished. Once they all are, they come round in order, after the last one ridden.
+// `last` is that one's number from 1, or 0.
+export function choose(bests,last=0) {
+  const n = rides.findIndex((_,i)=>!bests[i]?.stars);
+  return n<0 ? last%rides.length : n;
 }
 
 // Look for a way through open water, a few places at a time, so it never holds up a frame. It gives each part's middle as [x, z, heading],
@@ -412,7 +410,7 @@ export class Rides {
   crafts = []; // The ships at anchor near the turtle, as in trawler.js.
   ghost = null; // The best run of this ride, as a turtle for turtle-bodies.js. It's only to look at, and `shown` is how much of it there is.
   seen = false; // Whether a ring has been in view in this dive.
-  #random; #clock = 0; #at; #look = 0; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0; #bests = []; #ghosts = [];
+  #random; #clock = 0; #at; #look = 0; #ready = false; #trying; #laying = null; #count = 0; #own = 0; #over = 0; #said = ''; #offer = null; #veil = 0; #bests = []; #last = 0; #ghosts = [];
 
   // `trying` is the number of a ride, from 1, to try it.
   constructor(seed=1,trying=0) {
@@ -469,11 +467,12 @@ export class Rides {
 
   // Call it after the turtle has swum its own step. `quiet` is true when nothing else is about, `racing` when there's a rainbow fish or its race, `turn` when a ring can start to look for room, `calm` is false when the ring has to go,
   // `across` is how much the player is turning and `left` is how much of the player's time there is. `bests` has the best score, stars and rings of
-  // each ride, `ghosts` the best run of each, as in ghost.js, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'near' and 'shove' as a shove is about to come and comes, 'strike' for lightning, 'end' or 'left', and 'again' once the
+  // each ride, `last` the number of the last one ridden, `ghosts` the best run of each, as in ghost.js, and `keep` are places to keep the start of one away from. `on` hears 'start', 'ring', 'fish' with the ones caught and whether they count, 'hit', 'near' and 'shove' as a shove is about to come and comes, 'strike' for lightning, 'end' or 'left', and 'again' once the
   // turtle is back at the ring. For 'end' and 'left' it returns the best score before it.
-  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,still=false,bests=[],ghosts=[],keep=[],time=0},on=()=>{}) {
+  advance(turtle,{quiet=true,racing=false,turn=true,calm=true,ready=true,air=90,left=600,across=0,hand=false,still=false,bests=[],last=0,ghosts=[],keep=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#bests = bests;
+    this.#last = last;
     this.#ghosts = ghosts;
     this.#over = Math.max(0,this.#over-step);
     if (ready) this.#come(turtle,quiet && !racing,turn,air,left,bests,keep);
@@ -505,7 +504,7 @@ export class Rides {
   // Look for room for a ring and its whole ride. Returns true while there's more to look at.
   #seek(turtle,bests,keep=[]) {
     if (!this.#laying) {
-      const random = this.#random, trying = this.#trying, n = trying ? trying-1 : choose(bests,random), first = random()<.5 ? -1 : 1;
+      const random = this.#random, trying = this.#trying, n = trying ? trying-1 : choose(bests,this.#last), first = random()<.5 ? -1 : 1;
       this.#laying = {n,left:trying ? [[0,0]] : riding.turned.flatMap(turn=>[[first,turn],[-first,turn]])};
     }
     const now = this.#laying, {n} = now;

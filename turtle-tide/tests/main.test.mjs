@@ -3438,6 +3438,27 @@ test('the best score and stars are saved, and the links never change them', asyn
   }
 });
 
+test('the last ride ridden is saved, so a later dive carries on from it, and the links leave it alone', async t => {
+  const finished = JSON.stringify(rides.map(() => ({best: 5, stars: 1}))), saved = {...seasoned, turtleTideFastRides: finished};
+  const {game, seen, until} = await riders(t, '', saved);
+  begin(game);
+  game.run(4);
+  assert.equal(seen.options.last, 0);
+  offer(seen, 2);
+  until(12, () => seen.rides.on, 'not on');
+  assert.equal(localStorage.getItem('turtleTideLastRide'), '2');
+  game.emit('pagehide');
+  localStorage.removeItem(saving.key);
+  const later = await load('', localStorage, 60_000);
+  begin(later);
+  later.run(.2);
+  assert.equal(seen.options.last, 2);
+  const link = await riders(t, '?try=course4&seed=3', {...saved, turtleTideLastRide: '2'});
+  begin(link.game);
+  link.until(12, () => link.seen.rides?.on, 'not on');
+  assert.equal(localStorage.getItem('turtleTideLastRide'), '2');
+});
+
 test('more rings than ever give more oxygen and longer energy at once, and in later dives', async t => {
   const before = JSON.stringify([{best: 5, stars: 1, rings: 1}, {best: 5, stars: 1}, {best: 0, stars: 0}]);
   const {game, seen, until} = await riders(t, '', {...seasoned, turtleTideFastRides: before});

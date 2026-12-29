@@ -1333,8 +1333,9 @@ function haul(up) {
 // The fast rides. Everything else waits while there's a ring or the turtle is in the stream.
 function ride(across) {
   const quiet = rides.trying ? !pressing() && !current.on : rides.due && free(rides,litter) && !menaced() && !beset(air.level>=riding.air,'ring');
-  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,ghosts,time},(event,what,more)=>{
+  rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,last:game.lastRide,ghosts,time},(event,what,more)=>{
     if (event==='start') {
+      if (real) game.update({lastRide:what.n+1});
       cheer = 1.1;
       game.update({cue:'Go!'});
       wonder.drop();

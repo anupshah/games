@@ -3,7 +3,7 @@ import { starting } from './turtle/energy.js';
 
 export class GameState {
   #values = {
-    phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, loops:null, extra:0, stamina:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
+    phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, lastRide:0, loops:null, extra:0, stamina:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
     seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, shell:'olive', prizes:0, night:'', paraded:0, snag:'', lost:0, asking:false, learning:'', novice:false, sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
@@ -22,6 +22,8 @@ export class GameState {
   get air() { return this.#values.air; }
   // The most oxygen the turtle can have.
   get full() { return this.#values.full; }
+  // The number of the last fast ride that the turtle started, or 0.
+  get lastRide() { return this.#values.lastRide; }
   // The most rings in one try of each fast ride, as [rings, of], or null before the first one. `extra` is the seconds of oxygen they give, and `stamina` of energy.
   get loops() { return this.#values.loops; }
   get extra() { return this.#values.extra; }
