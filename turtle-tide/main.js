@@ -268,7 +268,7 @@ function renew(seed) {
   shoo = 0;
   current = new Current(encounters.seed);
   zap = new Zap();
-  game.update({snag:'',lost:0,visiting:false});
+  game.update({snag:'',lost:0,visiting:''});
   race = treat();
   dare = 0;
   homeward = new Homeward();
