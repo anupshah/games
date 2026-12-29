@@ -2,8 +2,9 @@ import { near, smooth, turned } from '../sea/sand.js';
 import { clamp, from, step } from '../turtle/swim.js';
 
 // How the turtle meets someone alongside while the player goes on steering. A real climb ends any meeting, and works at once. The two
-// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. Beside a whale or a whale
-// shark, `Looking` below moves the view, and `guided` leads a turtle that nobody is steering out to its side. Every value is here. Distances are in metres and times in seconds.
+// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. Beside a whale
+// that crosses, `Looking` below moves the view, and `guided` leads a turtle that nobody is steering out to its side. In a visit to a family of
+// whales or a whale shark pilot.js does all the steering. Every value is here. Distances are in metres and times in seconds.
 export const staying = {
   hard:.7, // Steering away at least this hard, from 0 to 1,
   holds:1.7, // for this long. Someone who only wants to look round lets go of a key sooner.
@@ -35,7 +36,7 @@ export function drawn(body,{yaw,aside=0,lower=0},across,down) {
   return [clamp(turns*turned(way-body.heading)+share*across,-1,1),clamp(clamp(dives*lower,-deepest,deepest)+share*down,-1,1)];
 }
 
-// Beside a whale or a whale shark the turtle is led out from under or over it to level with its eye, where the view is best. It's never
+// Beside a whale that crosses, the turtle is led out from under or over it to level with its eye, where the view is best. It's never
 // drawn any closer to its side. Any real steering has the turtle to itself.
 export const guiding = {
   yields:[.2,.6], // The turtle is led less from the first of these, as a share of full steering, and not at all from the second.

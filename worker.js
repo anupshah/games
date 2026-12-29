@@ -114,6 +114,7 @@ const ASSETS = [
   basePath + 'turtle-tide/life/otter-pose.js',
   basePath + 'turtle-tide/life/otter.js',
   basePath + 'turtle-tide/life/parade.js',
+  basePath + 'turtle-tide/life/pilot.js',
   basePath + 'turtle-tide/life/pod.js',
   basePath + 'turtle-tide/life/posing.js',
   basePath + 'turtle-tide/life/after-dark.js',

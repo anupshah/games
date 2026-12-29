@@ -3,7 +3,8 @@ import { aim, atHome, faceAt, holds, plans, Rings, wayOf } from './family.js';
 import { gazeAt } from '../people/meeting.js';
 import { stayFor } from '../screen/reading.js';
 import { near, turned } from '../sea/sand.js';
-import { isFamily, Tour, touring } from './tour.js';
+import { begins, busier } from './pilot.js';
+import { isFamily, Tour } from './tour.js';
 import { clamp, from, place, smooth, step } from '../turtle/swim.js';
 import { raised } from './whale.js';
 
@@ -65,6 +66,50 @@ const levelled = m=>({...m,yaw:wayOf(m)});
 const faceOf = m=>place(m,2.8*size(m),0,.95*size(m));
 const pulse = (t,start,peak,end)=>smooth(start,peak,t)*(1-smooth(peak,end,t));
 
+// The words that lead the player to a whale or a whale shark.
+export class Invitation {
+  words = '';
+  corner = ''; // The side of the screen for them, away from the animal: 'left' or 'right'.
+  #said = 0; #rest = 0;
+
+  // How long they've been asking the player to come.
+  get called() { return this.words && this.words!==inviting.lets ? this.#said : 0; }
+  drop() { this.words = ''; }
+  say(words,body,face) {
+    this.#rest -= step;
+    if (this.words!==words) this.corner = from(body,face,body.yaw).side<0 ? 'right' : 'left';
+    this.words = words;
+  }
+  // During a visit they can be read to the end, unless there's something to watch first.
+  finish(watch) {
+    this.#rest -= step;
+    this.#said += step;
+    if (watch || this.#said>=stayFor(this.words)) this.drop();
+  }
+  // Ask the player to come to the nearest of `found`: each animal, where its face is, how far ahead of its middle is past it,
+  // and how much `further` off than usual the words come.
+  advance(body,text,found) {
+    this.#rest -= step;
+    const on = !!this.words;
+    let best, least = on ? inviting.lost : inviting.from;
+    if (on || this.#rest<=0) for (const {m,face,front,further=0} of found) {
+      if (Math.cos(body.heading-m.yaw)<(on ? 0 : inviting.same)) continue;
+      const f = from(body,face,body.yaw), away = f.away-further;
+      if (away>=least || f.ahead<(on ? 0 : inviting.ahead*f.away) || from(m,body,m.yaw).ahead>front) continue;
+      [best,least] = [f,away];
+    }
+    this.#said += step;
+    if (on && (!best || this.#said>inviting.says)) {
+      this.words = '';
+      this.#rest = best ? inviting.rests : inviting.gap;
+    } else if (!on && best) {
+      this.words = text;
+      this.corner = best.side<0 ? 'right' : 'left';
+      this.#said = 0;
+    }
+  }
+}
+
 export class Face {
   #whale;
   #age = 0; // How long the whale has been looking at the turtle.
@@ -74,15 +119,12 @@ export class Face {
   #release = 0;
   #slow = 0; // How much the turtle has slowed down, from 0 to 1.
   #arm = 0; // The side of the whale the turtle is on for the wave.
-  #said = 0; #rest = 0; #firm = 0;
+  #firm = 0;
   #rings = new Rings(); #singer;
   #staying = new Staying(); #coming = 0; // How long the turtle has been beside it without being noticed.
   #looking = new Looking();
-  // A visit to all of a family. `#before` is the view of the whale that the turtle has just left, and `#back` is how much of the steering
-  // is still to come back afterwards. `#parting` is whether the turtle is still turning away from them.
-  #tour = new Tour(); #before; #back = 0; #parting = false;
-  words = '';
-  corner = ''; // The side of the screen for them, away from the whale: 'left' or 'right'.
+  #tour = new Tour(); #before; // A visit to all of a family, and the view of the whale that the turtle has just left.
+  #invitation = new Invitation();
   looks = 0; // How many whole looks there have been.
   // What the turtle does as it waves back, in the same terms as a Meeting. `motion.js` uses either.
   nuzzle = 0; toward = 0; side = 1;
@@ -113,33 +155,22 @@ export class Face {
   // Called once per swim step, even when there is no family in view. `across` and `vertical` are what the player steers.
   // `ready` is whether a visit to a family can start.
   pace(body,speed,family,cruise,{across=0,vertical,air,urgent,race,divers,danger,ready=true,still=false}) {
-    if (!family.length && !this.#whale && !this.#rests.size && !this.wave && !this.words && !this.#rings.any && !this.#back && !this.#parting) return speed;
-    const busy = air<20 || urgent || race || divers || danger, whole = isFamily(family) && family.every(m=>shown(m)>.5);
-    if (busy) this.#back = 0;
-    if (this.#parting) this.#parting = !busy && Math.hypot(across,vertical)<touring.idle && Math.abs(this.#tour.away(body))>.1;
+    if (!family.length && !this.#whale && !this.#rests.size && !this.wave && !this.words && !this.#rings.any && !this.#tour.leaving) return speed;
+    const busy = busier({air,urgent,race,divers,danger}), whole = isFamily(family) && family.every(m=>shown(m)>.5);
+    this.#tour.release(body,across,vertical,busy);
     if (this.#tour.on && (busy || !whole)) this.#tour.end();
-    if (whole && ready && !busy && !this.#whale && this.#tour.owes(family) && this.#near(body,family,air,vertical)) this.#visit(body,family);
-    let now = this.#look(body,speed,family,cruise,busy,across,vertical,still);
-    if (!this.#tour.on && this.#back) {
-      now += (this.#tour.speed-now)*smooth(0,1,this.#back);
-      this.#back = Math.max(0,this.#back-step/touring.hands);
-    }
+    if (whole && ready && !busy && !this.#whale && this.#tour.owes(family)
+      && begins(body,{called:this.#invitation.called,distance:Math.min(...family.map(m=>m.distance)),air,vertical})) this.#visit(body,family);
+    const now = this.#tour.eased(this.#look(body,speed,family,cruise,busy,across,vertical,still));
     if (this.#rings.any) this.#rings.advance(body,this.#course,cruise,step);
     this.#answer(body,still);
     this.#invite(body,family,busy);
     return now;
   }
 
-  // Whether it's time to take the turtle round the family.
-  #near(body,family,air,down) {
-    if (climbs(down) && (air<touring.air || body.depth<touring.shallow)) return false;
-    return this.words===inviting.text && this.#said>=touring.after || family.some(m=>m.distance<touring.close);
-  }
   #visit(body,family) {
     this.#tour.begin(body,family);
     this.#before = undefined;
-    this.#back = 0;
-    this.#parting = false;
     this.#meet(this.#tour.whale,this.#tour.hand);
   }
   // Whether a family is still to be visited.
@@ -153,19 +184,14 @@ export class Face {
     this.#finish();
   }
   #finish() {
-    this.#tour.end();
-    this.#back = 1;
-    this.#parting = true;
-    this.words = '';
+    this.#tour.finish();
+    this.#invitation.drop();
   }
 
   // What to steer instead of `across` and `down` close to a whale, or undefined.
   steer(body,across,down) {
-    if (this.#tour.on) return [this.#tour.across,this.#tour.down];
-    if (this.#back || this.#parting) {
-      const share = this.#parting ? 0 : 1-smooth(0,1,this.#back), away = this.#tour.away(body);
-      return [away+share*(across-away),share*down];
-    }
+    const steered = this.#tour.steer(body,across,down);
+    if (steered) return steered;
     if (!this.#whale || this.#release || this.#looking.ahead) return;
     const m = levelled(this.#whale), k = size(m), {aside,lower} = watching;
     const share = smooth(0,1,this.#slow)*(1-smooth(finish,finish+easeOut,this.#age));
@@ -182,39 +208,16 @@ export class Face {
   get singer() { return this.#singer; }
   bubbles(body) { return this.#rings.drawn(body); }
 
+  get words() { return this.#invitation.words; }
+  get corner() { return this.#invitation.corner; }
   // Lead the player to the nearest whale they haven't just seen.
   #invite(body,family,busy) {
-    this.#rest -= step;
-    if (this.#tour.on) {
-      // They can be read to the end, unless there's something to watch first.
-      this.#said += step;
-      if (this.#age || this.#said>=stayFor(inviting.text)) this.words = '';
-      return;
-    }
+    if (this.#tour.on) return this.#invitation.finish(!!this.#age);
     this.#firm = this.with && this.#looking.ahead && !busy ? this.#firm+step : 0;
-    if (this.#firm>=inviting.after) {
-      if (this.words!==inviting.lets) this.corner = from(body,faceOf(this.#whale),body.yaw).side<0 ? 'right' : 'left';
-      this.words = inviting.lets;
-      return;
-    }
-    if (this.words===inviting.lets) this.words = '';
-    const on = !!this.words;
-    let best, least = on ? inviting.lost : inviting.from;
-    if (!busy && !this.#whale && (on || this.#rest<=0) && (!isFamily(family) || this.#tour.owes(family))) for (const m of family) {
-      if (size(m)<.9 || shown(m)<.5 || this.#rests.has(m) || Math.cos(body.heading-m.yaw)<(on ? 0 : inviting.same)) continue;
-      const f = from(body,faceOf(m),body.yaw);
-      if (f.away>=least || f.ahead<(on ? 0 : inviting.ahead*f.away) || from(m,body,m.yaw).ahead>4*size(m)) continue;
-      [best,least] = [f,f.away];
-    }
-    this.#said += step;
-    if (on && (!best || this.#said>inviting.says)) {
-      this.words = '';
-      this.#rest = best ? inviting.rests : inviting.gap;
-    } else if (!on && best) {
-      this.words = inviting.text;
-      this.corner = best.side<0 ? 'right' : 'left';
-      this.#said = 0;
-    }
+    if (this.#firm>=inviting.after) return this.#invitation.say(inviting.lets,body,faceOf(this.#whale));
+    if (this.words===inviting.lets) this.#invitation.drop();
+    const open = !busy && !this.#whale && (!isFamily(family) || this.#tour.owes(family));
+    this.#invitation.advance(body,inviting.text,open ? family.filter(m=>size(m)>=.9 && shown(m)>=.5 && !this.#rests.has(m)).map(m=>({m,face:faceOf(m),front:4*size(m)})) : []);
   }
 
   // The turtle waves the flipper on the whale's side, and looks at its eye.

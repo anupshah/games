@@ -49,6 +49,9 @@ export class Harmless {
   // Whether a harmless shark is about.
   get sharks() { return !!this.nurse.shark || !!this.whale.shark; }
   get gazing() { return this.whale.gazing; }
+  get nearing() { return this.whale.coming; }
+  // The words that lead to a whale shark, and the side of the screen for them.
+  get invitation() { return this.whale.invitation; }
 
   // The animal itself and the parts of it, for each one that's within `far` metres.
   touching(far=sharing.reached) {
@@ -85,9 +88,10 @@ export class Harmless {
   // None of them comes for this long.
   #rest(time) { for (const t of this.#turns) t.at = Math.max(t.at,this.#clock+time); }
 
-  // How fast the turtle goes beside a whale shark, and the view of the two.
-  pace(turtle,speed,blocked,across,down,still) { return this.whale.pace(turtle,speed,blocked,step,across,down,still); }
+  // How fast the turtle goes in a visit to a whale shark, how it's steered, and the view of the two.
+  pace(turtle,speed,conditions) { return this.whale.pace(turtle,speed,conditions); }
   steer(turtle,across,down) { return this.whale.steer(turtle,across,down); }
+  swimOn() { this.whale.swimOn(); }
   // What the turtle does as it waves to one, for motion.js.
   get friend() { return this.whale.friend; }
   view(turtle,narrow,still) { return this.whale.view(turtle,narrow,still); }

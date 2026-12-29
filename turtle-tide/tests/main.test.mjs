@@ -1947,24 +1947,54 @@ test('steering does nothing in a visit to the whales, and “Swim on”, Enter a
   }
 });
 
-test('beside a whale shark’s face the compass hides and nothing else comes, and low oxygen gives the turtle its speed back at once', async t => {
+test('in a visit to a whale shark the compass hides, nothing else comes and no oxygen is used, and low oxygen or “Swim on” gives the turtle its speed back', async t => {
   const others = friends(t), homed = compassed(t), seen = {}, {pace} = Harmless.prototype;
   Harmless.prototype.pace = function(...args) { seen.gentle = this; return seen.speed = pace.apply(this, args); };
   t.after(() => { Harmless.prototype.pace = pace; });
-  const game = await load('?try=whaleshark&seed=1&rainbow');
-  begin(game);
-  let looked = 0;
-  for (let i = 0; i < 900 && (looked < 40 || seen.speed > 1.9); i++) {
-    game.frame();
-    if (!seen.gentle?.gazing) continue;
-    looked++;
-    assert.ok(looked < 3 || !homed.shown);
-    assert.ok(!others.group && !others.race.busy);
+  for (const presses of [false, true]) {
+    delete seen.gentle;
+    const game = await load('?try=whaleshark&seed=1&rainbow');
+    begin(game);
+    assert.ok(game.get('onward').hidden);
+    let looked = 0, air, asked = false;
+    for (let i = 0; i < 900 && looked < 80; i++) {
+      game.frame();
+      asked ||= game.get('hint').textContent.includes('whale shark');
+      if (!seen.gentle?.gazing) continue;
+      looked++;
+      air ??= others.air.level;
+      assert.ok(looked < 3 || !homed.shown && !game.get('onward').hidden);
+      assert.ok(!others.group && !others.race.busy && others.air.level >= air);
+    }
+    assert.ok(asked && looked === 80, `${asked} ${looked}`);
+    assert.match(game.get('news').textContent, /visiting the whale shark/);
+    if (presses) game.press('Enter');
+    else while (!others.air.warning) others.air.advance(-1);
+    game.run(presses ? 2 : .1);
+    assert.ok(seen.speed > 3 && !seen.gentle.gazing && game.get('onward').hidden);
   }
-  assert.ok(looked >= 40 && seen.speed < 2, `${looked} ${seen.speed}`);
-  while (!others.air.warning) others.air.advance(-1);
-  game.run(.1);
-  assert.ok(seen.speed > 3 && !seen.gentle.gazing);
+});
+
+test('no challenge can start on the way to a whale shark, and one can once it has been left behind', async t => {
+  const told = {}, {advance} = Challenges.prototype, {pace} = Harmless.prototype;
+  Challenges.prototype.advance = function(...args) { this.wait = 0; told.alone = args[2].alone; return advance.apply(this, args); };
+  Harmless.prototype.pace = function(body, speed, conditions) { Object.assign(told, {gentle: this, body}); return pace.call(this, body, speed, {...conditions, ready: false}); };
+  t.after(() => { Challenges.prototype.advance = advance; Harmless.prototype.pace = pace; });
+  const game = await load('?try=whaleshark&seed=1', {...seasoned});
+  begin(game);
+  // Keep it this far ahead, and then as far behind.
+  const keep = (ahead, seconds) => {
+    let could = 0;
+    for (let i = 0; i < seconds*20; i++) {
+      const m = told.gentle?.whale.shark;
+      if (m) Object.assign(told.body, {x: m.x-ahead*Math.sin(m.yaw), z: m.z+ahead*Math.cos(m.yaw), heading: m.yaw, yaw: m.yaw, depth: 3});
+      game.frame();
+      if (m && i > 5*20 && told.alone) could++;
+    }
+    return could;
+  };
+  assert.equal(keep(30, 12), 0);
+  assert.ok(keep(-30, 9));
 });
 
 test('each harmless animal is drawn, moves the turtle aside, holds everything else back and goes for a danger', async t => {

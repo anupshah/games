@@ -3,6 +3,7 @@ import test from 'node:test';
 import { breeds, inView } from '../life/encounters.js';
 import { slowest } from '../turtle/energy.js';
 import { Faraway, horizon } from '../life/faraway.js';
+import { approaching } from '../life/pilot.js';
 import { nudge, parts } from '../turtle/nudge.js';
 import { randomSource } from '../sea/outcrops.js';
 import { advance, from, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
@@ -242,7 +243,7 @@ test('a turtle is on its way to a family from the moment they come until its vis
       assert.ok(!far.nearing);
       after += step;
     });
-    assert.ok(began<horizon.holds && after>5,`seed ${seed}: ${began} ${after}`);
+    assert.ok(began<approaching.holds && after>5,`seed ${seed}: ${began} ${after}`);
   }
 });
 
@@ -252,6 +253,6 @@ test('a player who ignores a family, or who never quite gets to it, isn’t held
     const away = nearing(seed,60,(far,body,time)=>[time<2.5 ? -Math.sign(from(body,far.members[0] ?? body).side) || 1 : 0,0]);
     const round = nearing(seed,120,(far,body,time)=>[time%16<8 ? .5 : -.5,0]);
     assert.ok(away.held<12,`away ${away.held}`);
-    assert.ok(round.held<horizon.holds+step*2,`round ${round.held}`);
+    assert.ok(round.held<approaching.holds+step*2,`round ${round.held}`);
   }
 });

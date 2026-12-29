@@ -4,7 +4,8 @@ import { spheres } from '../life/encounters.js';
 import { frameFace } from '../life/face.js';
 import { rings, sideOf, wayOf } from '../life/family.js';
 import { Faraway, horizon } from '../life/faraway.js';
-import { Tour, touring } from '../life/tour.js';
+import { piloting } from '../life/pilot.js';
+import { Tour } from '../life/tour.js';
 import { advance, cameraAngle, cameraReach, from, place, step, swimmer } from '../turtle/swim.js';
 import { turned } from '../sea/sand.js';
 import { clearTrail, nudge, parts } from '../turtle/nudge.js';
@@ -255,7 +256,7 @@ test('after “Swim on” the player’s steering comes back smoothly, the whale
       const [across,down] = friend.steer(body,1,0) ?? [1,0];
       jump = Math.max(jump,Math.abs(across-last)/step);
       last = across;
-      if (since>touring.hands+step) assert.deepEqual([across,down,body.speed],[1,0,4]);
+      if (since>piloting.hands+step) assert.deepEqual([across,down,body.speed],[1,0,4]);
       if (since>2) assert.ok(!friend.with && !far.view(body,1,false) && !far.members.some(m=>m.face));
     }});
     assert.ok(since>25 && jump<4,`${names[which]} ${since} ${jump}`);
@@ -285,15 +286,15 @@ test('a whale that never notices the turtle is left out, and one that nobody can
   // The calf is never ready.
   const {order,ended,began} = visit(2,{seconds:90,start:(body,far)=>{ Object.defineProperty(far.members[1].moved,'busy',{get:()=>true,set() {}}); }});
   assert.deepEqual(order,orders[2]);
-  assert.ok(ended-began<touring.patience+50,`${ended-began}`);
+  assert.ok(ended-began<piloting.patience+50,`${ended-began}`);
   // None of them is.
   let time = 0;
-  const {friend} = dive(3,{seconds:3*touring.patience+5,each({far,friend}) {
+  const {friend} = dive(3,{seconds:3*piloting.patience+5,each({far,friend}) {
     if (friend.touring) time += step;
     for (const m of far.members) m.face = undefined;
     if (friend.whale) friend.steer = ()=>[0,0];
   }});
-  assert.ok(!friend.touring && time<3*touring.patience+1);
+  assert.ok(!friend.touring && time<3*piloting.patience+1);
 });
 
 test('the turtle keeps its place beside each of them while the family turns as sharply as it can',()=>{
@@ -302,7 +303,7 @@ test('the turtle keeps its place beside each of them while the family turns as s
     tour.begin(body,far.members);
     for (let more=true; more; more=tour.next()) {
       let time = 0, stays = 0;
-      while (stays<3 && time<touring.patience) {
+      while (stays<3 && time<piloting.patience) {
         const way = wayOf(mother)+turn*step;
         Object.assign(mother,{x:mother.x+Math.sin(way)*horizon.speed.humpbacks*step,z:mother.z-Math.cos(way)*horizon.speed.humpbacks*step});
         for (const m of far.members) Object.assign(m,m===mother ? {} : place({...mother,yaw:way},m.ahead,m.side),{way,yaw:way});

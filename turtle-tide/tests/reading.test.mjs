@@ -7,6 +7,7 @@ import { says as guide, stays } from '../dive/guide.js';
 import { Hints, ranks } from '../dive/hints.js';
 import { did, other, teaching } from '../dive/lesson.js';
 import { inviting } from '../life/face.js';
+import { beside } from '../life/whale-shark.js';
 import { words as parade } from '../life/parade.js';
 import { littering, words as litter } from '../people/litter.js';
 import { words as current } from '../rides/current.js';
@@ -47,7 +48,7 @@ test('everything that goes away by itself stays long enough to read', () => {
     ['the end of learning', guiding.praise, [guiding.cheer]],
     ['asking for fish', fish.hold, [fish.words]],
     ['litter', littering.says, Object.values(litter)],
-    ['a whale nearby', inviting.says, [inviting.text, inviting.lets]],
+    ['a whale nearby', inviting.says, [inviting.text, inviting.lets, beside.text]],
     ['a challenge', asking.reads, asked],
     ['a distant challenge', asking.travelReads, asked],
     ['a challenge’s tick', asking.cheers, Object.values(praise).map(words => words+' +3 fish')],

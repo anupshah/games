@@ -1,5 +1,6 @@
 import { Face } from './face.js';
 import { placed, settle, spot } from './family.js';
+import { Approach } from './pilot.js';
 import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from '../sea/outcrops.js';
 import { between, hides, turned } from '../sea/sand.js';
@@ -33,8 +34,6 @@ export const horizon = {
   lost:3, // They go once they've been off the screen this long,
   apart:28, // if they're at least this far away.
   drawn:58, // Anything further off is drawn this far away and smaller, because the sea's own colour starts at 65.
-  toward:.5, recent:3, // The turtle is on its way to a family if one of them is this much straight ahead, as a cosine, or was this long ago.
-  holds:45, // That keeps other things from starting, for this long at most with each family, so a player who never goes to them isn't kept waiting.
   deep:60, // How deep the sand has to be under them.
   beyond:20, // The singer is this much further off than the whales in view,
   heard:35, // and this is how far off it would be at its loudest,
@@ -71,7 +70,7 @@ export class Faraway {
   // Whether the turtle is on its way to a family that it hasn't visited yet.
   get nearing() {
     const g = this.kind==='humpbacks' && this.#group;
-    return !!g && g.toward>0 && g.held<horizon.holds && this.#face.owes(this.members);
+    return !!g && g.approach.on && this.#face.owes(this.members);
   }
 
   // The player would rather swim than visit the rest of the family.
@@ -209,8 +208,7 @@ export class Faraway {
       unseen &&= m.distance>horizon.apart && Math.abs(side)-long>1.9*Math.max(0,ahead+cameraReach);
     }
     g.unseen = unseen ? g.unseen+dt : 0;
-    g.toward = this.members.some(m=>{ const {ahead,away} = from(body,m); return ahead>horizon.toward*away; }) ? horizon.recent : g.toward-dt;
-    if (this.nearing && !this.#face.touring) g.held += dt;
+    g.approach.advance(body,this.members,dt,this.#face.owes(this.members) && !this.#face.touring);
     if (g.unseen>horizon.lost || g.age>horizon.fades && !furthest) this.#end();
   }
 
@@ -270,7 +268,7 @@ export class Faraway {
         const phase = random()*6.28;
         return {...m,side:side*-s,scale:size,clear:0,near:0,pitch:0,phase,distance:Infinity,...whales && {beat:phase,quick:size<.5 ? 1.7 : 1,roll:0,moved:placed(),over:1,hand:1,pass:0}};
       });
-      this.#group = {x,z,yaw,depth,wanted:yaw,look:0,unseen:0,toward:horizon.recent,held:0,age:0,shown:0,leaving:false,speed,spin:0,stuck:false};
+      this.#group = {x,z,yaw,depth,wanted:yaw,look:0,unseen:0,approach:new Approach(),age:0,shown:0,leaving:false,speed,spin:0,stuck:false};
       this.#place(this.#group);
       this.#whales = false;
       return;

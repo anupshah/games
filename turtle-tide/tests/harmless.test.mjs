@@ -8,8 +8,9 @@ import { clearTrail, nudge } from '../turtle/nudge.js';
 import { hovering } from '../life/nurse-shark.js';
 import { craft, cruising, waving } from '../people/submarine.js';
 import { basking, drifting, reach } from '../life/sunfish.js';
-import { looking } from '../life/alongside.js';
 import { frameFace } from '../life/face.js';
+import { approaching, piloting } from '../life/pilot.js';
+import { gap } from '../life/visitor.js';
 import { advance, clearLine, deepest, from, place, roomFor, sandDepth, step, swimmer } from '../turtle/swim.js';
 import { beside, big, facing, feeding, gliding, meeting } from '../life/whale-shark.js';
 
@@ -29,8 +30,8 @@ function swim(name,seconds,drive,visit=()=>{},seed=3,body=turtle(name)) {
   for (let i=0; i<steps(seconds); i++) {
     const m = only(gentle,name), [across,down] = drive(body,m,i*step);
     gentle.advance(body,{climbing:down<0});
-    body.speed = gentle.pace(body,usual,false,across,down);
-    advance(body,across,down,step);
+    body.speed = gentle.pace(body,usual,{across,vertical:down});
+    advance(body,...gentle.steer(body,across,down) ?? [across,down],step);
     nudge(body,gentle.touching().flat(),down<0,step);
     if (only(gentle,name)) visit(only(gentle,name),body,i*step,gentle);
   }
@@ -97,7 +98,7 @@ test('climbing for air is as quick from under each of them as in open water', ()
       let took = 0, clear = 0;
       for (; body.depth>.12 && took<12; took+=step) {
         gentle.advance(body,{climbing:true,urgent:true});
-        body.speed = gentle.pace(body,3.8,true);
+        body.speed = gentle.pace(body,3.8,{urgent:true});
         assert.equal(body.speed,3.8);
         advance(body,0,-1,step);
         nudge(body,gentle.touching().flat(),true,step);
@@ -177,9 +178,11 @@ test('a whale shark on its way holds other things off, so nothing sends it away 
   for (let i=0; i<steps(1); i++) gentle.advance(body);
   const m = only(gentle,'whaleshark');
   assert.ok(from(body,m).away>sharing.near && gentle.busy,'while it’s far off ahead');
-  // Once the turtle has left it behind, the sea isn't kept for it.
-  Object.assign(body,place(m,30,0),{heading:m.yaw,yaw:m.yaw});
-  gentle.advance(body);
+  // Once the turtle has left it behind for a while, the sea isn't kept for it.
+  for (let i=0; i<steps(approaching.recent+.1); i++) {
+    Object.assign(body,place(m,30,0),{heading:m.yaw,yaw:m.yaw});
+    gentle.advance(body);
+  }
   assert.ok(only(gentle,'whaleshark') && !gentle.busy);
 });
 
@@ -274,113 +277,124 @@ test('they go when a danger or a race comes, by swimming off as the haze closes'
   }
 });
 
-test('swimming along a whale shark is slow enough to look at it, from its tail to its face', t => {
-  let along = 0, level = 0, looks = 0, was = false, slowest = Infinity, set = false;
-  swim('whaleshark',45,()=>[0,0],(m,body,time,gentle)=>{
-    // Beside its tail and going its way, because nothing brings the turtle closer.
-    if (!set && m.clear===1) {
-      set = true;
-      Object.assign(body,place(m,-7,3.4),{depth:m.depth,heading:m.yaw,yaw:m.yaw});
+// Swim up to a whale shark that has come. `start` is where the turtle is then: ahead of its middle, to its right and below it, and how
+// far it's turned from its way. `how` returns what the player steers and anything else `pace` takes.
+function visiting({start:[ahead,side,lower,turn]=[],still=false,seconds=40,how=()=>({}),hurry=()=>false,seed=3}={},visit) {
+  const gentle = new Harmless(seed,'whaleshark'), body = turtle('whaleshark');
+  let began, ended, visits = 0;
+  for (let i=0; i<steps(seconds); i++) {
+    const time = i*step, first = !gentle.whale.shark, was = gentle.gazing, since = began===undefined ? -1 : time-began;
+    const {across=0,vertical=0,...needs} = how(since,gentle);
+    gentle.advance(body,{climbing:vertical<0,hurry:hurry(since)});
+    const m = gentle.whale.shark;
+    if (!m) { if (first) continue; break; }
+    if (first && ahead!==undefined) {
+      m.shown = 1;
+      Object.assign(body,place(m,ahead,side),{depth:Math.max(.6,m.depth+lower),heading:m.yaw+turn,yaw:m.yaw+turn});
     }
-    if (!set) return;
-    const {ahead} = from(m,body,m.yaw), face = gentle.gazing && ahead>beside.face-.8 && body.speed<beside.slow;
-    if (gentle.gazing && !face && !looks) along += step;
-    if (face) level += step;
-    if (face && !was) looks++;
-    was = face;
-    slowest = Math.min(slowest,body.speed);
-  });
-  t.diagnostic(`${along.toFixed(1)} s along it, ${level.toFixed(1)} s by its face, never slower than ${slowest.toFixed(1)} m/s`);
-  assert.ok(along>2 && along<9);
-  assert.ok(level>beside.looks-1.5 && level<beside.looks+2);
-  assert.equal(looks,1);
-  assert.ok(slowest>.5);
-});
+    body.speed = gentle.pace(body,3.8,{across,vertical,air:60,still,...needs});
+    const steered = gentle.steer(body,across,vertical);
+    advance(body,...steered ?? [across,vertical],step);
+    nudge(body,gentle.touching().flat(),vertical<0,step);
+    if (gentle.gazing && !was) { visits++; began ??= time; }
+    if (!gentle.gazing && was) ended ??= time;
+    if (began!==undefined) visit?.({whale:gentle.whale,m,body,gentle,steered,time:time-began,after:ended===undefined ? -1 : time-ended});
+  }
+  return {gentle,body,visits,began,lasts:ended-began};
+}
 
-test('a climb ends a look at a whale shark, a firm turn shows the way ahead, and both give the turtle its speed back', () => {
-  for (const [way,held,ends,quick] of [[[0,-1],5,true,true],[[1,0],2.5,false,true],[[-1,0],2.5,false,true],[[.4,-.3],5,false,false],[[-.6,.3],5,false,false]]) {
-    let since, done = false, most = 0, ahead = false;
-    const body = turtle('whaleshark'), gentle = new Harmless(3,'whaleshark');
-    for (let i=0; i<steps(30) && !(i*step>since+held); i++) {
-      const {shark:m} = gentle.whale, time = i*step;
-      if (since===undefined && m?.clear===1) {
-        // Held in place beside it, to see only what the steering does.
-        if (body.set===undefined) body.set = time;
-        if (time>body.set+4) since = time;
-      }
-      if (body.set!==undefined) Object.assign(body,place(m,1,3.4),{depth:m.depth,heading:m.yaw,yaw:m.yaw});
-      const [across,down] = since===undefined ? [0,0] : way;
-      gentle.advance(body,{climbing:down<0});
-      body.speed = gentle.pace(body,3.8,false,across,down);
-      if (since===undefined) { if (time>body.set+looking.comes+.2) assert.ok(gentle.gazing && gentle.view(body,1,false).blend>.99 && body.speed<gliding.speed+beside.pass+.1); continue; }
-      if (way[1]===-1) assert.equal(body.speed,3.8); // At once.
-      done ||= !gentle.gazing;
-      ahead ||= !gentle.view(body,1,false);
-      most = Math.max(most,body.speed);
-    }
-    assert.deepEqual([done,most>3.5,ahead],[ends,quick,quick],`${way}`);
+test('a turtle on its way to a whale shark is asked to swim close, and then the game takes it to its face, whatever the player steers', t => {
+  for (const how of [()=>({}),since=>since<0 ? {} : {across:Math.sin(since*2),vertical:-.9}]) {
+    let words = '', met;
+    const {visits,began,lasts,gentle} = visiting({how,seconds:30},({whale,m,body,time,steered})=>{
+      if (time<step) words = whale.invitation.words;
+      if (whale.gazing) assert.ok(steered);
+      if (whale.friend.wave>.5) met ??= [time,from(m,body,m.yaw)];
+    });
+    assert.equal(words,beside.text);
+    assert.ok(visits===1 && began>piloting.after && met[0]<12);
+    assert.ok(Math.abs(met[1].ahead-beside.face)<1 && Math.abs(Math.abs(met[1].side)-beside.aside)<1 && Math.abs(met[1].down-beside.lower)<.6,JSON.stringify(met));
+    assert.ok(lasts>beside.looks+3 && lasts<beside.looks+12,`${lasts}`);
+    assert.ok(!gentle.invitation.words);
+    t.diagnostic(`${lasts.toFixed(1)} s`);
   }
 });
 
+test('the turtle reaches a whale shark’s face from every side without going through it, and doesn’t swim on under it', () => {
+  const places = {left:[0,-9,0],right:[0,9,0],behind:[-15,0,0],ahead:[15.5,0,0],above:[0,0,-4.5],below:[0,0,8],'over its nose':[13,3,-4],'under its tail':[-8,1,6]};
+  for (const [name,at] of Object.entries(places)) for (const turn of [0,Math.PI/2,Math.PI,-Math.PI/2]) {
+    const where = `${name}, turned ${turn.toFixed(1)}`;
+    let least = Infinity, later = Infinity, waved = false, i = 0, ended = false;
+    const {visits,lasts} = visiting({start:[...at,turn],seconds:35},({whale,m,body,after})=>{
+      waved ||= whale.friend.wave>.5;
+      ended ||= after>6;
+      if (i++%4) return;
+      if (after<0) least = Math.min(least,gap(body,whale.parts()));
+      else if (after<6) later = Math.min(later,gap(body,whale.parts()));
+    });
+    assert.ok(waved && ended && visits===1 && lasts<beside.looks+13,`${where}: ${lasts}`);
+    assert.ok(least>.3 && later>2.5,`${where}: ${least.toFixed(2)} and ${later.toFixed(2)} m`);
+  }
+});
+
+test('“Swim on” ends a visit to a whale shark at any time, gives the steering back smoothly and starts no other', () => {
+  for (const at of [.5,4,9,16]) {
+    let last, over = false;
+    const {visits} = visiting({start:[-15,2,0,0],seconds:45,how:since=>since>at ? {across:1} : {}},({gentle,whale,body,steered,time})=>{
+      if (!over && time>=at) {
+        gentle.swimOn();
+        over = true;
+        assert.ok(!gentle.gazing && !whale.invitation.words);
+      }
+      if (over) assert.ok(!gentle.gazing && Math.abs(body.speed-last)<.1,`${at}: ${last} to ${body.speed}`);
+      if (time>at+piloting.hands+step*2) assert.ok(!steered && body.speed===3.8);
+      last = body.speed;
+    });
+    assert.ok(over && visits===1);
+  }
+});
+
+test('a whale shark never leaves during a visit, and only one that was cut short by danger or low oxygen can start again', () => {
+  // Old enough to go, and it stays until the end.
+  let stayed = 0;
+  const {visits} = visiting({start:[-15,2,0,0],seconds:35},({m,gentle,after})=>{
+    if (gentle.gazing) {
+      m.age = Math.max(m.age,gliding.stays);
+      stayed += step;
+      assert.ok(!m.leaving || stayed<step*2);
+    }
+    if (after>5) assert.ok(!gentle.gazing);
+  });
+  assert.ok(visits===1 && stayed>beside.looks);
+  for (const needs of [{air:15},{danger:true},{urgent:true},{race:true},{divers:true}]) {
+    const {visits} = visiting({start:[-15,2,0,0],how:since=>since>7 && since<9 ? needs : {}},({gentle,body,steered,time})=>{
+      if (time>7+step && time<9-step) assert.ok(!gentle.gazing && !steered && body.speed===3.8,JSON.stringify(needs));
+    });
+    assert.equal(visits,2,JSON.stringify(needs));
+  }
+  const sent = visiting({start:[-15,2,0,0],hurry:since=>since>7},({gentle,time})=>{ if (time>7+step*2) assert.ok(!gentle.gazing); });
+  assert.equal(sent.visits,1);
+});
+
+test('each new whale shark gets a visit of its own', () => {
+  const gentle = new Harmless(3,'whaleshark'), body = turtle('whaleshark'), visited = new Set(), sharks = new Set();
+  for (let i=0; i<steps(75); i++) {
+    gentle.advance(body);
+    body.speed = gentle.pace(body,3.8,{air:60});
+    advance(body,...gentle.steer(body,0,0) ?? [0,0],step);
+    if (gentle.whale.shark) sharks.add(gentle.whale.shark);
+    if (gentle.gazing) visited.add(gentle.whale.shark);
+  }
+  assert.ok(sharks.size>1 && visited.size>1,`${sharks.size} ${visited.size}`);
+});
+
+test('no visit to a whale shark starts while something else is on, or takes a turtle that needs to climb', () => {
+  for (const how of [()=>({ready:false}),()=>({race:true}),()=>({air:35,vertical:-1}),()=>({air:15})]) assert.equal(visiting({start:[-9,5,0,0],how,seconds:8}).visits,0,`${how}`);
+});
 test('a whale shark is about as long as the longest real ones', () => assert.ok(big*10>=17 && big*10<=18.8));
 
-test('a turtle that nobody steers is led out from a whale shark to beside its eye, and never closer in, and real steering has it to itself', () => {
-  for (const side of [-1,1]) for (const [wide,lower] of [[.5,4],[-.5,-3.4],[1.5,3.5],[8,.6]]) for (const off of [0,side*.5]) {
-    let set, nearest = Infinity, now, body, last = 0;
-    const gentle = new Harmless(3,'whaleshark');
-    body = turtle('whaleshark');
-    for (let i=0; i<steps(24); i++) {
-      gentle.advance(body,{});
-      const m = gentle.whale.shark;
-      if (!set && m?.clear===1) {
-        set = i*step;
-        Object.assign(body,place(m,0,side*wide),{depth:m.depth+lower,heading:m.yaw+off,yaw:m.yaw+off});
-      }
-      body.speed = gentle.pace(body,3.8,false,0,0);
-      advance(body,...gentle.steer(body,0,0) ?? [0,0],step);
-      nudge(body,gentle.touching().flat(),false,step);
-      if (set===undefined || !m) continue;
-      now = from(m,body,m.yaw);
-      nearest = Math.min(nearest,Math.abs(now.side));
-      last = i*step-set;
-      if (last>8) break;
-    }
-    const where = `${side} ${wide} ${lower} ${off}: ${JSON.stringify(now)}`;
-    assert.ok(last>8,where);
-    assert.ok(Math.abs(now.side)>4 && Math.abs(now.down-beside.lower)<.6 && now.ahead>4,where);
-    if (wide===8) assert.ok(nearest>beside.aside,where);
-  }
-  for (const [across,down] of [[1,0],[-.7,0],[0,.7],[0,-.7]]) {
-    let checked = 0;
-    swim('whaleshark',12,()=>[0,0],(m,body,time,gentle)=>{
-      const steered = gentle.steer(body,across,down);
-      if (!steered) return;
-      checked++;
-      if (across) assert.equal(steered[0],across);
-      else assert.equal(steered[1],down);
-    });
-    assert.ok(checked);
-  }
-});
-
-// Swim beside a whale shark's face from its middle, and call `visit` in each step of the meeting.
-function meet(side,{off=0,wide=4.6,deeper=1,still=false,drive=()=>[0,0]}={},visit) {
-  const gentle = new Harmless(3,'whaleshark'), body = turtle('whaleshark');
-  let set = false;
-  for (let i=0; i<steps(34); i++) {
-    const [across,down] = drive(gentle,body);
-    gentle.advance(body,{climbing:down<0});
-    const m = gentle.whale.shark;
-    if (!set && m?.clear===1) {
-      set = true;
-      Object.assign(body,place(m,0,side*wide),{depth:m.depth+deeper,heading:m.yaw+off,yaw:m.yaw+off});
-    }
-    body.speed = gentle.pace(body,3.8,false,across,down,still);
-    advance(body,across,down,step);
-    nudge(body,gentle.touching().flat(),down<0,step);
-    if (set && m) visit(gentle.whale,body,gentle);
-  }
-}
+// Visit a whale shark from beside its middle, and call `visit` in each step.
+const meet = (side,{off=0,wide=4.6,deeper=1,...rest},visit)=>visiting({start:[0,side*wide,deeper,off],seconds:34,...rest},({whale,body,...more})=>visit(whale,body,more));
 
 test('by a whale shark’s face its open mouth and the turtle are well inside the picture on both kinds of screen, and the camera is out of its body', () => {
   for (const side of [-1,1]) for (const narrow of [0,1]) for (const how of [{},{off:side*.3,wide:6},{off:-side*.2},{deeper:-2.5},{wide:3.6},{still:true}]) {
@@ -508,19 +522,22 @@ test('a whale shark looks at the turtle, sends its fish round it and swallows tw
   }
 });
 
-test('a climb in the middle of a whale shark’s meeting ends it at once, and everything it was doing eases away', () => {
-  let since = 0, clear = 0;
-  meet(1,{drive:gentle=>gentle.whale.shark?.act>1.5 || since ? [0,-1] : [0,0]},(whale,body)=>{
-    if (!since && whale.shark.act<=1.5) return;
-    since += step;
-    if (since>step) assert.equal(body.speed,3.8);
-    if (since>1) assert.ok(!whale.gazing);
-    if (since>3 && since<4) {
-      clear++;
-      assert.ok(whale.shark.act<.9 && Math.abs(whale.shark.towards)<.05 && !whale.friend.wave && !whale.plankton.length);
-    }
-  });
-  assert.ok(clear>10);
+test('low oxygen or “Swim on” in the middle of a whale shark’s meeting ends it at once, and everything it was doing eases away', () => {
+  for (const skips of [false,true]) {
+    let since = 0, clear = 0;
+    meet(1,{how:(_,gentle)=>!skips && (gentle.whale.shark?.act>1.5 || since) ? {air:15,vertical:-1} : {}},(whale,body,{gentle})=>{
+      if (!since && whale.shark.act<=1.5) return;
+      if (skips && !since) gentle.swimOn();
+      since += step;
+      if (since>step*2) assert.ok(!whale.gazing);
+      if (since>step*2 && !skips) assert.equal(body.speed,3.8);
+      if (since>3 && since<4) {
+        clear++;
+        assert.ok(whale.shark.act<.9 && Math.abs(whale.shark.towards)<.05 && !whale.friend.wave && !whale.plankton.length);
+      }
+    });
+    assert.ok(clear>10);
+  }
 });
 
 test('the turtle can swim all the way round a sunfish', () => {
