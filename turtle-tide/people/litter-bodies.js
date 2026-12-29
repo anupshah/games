@@ -6,10 +6,11 @@ import { declare, pool, sculpt } from '../sculpt.js';
 // bigger than life so they read on a phone, as the turtle is nearly twice as big as a real one.
 const sizes = {cup:.5, shoe:.55, bag:.9, bottle:.72, can:.56, wrapper:.62, straw:.72, rings:1};
 // How far each turns over as it drifts. The ones that only rock stay the way up that they're known by.
-const rocks = {shoe:.5, bag:.25, wrapper:.6, rings:.4};
+const rocks = {shoe:.5, bag:.25, wrapper:.6, can:.55, rings:.4};
+const tipped = {can:.55}; // Towards the camera, so that its top shows.
 const many = 24; // The most of one kind at once.
 
-// The kinds there can be a lot of are each one shape in one draw. A colour's fourth number is 1 where it's clear plastic, and 2 where it's the creased packet, which is painted in `look`.
+// The kinds there can be a lot of are each one shape in one draw. A colour's fourth number is 1 where it's clear plastic, 2 where it's the creased packet and 3 where it's shiny metal. The last two are painted in `look`.
 const loop = .17, across = 2*loop+.012; // The rings: from the middle of one to its edge, and from one to the next.
 const shapes = {
   bottle() {
@@ -21,19 +22,26 @@ const shapes = {
     round([[.392,.05],[.393,.07],[.48,.068],[.495,.055],[.5,.01]],cap,14);
     return s.geometry();
   },
-  // A drink can that somebody has squeezed in the middle.
+  // A drink can that somebody has opened and squeezed. The hole and the tab are bigger than life, so it's known as a can.
   can() {
-    const s = sculpt(), red = [.80,.10,.12], white = [.95,.94,.90], metal = [.74,.78,.80], dark = [.16,.18,.20];
-    const rows = [[-.5,.19],[-.49,.225],[-.44,.262],[-.439,.262],[-.3,.265],[-.14,.265],[-.139,.265],[-.05,.262],[.04,.262],[.129,.265],[.13,.265],[.3,.265],[.41,.262],[.411,.262],[.46,.225],[.49,.225],[.5,.215],[.485,.2],[.484,.03]];
+    const s = sculpt(), silver = [.78,.81,.83,3], inside = [.34,.39,.43,3], bright = [.93,.95,.97,3], dark = [.04,.05,.07];
+    const rows = [[-.5,.19],[-.49,.225],[-.44,.262],[-.3,.265],[-.14,.265],[-.05,.262],[.04,.262],[.13,.265],[.3,.265],[.4,.262],[.455,.24],[.49,.242],[.506,.232],[.5,.218],[.474,.208],[.478,.03]];
     s.tube(rows.map(([y,r])=>{
-      const dent = .07*Math.exp(-(((y-.02)/.13)**2));
+      const dent = .05*Math.exp(-(((y-.02)/.13)**2));
       return [[dent*.6,y,0],[r-dent,0,0],[0,0,r+dent*.3]];
-    }),20,(p,_,t)=>{
-      const y = rows[Math.round(t*(rows.length-1))][0];
-      return y<-.4395 || y>.4105 ? metal : y>-.1395 && y<.1295 ? white : red;
+    }),24,(p,_,t)=>{
+      const i = Math.round(t*(rows.length-1));
+      return i===11 || i===12 ? bright : i===13 || i===14 ? inside : silver;
     });
-    s.ball([.05,.492,.02],[.075,.008,.05],dark,10,4); // The hole to drink from, and the tab.
-    s.ball([-.06,.5,0],[.075,.01,.04],metal,8,4);
+    // The open hole, and behind it the tab that opened it, still joined in the middle with its finger hole tipped up.
+    s.ball([0,.481,.09],[.1,.007,.085],dark,14,6);
+    const sides = 20, round = (n,rx,rz)=>{ const a = n*2*Math.PI/sides; return [rx*Math.cos(a),.497+.022*(1-Math.sin(a)),-.085+rz*Math.sin(a)]; };
+    s.tube(Array.from({length:sides+1},(_,k)=>{
+      const a = k*2*Math.PI/sides;
+      return [round(k,.062,.085),[.02*Math.cos(a),0,.02*Math.sin(a)],[0,.012,0]];
+    }),6,bright);
+    s.ball([0,.493,.005],[.045,.012,.045],bright,10,6);
+    s.ball([0,.482,-.07],[.04,.006,.06],dark,10,4);
     return s.geometry();
   },
   // An empty crisp packet, puffed out in the middle, with crimped ends. One is torn open.
@@ -92,14 +100,30 @@ const shapes = {
 const look = `
   vec3 eye = normalize(cameraPosition-world), n = normalize(norm);
   float edge = 1.-abs(dot(n,eye)), shine = pow(max(0.,dot(reflect(-eye,n),normalize(sun))),18.);
-  float creased = step(1.5,part.x), clear = part.x*(1.-creased);
+  float metal = step(2.5,part.x), creased = step(1.5,part.x)*(1.-metal), clear = part.x*(1.-creased)*(1.-metal);
   vec3 face = normalize(cross(dFdx(world),dFdy(world)));
   // Creased foil is flat facets, each with its own shade.
   float middle = length(local.xy*vec2(1.,.92)), crimped = smoothstep(.405,.41,abs(local.y));
   vec3 packet = mix(vec3(.98,.46,.12),mix(vec3(.97,.94,.97),vec3(.52,.16,.68),smoothstep(.185,.19,middle)),smoothstep(.13,.135,middle));
   packet = mix(packet,vec3(.80,.84,.88)*(.8+.2*sin(local.x*150.)),crimped);
   vec3 paint = mix(tint,packet,creased)*mix(1.,.62+.62*abs(dot(face,normalize(vec3(.5,.7,.6)))),creased);
-  colour = mix(lit(paint),paint,.5)+vec3(.55,.62,.62)*shine*(1.-.8*night);
+  bool red = false;
+  if (metal>.5) {
+    // A red flash of lightning on the front and the back.
+    vec2 bolt[7] = vec2[](vec2(.01,.34),vec2(.19,.34),vec2(.06,.08),vec2(.19,.08),vec2(-.12,-.36),vec2(-.03,-.04),vec2(-.17,-.04));
+    for (int i=0, j=6; i<7; j=i++) {
+      vec2 a = bolt[i], b = bolt[j];
+      if ((a.y>local.y)!=(b.y>local.y) && local.x<a.x+(b.x-a.x)*(local.y-a.y)/(b.y-a.y)) red = !red;
+    }
+    red = red && abs(local.z)>.08;
+    if (red) paint = vec3(1.,.04,.06);
+    // Polished metal is bright where it mirrors the surface and dark where it mirrors the deep, in hard-edged bands.
+    float side = dot(n,normalize(cross(vec3(0.,1.,0.),eye)));
+    float bands = smoothstep(.16,.04,abs(side+.5))*.45+smoothstep(.09,.02,abs(side-.62))*.3-smoothstep(.2,.06,abs(side-.22))*.3;
+    paint *= .9+.4*smoothstep(-.6,.7,reflect(-eye,n).y)+bands;
+  }
+  // The flash keeps more of its own red, which the light under water would dull.
+  colour = mix(lit(paint),paint,red ? .85 : .5)+vec3(.55,.62,.62)*shine*(1.-.8*night);
   colour += clear*vec3(.20,.24,.24)*edge*edge;
   glows = .32;
   float cover = mix(1.,min(1.,.40+.55*edge*edge+.6*shine),clear);`;
@@ -315,7 +339,7 @@ export function litterBodies(scene,solid) {
         group.scale.multiplyScalar(sizes[p.kind]);
         const {x,depth,z} = p.at, turned = p.turned*(still ? .25 : 1);
         group.position.set(x,-depth,z);
-        group.rotation.set(.22*Math.sin(turned*.6),Math.atan2(camera.position.x-x,camera.position.z-z)+.4*Math.sin(turned*.45+p.phase),
+        group.rotation.set((tipped[p.kind] ?? 0)+.22*Math.sin(turned*.6),Math.atan2(camera.position.x-x,camera.position.z-z)+.4*Math.sin(turned*.45+p.phase),
           rocks[p.kind] ? rocks[p.kind]*Math.sin(turned*.55) : turned*.42);
         put(p.kind,group);
       }
@@ -323,11 +347,11 @@ export function litterBodies(scene,solid) {
     },
     // Alone, for its picture in "What is this?".
     portrait(kind,y) {
-      const group = shown.get(kind) ?? take(kind), [size,lift,turn,roll] = {bag:[.9,.1,0,.08], bottle:[1.2,0,0,-.5], can:[1,0,.5,-.3], wrapper:[1.1,0,.35,-.2], straw:[1.2,0,0,-.35], rings:[1.1,0,.45,-.5]}[kind] ?? [1,0,0,.2];
+      const group = shown.get(kind) ?? take(kind), [size,lift,turn,roll] = {bag:[.9,.1,0,.08], bottle:[1.2,0,0,-.5], can:[1,0,.08,-.3], wrapper:[1.1,0,.35,-.2], straw:[1.2,0,0,-.35], rings:[1.1,0,.45,-.5]}[kind] ?? [1,0,0,.2];
       shown.set(kind,group);
       group.position.set(0,y+lift,0);
       group.scale.setScalar(size);
-      group.rotation.set(.1,turn,roll);
+      group.rotation.set(tipped[kind] ?? .1,turn,roll);
       clear();
       put(kind,group);
       done();
