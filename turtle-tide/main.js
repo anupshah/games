@@ -268,7 +268,7 @@ function renew(seed) {
   shoo = 0;
   current = new Current(encounters.seed);
   zap = new Zap();
-  game.update({snag:'',lost:0});
+  game.update({snag:'',lost:0,visiting:false});
   race = treat();
   dare = 0;
   homeward = new Homeward();
@@ -777,6 +777,10 @@ if (testHost(location.hostname)) import('./screen/try-menu.js').then(({tryMenu})
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
 retry.onclick = ()=>rides.retry();
 retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
+// The same for the button that ends a visit to the whales.
+const swimOn = ()=>faraway.swimOn(), onward = document.getElementById('onward');
+onward.onclick = swimOn;
+onward.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#onward')) swimOn(); };
 document.querySelector('#met').onclick = ()=>panel.choose();
 const settings = document.querySelector('#settings');
 document.querySelector('#cog').onclick = ()=>settings.showModal();
@@ -815,6 +819,7 @@ window.addEventListener('keydown',event=>{
     if (['Enter',' '].includes(event.key) && !event.target.closest('button')) {
       event.preventDefault();
       if (!swimming()) start();
+      else if (game.visiting) swimOn();
       else if (event.key==='Enter' && !study) rides.offering ? rides.retry() : icon.asking ? icon.answer(true) : ask();
     }
     if (event.code==='KeyV') showMe();
@@ -1138,7 +1143,7 @@ function enjoyRace() {
 // its way, so a child never has to tell two sharks apart.
 function scenery(climbing) {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
-  if (!whales) tip.advance(swim,step,race.daring || rides.on || current.on || !!lesson?.on || group?.kind==='shark' || !tip.shark && distantShark());
+  if (!whales) tip.advance(swim,step,race.daring || rides.on || current.on || game.visiting || !!lesson?.on || group?.kind==='shark' || !tip.shark && distantShark());
   if (!whales) harmless.advance(swim,{quiet:free(harmless),turn:turns.next==='harmless',alone:!giant(),
     hurry:risky || race.on || rides.on || current.on || visited(),urgent:pressing(),climbing,air:air.level});
   // They're so far off that they can come while a pod or other turtles are with the turtle, but not as those arrive.
@@ -1169,7 +1174,9 @@ const owing = ()=>!novice() && due(filling.length,game.prizes).length>0;
 const hushed = ()=>shellRead>0 || owing() && (!!icon?.finding || shellWait<awaitShell);
 // Whether nothing is going on now, so that something new can start. What's only due doesn't count, and nor does anything that's far off
 // or that has already gone past. `own` is the one that's asking, and any others that it doesn't mind.
-const free = (...own)=>!hushed() && !pressing() && !snagged() && !gazing() && !crossing() && (own.includes(visit) || !visit.busy) && !leap.busy && !sheltered()
+const free = (...own)=>idle(...own) && !gazing() && !crossing();
+// The same, whatever is only swimming beside the turtle or across its way.
+const idle = (...own)=>!hushed() && !pressing() && !snagged() && (own.includes(visit) || !visit.busy) && !leap.busy && !sheltered()
   && (own.includes(parade) || !parade.waiting) && [race,pod,mates,parade,harmless,wall,litter,paddlers,ships,rides,current].every(a=>own.includes(a) || !a.busy) && (own.includes(rides) || !rides.looking);
 // Whether anything as big as a ship is about: a fishing ship, a whale shark that's staying, or whales. They come one at a time, because
 // the view swings round to whichever is close, and two at once would take it from each other.
@@ -1578,7 +1585,7 @@ function teach() {
   const {targets} = race;
   guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
-  tire(energy.level,clear && !visited(),step);
+  tire(energy.level,clear && !visited() && !game.visiting,step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
@@ -1611,7 +1618,7 @@ function wayfind() {
 // Whether there's a danger to point out, near or on its way.
 const menaced = ()=>!!(threat.target || threat.near || threat.coming);
 // What even ends a box that asks "What was that?", because the player has no time to reach for it.
-const urgent = ()=>entering || !!air.warning || lesson?.on || snagged() || air.level<=offering.air || race.busy || rides.busy || current.on || menaced() || risky({encounters,wall},swim);
+const urgent = ()=>game.visiting || entering || !!air.warning || lesson?.on || snagged() || air.level<=offering.air || race.busy || rides.busy || current.on || menaced() || risky({encounters,wall},swim);
 // Whether a "What is this?" box could show now. Anything that the player has to read, act on or keep away from comes first. The box about how
 // the turtle got out of a net can show at the top and during a breath, because that's where the turtle is then.
 const unhurried = ()=>!urgent() && !visit.state && !hints.text && !guide.pointing && !effort.look && !effort.asks && cheer<=0 && !leap.busy && !parade.busy;
@@ -1698,7 +1705,7 @@ function curious(dt) {
 // jellyfish or little oxygen, or while a new player is learning.
 function suggest(sea,dt) {
   const {current:group} = encounters, fish = shoal.nearby;
-  const safe = !entering && !parade.busy && !parade.waiting && !snagged() && !ships.busy && !rides.busy && !current.on && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
+  const safe = !game.visiting && !entering && !parade.busy && !parade.waiting && !snagged() && !ships.busy && !rides.busy && !current.on && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
     && !(group && rules[group.kind].danger) && since>=settling;
   const event = challenge.advance(swim,dt,{safe,alone:safe && !hushed() && !icon.finding && !winning().length && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,book:filling,beaches:()=>paddlers.destinations,rays:()=>swim.z>-115 && !('stingray' in known) ? raysNear(swim) : [],fish,
     find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position)});
@@ -1759,6 +1766,17 @@ function takeTurns() {
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
+// Tell the rest of the game when a visit to a family of whales starts and ends.
+function sightsee() {
+  const {touring} = faraway.friend;
+  if (touring===game.visiting) return;
+  game.update({visiting:touring});
+  // However the phone or a finger is held as the player gets the steering back counts as level, unless the turtle needs it at once.
+  if (touring || air.warning || menaced()) return;
+  finger.level();
+  leaning.level();
+}
+
 function simulate(horizontal,vertical) {
   time += step;
   if (zap.holding) return shudder();
@@ -1766,10 +1784,11 @@ function simulate(horizontal,vertical) {
   const entry = entering ? plunge(swim,vertical) : undefined;
   entering = entry!==undefined;
   if (!study) {
-    swim.speed = visit.pace(race.speed(swim,rides.on || current.on ? energy.speed : energy.advance(step,race.on)));
+    swim.speed = visit.pace(race.speed(swim,rides.on || current.on || game.visiting ? energy.speed : energy.advance(step,race.on)));
     const {friend} = faraway, {looks} = friend;
     swim.speed = faraway.pace(swim,swim.speed,{across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on || ships.busy,
-      crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],divers:visited() || playing(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches});
+      crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],divers:visited() || playing(),danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),ready:idle() && !menaced(),still:gentle.matches});
+    sightsee();
     swim.speed = harmless.pace(swim,swim.speed,air.level<20 || pressing() || race.busy || ships.busy || visited() || playing(),horizontal,vertical,gentle.matches);
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
     swim.speed = current.speed(rides.speed(swim.speed));
@@ -1779,7 +1798,7 @@ function simulate(horizontal,vertical) {
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   // For the last few metres to the divers' hand the turtle is drawn into place, and the player's own steering only moves it a little.
-  // A whale or a whale shark leads it to beside its eye while nobody is steering.
+  // A whale or a whale shark leads it to beside its eye while nobody is steering. In a visit to a family of whales the player's steering does nothing.
   const [across,down] = !study && [visit,faraway.friend,harmless].reduce((found,a)=>found ?? a.steer(swim,horizontal,vertical),undefined) || [horizontal,vertical];
   advance(swim,across,entry ?? ease(swim,down,air.warning,step),step);
   if (study) {
@@ -1802,7 +1821,7 @@ function simulate(horizontal,vertical) {
   // The breath before the dive is not a refill, so leave the reserve alone
   // until the turtle is clear of the surface.
   const clearance = pose();
-  if (!entering) air.advance(clearance,rides.on || current.spares);
+  if (!entering) air.advance(clearance,rides.on || current.spares || game.visiting);
   trash();
   haul(vertical<0);
   if (!air.level) {

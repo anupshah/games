@@ -28,7 +28,6 @@ export const horizon = {
   speed:{humpbacks:1.5,shark:2.5}, // The slowest turtle swims at 3.4.
   depth:{humpbacks:[7,15],shark:[5,18]},
   turn:.07, // How sharply the whales turn to keep to open water, in radians a second,
-  joins:1.1, // or to swim the same way as a turtle beside them, if it's no more than this much different, in radians,
   ahead:[12,26,40,54], // looking this far ahead,
   room:17, // with this much space round the mother.
   lost:3, // They go once they've been off the screen this long,
@@ -66,6 +65,9 @@ export class Faraway {
 
   // What the turtle does as it waves to a whale, for `motion.js`, and the words that lead to one's face.
   get friend() { return this.#face; }
+
+  // The player would rather swim than visit the rest of the family.
+  swimOn() { this.#face.swimOn(this.members); }
 
   // The rings that the third whale blows, as effects.js draws them.
   bubbles(body) { return this.#face.bubbles(body); }
@@ -170,12 +172,6 @@ export class Faraway {
       const free = a=>horizon.ahead.filter(far=>open(g.x+Math.sin(a)*far,g.z-Math.cos(a)*far,horizon.room,g.depth)).length;
       let best = free(g.yaw);
       g.wanted = g.yaw;
-      // With a turtle beside them that's going nearly their way, they come round to go the same way, so the two stay together.
-      const same = turned(body.heading-g.yaw);
-      if (this.#face.watching && Math.abs(same)<horizon.joins && free(g.yaw+same)===horizon.ahead.length) {
-        g.wanted += same;
-        best = horizon.ahead.length;
-      }
       for (const a of best<horizon.ahead.length ? [.25,-.25,.5,-.5,.8,-.8,1.2,-1.2,1.8,-1.8,2.6,-2.6] : []) {
         const found = free(g.yaw+a);
         if (found>best) [best,g.wanted] = [found,g.yaw+a];
@@ -183,9 +179,7 @@ export class Faraway {
     }
     g.yaw += clamp(turned(g.wanted-g.yaw),-horizon.turn*dt,horizon.turn*dt);
     this.#move(g,horizon.speed.humpbacks,dt);
-    // The calf goes round to its mother's far side while the turtle is with her on its side.
-    const {whale,hand} = this.#face, behind = whale?.role==='mother' ? -hand : 0;
-    for (const m of this.members) settle(m,body,dt,behind);
+    for (const m of this.members) settle(m,body,dt,this.#face.calf);
     this.#place(g);
     g.shown = Math.min(1,g.shown+dt/horizon.fades);
     const [faint,lost] = horizon.leave.humpbacks;

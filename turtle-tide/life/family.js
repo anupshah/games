@@ -1,16 +1,13 @@
 import { near } from '../sea/sand.js';
 import { clamp, from, place, smooth } from '../turtle/swim.js';
 
-// How the calf and the third whale of a humpback family meet the turtle. The mother's meeting is in face.js, which runs all three and lets
-// only one go on at a time. Every value for these two is here. Times are in seconds from when the whale notices the turtle, and
-// distances in metres, for a grown whale if they're multiplied by its `scale`.
+// What the calf and the third whale of a humpback family do when the turtle visits them. What the mother does is in face.js, which runs
+// all three, one at a time, and tour.js steers the turtle from one to the next. Every value for these two is here. Times are in seconds
+// from when the whale notices the turtle, and distances in metres, for a grown whale if they're multiplied by its `scale`.
 export const plans = {
   // It comes out from its mother's side to look, rolls right over with its pale belly towards the turtle, and goes back to her.
   calf:{
-    reach:.7, // It notices a turtle this many times as near as its mother does, which is further than its size would have it,
-    behind:12, inside:4, // and from this far behind. Until it's this close behind, one that's nearly behind its mother will do, if it's on the calf's side of her.
-    aside:3.5, // The turtle is led out to at least this far from its middle, clear of its flippers as it rolls,
-    apart:3.5, // and it comes this near.
+    apart:3.5, // It comes this near to the turtle.
     out:4.4, low:2.5, high:2.2, // The furthest it goes from its place: away from its mother, down and up.
     looks:[.2,1.1,2.4,3.1], turns:.3, // It turns its head and its body to the turtle.
     blink:[1.3,1.65,2],
@@ -18,13 +15,11 @@ export const plans = {
     waves:[3.9,4.6,6.6,7.3], lift:.3, wag:.3, every:1.1, // Its upper flipper waves while its belly shows.
     answer:[4.8,7.3], // The turtle waves back.
     counts:8.6, lasts:9.2,
-    rests:40, // The next turtle on its side of the family sees its mother instead, until this long after a whole meeting.
     calm:.35 // With reduced motion it only leans over this far, in radians.
   },
   // It sinks until the turtle can see down on to its head, sings, and blows rings of bubbles that open out round the turtle. Humpbacks
   // have been filmed blowing rings like these beside boats and swimmers.
   escort:{
-    reach:.93, aside:4.2, apart:0,
     sinks:3.4, down:[.4,3.8], back:[8.6,11.6],
     rings:[3.2,4.7,6.2],
     sings:[.3,10.3],
@@ -32,24 +27,12 @@ export const plans = {
     calm:.5 // The share of the sinking with reduced motion, and there's only one ring.
   }
 };
-// How the turtle is led beside one of them: from where, and how far out from there. For the calf it's from its mother's line, so a turtle
-// that comes up between the two goes out behind the calf and never in towards her.
-export function leading(m) {
-  const {aside} = plans[m.role], out = m.role==='calf' ? spot(m)[1] : 0;
-  return {from:place({...m,yaw:wayOf(m)},0,-out),aside:aside+Math.abs(out)};
-}
 // Which way a whale of the family is going, whatever it's doing with its body.
 export const wayOf = m=>m.way ?? m.yaw;
 // The side of its mother that the calf is on.
 export const sideOf = m=>Math.sign(m.side*(m.over ?? 1));
-
-// Whether one of these two would meet a turtle there. A turtle between the calf and its mother meets the mother, and so does one that's
-// already past the third whale's eye on its way to her.
-export function meets(m,body) {
-  const {ahead,side} = from(m,body,wayOf(m));
-  if (m.role!=='calf') return ahead<4*m.scale;
-  return Math.abs(m.over)>.95 && !m.moved.busy && side*sideOf(m)>(ahead<-plans.calf.inside ? 1-Math.abs(m.side) : -.5);
-}
+// Whether a whale is ready for a turtle on this side. The calf has to have finished crossing over to it.
+export const atHome = (m,hand)=>m.role!=='calf' || sideOf(m)===hand && Math.abs(m.over)>.95 && !m.moved.busy;
 
 const during = ([start,full,ends,over],t)=>smooth(start,full,t)*(1-smooth(ends,over,t));
 

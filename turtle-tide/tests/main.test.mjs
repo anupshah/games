@@ -1792,7 +1792,7 @@ function whales(t) {
 }
 const calls = game => /to the whale/.test(hint(game));
 
-test('words lead to a humpback in the corner away from it, stop once the turtle is beside it, and come until there have been three whole looks', async t => {
+test('words lead to a humpback in the corner away from it, stop once it has something to watch, and come until there have been three whole looks', async t => {
   const seen = whales(t), saved = {};
   for (let dive = 1; dive <= 4; dive++) {
     const game = await load('?try=humpbacks&seed=1&alongside=1', saved);
@@ -1807,16 +1807,13 @@ test('words lead to a humpback in the corner away from it, stop once the turtle 
       assert.equal(seen.up, seen.live.friend.corner);
     }
     assert.equal(said > 10, dive < 4, `dive ${dive}`);
-    seen.beside(1);
-    game.run(.2);
-    assert.ok(seen.live.friend.with && !calls(game));
     let waved = 0;
-    for (let i = 0; i < 360; i++) {
+    for (let i = 0; i < 900 && waved < .9; i++) {
       game.frame();
       waved = Math.max(waved, seen.live.friend.wave);
-      assert.ok(!calls(game));
+      if (seen.live.members.some(m => m.face)) assert.ok(!calls(game));
     }
-    assert.ok(waved > .9);
+    assert.ok(waved >= .9);
     // A link for trying something saves nothing, so the count is given to the next dive here.
     assert.equal(localStorage.getItem('turtleTideFaces'), saved.turtleTideFaces ?? null);
     saved.turtleTideFaces = String(Math.min(3, dive));
@@ -1837,53 +1834,81 @@ test('low oxygen clears the words about a whale in one frame, and a look cut sho
   assert.match(game.get('notice').textContent, /Swim up/);
   const again = await load('?try=humpbacks&seed=1&alongside=1');
   begin(again);
-  again.run(4);
-  seen.beside(-1);
-  for (let i = 0; i < 400 && !(seen.live.friend.wave > .9); i++) again.frame();
-  assert.ok(seen.live.friend.wave > .9 && seen.live.friend.flipper === 1);
-  // A pause in the middle holds the wave still.
+  for (let i = 0; i < 700 && !(seen.live?.friend.wave > .9); i++) again.frame();
+  const [mother] = seen.live.members, place = () => { const {x, z, depth} = seen.body; return [x, z, depth]; };
+  assert.ok(seen.live.friend.wave > .9 && mother.face && !again.get('onward').hidden);
+  // A pause in the middle holds the wave and the turtle still, and the visit goes on afterwards.
   again.get('pause').onclick();
-  const {wave} = seen.live.friend, face = {...seen.live.members[0].face};
+  const {wave} = seen.live.friend, face = {...mother.face}, stood = place();
   again.run(5);
-  assert.deepEqual([seen.live.friend.wave, seen.live.members[0].face], [wave, face]);
+  assert.deepEqual([seen.live.friend.wave, mother.face, place()], [wave, face, stood]);
   begin(again);
-  again.press('ArrowDown');
+  again.frame();
+  assert.ok(seen.live.friend.touring && mother.face);
+  while (!air.air.warning) air.air.advance(-1);
+  again.frame();
+  assert.ok(!seen.live.friend.touring && again.get('onward').hidden && seen.body.speed > 3);
   again.run(2);
-  assert.ok(!seen.live.members[0].face && seen.live.friend.wave < .01 && seen.body.speed > 3);
+  assert.ok(!mother.face && seen.live.friend.wave < .01);
   assert.equal(localStorage.getItem('turtleTideFaces'), null);
 });
 
-test('no rainbow fish or dolphins come while a humpback looks at the turtle and waves goodbye, and a race ends the look', async t => {
-  const seen = whales(t), race = racing(t), {advance} = Pod.prototype;
+test('nothing else comes in the whole of a visit to the whales, which uses up no oxygen or energy, and a race ends it', async t => {
+  const seen = whales(t), race = racing(t), air = friends(t), {advance} = Pod.prototype;
   let pods;
   Pod.prototype.advance = function(body, options, ...rest) { pods = options; return advance.call(this, body, options, ...rest); };
   t.after(() => { Pod.prototype.advance = advance; });
   const game = await load('?rainbow&try=humpbacks&seed=1&alongside=1');
   begin(game);
-  game.run(3);
-  assert.ok(!race.live.busy);
-  seen.beside(1);
-  game.run(3);
-  const [m] = seen.live.members;
-  assert.ok(m.face);
-  let waved = 0;
-  for (let i = 0; i < 400 && m.face; i++) {
-    assert.ok(!race.told.alone && pods.other && !race.live.busy);
-    waved = Math.max(waved, m.face.wave);
+  for (let i = 0; i < 60 && !seen.live?.friend.touring; i++) game.frame();
+  const {level} = air.air, met = new Set();
+  assert.ok(!game.get('onward').hidden && level > 80);
+  let frames = 0;
+  while (seen.live.friend.touring && frames++ < 1500) {
+    assert.ok(!race.told.alone && pods.other && !race.live.busy && !air.group && !calls(game));
+    const {whale} = seen.live.friend;
+    if (whale.face) met.add(whale.role);
+    assert.ok(Math.abs(air.air.level-level) < .1);
     game.frame();
   }
-  assert.ok(waved > .9 && !m.face);
+  assert.ok(met.size === 3 && game.get('onward').hidden && game.phase() === 'playing', `${[...met]}`);
   const again = await load('?try=humpbacks&seed=1&alongside=1');
   begin(again);
-  again.run(3);
-  seen.beside(1);
-  again.run(4);
-  assert.ok(seen.live.members[0].face && seen.body.speed < 3);
+  for (let i = 0; i < 400 && !seen.live?.members[0]?.face; i++) again.frame();
+  assert.ok(seen.live.friend.touring && seen.body.speed < 3);
   const {busy} = Object.getOwnPropertyDescriptors(Race.prototype);
   t.after(() => { Object.defineProperty(Race.prototype, 'busy', busy); });
   Object.defineProperty(Race.prototype, 'busy', {configurable: true, get: () => true});
   again.run(1);
-  assert.ok(!seen.live.members[0].face && seen.body.speed > 3);
+  assert.ok(!seen.live.friend.touring && !seen.live.members[0].face && seen.body.speed > 3);
+});
+
+test('steering does nothing in a visit to the whales, and “Swim on”, Enter and Space each give it back for good', async t => {
+  const path = async held => {
+    const seen = whales(t), game = await load('?try=humpbacks&seed=1&alongside=1');
+    begin(game);
+    for (let i = 0; i < 60 && !seen.live?.friend.touring; i++) game.frame();
+    assert.ok(seen.live.friend.touring);
+    if (held) game.press(held);
+    game.run(8);
+    return {seen, game, at: [seen.body.x, seen.body.z, seen.body.depth, seen.body.heading]};
+  };
+  const {at} = await path();
+  for (const [key, ends] of [['ArrowRight', game => game.get('onward').onclick()], ['ArrowUp', game => game.press('Enter')], ['ArrowLeft', game => game.press(' ')]]) {
+    const {seen, game, at: now} = await path(key);
+    assert.deepEqual(now, at, key);
+    ends(game);
+    game.frame();
+    assert.ok(!seen.live.friend.touring && game.get('onward').hidden && game.phase() === 'playing');
+    const {heading, depth} = seen.body;
+    game.run(3);
+    if (key === 'ArrowUp') assert.ok(seen.body.depth !== depth);
+    else assert.ok((seen.body.heading-heading)*(key === 'ArrowRight' ? 1 : -1) > .5, key);
+    // Back among them.
+    seen.beside(1);
+    game.run(4);
+    assert.ok(!seen.live.friend.touring && !seen.live.friend.with && !calls(game));
+  }
 });
 
 test('beside a whale shark’s face the compass hides and nothing else comes, and low oxygen gives the turtle its speed back at once', async t => {

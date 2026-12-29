@@ -102,6 +102,17 @@ test('a thumb that creeps along while another finger steers doesn’t steer by t
   near(finger.axes, [1, 0]);
 });
 
+test('levelling counts a held finger as being in the middle, and it steers again from there', () => {
+  const finger = new Finger(), full = 55;
+  finger.press(1, 100, 400);
+  finger.move(1, 100+full, 400, full);
+  finger.level();
+  assert.deepEqual([finger.dragging, finger.far], [false, false]);
+  near(finger.axes, [0, 0]);
+  finger.move(1, 100, 400, full);
+  near(finger.axes, [-1, 0]);
+});
+
 test('a finger back in the middle still steers straight until it is lifted', () => {
   const finger = new Finger();
   finger.press(1, 0, 0);

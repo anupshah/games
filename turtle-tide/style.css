@@ -518,8 +518,8 @@ svg.loop { width: 1em; stroke: #ffe04f; stroke-width: 4; vertical-align: -.14em;
 svg.fish { width: 1.35em; fill: #ffcf35; stroke: none; vertical-align: -.08em; & circle { fill: #193d4d; } }
 svg.bolt { width: .9em; fill: currentColor; vertical-align: -.1em; }
 svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
-/* After a fast ride. It's where thumbs are, and big enough to hit while the other one steers. */
-#retry {
+/* After a fast ride, and while the game steers the turtle round a family of whales. It's where thumbs are, and big enough to hit while the other one steers. */
+#retry, #onward {
   position: absolute;
   left: 50%;
   bottom: max(14px, env(safe-area-inset-bottom));
@@ -542,6 +542,8 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   & kbd { display: none; margin: 0; padding: .1em .5em; font-size: .65em; }
   @media (width > 600px) { [data-steering=keys] & kbd { display: inline-block; } }
 }
+/* The turtle and the whales are just above it on a phone on its side. */
+#onward { @media (max-height: 500px) { min-height: 50px; bottom: max(8px, env(safe-area-inset-bottom)); } }
 /* The water that hides the picture for a moment as the turtle goes back to the ring. */
 #veil { position: fixed; inset: 0; background: linear-gradient(#2fa6c8, #0b6f9a 55%, #06507a); opacity: 0; pointer-events: none; }
 /* Everything about a race has a rainbow edge. */

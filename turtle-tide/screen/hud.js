@@ -243,6 +243,11 @@ export function bindHUD(game,study) {
     element('retry').hidden = !on;
     if (on) element('news').textContent = 'Try again? '+words.tries+'. Press Enter.';
   });
+  // Said once as a visit to the whales starts, for players who can't see the button.
+  game.watch('visiting',on=>{
+    element('onward').hidden = !on;
+    if (on) element('news').textContent = 'Your turtle is visiting the whales. Press Enter to swim on.';
+  });
   game.watch('ride',points=>{ element('points').value = points; });
   game.watch('rings',n=>{
     const more = n>Number(element('rings').value);

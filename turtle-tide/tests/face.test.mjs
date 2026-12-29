@@ -123,27 +123,17 @@ test('a grown whale that crosses the turtle’s way is watched too',()=>{
   assert.ok(!far.friend.with && !whale.face);
 });
 
-test('with another whale between the camera and the turtle, the view stays on the way ahead',()=>{
-  for (const [off,hides] of [[8,true],[20,false]]) {
-    const {body,far,whale,pace} = beside(1);
-    far.members.push({...whale,x:whale.x+off});
-    pace(4,{air:60});
-    assert.equal(!far.view(body,1,false),hides,`${off} m`);
-    assert.ok(far.friend.with && !far.friend.words);
-  }
-});
-
 test('firm steering brings back the way ahead and full speed, and the view swings round again once it stops',()=>{
   for (const turn of [-1,1]) {
     const {body,far,pace} = beside();
     pace(4,{air:60});
-    assert.ok(far.friend.watching);
+    assert.ok(far.view(body,1,false));
     pace(2.2,{air:60,across:turn});
-    assert.ok(far.friend.with && !far.friend.watching && !far.view(body,1,false));
+    assert.ok(far.friend.with && !far.view(body,1,false));
     assert.equal(body.speed,5);
     assert.equal(far.friend.words,inviting.lets);
     pace(1.5+looking.comes,{air:60});
-    assert.ok(far.friend.watching && far.view(body,1,false).blend>.9 && body.speed<5);
+    assert.ok(far.view(body,1,false).blend>.9 && body.speed<5);
     assert.equal(far.friend.words,'');
   }
 });
@@ -236,15 +226,14 @@ test('leaving for air or turning right round never flips the camera',()=>{
   }
 });
 
-test('the alongside preview reaches the face on a straight dive to eight metres',()=>{
+test('the alongside preview reaches the mother’s face with nobody steering',()=>{
   const far = new Faraway(1,'humpbacks',1);
   const body = Object.assign(swimmer(),{x:-220,z:-580,heading:2,yaw:2,agile:1});
   far.startBeside(body);
   let blink = 0, gape = 0, wave = 0;
   for (let i=0; i<26/step; i++) {
-    const vertical = body.depth<7.95 ? 1 : 0;
-    body.speed = far.pace(body,3.8,{vertical,air:60});
-    advance(body,0,vertical,step);
+    body.speed = far.pace(body,3.8,{vertical:0,air:60});
+    advance(body,...far.friend.steer(body,0,0) ?? [0,0],step);
     far.advance(body,step);
     nudge(body,far.members.flatMap(m=>parts('whale',m)),false,step);
     const {face} = far.members.find(m=>m.face) ?? {};
@@ -467,7 +456,7 @@ test('ordinary steering never takes the view away from a whale',()=>{
     for (let i=0; i<20/step; i++) {
       const {turn=0,vertical=0} = steer(i*step);
       body.speed = far.pace(body,5,{across:turn,vertical,air:60});
-      if (i*step>looking.comes+.2) assert.ok(far.friend.watching && far.view(body,1,false).blend>.99,name);
+      if (i*step>looking.comes+.2) assert.ok(far.view(body,1,false).blend>.99,name);
     }
     assert.ok(whale);
   }

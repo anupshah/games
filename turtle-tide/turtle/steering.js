@@ -88,6 +88,10 @@ export class Finger {
     f.far ||= Math.hypot(x-f.x,y-f.y)>dragging.far;
   }
   lift(id) { this.#down.delete(id); }
+  // Count wherever each finger is now as the middle, so one that's held down doesn't steer until it moves again.
+  level() {
+    for (const f of this.#down.values()) Object.assign(f,{x:f.at[0],y:f.at[1],axes:[0,0],moved:false,far:false});
+  }
   clear() { this.#down.clear(); }
 }
 
