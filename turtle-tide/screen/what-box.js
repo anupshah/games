@@ -107,11 +107,12 @@ export function whatBox(camera,open,show) {
         element.dataset.why = asked;
         label.textContent = still ? full : here;
         button.setAttribute('aria-label',full);
-        said.textContent = why ? why+' Press Enter to find out.' : subject.found ? 'Press Enter to find out more about '+called+'.' : (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
+        said.textContent = subject.ringed ? '' : why ? why+' Press Enter to find out.' : subject.found ? 'Press Enter to find out more about '+called+'.' : (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
         spot = at = box = null;
         look = 0;
         aim = Number(!subject.quick);
       }
+      pair.style.visibility = subject.ringed ? 'hidden' : '';
       const {gone} = subject, t = shape(body);
       if (gone && !still) label.textContent = looking ? here : past;
       if (more(shows,!!looking,called)) look = 0;
@@ -129,10 +130,11 @@ export function whatBox(camera,open,show) {
       seen = !!spot;
     }
     element.style.opacity = box && seen ? alpha.toFixed(2) : 0;
-    button.disabled = pair.inert = !subject || !box || !seen;
+    button.disabled = pair.inert = !subject || subject.ringed || !box || !seen;
     if (!box) return;
     pair.style.translate = box.x.toFixed(1)+'px '+box.y.toFixed(1)+'px';
-    line.hidden = circle.hidden = still;
+    line.hidden = still || !!subject?.ringed;
+    circle.hidden = still;
     if (still) return;
     line.style.opacity = circle.style.opacity = aim.toFixed(2);
     // Round an animal that fills the picture, a thin line is enough.

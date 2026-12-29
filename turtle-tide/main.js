@@ -638,7 +638,7 @@ function openMap() {
 
 // Pause for the panel about the animal with a box.
 function ask() {
-  if (game.phase!=='playing' || !wonder.subject) return;
+  if (game.phase!=='playing' || !wonder.subject || wonder.subject.ringed) return;
   if (!session.pause()) return clock();
   const animal = wonder.subject, why = animal.why && whys[animal.kind], kind = wonder.open();
   if (real) keepAnimals(known);
@@ -678,8 +678,9 @@ function lookAt(a) {
   const {x,y,z} = camera.position;
   Object.assign(a,whereabouts(a));
   if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:true,steering:steering(),stays:a.found ? peeking.stays : undefined,steady:a.found ? closeup.steady : 0})) return;
-  // One that has just been found has a box, for the words about it, until the camera leaves.
-  if (a.found) wonder.subject = Object.assign(a,subjects[a.kind],{quick:false,gone:false});
+  // It has a ring round it until the camera leaves. One that has just been found has a box too, for the words about it, and one that's
+  // been read about has the ring alone.
+  wonder.subject = Object.assign(a,subjects[a.kind],{quick:false,gone:false,ringed:!a.found});
   looked.textContent = 'Looking at '+facts[a.kind].called+'.';
 }
 // The nearest one of a kind that the camera could look at, or nothing.
@@ -1860,7 +1861,7 @@ function wait(across,down,dt) {
   if (!glance.on) return;
   glance.steer(across,down,dt);
   if (!glance.leaving) return;
-  if (glance.seeking || glance.subject?.found) wonder.drop();
+  if (glance.seeking || glance.subject?.found || glance.subject?.ringed) wonder.drop();
   if (looked.textContent) looked.textContent = '';
 }
 

@@ -4400,8 +4400,9 @@ test('the words about the animal have their own Show me, which looks once the di
   const steps = speeds.length;
   game.run(1);
   assert.ok(seen.box.looking && speeds.length === steps);
+  assert.ok(seen.box.subject.ringed); // A ring round it, with no box.
   game.run(8);
-  assert.ok(!seen.box.looking && speeds.length > steps);
+  assert.ok(!seen.box.looking && !seen.box.subject?.ringed && speeds.length > steps);
 });
 
 test('finding what was asked for from the ocean book turns the camera to it, and then the dive goes on', async t => {
