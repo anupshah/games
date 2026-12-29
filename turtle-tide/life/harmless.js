@@ -45,7 +45,7 @@ export class Harmless {
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
   // child who followed it would have the sea to themselves for the whole dive.
-  get busy() { return this.gazing || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }
+  get busy() { return this.gazing || this.whale.coming || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }
   // Whether a harmless shark is about.
   get sharks() { return !!this.nurse.shark || !!this.whale.shark; }
   get gazing() { return this.whale.gazing; }

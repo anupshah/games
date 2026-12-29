@@ -172,6 +172,17 @@ test('in an ordinary dive each comes out of the haze ahead, over deep water, and
   assert.ok(Math.min(...Object.values(met))>1,JSON.stringify(met));
 });
 
+test('a whale shark on its way holds other things off, so nothing sends it away before it’s been seen', () => {
+  const gentle = new Harmless(3,'whaleshark'), body = turtle('whaleshark');
+  for (let i=0; i<steps(1); i++) gentle.advance(body);
+  const m = only(gentle,'whaleshark');
+  assert.ok(from(body,m).away>sharing.near && gentle.busy,'while it’s far off ahead');
+  // Once the turtle has left it behind, the sea isn't kept for it.
+  Object.assign(body,place(m,30,0),{heading:m.yaw,yaw:m.yaw});
+  gentle.advance(body);
+  assert.ok(only(gentle,'whaleshark') && !gentle.busy);
+});
+
 test('they wait while something else is about, or it isn’t their turn, and come as soon as they can', () => {
   for (const name of ['whaleshark','sunfish','submarine']) for (const busy of [{quiet:false},{turn:false}]) {
     const gentle = new Harmless(1,name), body = turtle(name);

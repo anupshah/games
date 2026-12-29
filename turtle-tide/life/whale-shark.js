@@ -23,6 +23,7 @@ export const gliding = {
   away:2.2, // As it leaves.
   leave:[52,61], // The haze hides it between these distances.
   stays:85,
+  coming:30, // It has the sea to itself for this long at most, while it's still ahead, or something else would send it away unseen.
   trial:{ahead:22,side:5.3,depth:5.2,turn:0}, // Where it starts from the turtle, for trying it.
   beats:.3 // Tail beats a second.
 };
@@ -106,11 +107,13 @@ export class WhaleShark {
   constructor(soon=false) { this.#soon = soon; }
 
   get members() { return this.shark ? [this.shark] : []; }
+  // Whether it's still on its way.
+  get coming() { const m = this.shark; return !!m && !m.leaving && m.age<gliding.coming && m.ahead; }
 
   // Bring it, if there's room. Returns whether it came.
   begin(turtle,random) {
     this.shark = arrival(turtle,gliding,random,this.#soon) ?? null;
-    if (this.shark) Object.assign(this.shark,{scale:big,towards:0});
+    if (this.shark) Object.assign(this.shark,{scale:big,towards:0,ahead:true});
     return !!this.shark;
   }
 
@@ -143,6 +146,7 @@ export class WhaleShark {
       this.#share = this.#rest = this.#looking.amount = 0;
       return true;
     }
+    m.ahead = from(turtle,m).ahead>0;
     const together = this.#with && !m.leaving;
     roam(m,turtle,gliding,m.leaving ? gliding.away : gliding.speed,m.leaving ? m.cruise+16 : together ? clamp(turtle.depth,...gliding.depth) : m.cruise,dt,together ? this.#beside(m,turtle) : undefined);
     m.beat += dt*2*Math.PI*gliding.beats*Math.min(1.6,.4+.6*m.speed/gliding.speed);
