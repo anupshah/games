@@ -751,7 +751,7 @@ test('a dive that goes on after the break doesn’t start its waits again', asyn
   game.run(1);
   assert.equal(game.phase(), 'playing');
   assert.ok(Math.abs(seen.near.clock-lasted-1) < .3 && Math.abs(seen.near.wait-6) < .3 && Math.abs(seen.rides.wait-8) < .3, `${seen.near.wait} ${seen.rides.wait}`);
-  assert.ok(seen.near.white && seen.rides.seen && treat.live !== live && treat.live.seen);
+  assert.ok(seen.near.white && seen.rides.seen && treat.live === live && live.seen);
 });
 
 test('a rainbow fish comes well within the first three minutes', async t => {
@@ -920,8 +920,8 @@ test('animals wait for the countdown, a pause holds them still, and Finish still
   assert.equal(recorded(), kept);
 });
 
-test('a session break stops an animal as well, and the dive is quiet again afterwards', async t => {
-  const seen = company(t, 'whale'), game = await load();
+test('a session break stops a dangerous animal as well, and the dive is quiet again afterwards', async t => {
+  const seen = company(t, 'shark'), game = await load();
   begin(game);
   for (let i = 0; i < 100 && !seen.live?.current; i++) game.frame();
   game.skip(600_000);
@@ -936,6 +936,23 @@ test('a session break stops an animal as well, and the dive is quiet again after
   begin(game);
   game.run(pacing.quiet-2);
   assert.equal(seen.live.current, null);
+});
+
+test('a gentle animal is still there after the break if the page stayed open, with enough oxygen to reach the top', async t => {
+  const seen = company(t, 'whale'), dive = diving(t), game = await load();
+  begin(game);
+  for (let i = 0; i < 100 && !seen.live?.current; i++) game.frame();
+  const {current: group} = seen.live, [{travel}] = group.members, {x} = dive.body;
+  while (dive.air.level > saving.air-5) dive.air.drain();
+  game.skip(600_000);
+  game.frame();
+  assert.equal(game.phase(), 'break');
+  game.skip(60_000);
+  game.frame();
+  begin(game);
+  game.run(.2);
+  assert.ok(seen.live.current === group && Math.abs(group.members[0].travel-travel) < 3 && Math.abs(dive.body.x-x) < 2);
+  assert.ok(dive.air.level > saving.air-.4);
 });
 
 test('older study views have no animals, and the approach view never ends', async t => {
@@ -2227,7 +2244,7 @@ test('after the break the same dive carries on, quietly, and it counts once when
   assert.equal(game.get('play').firstChild.textContent, 'Carry on ');
   begin(game);
   game.run(.2);
-  assert.notEqual(seen.group, group);
+  assert.equal(seen.group, group);
   assert.equal(seen.now().score, then.score);
   assert.ok(Math.abs(seen.body.heading-then.heading) < .01);
   assert.ok(Math.hypot(seen.body.x-then.x, seen.body.z-then.z) < 1);

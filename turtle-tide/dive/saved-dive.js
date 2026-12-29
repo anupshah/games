@@ -5,7 +5,8 @@ import { mostAir } from '../rides/rides.js';
 import { clamp } from '../sea/sand.js';
 import { swimmer } from '../turtle/swim.js';
 
-// A dive that's still there after closing the page. Every value about saving is here, and times are in seconds.
+// A dive that's still there after closing the page. When the page stays open through the break, main.js goes on in the same sea instead,
+// unless something dangerous is about or the turtle is in a race or a fast ride. Every value about saving is here, and times are in seconds.
 // The sea is always built in the same way, so where the turtle is and which fish it has caught are enough to
 // bring back the same view. No animal is near then, but each one's wait goes on from where it was, so nothing starts from the
 // beginning again.

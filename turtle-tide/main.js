@@ -68,7 +68,7 @@ import { darkBodies } from './life/after-dark-bodies.js';
 import { diversNear } from './people/divers.js';
 import { Meeting } from './people/meeting.js';
 import { joining } from './life/companions.js';
-import { animals as rules, breeds, display, Encounters, inView as inPicture, spheres } from './life/encounters.js';
+import { animals as rules, breeds, display, Encounters, inView as inPicture, pacing, spheres } from './life/encounters.js';
 import { frameFace, inviting } from './life/face.js';
 import { Faraway, pictured } from './life/faraway.js';
 import { Parade } from './life/parade.js';
@@ -233,8 +233,10 @@ let strength = 0; // How many rings make the turtle stronger, out of the best tr
 const fullAir = ()=>capacity+extraAir(strength);
 const freshAir = (level=fullAir())=>new Air(level,fullAir());
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation;
+let untouched = false; // Whether the sea is still as it was when the break began, so the dive can go on in it.
 // Everything that starts again with each dive.
 function renew(seed) {
+  untouched = false;
   air = freshAir();
   energy = new Energy(starting,lasting(strength));
   effort = new Effort();
@@ -499,7 +501,14 @@ function transition(phase,values={}) {
     kept = null;
     if (real) keeper.clear();
   }
-  if (phase==='break' && swam) kept = snapshot();
+  if (phase==='break' && swam) {
+    kept = snapshot();
+    // Nothing dangerous can be near as the player comes back, so then the sea is built again and starts as quietly as a new dive.
+    // A race or a fast ride ends with the break too.
+    const risky = encounters.current && rules[encounters.current.kind].danger || wall.busy;
+    untouched = !risky && !race.on && !rides.on && !current.on;
+    if (risky) kept.waits.crossing = Math.max(kept.waits.crossing,pacing.quiet);
+  }
   if (!study && swam && ['paused','break'].includes(phase)) real ? keep() : session.touch();
   if (game.phase==='playing' && phase!=='playing') chart.save(places,keepPlaces);
   // However the phone is held as a dive starts or carries on counts as level.
@@ -533,11 +542,12 @@ function enterPlay(values) {
     return;
   }
   afterBreak = false;
-  const again = game.phase==='paused' || resuming;
+  const again = game.phase==='paused' || resuming, same = again || untouched;
   kept = null;
+  untouched = false;
   resuming = false;
   transition('playing',values);
-  if (again) {
+  if (same) {
     lesson?.again();
     rides.again();
     current.again();
@@ -579,7 +589,8 @@ function start() {
   if (afterBreak) audio.restartMusic();
   if (kept) {
     // The start screen already shows it.
-    if (afterBreak) bringBack(kept);
+    if (afterBreak && !untouched) bringBack(kept);
+    else if (air.level<saving.air) air = freshAir(saving.air);
   } else {
     swim = opening();
     greeting = 1;
