@@ -655,12 +655,19 @@ function showMe() {
   if (glance.on) return glance.leave();
   const {x,y,z} = camera.position, seeking = !wonder.subject, a = wonder.subject ?? glance.sought;
   if (seeking ? !showable(a) : !glance.offered) return;
+  // What a challenge asks for has a box of its own as well as the card.
+  turnTo(a,{seeking,see:!seeking && !a.gone});
+}
+// Send the camera to an animal. `options` are for glance.begin().
+function turnTo(a,options) {
   const now = whereabouts(a);
   if (!now) return;
+  const {x,y,z} = camera.position;
   Object.assign(a,now);
-  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:!seeking && !a.gone,steering:steering(),seeking})) return;
-  // What a challenge asks for has a ring and a box of its own while the camera is there.
-  if (seeking) wonder.subject = Object.assign(a,subjects[a.kind]);
+  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,steering:steering(),...options})) return;
+  // It has a ring round it until the camera leaves. The one that already had a box keeps it, one that has just been found or that a
+  // challenge asks for gets one, and one that's been read about has the ring alone.
+  if (wonder.subject!==a) wonder.subject = Object.assign(a,subjects[a.kind],{quick:false,gone:false,ringed:!a.found && !options.seeking});
   cheer = 0;
   game.update({cue:''});
   looked.textContent = 'Looking at '+facts[a.kind].called+'.';
@@ -672,16 +679,10 @@ function lookable(a) {
   const now = whereabouts(a);
   return !!now && from(swim,now).away<closeup.far;
 }
-// Take the camera to one with no box, when it's been asked for by the words about it.
+// Take the camera to one with no box, when it's been asked for by the words about it. One that has just been found gets longer.
 function lookAt(a) {
   if (game.phase!=='playing' || glance.on || !lookable(a)) return;
-  const {x,y,z} = camera.position;
-  Object.assign(a,whereabouts(a));
-  if (!glance.begin(a,{eye:{x,z,depth:-y},yaw:swim.yaw},swim,camera.aspect,{still:gentle.matches,see:true,steering:steering(),stays:a.found ? peeking.stays : undefined,steady:a.found ? closeup.steady : 0})) return;
-  // It has a ring round it until the camera leaves. One that has just been found has a box too, for the words about it, and one that's
-  // been read about has the ring alone.
-  wonder.subject = Object.assign(a,subjects[a.kind],{quick:false,gone:false,ringed:!a.found});
-  looked.textContent = 'Looking at '+facts[a.kind].called+'.';
+  turnTo(a,{see:true,stays:a.found ? peeking.stays : undefined,steady:a.found ? closeup.steady : 0});
 }
 // The nearest one of a kind that the camera could look at, or nothing.
 const onShow = kind=>sighted(kind).filter(lookable).sort((a,b)=>from(swim,a).away-from(swim,b).away)[0];
