@@ -145,7 +145,7 @@ test('only one of the whale shark, the sunfish and the submarine comes at a time
     seen.forEach(name=>found[name]++);
   }
   t.diagnostic(`${JSON.stringify(found)} in ${dives} dives`);
-  assert.ok(found.whaleshark>dives*.25 && found.whaleshark<dives*.65);
+  assert.ok(found.whaleshark>dives*.75);
   assert.ok(found.sunfish>dives*.3 && found.sunfish<dives*.75);
   assert.ok(found.submarine>dives*.25 && found.submarine<dives*.65);
 });
