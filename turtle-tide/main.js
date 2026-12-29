@@ -1364,7 +1364,7 @@ function trash() {
   // A link that tries litter only waits for what keeps the way up clear.
   const trying = litter.trying, clear = trying ? !pressing() : unbothered(litter,paddlers);
   if (wonder.among(litter.pieces.filter(p=>!p.spent && p.away<offering.litter.near).length,step) && !novice() && since>=settling && unhurried()) wonder.recall('litter',swim,offering.recalls,true);
-  litter.advance(swim,{hush:explaining() || !!explore.words,calm:clear && (trying || !paddlers.busy),turn:trying && catchers.includes(params.get('try')) || turns.next==='litter', // People drop their own.
+  litter.advance(swim,{hush:explaining() || !trying && !!explore.words,calm:clear && (trying || !paddlers.busy),turn:trying && catchers.includes(params.get('try')) || turns.next==='litter', // People drop their own.
     open:clear && !inKelp(swim.x,swim.z,30),spared:rides.on || current.on || !!game.visiting,
     air,met:{bag:game.bags>0,rings:game.snares>0},divers:!trying && game.practice>=guiding.enough && (()=>diversNear(swim,time,world)),time},(event,p)=>{
     if (event==='met') return game.update(p.kind==='bag' ? {bags:1} : {snares:1});

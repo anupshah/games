@@ -3244,7 +3244,7 @@ test('the litter link brings one kind after another, into the way of a turtle no
 });
 
 test('the rings link catches a turtle nobody steers by the neck, and swimming up gets it free', async t => {
-  for (const seed of [1,2,3,5]) for (const saved of players) {
+  for (const seed of [1,2,3,5,7,9]) for (const saved of players) {
     let box = null;
     globalThis.boxed = subject => { box = subject; };
     t.after(() => { delete globalThis.boxed; });
