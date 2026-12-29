@@ -232,7 +232,7 @@ function hauntsOf({n,place,rocks,ledges}) {
   if (n!==undefined) return onRocks(chance(733,n),rocks,ledges);
   return onRocks(chance(311,1),rocks,ledges,4,(x,z)=>Math.abs(x-.6)>4.2);
 }
-const places = swim=>[...reefsInSight(swim).map(place=>place.haunts ??= onReef(place)),
+export const groupsNear = swim=>[...reefsInSight(swim).map(place=>place.haunts ??= onReef(place)),
   ...pillarsNear(swim).map(pillars=>pillars.haunts ??= hauntsOf(pillars))].flat();
 
 // Fish circle around a bank at the height of its crests, and part around the
@@ -465,7 +465,7 @@ export class ReefFish {
     const reach = h=>Math.hypot(h.x-swim.x,h.z-swim.z)-h.span;
     const wanted = [], had = new Set(this.groups);
     let total = 0;
-    for (const [h,away] of places(swim).map(h=>[h,reach(h)]).filter(([h,away])=>away<sight+(had.has(h) ? 4 : 0)).sort((a,b)=>a[1]-b[1])) {
+    for (const [h,away] of groupsNear(swim).map(h=>[h,reach(h)]).filter(([h,away])=>away<sight+(had.has(h) ? 4 : 0)).sort((a,b)=>a[1]-b[1])) {
       total += Math.ceil(h.count*share);
       if (total>most) break;
       wanted.push(h);

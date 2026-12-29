@@ -182,7 +182,7 @@ export class Encounters {
   whales = false; // Set while other whales are about, because there's only ever one group of them.
   pod = false; // Set when a whole pod of dolphins has its own visits, so that two or three never cross as well.
   friend = false; // Set while a harmless shark is about, so that a dangerous one never joins it.
-  #random; #next = 0; #retry = 0; #last; #only; #breed; #sharks; #soon; #drift;
+  #random; #next = 0; #retry = 0; #last; #only; #breed; #sharks; #soon; #drift; #wanted;
 
   // `only` limits a dive to one kind of animal, or one breed of shark, and starts
   // early, for trying it. `whales` brings one soon however the turtle swims.
@@ -210,6 +210,11 @@ export class Encounters {
   get wait() { return this.current ? 0 : Math.max(0,this.#next-this.clock); }
   set wait(seconds) { this.#next = this.clock+seconds; }
   get trying() { return !!this.#only || this.#soon; }
+  // Make this kind, or breed of shark, the next one to cross, and soon.
+  call(kind) {
+    this.#wanted = kind;
+    this.wait = Math.min(this.wait,2);
+  }
   // Whether the great white that every dive starts with is still to come.
   get early() { return !this.white && !this.#only && !this.#soon; }
 
@@ -328,7 +333,8 @@ export class Encounters {
     const random = this.#random, {early} = this;
     const known = pacing.kinds.filter(kind=>kind!==this.#last && !(this.pod && kind==='dolphin'))
       .map(kind=>[random()-(animals[kind].danger ? pacing.risky : 0),kind]).sort(([a],[b])=>a-b).map(([,kind])=>kind);
-    const kinds = (this.#only ? [this.#only] : early ? ['shark'] : known).filter(kind=>!(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
+    const wanted = !early && kindOf(this.#wanted);
+    const kinds = (this.#only ? [this.#only] : early ? ['shark'] : wanted ? [wanted] : known).filter(kind=>!(this.friend && kind==='shark') && !(this.whales && kind==='whale'));
     const side = random()<.5 ? -1 : 1, {east,south} = this.#drift ?? {};
     const mover = this.#soon ? {...body,heading:Math.atan2(east,-south),speed:Math.hypot(east,south)} : body;
     for (const kind of kinds) for (const turn of early ? arriving.turn : [0]) for (const angle of this.#soon ? trying.angle : early ? arriving.angle : [animals[kind].angle]) for (const way of [side,-side]) {
@@ -359,9 +365,10 @@ export class Encounters {
 
   #bring(group) {
     if (group.kind==='shark') {
-      group.breed = this.#breed || (this.early ? 'white' : turnOf(this.#sharks++));
+      group.breed = this.#breed || (this.early ? 'white' : breeds.includes(this.#wanted) ? this.#wanted : turnOf(this.#sharks++));
       for (const m of group.members) m.breed = group.breed;
     }
+    if (group.kind===kindOf(this.#wanted) && (group.kind!=='shark' || group.breed===this.#wanted)) this.#wanted = undefined;
     this.current = group;
   }
 

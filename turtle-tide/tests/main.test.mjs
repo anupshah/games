@@ -72,7 +72,7 @@ const stubs = {
   './life/creatures.js': 'export const creatures = () => ({draw() {}, show(name, members) { globalThis.drawn?.(name, members); }, crowd(...args) { globalThis.crowded?.(...args); }, prepare() {}});',
   './people/submarine-body.js': "export const submarineBody = () => members => { globalThis.drawn?.('submarine', members); };",
   './life/after-dark-bodies.js': 'export const darkBodies = () => () => {};',
-  './life/wildlife.js': 'export const raysNear = () => []; export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
+  './life/wildlife.js': 'export const raysNear = () => []; export const reefDen = () => null; export const wildlife = () => ({draw(...args) { globalThis.lived?.(...args); }, near(swim, add) { globalThis.beside?.(swim, add); }, reset() {}, spot() {}, busy: false});',
   './people/litter-bodies.js': 'export const litterBodies = () => ({draw(...args) { globalThis.littered?.(...args); }});',
   './people/trawler-bodies.js': 'export const trawlerBodies = () => ({draw(...args) { globalThis.sailed?.(...args); }});',
   './rides/ride-bodies.js': 'export const rideBodies = () => ({draw(...args) { globalThis.rode?.(...args); }});',

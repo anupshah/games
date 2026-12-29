@@ -87,6 +87,12 @@ export class Litter {
     this.#at = this.#soon ? littering.soon : this.#left ? at : Infinity;
   }
 
+  // Bring this kind next, and soon, even in a dive that has had all it was going to.
+  call(kind) {
+    this.#kind = kind;
+    this.#left ||= 1;
+    this.#at = Math.min(this.#at,this.#clock+1);
+  }
   // Whether a link is trying it. It then comes whatever else is about, straight at a turtle that isn't steering.
   get trying() { return !!this.#soon; }
   // Whether there's a piece close by.

@@ -696,7 +696,10 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   /* Turn the whole bubble. Chrome draws an animated path without its turn. */
   & path { fill: #f2fffb; stroke: #f2fffb; stroke-width: 3; }
   & .fish { display: none; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; }
+  & .star { display: none; fill: #ffcf35; stroke: #7a4a00; stroke-width: 1.5; }
   &[data-way=ahead] { & .fish { display: block; } & .point { display: none; } }
+  /* On the way to something from the ocean book, there's a star and not a fish. */
+  &[data-way=ahead][data-seek] { & .fish { display: none; } & .star { display: block; } }
   &[data-way=right] { rotate: 90deg; }
   &[data-way=down] { rotate: 180deg; }
   &[data-way=left] { rotate: 270deg; }
@@ -1162,6 +1165,22 @@ dialog {
   box-shadow: 0 10px 40px #001b2eb3;
   &::backdrop { background: #00274099; }
   & h2 { margin: 0; font-size: clamp(24px, 3.8dvh, 34px); font-weight: 1000; line-height: 1.1; letter-spacing: -.02em; }
+  & .seek {
+    display: block;
+    width: 100%;
+    min-height: 50px;
+    margin: 0 0 10px;
+    padding: .4em 1.4em;
+    border: 3px solid #a5fff2;
+    border-radius: 99px;
+    background: #0b6f8f;
+    color: white;
+    font: inherit;
+    font-size: 20px;
+    font-weight: 900;
+    &[hidden] { display: none; }
+    &:focus-visible { outline: 3px solid white; outline-offset: 2px; }
+  }
   & .go {
     min-height: 50px;
     padding: .4em 1.4em;
@@ -1385,7 +1404,8 @@ dialog {
     & .words { padding: 9px 12px 13px; }
     & .says { gap: .3em; margin: .3em 0 .25em; & p { font-size: 17px; line-height: 1.22; } }
     & .more { margin-bottom: .55em; & small { margin-top: 0; font-size: 13px; } }
-    & .go { min-height: 46px; }
+    & .go, & .seek { min-height: 46px; }
+    & .seek { margin-bottom: 7px; font-size: 18px; }
   }
 }
 /* Side by side, the bars leave a short screen's height for the water. */
@@ -1416,7 +1436,8 @@ dialog {
     & .says { margin: .35em 0 .4em; & p { font-size: 18px; } }
     & .more { margin-bottom: .6em; font-size: 16px; }
     & h2 { font-size: 25px; }
-    & .go { min-height: 46px; }
+    & .go, & .seek { min-height: 46px; }
+    & .seek { margin-bottom: 7px; font-size: 18px; }
   }
   #hello {
     width: min(94vw, 760px);

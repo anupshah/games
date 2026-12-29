@@ -12,7 +12,7 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
   const one = document.getElementById('animal'), all = document.getElementById('animals'), book = all.querySelector('.pages');
   const start = all.querySelector('.intro'), found = all.querySelector('.found');
   const title = one.querySelector('h2'), picture = one.querySelector('canvas'), photo = one.querySelector('img'), credit = one.querySelector('figcaption');
-  const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('button');
+  const lines = one.querySelector('.says'), place = one.querySelector('.where'), more = one.querySelector('a'), about = one.querySelector('small'), back = one.querySelector('.go'), way = one.querySelector('.seek');
   const count = all.querySelector('p'), track = all.querySelector('.goal'), leave = all.querySelector('button'), pictures = new Map();
   let opened = 0, after, leaving, was, diving = false, turn = 0;
 
@@ -32,6 +32,15 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
     one.close();
   });
   one.addEventListener('cancel',measure);
+  // The book closes too, and the dive goes on towards it.
+  way.addEventListener('click',()=>{
+    measure();
+    after = null;
+    const kind = one.dataset.kind, stop = wardrobe.seeking===kind;
+    one.close();
+    wardrobe.seek(stop ? '' : kind);
+    all.close();
+  });
   leave.addEventListener('click',()=>all.close());
   one.addEventListener('close',()=>{
     const then = after;
@@ -70,6 +79,8 @@ export function whatPanel(portraits,known,places=()=>[],wardrobe) {
     more.href = 'https://en.wikipedia.org/wiki/'+link;
     more.textContent = phrases.more;
     back.textContent = dive ? phrases.swim : phrases.back;
+    way.hidden = !shadow || !wardrobe?.seekable;
+    way.textContent = wardrobe?.seeking===kind ? words.unseek : words.seek;
     picture.hidden = !!real;
     photo.hidden = credit.hidden = !real;
     if (real) {

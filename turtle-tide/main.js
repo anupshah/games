@@ -44,6 +44,8 @@ import { stayFor } from './screen/reading.js';
 import { speech } from './screen/speech.js';
 import { message } from './screen/message.js';
 import { Explore } from './dive/explore.js';
+import { reefsNear } from './sea/reef-places.js';
+import { callers, Seek } from './dive/seek.js';
 import { Hints, Invitation, befriending } from './dive/hints.js';
 import { finished, Lesson, links, steps } from './dive/lesson.js';
 import { lessonView } from './screen/lesson-view.js';
@@ -63,7 +65,7 @@ import { creatures } from './life/creatures.js';
 import { startBy } from './life/curious-fish.js';
 import { at as grove, inKelp, startBefore, start as woods, urchins } from './sea/kelp.js';
 import { living, playing as otterPlays } from './life/otter.js';
-import { wildlife, raysNear } from './life/wildlife.js';
+import { wildlife, raysNear, reefDen } from './life/wildlife.js';
 import { AfterDark } from './life/after-dark.js';
 import { darkBodies } from './life/after-dark-bodies.js';
 import { diversNear } from './people/divers.js';
@@ -237,6 +239,8 @@ let strength = 0; // How many rings make the turtle stronger, out of the best tr
 const fullAir = ()=>capacity+extraAir(strength);
 const freshAir = (level=fullAir())=>new Air(level,fullAir());
 let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation, explore;
+const seek = new Seek(); // The way to something from the ocean book, which lasts from one dive to the next.
+let starred = ''; // Which one the arrow's star is up for.
 let untouched = false; // Whether the sea is still as it was when the break began, so the dive can go on in it.
 // Everything that starts again with each dive.
 function renew(seed) {
@@ -283,6 +287,7 @@ function renew(seed) {
   hints = new Hints();
   invitation = new Invitation();
   explore = new Explore();
+  seek.start(seek.kind);
   lesson = learning() ? new Lesson({from:replaying || teaches ? 0 : game.learnt,all:replaying}) : null;
   if (lesson) showLesson ??= picture();
   had = 0;
@@ -372,7 +377,7 @@ window.addEventListener('resize',resize);
 const warn = bindHUD(game,study);
 const point = arrow(camera), show = compass(), speak = speech(camera), write = message(camera,document.getElementById('hint')), mark = sign(camera);
 const drawings = study ? null : portraits(renderer,sea,landscape,player), card = study ? null : challengeCard(drawings,showMe);
-const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys(),{wear,get worn() { return player.shell; },get prizes() { return game.prizes; },get paraded() { return game.paraded; },parade() { encore = true; }}), icon = study ? null : bookIcon(browse,()=>gentle.matches), rival = study ? null : ghostLabel(camera);
+const box = study ? null : whatBox(camera,ask,showMe), panel = study ? null : whatPanel(drawings,known,()=>chart.found.keys(),{wear,get worn() { return player.shell; },get prizes() { return game.prizes; },get paraded() { return game.paraded; },parade() { encore = true; },get seekable() { return !novice(); },get seeking() { return seek.kind; },seek:follow}), icon = study ? null : bookIcon(browse,()=>gentle.matches), rival = study ? null : ghostLabel(camera);
 const ready = !params.has('at');
 let held = params.has('hold') || !!meet || !!spot;
 // Stop a trial by elapsed swim time, even when travelling back up the shelf.
@@ -677,6 +682,35 @@ function browse() {
   audio.mute();
   panel.choose({dive:true,then:carryOn});
 }
+// Show the way to one that isn't in the book yet, or stop if `kind` is ''. From the start or end of a dive, it starts one.
+function follow(kind) {
+  seek.start(kind);
+  if (!kind) return;
+  if (facts[kind]?.night) game.update({night:'night'});
+  if (game.phase!=='paused') start();
+}
+// Bring one of the visitors sooner, for someone who's looking for it.
+function summon(kind) {
+  const [who,what] = callers[kind] ?? [];
+  if (!who) return;
+  const visitor = {faraway,encounters,pod,mates,flyers,harmless,tip,wall,litter,ships,visit}[who];
+  if (visitor.call) visitor.call(what);
+  else visitor.wait = 1;
+}
+// Where each one of a kind is now, and where the ones live that only this file can find.
+const sighted = kind=>animalsNear({encounters,faraway,pod,mates,tip,harmless,wall,flyers,shoal,leap,litter,paddlers,ships,dark:nightlife()},reefLife,swim,time,kind==='hatch' ? 'net' : kind);
+const finders = {
+  stingray:at=>raysNear(at).map(({x,z})=>({x,z,depth:sandDepth(-z)-1})),
+  octopus:at=>reefsNear(at,0).map(reefDen).filter(Boolean).map(({x,y,z})=>({x,z,depth:-y})),
+  paddler:()=>paddlers.destinations.map(({x,z})=>({x,z,depth:1}))
+};
+function lead() {
+  if (!seek.kind) return;
+  const clear = game.phase==='playing' && !novice() && !lesson?.on && !entering && !air.warning && !air.breathing && !race.on && !rides.busy && !current.on
+    && !visited() && !gazing() && !menaced() && !snagged() && !wonder.subject && cheer<=0 && !explore.words;
+  seek.advance(swim,{found:filled(known,chart.found.keys()).includes(seek.kind),clear,about:sighted,call:summon,world,finders},step);
+}
+
 // Pause to say what fast rides are for, as the first one starts. It's saved once it has been read.
 function brief() {
   if (!session.pause()) return clock();
@@ -1614,10 +1648,12 @@ function teach() {
   // The words that lead to a whale, until the player has had the whole look a few times, or to a whale shark or the submarine, which count their own.
   const calling = game.faces<inviting.enough && faraway.friend.words || harmless.invitation.words;
   const {targets} = race;
-  guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
+  guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0 && !seek.kind,step);
+  lead();
   // The arrow and its words wait while the turtle looks back.
   tire(energy.level,clear && !visited() && !game.visiting && !explore.words,step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
+  hints.say('seek',effort.look || effort.asks ? '' : seek.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
   invite();
@@ -1793,8 +1829,9 @@ const needs = {ring:riding.air,race:coming.air};
 function takeTurns() {
   const all = {crossing:encounters,ring:rides,race,pod,mates,harmless,far:faraway,flyers,leap,wall,litter,ships,divers:visit,
     challenge:{due:!challenge.now && !challenge.wait && air.level>=asking.air && game.practice>=guiding.enough}};
+  const looked = callers[seek.kind]?.[0], called = {faraway:'far',encounters:'crossing',visit:'divers',tip:''}[looked] ?? looked;
   turns.advance(Object.keys(all).filter(name=>all[name].due && !(air.level<needs[name])),
-    [...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race'],...harmless.waiting ? ['harmless'] : [],'ships'],free() && !nearing());
+    [...called ? [called] : [],...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race'],...harmless.waiting ? ['harmless'] : [],'ships'],free() && !nearing());
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
@@ -2006,7 +2043,8 @@ function frame(now) {
   }
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
-  point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
+  point(effort.look || effort.asks ? '' : seek.kind ? seek.way : guide.way,(seek.kind ? !!seek.way : guide.clear) && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
+  if (!study && seek.kind!==starred) document.getElementById('guide').toggleAttribute('data-seek',!!(starred = seek.kind));
   if (!study) show({shown:homeward.shown,angle:homeward.angle,calls:explore.calls && hints.from==='explore'},game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {
     const {near,side} = passing(swim);

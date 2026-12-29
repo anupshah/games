@@ -43,6 +43,14 @@ export class Harmless {
   // How long until each one is due, and null for one that never comes, or not again.
   get waits() { return this.#turns.map(t=>t.animal===this.#now && !this.#now.members[0]?.leaving ? sharing.back : t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
+  // Bring this one as soon as there's room for it.
+  call(kind) {
+    if (kind==='nurse') return this.nurse.call();
+    const animal = {whaleshark:this.whale,sunfish:this.sunfish,submarine:this.submarine}[kind];
+    if (this.#now===animal) return;
+    const turn = this.#turns.find(t=>t.animal===animal);
+    if (turn) turn.at = this.#clock;
+  }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
   // child who followed it would have the sea to themselves for the whole dive.
   get busy() { return this.gazing || this.nearing || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }

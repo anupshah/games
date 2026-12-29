@@ -42,6 +42,7 @@ export class ReefShark {
   }
 
   get members() { return this.shark ? [this.shark] : []; }
+  call() { this.#wait = Math.min(this.#wait,1); }
 
   // `danger` is true while a dangerous shark is about or on its way.
   advance(body,dt,danger=false) {

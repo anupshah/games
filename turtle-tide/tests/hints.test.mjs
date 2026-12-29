@@ -216,8 +216,8 @@ test('it turns at once, fades away, and goes at once for a warning', () => {
 });
 
 test('the words about friendly animals never hide air, danger or anything else that matters, and go at once with their animal', () => {
-  assert.deepEqual(ranks.filter(name => ranks.indexOf(name) < ranks.indexOf('play')), ['guide', 'explore']);
-  for (const from of ranks.slice(3)) {
+  assert.deepEqual(ranks.filter(name => ranks.indexOf(name) < ranks.indexOf('play')), ['guide', 'seek', 'explore']);
+  for (const from of ranks.slice(4)) {
     const hints = new Hints();
     hints.say('play', befriending.text);
     hints.advance(.1);

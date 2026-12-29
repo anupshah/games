@@ -253,6 +253,11 @@ export class Trawler {
     this.#at = this.#soon ? 0 : some>=trawling.some ? Infinity : at;
   }
 
+  // Bring this kind next, and soon.
+  call(kind) {
+    this.#kind = kind;
+    this.#at = Math.min(this.#at,this.#clock+1);
+  }
   // Whether a link is trying it. It then comes whatever else is about, straight at a turtle that isn't steering.
   get trying() { return !!this.#soon; }
   get busy() { return this.crafts.length>0; }

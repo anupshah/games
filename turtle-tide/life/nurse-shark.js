@@ -62,6 +62,8 @@ export class NurseShark {
 
   get members() { return this.shark ? [this.shark] : []; }
   parts() { return outline(this.shark,body); }
+  // Have one at the next reef or bank that has room, and not only where one usually is.
+  call() { this.#soon = true; }
 
   // `quiet` is true when one can come, and `hurry` when it has to go.
   advance(turtle,dt,{quiet=true,hurry=false}={}) {

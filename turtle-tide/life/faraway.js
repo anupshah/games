@@ -112,6 +112,11 @@ export class Faraway {
     for (const m of this.members) m.clear = 1;
   }
 
+  // Bring this kind next, and soon.
+  call(kind) {
+    this.#whales = kind==='humpbacks';
+    this.#wait = Math.min(this.#wait,1);
+  }
   // Whether it's time for one, and how long until it is.
   get due() { return !this.#group && this.#wait<=0; }
   get wait() { return this.#group ? horizon.rest[0] : Math.max(0,this.#wait); }
