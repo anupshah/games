@@ -7,8 +7,9 @@ import { arrival, gap, outline, roam, seen } from '../life/visitor.js';
 // slowly, and lets a turtle that swims up to it have a good look. Nothing about it can hurt. Every
 // value that sets how it behaves is here. Distances are in metres and times in seconds.
 export const cruising = {
-  some:.5, // The share of dives that have one,
-  first:[50,170], // and how far into the dive it comes.
+  some:1, // The share of dives that have any,
+  first:[50,110], // and how far into the dive the first one comes.
+  again:[90,150], // How long after one the next comes.
   range:38, angle:[5,17], lower:1.5, depth:[4,14],
   across:[1.3,2.3], // It comes across the turtle's way and a little towards it, so the window and the lights show.
   way:40, deep:20, room:6.5, ahead:[4,8,14,22], turn:.2,

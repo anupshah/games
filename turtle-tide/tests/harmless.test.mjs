@@ -123,7 +123,7 @@ test('the turtle never swims into one', () => {
   }
 });
 
-test('only one of the whale shark, the sunfish and the submarine comes at a time, in some dives and not in the first minute', t => {
+test('only one of the whale shark, the sunfish and the submarine comes at a time, the first and last of them in every dive, and none at the very start', t => {
   const found = {whaleshark:0,sunfish:0,submarine:0};
   let dives = 0;
   for (let seed=1; seed<=60; seed++) {
@@ -147,7 +147,7 @@ test('only one of the whale shark, the sunfish and the submarine comes at a time
   t.diagnostic(`${JSON.stringify(found)} in ${dives} dives`);
   assert.ok(found.whaleshark>dives*.75);
   assert.ok(found.sunfish>dives*.3 && found.sunfish<dives*.75);
-  assert.ok(found.submarine>dives*.25 && found.submarine<dives*.65);
+  assert.ok(found.submarine>dives*.75);
 });
 
 test('in an ordinary dive each comes out of the haze ahead, over deep water, and only with air to spare', () => {
@@ -220,14 +220,31 @@ test('one that was about when the dive was saved comes again, but not one that w
     for (let k=0; k<steps(3); k++) again.advance(body);
     assert.ok(only(again,name),name);
     gentle.advance(body,{hurry:true});
-    assert.ok(only(gentle,name).leaving && gentle.waits[i]===null,name);
+    assert.ok(only(gentle,name).leaving && (name==='sunfish' ? gentle.waits[i]===null : gentle.waits[i]>sharing.back),name);
   }
+});
+
+test('a whale shark comes back 10 to 20 minutes after the last one, and submarines come more often than that', () => {
+  for (const [i,name,again] of [[0,'whaleshark',gliding.again],[2,'submarine',cruising.again]]) {
+    const gentle = new Harmless(3), body = turtle(name);
+    gentle.waits = [0,1,2].map(k=>k===i ? 0 : null);
+    for (let k=0; k<steps(5) && !only(gentle,name); k++) gentle.advance(body);
+    gentle.advance(body,{hurry:true});
+    const wait = gentle.waits[i];
+    assert.ok(wait>again[0]-1 && wait<=again[1],name);
+    for (let k=0; k<steps(60) && only(gentle,name); k++) gentle.advance(body,{hurry:true});
+    assert.ok(!only(gentle,name));
+    for (let k=0; k<steps(wait+5) && !only(gentle,name); k++) gentle.advance(body);
+    assert.ok(only(gentle,name),name);
+  }
+  assert.ok(cruising.again[1]<gliding.again[0]/2);
 });
 
 test('following one that is leaving never keeps everything else away', () => {
   const met = new Set();
   for (let seed=1; seed<=20; seed+=2) {
     const gentle = new Harmless(seed), body = turtle('sunfish');
+    gentle.waits = gentle.waits.map((wait,i)=>i===seed%3 ? 20 : wait); // Each kind comes first in some of them.
     let busy = 0;
     for (let i=0; i<steps(420); i++) {
       const name = ['whaleshark','sunfish','submarine'].find(name=>only(gentle,name)), m = name && only(gentle,name);

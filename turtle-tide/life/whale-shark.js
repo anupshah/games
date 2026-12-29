@@ -4,7 +4,7 @@ import { near, smooth, turned } from '../sea/sand.js';
 import { clamp, from, place } from '../turtle/swim.js';
 import { arrival, free, gap, outline, roam, seen } from './visitor.js';
 
-// A whale shark, the biggest fish there is, and harmless. One comes in every dive. The turtle can swim along it from
+// A whale shark, the biggest fish there is, and harmless. One comes in every dive, and again in a long one. The turtle can swim along it from
 // its tail to its face, and then keeps level with its face for a few seconds. Every value that sets how
 // it behaves is here. Distances are in metres and times in seconds.
 // Its shape is 10 m long, and it's drawn this many times bigger.
@@ -12,6 +12,7 @@ export const big = 1.8;
 export const gliding = {
   some:1, // The share of dives that have one,
   first:[60,170], // and how far into the dive it comes.
+  again:[600,1200], // How long after one the next comes.
   range:50, // It comes out of the haze this far off,
   angle:[6,14], // this many degrees to the side of straight ahead.
   lower:1.5, // This much deeper than the turtle,

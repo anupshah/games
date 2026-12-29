@@ -33,14 +33,14 @@ export class Harmless {
     this.submarine = new Submarine(only==='submarine');
     const chances = Array.from({length:6},()=>this.#random());
     this.#turns = this.#only ? [{animal:{whaleshark:this.whale,sunfish:this.sunfish,submarine:this.submarine}[only],at:.3,deep:0}].filter(t=>t.animal)
-      : [[this.whale,gliding],[this.sunfish,drifting],[this.submarine,cruising]].map(([animal,{some,first,deep}],i)=>({animal,deep,at:chances[2*i]<some ? between(first,chances[2*i+1]) : Infinity}));
+      : [[this.whale,gliding],[this.sunfish,drifting],[this.submarine,cruising]].map(([animal,{some,first,again,deep}],i)=>({animal,deep,again,at:chances[2*i]<some ? between(first,chances[2*i+1]) : Infinity}));
   }
 
   // Whether it's time for one of these and the water here is deep enough.
   get due() { return !this.#now && this.#ready; }
-  // Whether the whale shark is due. It comes once in a dive at most, so it goes ahead of what comes more often.
+  // Whether the whale shark is due. It comes far less often than the rest, so it goes ahead of what comes more often.
   get waiting() { return !this.#now && this.#shark; }
-  // How long until each one is due, and null for one that has been or never comes.
+  // How long until each one is due, and null for one that never comes, or not again.
   get waits() { return this.#turns.map(t=>t.animal===this.#now && !this.#now.members[0]?.leaving ? sharing.back : t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
@@ -79,7 +79,7 @@ export class Harmless {
     if (!next) return;
     this.#now = next.animal;
     this.#ready = false;
-    next.at = Infinity;
+    next.at = next.again ? this.#clock+between(next.again,this.#random()) : Infinity;
   }
 
   // None of them comes for this long.
