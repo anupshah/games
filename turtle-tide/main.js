@@ -1768,9 +1768,9 @@ function takeTurns() {
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
-// Tell the rest of the game when a visit to a family of whales or a whale shark starts and ends.
+// Tell the rest of the game when a visit to whales or a whale shark starts and ends.
 function sightsee() {
-  const touring = faraway.friend.touring ? 'the whales' : harmless.gazing ? 'the whale shark' : '';
+  const touring = faraway.friend.touring ? whaling() ? 'the whales' : 'the whale' : harmless.gazing ? 'the whale shark' : '';
   if (touring===game.visiting) return;
   game.update({visiting:touring});
   // However the phone or a finger is held as the player gets the steering back counts as level, unless the turtle needs it at once.
@@ -1801,7 +1801,7 @@ function simulate(horizontal,vertical) {
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   // For the last few metres to the divers' hand the turtle is drawn into place, and the player's own steering only moves it a little.
-  // A whale that crosses leads it to beside its eye while nobody is steering. In a visit to a family of whales or a whale shark the player's steering does nothing.
+  // In a visit to whales or a whale shark the player's steering does nothing.
   const [across,down] = !study && [visit,faraway.friend,harmless].reduce((found,a)=>found ?? a.steer(swim,horizontal,vertical),undefined) || [horizontal,vertical];
   advance(swim,across,entry ?? ease(swim,down,air.warning,step),step);
   if (study) {

@@ -48,7 +48,7 @@ test('everything that goes away by itself stays long enough to read', () => {
     ['the end of learning', guiding.praise, [guiding.cheer]],
     ['asking for fish', fish.hold, [fish.words]],
     ['litter', littering.says, Object.values(litter)],
-    ['a whale nearby', inviting.says, [inviting.text, inviting.lets, beside.text]],
+    ['a whale nearby', inviting.says, [inviting.text, beside.text]],
     ['a challenge', asking.reads, asked],
     ['a distant challenge', asking.travelReads, asked],
     ['a challenge’s tick', asking.cheers, Object.values(praise).map(words => words+' +3 fish')],

@@ -4,7 +4,7 @@ import { attacking, hunt, hunting } from './hunting.js';
 import { cycle, rise, trail } from './jellyfish.js';
 import { inKelp } from '../sea/kelp.js';
 import { randomSource } from '../sea/outcrops.js';
-import { cameraAngle, cameraPitch, cameraRise, clamp, from, lens, roomFor, sandDepth, smooth, step } from '../turtle/swim.js';
+import { cameraAngle, cameraPitch, cameraRise, clamp, from, lens, near as closer, roomFor, sandDepth, smooth, step } from '../turtle/swim.js';
 import { bend, body as humpback, length, raised, rate } from './whale.js';
 
 // Every value that sets when the animals appear and how they behave is here.
@@ -71,6 +71,8 @@ const deep = 26; // An animal that swims below this is out of sight, so a wide r
 // Leave the first trail of fish alone.
 const opening = {x:0,z:-33,radius:48};
 
+const levels = .7; // How gently a whale levels off for a visit, and goes on afterwards.
+
 const lerp = (a,b,t)=>a+(b-a)*t;
 
 // Dolphins swim in arcs and take a breath at the top of each one if they reach
@@ -88,18 +90,18 @@ function course(kind,depth) {
 }
 
 function locate(group,m) {
-  const {kind,x,z,sin,cos,path} = group, u = m.travel;
-  const level = u=>{
-    // Dolphins finish an arc first, so they never dive faster than they swim.
-    const end = path.length<Infinity ? Math.ceil(pacing.sink/path.length)*path.length : pacing.sink;
+  const {kind,x,z,sin,cos,path} = group, u = m.travel, along = u+m.along, stage = u-(m.late ?? 0);
+  // Dolphins finish an arc first, so they never dive faster than they swim.
+  const end = path.length<Infinity ? Math.ceil(pacing.sink/path.length)*path.length : pacing.sink;
+  const level = u=>path.at(Math.min(u,end)), sunk = u=>{
     const past = Math.max(0,u-end);
-    return path.at(Math.min(u,end))+(past<10 ? .035*past*past : .7*past-3.5);
+    return past<10 ? .035*past*past : .7*past-3.5;
   };
   const sway = kind==='shark' && !m.hunt ? 1.1 : 0, bend = 2*Math.PI/26;
-  const across = m.across+sway*Math.sin(u*bend), along = u+m.along;
+  const across = m.across+sway*Math.sin(u*bend);
   m.x = x+sin*along+cos*across;
   m.z = z-cos*along+sin*across;
-  m.depth = level(u)+m.lower;
+  m.depth = level(stage)+sunk(u)+m.lower;
   m.yaw = group.yaw+Math.atan(sway*bend*Math.cos(u*bend));
   if (kind==='jellyfish') {
     m.beat = m.phase+m.age/cycle;
@@ -107,7 +109,7 @@ function locate(group,m) {
   }
   if (kind==='whale') m.beat = m.phase+m.age*rate;
   if (kind==='dolphin') m.beat = m.phase+m.age*2*Math.PI*beats(animals.dolphin.speed);
-  m.pitch = kind==='jellyfish' ? 0 : -Math.atan((level(u+.1)-level(u-.1))/.2)+(m.hunt ? m.slope : 0);
+  m.pitch = kind==='jellyfish' ? 0 : -Math.atan(((level(stage+.1)-level(stage-.1))*(1-(m.stays ?? 0))+sunk(u+.1)-sunk(u-.1))/.2)+(m.hunt ? m.slope : 0);
   return m;
 }
 
@@ -231,11 +233,16 @@ export class Encounters {
       const calm = !m.visible && m.distance<20 && m.closing ? Math.min(1,pacing.shy/speed)
         : this.#soon && m.distance>trying.far && this.#seek(group,m,body) ? trying.quick : 1;
       m.pace += (calm-m.pace)*(1-Math.exp(-2.5*step));
-      const before = m.travel;
+      const before = m.travel-(m.late ?? 0);
       // The parts of it from the last step say how near it is, so a great white can't start before it has any.
       const hunts = m.offsets && group.breed===hunting.breed && !group.racing && hunt(m,body,speed*m.pace,!hides && !this.#minded(group,air));
       const last = {x:m.x,z:m.z};
       m.travel += (hunts ? m.rush : speed*m.pace)*step;
+      if (kind==='whale') {
+        // It stays level for as long as the turtle is visiting it, and goes on up for its breath afterwards.
+        m.stays = closer(m.stays ?? 0,Number(!!m.visited),step,levels);
+        m.late = (m.late ?? 0)+m.stays*speed*m.pace*step;
+      }
       m.age += step;
       // Its own way from here on, instead of the group's.
       if (hunts) {
@@ -263,7 +270,7 @@ export class Encounters {
       }
       const {top,length} = group.path;
       if (length<Infinity ? Math.floor((m.travel-top)/length)>Math.floor((before-top)/length) && m.depth<1.4
-        : before<top && m.travel>=top) on('breath',m,kind);
+        : before<top && m.travel-(m.late ?? 0)>=top) on('breath',m,kind);
       if (danger && touching && m.seen>=Math.max(group.notice,lerp(...pacing.notice,this.tilt))) touched = kind;
     }
     group.apart = group.members.some(m=>m.closing) ? 0 : group.apart+step;

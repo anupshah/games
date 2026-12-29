@@ -484,10 +484,10 @@ for (const kind of ['dolphin', 'whale']) {
     Shoal.prototype.advance = function(turtle, ...rest) { body = turtle; return advance.call(this, turtle, ...rest); };
     globalThis.heard = (name, side) => { if (name === 'nudge') sounds.push(side); };
     t.after(() => { Shoal.prototype.advance = advance; delete globalThis.heard; });
-    // A turtle that nobody steers is led clear of a whale, so this is as if somebody steers.
-    const {steer} = Face.prototype;
-    Face.prototype.steer = () => undefined;
-    t.after(() => { Face.prototype.steer = steer; });
+    // In a visit the turtle goes round a whale, so there's none here.
+    const {pace} = Face.prototype;
+    Face.prototype.pace = (body, speed) => speed;
+    t.after(() => { Face.prototype.pace = pace; });
     const game = await load('?seed=5', {turtleTidePractice: String(guiding.enough)});
     begin(game);
     let nearest = Infinity;

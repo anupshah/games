@@ -2,9 +2,8 @@ import { near, smooth, turned } from '../sea/sand.js';
 import { clamp, from, step } from '../turtle/swim.js';
 
 // How the turtle meets someone alongside while the player goes on steering. A real climb ends any meeting, and works at once. The two
-// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. Beside a whale
-// that crosses, `Looking` below moves the view, and `guided` leads a turtle that nobody is steering out to its side. In a visit to a family of
-// whales or a whale shark pilot.js does all the steering. Every value is here. Distances are in metres and times in seconds.
+// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. In a visit to whales or a
+// whale shark, pilot.js does all the steering and `Looking` below moves the view. Every value is here. Distances are in metres and times in seconds.
 export const staying = {
   hard:.7, // Steering away at least this hard, from 0 to 1,
   holds:1.7, // for this long. Someone who only wants to look round lets go of a key sooner.
@@ -36,60 +35,32 @@ export function drawn(body,{yaw,aside=0,lower=0},across,down) {
   return [clamp(turns*turned(way-body.heading)+share*across,-1,1),clamp(clamp(dives*lower,-deepest,deepest)+share*down,-1,1)];
 }
 
-// Beside a whale that crosses, the turtle is led out from under or over it to level with its eye, where the view is best. It's never
-// drawn any closer to its side. Any real steering has the turtle to itself.
-export const guiding = {
-  yields:[.2,.6], // The turtle is led less from the first of these, as a share of full steering, and not at all from the second.
-  middle:.8, // This far from the animal's middle line, it's led to the side that it's already on.
-  same:.1, against:-.5 // The cosines of the angle between them. Above the first it swims the animal's way, below the second it goes straight past, and in between it isn't turned.
-};
-// What to steer instead of `across` and `down`. `aside` is how far out from the middle of `m` it should be, on `hand` if it's right under or over it, `lower` is how far
-// below the middle its eye is, and `share` is how much the turtle is led, from 0 to 1.
-export function guided(body,m,{aside,lower,hand,share},across,down) {
-  const {yields,same,against,middle} = guiding, {side} = from(m,body,m.yaw), way = Math.cos(body.heading-m.yaw), back = way<against;
-  const leads = steered=>share*(1-smooth(...yields,Math.abs(steered)));
-  const which = Math.abs(side)>middle ? Math.sign(side) : hand, out = which*Math.max(0,aside-which*side);
-  const to = drawn(body,{yaw:m.yaw+(back ? Math.PI : 0),aside:back ? -out : out,lower:m.depth+lower-body.depth},across,down);
-  return [back || way>same ? across+(to[0]-across)*leads(across) : across,down+(to[1]-down)*leads(down)];
-}
-
-// The view swings round to show the turtle and a big animal together whenever they're close. Someone who steers firmly sees the way
-// ahead again, and it swings back once they stop. Distances along the animal are for a humpback, and get smaller with its `scale`.
+// The view swings round to show the turtle and a big animal together. Distances along the animal are for a humpback, and get smaller with
+// its `scale`.
 export const looking = {
-  firm:.65, lets:.3, // The view goes ahead once the steering has been this hard one way, from 0 to 1, and comes back below the second.
-  evens:1, // It's evened out over this long, so a few taps, or left and right in turn, leave the view where it is.
   comes:1.9, goes:.8, // How long it takes to swing round, and back.
   tail:1.0, face:2.04, front:2.5, // How far round it goes from the way the animal swims, in radians, by where the turtle is along it.
   calm:.76, // The share of that with reduced motion.
-  along:[-6,1.2,4.5,8], // The turtle is by its tail before the first of these, by its face between the middle two, and in front of it by the last.
-  over:2 // The view changes sides once the turtle is this far past its middle.
+  along:[-6,1.2,4.5,8] // The turtle is by its tail before the first of these, by its face between the middle two, and in front of it by the last.
 };
 // How much of the animal is in the picture: as far forward as this, from its middle.
 export const reaches = ahead=>ahead>4.4 ? Math.max(2.5,7-1.1*(ahead-4.4)) : Math.min(7,ahead+6);
 
 export class Looking {
   amount = 0; // How far round the view is, from 0 to 1.
-  ahead = false; // Whether the player is steering so firmly that they need to see the way ahead.
   side = 1; // The side of the animal that the turtle is on: 1 is the right.
-  #steered = 0; #swing; #angles;
+  #swing; #angles;
 
   // `angles` has another animal's own in place of the ones in `looking`.
   constructor(angles=looking) { this.#angles = angles; }
 
   begin(side) {
     this.side = side;
-    this.ahead = false;
-    this.#steered = 0;
     this.#swing = undefined;
   }
 
   // `on` is true while the animal is close enough to look at.
-  advance(on,across,dt) {
-    this.#steered = near(this.#steered,across,dt,looking.evens);
-    const firm = Math.abs(this.#steered);
-    this.ahead = firm>(this.ahead ? looking.lets : looking.firm);
-    this.amount = clamp(this.amount+(on && !this.ahead ? dt/looking.comes : -dt/looking.goes),0,1);
-  }
+  advance(on,dt) { this.amount = clamp(this.amount+(on ? dt/looking.comes : -dt/looking.goes),0,1); }
 
   // Which way the view faces once it's all the way round, for a turtle that's `along` metres in front of the animal's middle.
   faces(m,along,still) {

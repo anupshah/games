@@ -226,7 +226,7 @@ export class WhaleShark {
     pilot.release(turtle,across,vertical,busy);
     if (pilot.on && (busy || !about)) pilot.end();
     if (owed && ready && !busy && !pilot.on && begins(turtle,{called:this.invitation.called,distance:m.distance,air:needs.air,vertical})) this.#visit(turtle);
-    view.advance(pilot.on && (!!this.#look || this.#close(turtle)),0,step);
+    view.advance(pilot.on && (!!this.#look || this.#close(turtle)),step);
     if (pilot.on) this.#guide(turtle);
     else this.#look = null;
     if (pilot.on) this.invitation.finish(!!this.#look);

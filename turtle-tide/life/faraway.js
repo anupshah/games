@@ -4,7 +4,7 @@ import { Approach } from './pilot.js';
 import { animals, breeds, inView, spheres, turnOf } from './encounters.js';
 import { randomSource } from '../sea/outcrops.js';
 import { between, hides, turned } from '../sea/sand.js';
-import { cameraReach, clamp, from, near as closer, place, roomFor, sandDepth, smooth } from '../turtle/swim.js';
+import { cameraReach, clamp, from, near as closer, place, roomFor, sandDepth, smooth, step } from '../turtle/swim.js';
 import { clearing, rate } from './whale.js';
 
 // Animals that are first seen from far off. A family of humpback whales comes out of the haze,
@@ -62,28 +62,31 @@ export class Faraway {
   members = []; // Each has a `clear` of how much of it shows, from 0 to 1. A whale has a `distance` to its skin too.
   near = Infinity; // How far off the nearest whale is.
   #random; #only; #wait; #group; #sharks; #whales = true;
-  #face = new Face();
+  #face = new Face(); #crossing; // A lone whale that crosses the turtle's way, and whether the turtle is on its way to it.
 
   // What the turtle does as it waves to a whale, for `motion.js`, and the words that lead to one's face.
   get friend() { return this.#face; }
 
-  // Whether the turtle is on its way to a family that it hasn't visited yet.
+  // Whether the turtle is on its way to whales that it hasn't visited yet.
   get nearing() {
-    const g = this.kind==='humpbacks' && this.#group;
-    return !!g && g.approach.on && this.#face.owes(this.members);
+    const {approach,members} = this.kind==='humpbacks' && this.#group ? {approach:this.#group.approach,members:this.members} : this.#crossing ?? {};
+    return !!approach?.on && this.#face.owes(members);
   }
 
-  // The player would rather swim than visit the rest of the family.
-  swimOn() { this.#face.swimOn(this.members); }
+  // The player would rather swim than visit the whales.
+  swimOn() { this.#face.swimOn(); }
 
   // The rings that the third whale blows, as effects.js draws them.
   bubbles(body) { return this.#face.bubbles(body); }
 
   view(body,narrow,still) { return this.#face.view(body,narrow,still); }
 
-  // `crossing` has a whale that's only crossing the turtle's way, if there's one. It can be watched in the same way.
+  // `crossing` has a lone whale that's crossing the turtle's way, if there's one. The turtle can visit it too.
   pace(body,speed,{crossing=[],...conditions}) {
-    return this.#face.pace(body,speed,this.kind==='humpbacks' ? this.members : crossing,horizon.speed.humpbacks,conditions);
+    const lone = this.kind!=='humpbacks';
+    if (crossing[0]!==this.#crossing?.members[0]) this.#crossing = crossing.length ? {members:crossing,approach:new Approach()} : undefined;
+    this.#crossing?.approach.advance(body,crossing,step,lone && this.#face.owes(crossing) && !this.#face.touring);
+    return this.#face.pace(body,speed,lone ? crossing : this.members,horizon.speed.humpbacks,conditions);
   }
 
   // `only` brings just one kind, after `wait` seconds, for trying it.
