@@ -4011,6 +4011,30 @@ test('the great current never takes the turtle with a shark or a ship about, or 
   assert.ok(!learner.seen.current.on);
 });
 
+test('a harmless animal near the great current never keeps the turtle out of it', async t => {
+  const {game, seen, put} = await drifters(t, '', {...seasoned});
+  let tip;
+  ReefShark.prototype.advance = function() { tip = this; };
+  begin(game);
+  game.run(3);
+  const whale = {kind: 'whale', members: [], leaving: 0};
+  for (const [name, animal, key, own] of [['a reef shark', tip, 'members', [{x: 0, z: -900, depth: 5, yaw: 0, pitch: 0}]], ['a whale going past', seen.encounters, 'current', whale], ['a submarine', seen.harmless, 'busy', true]]) {
+    Object.defineProperty(animal, key, {get: () => own, set() {}, configurable: true});
+    if (animal!==tip) animal.advance = () => 0;
+    put();
+    game.run(.3);
+    assert.ok(seen.current.on, name);
+    delete animal[key];
+    delete animal.advance;
+    if (key==='current') animal.current = null;
+    // Out of it, and long enough for it to take the turtle again.
+    seen.turtle.depth = 0;
+    Object.assign(seen.turtle, {x: 0, z: -40});
+    game.run(carrying.rests+.5);
+    assert.ok(!seen.current.on);
+  }
+});
+
 test('dolphins and other turtles that are visiting go when the great current takes the turtle', async t => {
   for (const [link, name, here] of [['dolphins', 'pod', 'playing'], ['turtles', 'turtles', 'together']]) for (const seed of [1, 2]) {
     const {game, seen, put} = await drifters(t, `?try=${link}&seed=${seed}`, {...seasoned});

@@ -1386,9 +1386,11 @@ function ride(across) {
   });
   game.update({ride:rides.points,rings:rides.rings,top:rides.on ? rides.ride.top : 0,along:Math.round(rides.share*100)/100,stars:rides.stars,riding:rides.on ? 'on' : '',retry:rides.offering});
 }
-// The great current. It only takes the turtle when nothing is going on that it would carry the turtle into, or away from.
+// The great current. Harmless animals and a new shell never keep a turtle that swims into it out, because then it would seem to be broken. What
+// does is anything dangerous, or that the player is in the middle of.
 function sweep(across,down) {
-  const open = !hushed() && !pressing() && !snagged() && !menaced() && !encounters.current && !tip.members.length && !leap.busy && ![harmless,wall,litter,paddlers,ships,rides].some(a=>a.busy)
+  const {current:group} = encounters;
+  const open = !pressing() && !snagged() && !menaced() && !(group && rules[group.kind].danger) && !leap.busy && ![wall,litter,paddlers,ships,rides].some(a=>a.busy)
     && !race.busy && !visited() && !gazing() && !parade.busy;
   swim.lean = current.lean+ships.lean+leap.lean+rides.lean;
   current.advance(swim,{open,across,down,warned:!!air.warning,still:gentle.matches,few:economy,hand:game.steering!=='keys',time},(event,what)=>{
