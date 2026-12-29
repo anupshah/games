@@ -690,8 +690,8 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   opacity: 0;
   stroke: none;
   overflow: visible;
-  filter: drop-shadow(0 0 4px #003752cc);
-  & .face { fill: #0b6f8fd9; stroke: #e6fdff; stroke-width: 2.5; }
+  /* A shadow on the whole bubble would make Safari cut the ring off square. */
+  & .face { fill: #0b6f8fd9; stroke: #e6fdff; stroke-width: 2.5; filter: drop-shadow(0 0 4px #003752cc); }
   & .ring { fill: none; stroke: #ffdf6b; stroke-width: 4; opacity: 0; transform-origin: 24px 24px; }
   /* Turn the whole bubble. Chrome draws an animated path without its turn. */
   & path { fill: #f2fffb; stroke: #f2fffb; stroke-width: 3; }

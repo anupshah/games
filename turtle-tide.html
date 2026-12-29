@@ -220,7 +220,7 @@ Push forward to dive, pull back to rise.</p>
   </dialog>
   <script type="module">
     // Downloading the scripts fills the start of the bar, and setting up the game fills the rest, roughly by how long each takes on a slow phone.
-    const bar = document.querySelector('#loading progress'), scripts = 164, downloading = 30;
+    const bar = document.querySelector('#loading progress'), scripts = 168, downloading = 30;
     const fill = value => { bar.value = Math.max(bar.value, value); }; // It never goes back.
     let arrived = 0;
     const arrivals = new PerformanceObserver(list => {
