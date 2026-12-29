@@ -13,6 +13,7 @@ import { asking, drifting, Effort } from '../turtle/effort.js';
 import { Energy, fastest, slowest, starting } from '../turtle/energy.js';
 import { Face } from '../life/face.js';
 import { Faraway } from '../life/faraway.js';
+import { Challenges } from '../dive/challenges.js';
 import { Shoal } from '../life/fish.js';
 import { GameState } from '../state.js';
 import { Guide } from '../dive/guide.js';
@@ -1881,6 +1882,41 @@ test('nothing else comes in the whole of a visit to the whales, which uses up no
   Object.defineProperty(Race.prototype, 'busy', {configurable: true, get: () => true});
   again.run(1);
   assert.ok(!seen.live.friend.touring && !seen.live.members[0].face && seen.body.speed > 3);
+});
+
+for (const due of ['race', 'rides', 'challenge']) test(`with whales in the distance no ${{race: 'rainbow fish', rides: 'ring', challenge: 'challenge'}[due]} can start on the way to them or during the visit, and one can afterwards`, async t => {
+  const seen = whales(t), all = {}, told = {};
+  for (const [name, type] of [['race', Race], ['rides', Rides], ['challenge', Challenges]]) {
+    const {advance} = type.prototype;
+    type.prototype.advance = function(...args) {
+      all[name] = this;
+      const {alone, quiet} = args[name === 'rides' ? 1 : 2];
+      told[name] = alone ?? quiet;
+      return advance.apply(this, args);
+    };
+    t.after(() => { type.prototype.advance = advance; });
+  }
+  // Only the one that's asked about can come.
+  const wait = seconds => { for (const [name, a] of Object.entries(all)) a.wait = name === due ? seconds : 60; };
+  const game = await load('?try=humpbacks&seed=3', {...seasoned});
+  begin(game);
+  for (let i = 0; i < 1200 && seen.live?.kind !== 'humpbacks'; i++) {
+    game.frame();
+    wait(60);
+  }
+  wait(0);
+  let far = 0, visited = false;
+  for (let i = 0; i < 1000 && !(visited && !seen.live.friend.touring); i++) {
+    const {body} = seen, [m] = seen.live.members;
+    if (!seen.live.friend.touring) Object.assign(body, {heading: Math.atan2(m.x-body.x, body.z-m.z), depth: Math.max(2, body.depth+Math.sign(m.depth-body.depth)*.05)});
+    if (seen.live.near > 25) far++;
+    if (seen.live.friend.touring && seen.live.friend.whale.face) { visited = true; game.press('Enter'); }
+    game.frame();
+    assert.ok(!told[due] && !all.race.floating && !all.rides.ring && !all.challenge.now, `${seen.live.near} m from the whales`);
+  }
+  assert.ok(visited && far > 60, `${visited} ${far}`);
+  for (let i = 0; i < 600 && !told[due]; i++) game.frame();
+  assert.ok(told[due]);
 });
 
 test('steering does nothing in a visit to the whales, and “Swim on”, Enter and Space each give it back for good', async t => {

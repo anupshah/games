@@ -213,3 +213,45 @@ test('a far-off shark that the turtle chases swims off into the haze, and never 
     assert.ok(near > 36 && seen > 6, `${seed}: ${near} m, ${seen} s`);
   }
 });
+
+// Puts a turtle beside a family that has just arrived, and swims it for up to `seconds`. `steers` returns what the player does.
+function nearing(seed,seconds,steers,each=()=>{}) {
+  const far = new Faraway(seed,'humpbacks'), body = turtle();
+  far.wait = 0;
+  let held = 0, time = 0;
+  for (; time<seconds; time+=step) {
+    far.advance(body,step);
+    if (time && !far.members.length) break;
+    const [across,down] = steers(far,body,time);
+    body.speed = far.pace(body,5,{across,vertical:down,air:60});
+    advance(body,...far.friend.steer(body,across,down) ?? [across,down],step);
+    if (far.nearing) held += step;
+    each(far,body,time);
+  }
+  return {far,held,time};
+}
+
+test('a turtle is on its way to a family from the moment they come until its visit, and not once it has met them or left them with “Swim on”', () => {
+  for (const seed of [1,2,3]) for (const leaves of [false,true]) {
+    let began, after = 0;
+    nearing(seed,110,(far,body)=>far.members[0] && !began ? chase(body,far.members[0]) : [0,0],(far,body,time)=>{
+      if (began===undefined && far.friend.touring) began = time;
+      if (began===undefined) return void assert.ok(far.nearing,`seed ${seed}, ${time} s`);
+      if (leaves && time>began+5) far.swimOn();
+      if (far.friend.touring) return;
+      assert.ok(!far.nearing);
+      after += step;
+    });
+    assert.ok(began<horizon.holds && after>5,`seed ${seed}: ${began} ${after}`);
+  }
+});
+
+test('a player who ignores a family, or who never quite gets to it, isn’t held up for long', () => {
+  for (const seed of [1,2,3]) {
+    // Straight away from them, and round and round.
+    const away = nearing(seed,60,(far,body,time)=>[time<2.5 ? -Math.sign(from(body,far.members[0] ?? body).side) || 1 : 0,0]);
+    const round = nearing(seed,120,(far,body,time)=>[time%16<8 ? .5 : -.5,0]);
+    assert.ok(away.held<12,`away ${away.held}`);
+    assert.ok(round.held<horizon.holds+step*2,`round ${round.held}`);
+  }
+});

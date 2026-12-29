@@ -142,6 +142,8 @@ export class Face {
     this.#parting = false;
     this.#meet(this.#tour.whale,this.#tour.hand);
   }
+  // Whether a family is still to be visited.
+  owes(family) { return isFamily(family) && this.#tour.owes(family); }
   // Whether the game is steering the turtle round a family.
   get touring() { return this.#tour.on; }
   // The player would rather swim. The family never starts another visit.

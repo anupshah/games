@@ -1120,7 +1120,7 @@ const snagged = ()=>!!(litter.snag || ships.snag);
 
 function enjoyRace() {
   const calm = !pressing() && !snagged();
-  race.advance(swim,time,{air:air.level,riding:rides.busy,alone:race.due && calm && free(race) && !beset(air.level>=coming.air,'race'),turn:turns.next==='race',calm,
+  race.advance(swim,time,{air:air.level,riding:rides.busy,alone:race.due && calm && free(race) && !faraway.nearing && !beset(air.level>=coming.air,'race'),turn:turns.next==='race',calm,
     singles:shoal.nearby,animals:[...encounters.current?.members ?? [],...alongside(30),...race.together ? [] : pod.members,...mates.members],hand:game.steering!=='keys',narrow},(event,...rest)=>chase[event](...rest));
   if (race.windup) {
     const number = String(Math.ceil(race.windup));
@@ -1350,7 +1350,7 @@ function haul(up) {
 
 // The fast rides. Everything else waits while there's a ring or the turtle is in the stream.
 function ride(across) {
-  const quiet = rides.trying ? !pressing() && !current.on : rides.due && free(rides,litter) && !menaced() && !beset(air.level>=riding.air,'ring');
+  const quiet = rides.trying ? !pressing() && !current.on : rides.due && free(rides,litter) && !faraway.nearing && !menaced() && !beset(air.level>=riding.air,'ring');
   rides.advance(swim,{quiet,racing:race.busy,turn:turns.next==='ring',keep:[...whaling() ? faraway.members : [],...reefLife.later?.(0) ?? []],calm:!air.warning && !snagged() && !menaced(),ready:!lesson?.on,air:air.level,left:game.seconds,across,hand:game.steering!=='keys',still:gentle.matches,bests,last:game.lastRide,ghosts,time},(event,what,more)=>{
     if (event==='start') {
       if (real) game.update({lastRide:what.n+1});
@@ -1707,7 +1707,7 @@ function suggest(sea,dt) {
   const {current:group} = encounters, fish = shoal.nearby;
   const safe = !game.visiting && !entering && !parade.busy && !parade.waiting && !snagged() && !ships.busy && !rides.busy && !current.on && !air.warning && !race.busy && !visited() && !visit.state && !wall.busy && !distantShark() && !menaced()
     && !(group && rules[group.kind].danger) && since>=settling;
-  const event = challenge.advance(swim,dt,{safe,alone:safe && !hushed() && !icon.finding && !winning().length && !challenge.now && !challenge.wait && !rides.looking && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,book:filling,beaches:()=>paddlers.destinations,rays:()=>swim.z>-115 && !('stingray' in known) ? raysNear(swim) : [],fish,
+  const event = challenge.advance(swim,dt,{safe,alone:safe && !hushed() && !icon.finding && !winning().length && !challenge.now && !challenge.wait && !rides.looking && !faraway.nearing && !beset(air.level>=asking.air),calm:calm() && !gazing(),box:!!wonder.subject,air:air.level,caught:shoal.collected.size,known,book:filling,beaches:()=>paddlers.destinations,rays:()=>swim.z>-115 && !('stingray' in known) ? raysNear(swim) : [],fish,
     find:only=>animalsNear(sea,reefLife,swim,time,only),easy:a=>box.sees(a,player.body.position)});
   if (event!=='done') return;
   wonder.drop();
@@ -1762,7 +1762,7 @@ function takeTurns() {
   const all = {crossing:encounters,ring:rides,race,pod,mates,harmless,far:faraway,flyers,leap,wall,litter,ships,divers:visit,
     challenge:{due:!challenge.now && !challenge.wait && air.level>=asking.air && game.practice>=guiding.enough}};
   turns.advance(Object.keys(all).filter(name=>all[name].due && !(air.level<needs[name])),
-    [...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race'],...harmless.waiting ? ['harmless'] : [],'ships'],free());
+    [...encounters.white ? [] : ['crossing'],...rides.seen ? [] : ['ring'],...race.seen ? [] : ['race'],...harmless.waiting ? ['harmless'] : [],'ships'],free() && !faraway.nearing);
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
