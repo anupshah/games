@@ -111,7 +111,7 @@ export const together = {
 export function companion(sea,life,swim,time) {
   const {encounters:{current:group},faraway,harmless,pod,mates} = sea;
   if (faraway.near<together.whale || faraway.friend.with || group?.kind==='whale' && group.members.some(m=>m.distance<together.whale)) return 'whale';
-  if (harmless.gazing) return 'whaleshark';
+  if (harmless.gazing) return harmless.submarine.gazing ? 'submarine' : 'whaleshark';
   if (pod.busy) return 'dolphin';
   if (mates.busy) return 'ridley';
   const by = animalsNear({...sea,shoal:nothing},life,swim,time,'').filter(a=>from(swim,a).away<(together[a.kind] ?? 0)).map(a=>a.kind);

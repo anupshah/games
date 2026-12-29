@@ -243,7 +243,7 @@ export function bindHUD(game,study) {
     element('retry').hidden = !on;
     if (on) element('news').textContent = 'Try again? '+words.tries+'. Press Enter.';
   });
-  // Said once as a visit to the whales or a whale shark starts, for players who can't see the button.
+  // Said once as a visit to the whales, a whale shark or the submarine starts, for players who can't see the button.
   game.watch('visiting',animals=>{
     element('onward').hidden = !animals;
     if (animals) element('news').textContent = `Your turtle is visiting ${animals}. Press Enter to swim on.`;

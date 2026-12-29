@@ -4,6 +4,7 @@ import { lookAt } from './divers.js';
 import { declare, pool, sculpt } from '../sculpt.js';
 import { seat } from './submarine.js';
 import { place } from '../turtle/swim.js';
+import { smooth } from '../sea/sand.js';
 import { night, nightfall } from '../sea/night.js';
 import { haze } from '../sea/water.js';
 
@@ -16,6 +17,8 @@ const coat = [.13,.62,.66], skin = [.72,.47,.32], hair = [.12,.07,.05];
 const [hull,shines,beacon,inside] = [[...yellow,1],[1.25,1.16,.92,2],[1.2,.42,.10,3],[...cabin,4]];
 const window_ = {z:-.80, wide:.70, deep:.62};
 const lamps = [-.56,-.20,.20,.56].map(x=>[x,.95-.30*x*x,-.86]);
+// The robot arms, for the right one: the elbow, how long the rest is, and which way that points when it's folded and when it waves.
+const robot = {elbow:[.86,-.92,-1.12], long:.7, folded:[-.59,.06,-.38], waves:[.26,.62,-.22], swings:.24};
 const clearing = .3; // How much of the usual haze there is in front of it, as for the other animals in creatures.js.
 
 function body() {
@@ -67,14 +70,12 @@ function body() {
     round([[.15,.05],[.12,.085],[0,.115],[-.02,.115]],black);
     round([[-.021,.098],[-.035,.085],[-.045,.03]],shines);
   }
-  // Two arms, folded: elbows out and down, and the claws in the middle.
+  // Two arms, as far as the elbows, which are out and down. The rest of each one moves.
   for (const side of [-1,1]) {
-    const shoulder = [side*.42,-.74,-.74], elbow = [side*.86,-.92,-1.12], wrist = [side*.27,-.86,-1.50], claw = [side*.13,-.85,-1.58];
+    const shoulder = [side*.42,-.74,-.74], [x,y,z] = robot.elbow, elbow = [side*x,y,z];
     pipe([shoulder,elbow],.058,silver);
-    pipe([elbow,wrist],[.054,.042],silver);
     pipe([[side*.36,-.80,-.80],[side*.74,-.82,-1.04]],.022,black,6);
-    for (const [p,r] of [[shoulder,.09],[elbow,.082],[wrist,.062]]) s.ball(p,[r,r,r],black,12,8);
-    for (const lift of [-1,1]) pipe([wrist,[claw[0]+side*.03,claw[1]+lift*.075,claw[2]+.02],[claw[0]-side*.05,claw[1]+lift*.06,claw[2]-.05],[claw[0]-side*.10,claw[1]+lift*.012,claw[2]-.08]],[.028,.026,.02,.008],silver,7);
+    for (const [p,r] of [[shoulder,.09],[elbow,.082]]) s.ball(p,[r,r,r],black,12,8);
   }
   // A wire basket for what the arms pick up.
   const [l,b,f] = [.40,-.92,-1.28];
@@ -136,6 +137,14 @@ function sleeve(long,r1,r2) {
   s.ball([0,0,-long],[r2,r2,r2],coat,8,6);
   return s.geometry();
 }
+// A robot arm from the elbow to its claw. It points along -Z.
+function claw() {
+  const s = sculpt(), tube = (points,sides)=>s.tube(points.map(([y,z,r])=>[[0,y,z],[r,0,0],[0,r,0]]),sides,silver);
+  tube([[0,0,.054],[0,-robot.long,.042]],8);
+  s.ball([0,0,-robot.long],[.062,.062,.062],black,12,8);
+  for (const lift of [-1,1]) tube([[0,0,.028],[.075,.13,.026],[.06,.21,.02],[.012,.27,.008]].map(([y,z,r])=>[lift*y,-robot.long-z,r]),7);
+  return s.geometry();
+}
 // The back of the head, ears, and headphones with a microphone, about the top of the neck.
 function crown() {
   const s = sculpt(), [x,y,z] = [0,.075,-.1];
@@ -182,7 +191,8 @@ export function submarineBody(scene,solid) {
   }
   const shell = made(body(),1,paint,'part = marks.x;'), turning = made(blades(),4);
   const head = made(crown(),1), face = made(faceShell(),1,paintFace), upper = made(sleeve(arm.upper,.062,.05),2), lower = made(sleeve(arm.lower,.05,.04),2), hands = made(openHand(),2,'colour = mix(lit(tint),tint,.4);');
-  const pools = [shell,turning,head,face,upper,lower,hands];
+  const claws = made(claw(),2);
+  const pools = [shell,claws,turning,head,face,upper,lower,hands];
 
   // The clear window: almost nothing from in front, and brighter where it curves away.
   const clear = {...shared, sun:{value:new THREE.Vector3(-.35,.8,-.5).normalize()}};
@@ -277,6 +287,10 @@ export function submarineBody(scene,solid) {
       group.rotation.copy(root.rotation);
       shell.add({matrix:root.matrix});
       propellers.forEach(([x,y,at],i)=>put(turning,basis.makeRotationZ((i%2 ? -1 : 1)*m.beat+i).setPosition(x,y,at)));
+      for (const side of [-1,1]) {
+        const up = side===m.hand ? smooth(0,1,m.robot) : 0, [x,y,z] = robot.folded.map((n,k)=>n+(robot.waves[k]-n)*up);
+        put(claws,joint(basis,[side*robot.elbow[0],robot.elbow[1],robot.elbow[2]],[side*(x+robot.swings*Math.sin(time*4)*up),y,z],[0,1,.01]));
+      }
       const {look,smile,wave} = m.pilot, at = place(m,-seat[2],0), depth = m.depth-seat[1];
       const [turn,lift] = lookAt({...at,depth,yaw:m.yaw,pitch:m.pitch,look},swim), nod = .05*Math.sin(time*1.3)*smile, cos = Math.cos(lift+nod);
       joint(basis,seat,[Math.sin(turn)*cos,Math.sin(lift+nod),-Math.cos(turn)*cos],[.1*Math.sin(turn),1,0]);

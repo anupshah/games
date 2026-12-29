@@ -45,13 +45,16 @@ export class Harmless {
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
   // child who followed it would have the sea to themselves for the whole dive.
-  get busy() { return this.gazing || this.whale.coming || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }
+  get busy() { return this.gazing || this.nearing || [this.#now?.members[0],...this.nurse.members].some(m=>m && !m.leaving && m.distance<sharing.near); }
   // Whether a harmless shark is about.
   get sharks() { return !!this.nurse.shark || !!this.whale.shark; }
-  get gazing() { return this.whale.gazing; }
-  get nearing() { return this.whale.coming; }
-  // The words that lead to a whale shark, and the side of the screen for them.
-  get invitation() { return this.whale.invitation; }
+  // The whale shark or the submarine, whichever the turtle could visit now.
+  get #host() { return this.#now===this.submarine ? this.submarine : this.whale; }
+  // Whether the game is steering the turtle in a visit to it, and whether the turtle is on its way to one.
+  get gazing() { return this.#host.gazing; }
+  get nearing() { return this.#host.coming; }
+  // The words that lead to it, and the side of the screen for them.
+  get invitation() { return this.#host.visit.invitation; }
 
   // The animal itself and the parts of it, for each one that's within `far` metres.
   touching(far=sharing.reached) {
@@ -88,11 +91,15 @@ export class Harmless {
   // None of them comes for this long.
   #rest(time) { for (const t of this.#turns) t.at = Math.max(t.at,this.#clock+time); }
 
-  // How fast the turtle goes in a visit to a whale shark, how it's steered, and the view of the two.
-  pace(turtle,speed,conditions) { return this.whale.pace(turtle,speed,conditions); }
-  steer(turtle,across,down) { return this.whale.steer(turtle,across,down); }
-  swimOn() { this.whale.swimOn(); }
+  // How fast the turtle goes in a visit to a whale shark or the submarine, how it's steered, and the view of the two. Both are always asked,
+  // because the steering is still coming back for a moment after one has gone.
+  pace(turtle,speed,conditions) { return this.submarine.pace(turtle,this.whale.pace(turtle,speed,conditions),conditions); }
+  steer(turtle,across,down) { return this.whale.steer(turtle,across,down) ?? this.submarine.steer(turtle,across,down); }
+  swimOn() {
+    this.whale.swimOn();
+    this.submarine.swimOn();
+  }
   // What the turtle does as it waves to one, for motion.js.
-  get friend() { return this.whale.friend; }
-  view(turtle,narrow,still) { return this.whale.view(turtle,narrow,still); }
+  get friend() { return this.#host.visit.friend; }
+  view(turtle,narrow) { return this.#host.view(turtle,narrow); }
 }

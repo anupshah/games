@@ -2,8 +2,9 @@ import { near, smooth, turned } from '../sea/sand.js';
 import { clamp, from, step } from '../turtle/swim.js';
 
 // How the turtle meets someone alongside while the player goes on steering. A real climb ends any meeting, and works at once. The two
-// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. In a visit to whales or a
-// whale shark, pilot.js does all the steering and `Looking` below moves the view. Every value is here. Distances are in metres and times in seconds.
+// divers draw the turtle into place, for the last few metres to the hand. A hard turn that's held ends that. In a visit to whales, a
+// whale shark or the submarine, pilot.js does all the steering and `Looking` below moves the view. Every value is here. Distances are in
+// metres and times in seconds.
 export const staying = {
   hard:.7, // Steering away at least this hard, from 0 to 1,
   holds:1.7, // for this long. Someone who only wants to look round lets go of a key sooner.

@@ -91,6 +91,7 @@ import { currentBodies } from './rides/current-bodies.js';
 import { Zap, zapping } from './turtle/zap.js';
 import { zapBody } from './turtle/zap-body.js';
 import { paddlerBodies } from './people/paddler-bodies.js';
+import { hailing } from './people/submarine.js';
 import { submarineBody } from './people/submarine-body.js';
 import { passing } from './sea/streams.js';
 import { sensor } from './turtle/sensor.js';
@@ -304,7 +305,7 @@ if (values) {
   game.update(values);
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
-  if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,walls:0});
+  if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,hellos:0,walls:0});
   if (teaches) game.update({welcomed:0});
   if (params.get('try')==='net') game.update({nets:0});
   if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','book','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
@@ -777,7 +778,7 @@ if (testHost(location.hostname)) import('./screen/try-menu.js').then(({tryMenu})
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
 retry.onclick = ()=>rides.retry();
 retry.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#retry')) rides.retry(); };
-// The same for the button that ends a visit to the whales or a whale shark.
+// The same for the button that ends a visit to the whales, a whale shark or the submarine.
 const swimOn = ()=>{ faraway.swimOn(); harmless.swimOn(); }, onward = document.getElementById('onward');
 onward.onclick = swimOn;
 onward.onpointerup = ({clientX:x,clientY:y})=>{ if (document.elementFromPoint(x,y)?.closest('#onward')) swimOn(); };
@@ -946,7 +947,7 @@ const tipping = .2; // The most the view banks in the great current or behind a 
 let tucked = 0; // How far a whale has brought the camera in.
 function place(dt) {
   // It doesn't go up and down with the broad waves, and moves less than the turtle does to and fro.
-  const eye = steadied(swim), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow,gentle.matches);
+  const eye = steadied(swim), {x,z} = eye, face = faraway.view(swim,narrow,gentle.matches) ?? harmless.view(swim,narrow);
   const yaw = face?.yaw ?? swim.yaw+rides.look;
   const y = player.body.position.y-smooth(1,0,swim.depth)*raise(player.nose.x,player.nose.z,time);
   // On wide screens leave space for the shell under the breaking waves.
@@ -1164,10 +1165,10 @@ function beware() {
 
 // In the kelp nothing dangerous could be seen coming, and a race or a visit would have no room, so none of them starts there.
 const sheltered = ()=>inKelp(swim.x,swim.z,6);
-// Whether the turtle is on its way to whales or a whale shark that it hasn't visited yet.
+// Whether the turtle is on its way to whales, a whale shark or the submarine, and hasn't visited it yet.
 const nearing = ()=>faraway.nearing || harmless.nearing;
 const whaling = ()=>faraway.kind==='humpbacks', distantShark = ()=>breeds.includes(faraway.kind);
-// Whether the turtle is swimming beside a whale or a whale shark.
+// Whether the turtle is swimming beside a whale, a whale shark or the submarine.
 const gazing = ()=>faraway.friend.with || faraway.members.some(m=>m.face) || harmless.gazing;
 // A new shell has to be read, so nothing starts over its card or just after it. One that's due also gets a while of quiet to show in.
 const afterShell = 2, awaitShell = 10; // Seconds.
@@ -1574,7 +1575,7 @@ function invite() {
 
 function teach() {
   const met = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal) || alongside(guiding.animal).length || [...pod.members,...mates.members].some(m=>m.distance<guiding.animal)
-    || harmless.whale.members.some(m=>m.distance<guiding.animal) || wall.busy || ships.busy || rides.busy || current.on;
+    || harmless.whale.members.some(m=>m.distance<guiding.animal) || harmless.submarine.gazing || wall.busy || ships.busy || rides.busy || current.on;
   const clear = !pressing() && !met && !visit.busy && !snagged() && !parade.busy;
   if (praise && clear && !race.on && !race.words && cheer<=0) {
     praise = false;
@@ -1584,7 +1585,7 @@ function teach() {
     cheer = 0;
     game.update({cue:''});
   }
-  // The words that lead to a whale, until the player has had the whole look a few times, or to a whale shark.
+  // The words that lead to a whale, until the player has had the whole look a few times, or to a whale shark or the submarine.
   const calling = game.faces<inviting.enough && faraway.friend.words || harmless.invitation.words;
   const {targets} = race;
   guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
@@ -1770,9 +1771,9 @@ function takeTurns() {
   if (turns.next==='challenge' && free()) turns.keep('challenge'); // It needs a quiet moment to be read.
 }
 
-// Tell the rest of the game when a visit to whales or a whale shark starts and ends.
+// Tell the rest of the game when a visit to whales, a whale shark or the submarine starts and ends.
 function sightsee() {
-  const touring = faraway.friend.touring ? whaling() ? 'the whales' : 'the whale' : harmless.gazing ? 'the whale shark' : '';
+  const touring = faraway.friend.touring ? whaling() ? 'the whales' : 'the whale' : harmless.gazing ? harmless.submarine.gazing ? 'the submarine' : 'the whale shark' : '';
   if (touring===game.visiting) return;
   game.update({visiting:touring});
   // However the phone or a finger is held as the player gets the steering back counts as level, unless the turtle needs it at once.
@@ -1789,13 +1790,14 @@ function simulate(horizontal,vertical) {
   entering = entry!==undefined;
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,rides.on || current.on || game.visiting ? energy.speed : energy.advance(step,race.on)));
-    const {friend} = faraway, {looks} = friend;
+    const {friend} = faraway, {looks} = friend, {visit:hello} = harmless.submarine, {count} = hello;
     const conditions = {across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on || ships.busy,divers:visited() || playing(),
       danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches};
     swim.speed = faraway.pace(swim,swim.speed,{...conditions,crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],ready:idle() && !menaced()});
-    swim.speed = harmless.pace(swim,swim.speed,{...conditions,ready:idle(harmless) && !menaced() && !gazing()});
+    swim.speed = harmless.pace(swim,swim.speed,{...conditions,hellos:game.hellos,ready:idle(harmless) && !menaced() && !gazing()});
     sightsee();
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
+    if (hello.count>count && game.hellos<hailing.enough) game.update({hellos:game.hellos+1});
     swim.speed = current.speed(rides.speed(swim.speed));
     swim.agile = rides.on ? rides.agility : current.on ? current.agility : race.agility;
   }
@@ -1803,7 +1805,7 @@ function simulate(horizontal,vertical) {
   // The first dive keeps its own pace, and a key held through it stays at full.
   if (entering) swim.push = entry*verticalRate(swim.depth,entry);
   // For the last few metres to the divers' hand the turtle is drawn into place, and the player's own steering only moves it a little.
-  // In a visit to whales or a whale shark the player's steering does nothing.
+  // In a visit to whales, a whale shark or the submarine the player's steering does nothing.
   const [across,down] = !study && [visit,faraway.friend,harmless].reduce((found,a)=>found ?? a.steer(swim,horizontal,vertical),undefined) || [horizontal,vertical];
   advance(swim,across,entry ?? ease(swim,down,air.warning,step),step);
   if (study) {

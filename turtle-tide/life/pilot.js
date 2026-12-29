@@ -3,7 +3,7 @@ import { shell } from './encounters.js';
 import { turned } from '../sea/sand.js';
 import { clamp, from, near, place, smooth, step, turnRate, verticalRate } from '../turtle/swim.js';
 
-// How the game steers the turtle in a guided visit, to a family of humpbacks in tour.js or a whale shark in whale-shark.js. It takes the
+// How the game steers the turtle in a guided visit, to humpbacks in tour.js, or to a whale shark or the submarine in visit.js. It takes the
 // turtle to beside the animal without going through it, and gives the steering back smoothly afterwards. Every value is here. Distances are
 // in metres and times in seconds.
 export const piloting = {
@@ -33,9 +33,9 @@ export const approaching = {
 // Whether something matters more than a visit.
 export const busier = ({air,urgent,race,divers,danger})=>!!(air<piloting.low || urgent || race || divers || danger);
 // Whether it's time to start one. `called` is how long the words have been up, or 0, and `distance` is how near the animal is.
-export function begins(body,{called,distance,air,vertical}) {
+export function begins(body,{called,distance,close=piloting.close,air,vertical}) {
   if (climbs(vertical) && (air<piloting.air || body.depth<piloting.shallow)) return false;
-  return called>=piloting.after || distance<piloting.close;
+  return called>=piloting.after || distance<close;
 }
 
 export class Approach {

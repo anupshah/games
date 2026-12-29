@@ -47,7 +47,7 @@ const levelled = m=>({...m,yaw:wayOf(m)});
 const faceOf = m=>place(m,2.8*size(m),0,.95*size(m));
 const pulse = (t,start,peak,end)=>smooth(start,peak,t)*(1-smooth(peak,end,t));
 
-// The words that lead the player to a whale or a whale shark.
+// The words that lead the player to a whale, a whale shark or the submarine.
 export class Invitation {
   words = '';
   corner = ''; // The side of the screen for them, away from the animal: 'left' or 'right'.

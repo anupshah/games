@@ -26,7 +26,7 @@ A 3D swimming game for children. You're a sea turtle: explore the reef, catch fi
 - Don't pull the turtle towards an animal while the player is steering.
 - Make it easy to look round at an animal that's close.
 - Climbing for air always works at once.
-- The visits to humpbacks (a family of three or a lone one) and to a whale shark are the only exceptions to these. The game steers the turtle to each animal, and the player's steering does nothing until the visit ends, even to climb. "Swim on" (or Enter) is on the screen the whole time and ends it at once. So do low oxygen and danger. No oxygen or energy is used up meanwhile, and nothing else starts. After "Swim on" or a whole visit, the same animals don't start another.
+- The visits to humpbacks (a family of three or a lone one), to a whale shark and to the submarine are the only exceptions to these. The game steers the turtle to each one, and the player's steering does nothing until the visit ends, even to climb. "Swim on" (or Enter) is on the screen the whole time and ends it at once. So do low oxygen and danger. No oxygen or energy is used up meanwhile, and nothing else starts. After "Swim on" or a whole visit, the same animals or submarine don't start another.
 
 ## Messages
 
