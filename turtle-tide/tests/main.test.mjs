@@ -2003,21 +2003,25 @@ test('in a visit to a whale shark the compass hides, nothing else comes and no o
   }
 });
 
-test('a visit to the submarine says what it is, and a whole one is counted', async t => {
+test('a visit to the submarine or a whale shark says what it is, and a whole one is counted', async t => {
   const seen = {}, {pace} = Harmless.prototype;
-  Harmless.prototype.pace = function(...args) { seen.gentle = this; seen.hellos = args[2].hellos; return pace.apply(this, args); };
+  Harmless.prototype.pace = function(...args) { seen.gentle = this; Object.assign(seen, args[2]); return pace.apply(this, args); };
   t.after(() => { Harmless.prototype.pace = pace; });
-  const game = await load('?try=submarine&seed=1&rainbow');
-  begin(game);
-  let asked = false, i = 0;
-  const visit = () => { for (i = 0; i < 1600 && !seen.gentle?.gazing; i++) { game.frame(); asked ||= game.get('hint').textContent.includes('submarine'); } };
-  visit();
-  game.frame();
-  assert.ok(asked && !seen.hellos && seen.gentle.submarine.gazing && !game.get('onward').hidden);
-  assert.match(game.get('news').textContent, /visiting the submarine/);
-  for (i = 0; i < 1000 && seen.gentle.gazing; i++) game.frame();
-  assert.ok(game.get('onward').hidden);
-  assert.equal(seen.hellos, 1);
+  for (const [link, name, key, count] of [['submarine', 'submarine', 'submarine', 'hellos'], ['whaleshark', 'whale shark', 'whale', 'giants']]) {
+    delete seen.gentle;
+    const game = await load(`?try=${link}&seed=1&rainbow`);
+    begin(game);
+    let asked = false, i = 0;
+    const visit = () => { for (i = 0; i < 1600 && !seen.gentle?.gazing; i++) { game.frame(); asked ||= game.get('hint').textContent.includes(name); } };
+    visit();
+    game.frame();
+    assert.ok(asked && !seen[count] && seen.gentle[key].gazing && !game.get('onward').hidden);
+    assert.match(game.get('news').textContent, RegExp(`visiting the ${name}`));
+    for (i = 0; i < 1000 && seen.gentle.gazing; i++) game.frame();
+    game.frame(); // The next step is told the new count.
+    assert.ok(game.get('onward').hidden);
+    assert.equal(seen[count], 1);
+  }
 });
 
 test('no challenge can start on the way to a whale shark, and one can once it has been left behind', async t => {

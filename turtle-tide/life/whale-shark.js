@@ -39,6 +39,7 @@ export const feeding = {hinge:-3.4, drop:.34, lift:.06, every:13, lasts:6.5, wid
 // part of it, as beside a humpback.
 export const beside = {
   text:'Swim close to the whale shark\nto see what it does!',
+  enough:3, // The words stop after this many whole visits, as a humpback's do. A visit then only starts once the turtle is near.
   further:10, // The words come from this much further off than a humpback's, because it's longer.
   eye:4.3*big, past:6*big,
   tail:-14, front:14.5, // The view swings round once the turtle is between these, along the shark,
@@ -205,8 +206,8 @@ export class WhaleShark {
     });
   }
 
-  // The turtle's speed, how it's steered, and the end of its visit, as in visit.js.
-  pace(turtle,speed,conditions) { return this.visit.pace(turtle,speed,this.shark,()=>this.parts(),conditions); }
+  // The turtle's speed, how it's steered, and the end of its visit, as in visit.js. `giants` is how many whole visits the player has had.
+  pace(turtle,speed,{giants=0,...conditions}) { return this.visit.pace(turtle,speed,this.shark,()=>this.parts(),{...conditions,asks:giants<beside.enough}); }
   steer(turtle,across,down) { return this.visit.steer(turtle,across,down); }
   swimOn() { this.visit.swimOn(); }
 

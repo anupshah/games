@@ -4,7 +4,7 @@ import { starting } from './turtle/energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, lastRide:0, loops:null, extra:0, stamina:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, hellos:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, mapped:1, shell:'olive', prizes:0, night:'', paraded:0, snag:'', lost:0, visiting:'', asking:false, learning:'', novice:false, sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, hellos:0, giants:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, mapped:1, shell:'olive', prizes:0, night:'', paraded:0, snag:'', lost:0, visiting:'', asking:false, learning:'', novice:false, sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -45,6 +45,8 @@ export class GameState {
   get faces() { return this.#values.faces; }
   // How many whole visits to the submarine there have been, up to as many as its words come for.
   get hellos() { return this.#values.hellos; }
+  // The same for a whale shark.
+  get giants() { return this.#values.giants; }
   // How many walls of jellyfish have been explained.
   get walls() { return this.#values.walls; }
   // Whether the player has met a plastic bag before.

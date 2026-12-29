@@ -92,6 +92,7 @@ import { currentBodies } from './rides/current-bodies.js';
 import { Zap, zapping } from './turtle/zap.js';
 import { zapBody } from './turtle/zap-body.js';
 import { paddlerBodies } from './people/paddler-bodies.js';
+import { beside as sharkside } from './life/whale-shark.js';
 import { hailing } from './people/submarine.js';
 import { submarineBody } from './people/submarine-body.js';
 import { passing } from './sea/streams.js';
@@ -308,7 +309,7 @@ if (values) {
   game.update(values);
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
-  if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,hellos:0,walls:0});
+  if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,hellos:0,giants:0,walls:0});
   if (teaches) game.update({welcomed:0,mapped:0});
   if (params.get('try')==='explore') game.update({practice:guiding.enough-1,mapped:0});
   if (params.get('try')==='net') game.update({nets:0});
@@ -1605,7 +1606,7 @@ function teach() {
     cheer = 0;
     game.update({cue:''});
   }
-  // The words that lead to a whale, until the player has had the whole look a few times, or to a whale shark or the submarine.
+  // The words that lead to a whale, until the player has had the whole look a few times, or to a whale shark or the submarine, which count their own.
   const calling = game.faces<inviting.enough && faraway.friend.words || harmless.invitation.words;
   const {targets} = race;
   guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
@@ -1811,14 +1812,15 @@ function simulate(horizontal,vertical) {
   entering = entry!==undefined;
   if (!study) {
     swim.speed = visit.pace(race.speed(swim,rides.on || current.on || game.visiting ? energy.speed : energy.advance(step,race.on)));
-    const {friend} = faraway, {looks} = friend, {visit:hello} = harmless.submarine, {count} = hello;
+    const {friend} = faraway, {looks} = friend, {submarine,whale} = harmless, hellos = submarine.visit.count, giants = whale.visit.count;
     const conditions = {across:horizontal,vertical,air:air.level,urgent:pressing(),race:race.busy || rides.on || current.on || ships.busy,divers:visited() || playing(),
       danger:encounters.current && rules[encounters.current.kind].danger || wall.stinging.some(m=>m.distance<stings),still:gentle.matches};
     swim.speed = faraway.pace(swim,swim.speed,{...conditions,crossing:encounters.current?.kind==='whale' ? encounters.current.members : [],ready:idle() && !menaced()});
-    swim.speed = harmless.pace(swim,swim.speed,{...conditions,hellos:game.hellos,ready:idle(harmless) && !menaced() && !gazing()});
+    swim.speed = harmless.pace(swim,swim.speed,{...conditions,hellos:game.hellos,giants:game.giants,ready:idle(harmless) && !menaced() && !gazing()});
     sightsee();
     if (friend.looks>looks && game.faces<inviting.enough) game.update({faces:game.faces+1});
-    if (hello.count>count && game.hellos<hailing.enough) game.update({hellos:game.hellos+1});
+    if (submarine.visit.count>hellos && game.hellos<hailing.enough) game.update({hellos:game.hellos+1});
+    if (whale.visit.count>giants && game.giants<sharkside.enough) game.update({giants:game.giants+1});
     swim.speed = current.speed(rides.speed(swim.speed));
     swim.agile = rides.on ? rides.agility : current.on ? current.agility : race.agility;
   }

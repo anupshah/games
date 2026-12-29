@@ -658,6 +658,18 @@ test('the game takes a turtle that comes near a submarine to the front of its wi
   }
 });
 
+test('the words that lead to a whale shark stop after a few whole visits, and one then starts only when the turtle comes near', () => {
+  for (const giants of [0,beside.enough]) {
+    let words = '';
+    const count = (start,seconds)=>visiting({start,seconds,how:(since,gentle)=>{ words ||= gentle.whale.visit.invitation.words; return {giants}; }});
+    assert.equal(count([-22,6,0,0],2.2).visits,giants ? 0 : 1);
+    const {visits,gentle} = count([-15,2,0,0],35);
+    assert.equal(visits,1);
+    assert.equal(gentle.whale.visit.count,1);
+    assert.equal(words,giants ? '' : beside.text);
+  }
+});
+
 test('the words that lead to a submarine stop after a few whole visits, and then one only starts from close by', () => {
   for (const hellos of [0,hailing.enough]) {
     let words = '';

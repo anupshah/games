@@ -11,7 +11,7 @@ import { from, step } from '../turtle/swim.js';
 // `how` says where and how long:
 //   text, further   the words, and how much further off than usual they come
 //   eye, past, same where its face is ahead of its middle, how far ahead is past it, and how much the same way the turtle has to go
-//   close           how near the turtle has to be for a visit to start without any words
+//   close           how near the turtle has to be for a visit to start once the words have stopped, if that isn't as usual
 //   tail, front     the view swings round once the turtle is between these, along it,
 //   out, tall       and no further than this to the side, or above and below
 //   face, aside, lower   where the turtle stops: ahead of its middle, out from its middle and below it
