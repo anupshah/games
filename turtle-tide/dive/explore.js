@@ -3,7 +3,7 @@ import { stayFor, stayToTap } from '../screen/reading.js';
 // What a new player reads once they've learnt to catch fish: where to go next, and then how to find the way back. It's said once.
 export const exploring = {
   deeper:'Go deeper to find more creatures!',
-  map:'Tap the map\nto see the way to shore',
+  map:'Tap the map :map:\nto see the way to shore',
   keeps:1.2 // Seconds that each one stays up for after there's been time to read it.
 };
 

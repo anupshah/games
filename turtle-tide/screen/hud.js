@@ -18,9 +18,11 @@ const pictures = {
   ring:'<svg class="loop" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/></svg>',
   fish:'<svg class="fish" viewBox="0 0 36 22" aria-hidden="true"><path d="M9 11Q21 -7 35 11Q21 29 9 11L1 19Q4 11 1 3Z"/><circle cx="27" cy="10" r="2"/></svg>',
   air:'<svg class="bubbles" viewBox="0 0 24 24" aria-hidden="true"><circle cx="9" cy="15" r="6.5"/><circle cx="18.5" cy="6" r="3.5"/></svg>',
-  energy:'<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>'
+  energy:'<svg class="bolt" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2 4 14h6l-2 8L19 9h-7z"/></svg>',
+  // The one on the button for the map, so the two always match.
+  get map() { return document.querySelector('#compass .opens').outerHTML; }
 };
-const picture = /:(ring|fish|air|energy): ?/g;
+const picture = /:(ring|fish|air|energy|map): ?/g;
 // The pictures for the next goal, for a player who can't read the words yet.
 const book = '<svg class="pages" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/></svg>';
 const aims = {

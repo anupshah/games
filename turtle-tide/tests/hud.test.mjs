@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { exploring } from '../dive/explore.js';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { capacity } from '../turtle/air.js';
@@ -483,6 +484,15 @@ test('a whole breath fills the oxygen bar however long the rings have made it, a
   assert.match(get('loops').innerHTML, /training ride 1, 15 of 15; training ride 2, 9 of 19; training ride 3, 0 of 22\. [^]*\+6 seconds of oxygen\n\+32 seconds of energy/);
   game.update({reason: 'sure'});
   assert.ok(get('loops').hidden);
+});
+
+test('the words about the map show the picture that’s on its button, and a screen reader only gets the words', () => {
+  const {game, get} = page(), hint = get('hint'), find = document.querySelector;
+  const button = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8').match(/<svg class="opens".*<\/svg>/)[0];
+  document.querySelector = name => name === '#compass .opens' ? {outerHTML: button} : find(name);
+  try { game.update({phase: 'playing', hint: exploring.map, hinting: 'explore'}); } finally { document.querySelector = find; }
+  assert.ok(hint.innerHTML.includes(button) && /^<svg [^>]*aria-hidden="true"/.test(button));
+  assert.equal(hint.innerHTML.replace(button, '').replace(/\s+/g, ' '), 'Tap the map to see the way to shore');
 });
 
 test('words can have small pictures, and what was won stands out', () => {
