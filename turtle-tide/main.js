@@ -715,7 +715,8 @@ function summon(kind) {
   const [who,what] = callers[kind] ?? [];
   if (!who) return;
   const visitor = {faraway,encounters,pod,mates,flyers,harmless,tip,wall,litter,ships,visit}[who];
-  if (visitor.call) visitor.call(what);
+  // The pod's and the other turtles' `call` is for the parade, and takes something else.
+  if (visitor.call && who!=='pod' && who!=='mates') visitor.call(what);
   else visitor.wait = 1;
 }
 // Where each one of a kind is now, and where the ones live that only this file can find.
@@ -1215,10 +1216,10 @@ function enjoyRace() {
 function scenery(climbing) {
   const {current:group} = encounters, risky = race.daring || !!group && rules[group.kind].danger;
   if (!whales) tip.advance(swim,step,race.daring || rides.on || current.on || game.visiting || !!lesson?.on || group?.kind==='shark' || !tip.shark && distantShark());
-  if (!whales) harmless.advance(swim,{quiet:free(harmless),turn:turns.next==='harmless',alone:!giant(),
-    hurry:risky || race.on || rides.on || current.on || visited(),urgent:pressing(),climbing,air:air.level});
+  if (!whales) harmless.advance(swim,{quiet:calls('harmless',()=>free(harmless)),turn:wished('harmless') || turns.next==='harmless',alone:!giant(),
+    hurry:risky || race.on || rides.on || current.on || visited(),urgent:stops('harmless',pressing),climbing,air:air.level});
   // They're so far off that they can come while a pod or other turtles are with the turtle, but not as those arrive.
-  faraway.advance(swim,step,{quiet:free(harmless,pod,mates,litter,paddlers) && !giant() && !playing(8),turn:turns.next==='far',danger:risky,
+  faraway.advance(swim,step,{quiet:calls('faraway',()=>free(harmless,pod,mates,litter,paddlers) && !giant() && !playing(8)),turn:wished('faraway') || turns.next==='far',danger:risky,
     sharks:!parade.waiting && !group && !tip.shark && !harmless.sharks});
 }
 
@@ -1285,7 +1286,7 @@ const visited = ()=>visit.busy;
 // The two friendly divers. They only come when nothing else is about.
 function befriend(across,down) {
   const {state} = visit;
-  visit.advance(swim,{quiet:free(visit) && !reefLife.busy,turn:turns.next==='divers',urgent:pressing(),air:air.level,across,down});
+  visit.advance(swim,{quiet:calls('visit',()=>free(visit)) && !reefLife.busy,turn:wished('visit') || turns.next==='divers',urgent:stops('visit',pressing),air:air.level,across,down});
   if (visit.state===state) return;
   if (visit.state==='greeting') game.update({friends:game.friends+1});
   // Their radio crackles now and then.
@@ -1296,8 +1297,8 @@ function befriend(across,down) {
 // more has started.
 function frolic() {
   const {current:group} = encounters;
-  pod.advance(swim,{quiet:free(pod) && !looming(),turn:turns.next==='pod',
-    other:race.busy || rides.busy || current.on || visited() || gazing() || !!group && rules[group.kind].danger, urgent:hurried(), air:air.level, race:race.together,
+  pod.advance(swim,{quiet:calls('pod',()=>free(pod) && !looming()),turn:wished('pod') || turns.next==='pod',
+    other:race.busy || rides.busy || current.on || visited() || gazing() || !!group && rules[group.kind].danger, urgent:stops('pod',hurried), air:air.level, race:race.together,
     few:economy, narrow, calm:gentle.matches},(event,m)=>{
     const side = clamp(from(swim,m).side/5,-1,1);
     fx[event==='breath' ? 'blow' : 'splash'](m,'dolphin');
@@ -1306,10 +1307,12 @@ function frolic() {
 }
 
 // The other turtles that come to swim along. They wait until nothing else is about, as the dolphins do.
+let invited = false; // Ones asked for from the ocean book stay, with litter or a ship about.
 function meetUp() {
   const {current:group} = encounters;
-  mates.advance(swim,{quiet:free(mates) && !looming(),turn:turns.next==='mates',
-    other:race.busy || rides.busy || current.on || visited() || gazing() || litter.busy || ships.busy || !!group && rules[group.kind].danger, urgent:hurried(), air:air.level,
+  invited = wished('mates') || invited && mates.busy;
+  mates.advance(swim,{quiet:calls('mates',()=>free(mates) && !looming()),turn:wished('mates') || turns.next==='mates',
+    other:race.busy || rides.busy || current.on || visited() || gazing() || !invited && (litter.busy || ships.busy) || !!group && rules[group.kind].danger, urgent:stops('mates',hurried), air:air.level,
     few:economy, narrow},(event,m)=>fx.blow(m,'turtle'));
 }
 // A parade goes on through a breath, because all of them keep clear of the way up. Little oxygen still ends it at once.
@@ -1337,7 +1340,7 @@ function celebrate() {
 
 // The flying fish, which come in the open sea when nothing else is about.
 function glide() {
-  flyers.advance(swim,{quiet:free(harmless,litter),turn:turns.next==='flyers',air:air.level,few:economy,narrow},fx.flick);
+  flyers.advance(swim,{quiet:calls('flyers',()=>free(harmless,litter)),turn:wished('flyers') || turns.next==='flyers',air:air.level,few:economy,narrow},fx.flick);
 }
 
 // The whale that leaps out of the water, which comes when nothing else is about.
@@ -1366,7 +1369,7 @@ function present({x,depth,z}) {
 // The wall of jellyfish, which comes when nothing else is about. A pale one is food, but it isn't a fish, so it doesn't count towards the score or the lesson. Returns true
 // when the turtle is stung.
 function crowd(climbing) {
-  const stung = wall.advance(swim,{quiet:free(wall) && !encounters.current && !(faraway.near<60) && !harmless.sharks,turn:turns.next==='wall',few:economy,urgent:pressing(),climbing,air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
+  const stung = wall.advance(swim,{quiet:calls('wall',()=>free(wall) && !(faraway.near<60)) && !encounters.current && !harmless.sharks,turn:wished('wall') || turns.next==='wall',few:economy,urgent:stops('wall',pressing),climbing,air:air.level,tilt,fish:shoal.nearby,learnt:game.walls},(event,m)=>{
     if (event==='gone') return fx.swallowed(m);
     energy.feed(snack);
     audio.slurp();
@@ -1410,8 +1413,8 @@ function trash() {
 
 // A fishing ship, and the net that it may be pulling. A net holds the turtle under its hatch until the turtle swims up.
 function haul(up) {
-  const quiet = ships.trying ? !pressing() : unbothered(ships) && !giant();
-  ships.advance(swim,{quiet,turn:turns.next==='ships',air,up,still:gentle.matches,met:game.nets>0,reef:reefHere},event=>{
+  const quiet = ships.trying ? !pressing() : calls('ships',()=>unbothered(ships) && !giant());
+  ships.advance(swim,{quiet,turn:wished('ships') || turns.next==='ships',air,up,still:gentle.matches,met:game.nets>0,reef:reefHere},event=>{
     if (event==='over') fx.froth(player.body.position,ships.flows,economy ? 14 : 30,.6);
     else if (event==='snag') {
       energy.tire(trawling.tires);
@@ -1872,6 +1875,13 @@ function end({reason}) {
   transition('met',{reason});
 }
 
+// A visitor that's asked for from the ocean book doesn't wait its turn or for the sea to be quiet, only for danger to pass, or it may never
+// come. `who` is as in seek.js, and `usual` says whether it's quiet enough for one that hasn't been asked for.
+const wished = who=>callers[seek.kind]?.[0]===who;
+const calls = (who,usual)=>wished(who) ? !perilous() && !giant() : usual();
+// Words about other things don't send it away.
+const stops = (who,usual)=>wished(who) ? !!air.warning : usual();
+
 // Whose turn it is to look for room, out of everything that's due. Each dive starts with a great white and a ring. A rainbow fish is
 // next, once the turtle has the oxygen for a race. Until then it isn't due, or the rest would wait for something that can't come. A whale
 // shark and a ship each need the sea clear of whales, so they go ahead of them once.
@@ -1985,7 +1995,7 @@ function simulate(horizontal,vertical) {
   astonish(vertical<0);
   fx.wake({kind:'dolphin',members:pod.members});
   // Animals that are with the turtle, or a family of whales close by, are left in peace. Any other shark goes before a dangerous one is in view.
-  encounters.hold = turns.next!=='crossing' || !free() || faraway.near<25 || !!race.floating;
+  encounters.hold = !calls('encounters',()=>turns.next==='crossing' && free()) || faraway.near<25 || !!race.floating;
   encounters.whales = giant();
   encounters.friend = harmless.sharks && !encounters.early;
   encounters.tilt = tilt;

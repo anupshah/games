@@ -36,6 +36,7 @@ import { ReefShark } from '../life/reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../turtle/swim.js';
 import { extraAir, prize, rides, Rides, riding, starsFor } from '../rides/rides.js';
 import { hull, Trawler, words as netWords } from '../people/trawler.js';
+import { Seek } from '../dive/seek.js';
 import { offering, What } from '../screen/what.js';
 import { Turtles } from '../life/turtles.js';
 
@@ -4761,3 +4762,22 @@ test('a tap on the compass does nothing in the lesson or over “You’ve got it
   touch(game);
   assert.equal(game.phase(), 'playing');
 });
+
+for (const [kind,name] of [['net','a fishing net'],['humpback','a humpback whale'],['dolphin','a dolphin'],['ridley','another turtle'],['flyingfish','the flying fish'],
+  ['whaleshark','a whale shark'],['submarine','the submarine'],['moonjelly','the moon jellyfish']]) {
+  test(name+' that’s asked for from the ocean book comes, whatever else is swimming about', async t => {
+    t.mock.getter(Air.prototype, 'level', () => 90);
+    t.mock.getter(Litter.prototype, 'busy', () => true);
+    let came = false;
+    const animals = nearby => nearby.length>0;
+    const {advance} = Seek.prototype;
+    t.mock.method(Seek.prototype, 'advance', function(body, options, ...rest) { came ||= !!this.kind && animals(options.about(this.kind)); return advance.call(this, body, options, ...rest); });
+    t.after(() => delete globalThis.wardrobe);
+    const game = await load('?try=book&seed=7', {...seasoned, turtleTidePractice: '20'});
+    begin(game);
+    game.run(3);
+    wardrobe.seek(kind);
+    for (let i=0; i<30 && !came; i++) game.run(2);
+    assert.ok(came);
+  });
+}
