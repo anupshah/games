@@ -197,6 +197,7 @@ const ASSETS = [
   basePath + 'turtle-tide/screen/what.js',
   basePath + 'turtle-tide/dive/challenges.js',
   basePath + 'turtle-tide/dive/dives.js',
+  basePath + 'turtle-tide/dive/explore.js',
   basePath + 'turtle-tide/dive/guide.js',
   basePath + 'turtle-tide/dive/hints.js',
   basePath + 'turtle-tide/dive/homeward.js',

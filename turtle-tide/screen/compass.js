@@ -19,13 +19,15 @@ export function compass() {
     drawn[name] = value;
     change(value);
   }
-  return function({shown,angle},dt) {
+  // `calls` is while the words by the turtle ask the player to tap it.
+  return function({shown,angle,calls},dt) {
     alpha = clamp(alpha+(shown ? dt/showing.arrive : -dt/showing.leave),0,1);
     facing = Math.abs(angle)<(facing ? showing.strays : showing.facing);
     put('hidden',!alpha,hidden=>{ element.style.visibility = hidden ? 'hidden' : 'visible'; });
     if (!alpha) return;
     put('alpha',alpha.toFixed(2),value=>{ element.style.opacity = value; });
     put('turn',angle.toFixed(1),value=>{ element.style.setProperty('--turn',value+'deg'); });
+    put('calls',!!calls,value=>{ element.dataset.calls = value || ''; });
     put('facing',facing,value=>{ element.dataset.facing = value || ''; });
   };
 }

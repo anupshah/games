@@ -43,6 +43,7 @@ import { clearTrail, nudge, nudging, parts, person } from './turtle/nudge.js';
 import { stayFor } from './screen/reading.js';
 import { speech } from './screen/speech.js';
 import { message } from './screen/message.js';
+import { Explore } from './dive/explore.js';
 import { Hints, Invitation, befriending } from './dive/hints.js';
 import { finished, Lesson, links, steps } from './dive/lesson.js';
 import { lessonView } from './screen/lesson-view.js';
@@ -144,6 +145,7 @@ const drawGhost = turtleBodies(scene,sea.solid,player,1,true);
 // two friendly divers. `waves` starts beside a reef in the shallows, where everything sways, and `waves=0` with it or any
 // other link keeps the water still, to compare. `what` starts near an animal that soon has a "What is this?" box, and `bleached` in front of some white coral.
 // Any kind in curious-fish.js with `what=1`, and `challenge`, are the ones to try "Show me" with. A challenge's target can also be set for testing.
+// `explore` has the words that a new player gets after their last fish to learn with, about going deeper and the map.
 // `learn1` has the first dive of a new player, with the welcome and then the lesson in lesson.js. `learn2` and `learn3` are the same.
 // `shells` starts by a reef with one page to go before the first shell to win. `found=29`, `39`, `49` or `54` with it is for the others, and
 // `found=50` has them all to give at once. `shell` with any address puts that one on.
@@ -180,7 +182,7 @@ const bearing = params.has('heading') ? (Number(params.get('heading'))%360 || 0)
 const roomy = {x:-220,z:-580,heading:2,yaw:2}, remote = {x:62,z:-520,heading:.6,yaw:.6};
 const further = (at,back)=>({...at,x:at.x-back*Math.sin(at.heading),z:at.z+back*Math.cos(at.heading)});
 const [firstBank] = sandbanks.at, paddlersAhead = {x:firstBank.x,z:firstBank.z-27,heading:Math.PI,yaw:Math.PI};
-const starts = {parade:roomy, flashlight:roomy, comb:roomy, shells:{x:45,z:3,heading:0,yaw:0}, current:startBeside(), current2:startBeforeTurns(), course:roomy, ...Object.fromEntries(ways.map((_,i)=>['course'+(i+1),roomy])), litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, turtles:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
+const starts = {parade:roomy, flashlight:roomy, comb:roomy, shells:{x:45,z:3,heading:0,yaw:0}, current:startBeside(), current2:startBeforeTurns(), course:roomy, ...Object.fromEntries(ways.map((_,i)=>['course'+(i+1),roomy])), litter:roomy, bag:roomy, net:roomy, ship:roomy, people:paddlersAhead, dropped:paddlersAhead, whale:roomy, humpbacks:roomy, diver:{}, map:remote, places:remote, reef:{x:45,z:9,heading:0,yaw:0}, life:{x:45,z:3,heading:0,yaw:0}, reefshark:{x:45,z:4,heading:0,yaw:0}, nurse:{x:-79,z:-35,heading:0,yaw:0}, whaleshark:roomy, sunfish:roomy, submarine:roomy, explore:{}, wall:roomy, friends:{x:0,z:-470,heading:0,yaw:0}, what:further(startBy('lionfish'),4), bleached:bleaching.start, hello:{x:-400,z:-350,heading:0,yaw:0}, flyingfish:{x:-40,z:-290,heading:0,yaw:0}, waves:{x:-68,z:58,heading:1.45,yaw:1.45}, leap:roomy, ...Object.fromEntries(links.map(name=>[name,{}])), dolphinrace:roomy, deeprace:roomy, wreckrace:{x:0,z:-110,heading:-.45,yaw:-.45}, dolphins:{x:-40,z:-290,heading:0,yaw:0}, turtles:{x:-40,z:-290,heading:0,yaw:0}, octopus:{x:42.6,z:-14,heading:0,yaw:0}, challenge:{x:42.6,z:-14,heading:0,yaw:0}, wreck:{x:-17.7,z:-151.8,heading:-.7,yaw:-.7}, kelp:woods, otter:startBefore({x:grove.x+living.bed[0],z:grove.z+living.bed[1]},9,1.65), garibaldi:further(startBy('garibaldi'),8), urchin:startBefore(urchins[0],23,1.65)};
 const challengeTarget = params.get('try')==='challenge' && params.get('target');
 const challengeStarts = {kelp:{x:100,z:-70,heading:1.85,yaw:1.85},paddler:paddlersAhead,stingray:{x:98,z:1,heading:Math.PI,yaw:Math.PI},coral:{x:36,z:31,heading:0,yaw:0}};
 const opening = ()=>Object.assign(swimmer(),params.has('try') && (challengeStarts[challengeTarget] ?? starts[params.get('try')] ?? startBy(params.get('try')) ?? {x:80,z:-420,heading:0,yaw:0}));
@@ -233,7 +235,7 @@ let world; // The seed for what lives around the reefs.
 let strength = 0; // How many rings make the turtle stronger, out of the best try of each fast ride.
 const fullAir = ()=>capacity+extraAir(strength);
 const freshAir = (level=fullAir())=>new Air(level,fullAir());
-let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation;
+let air, energy, effort, shoal, encounters, faraway, tip, race, dare, homeward, guide, hints, praise, threat, taught, apart, parting, entering, inhaling, noseIn, visit, pod, mates, parade, harmless, flyers, leap, wall, dark, lesson, litter, paddlers, ships, rides, current, zap, turns, shoo, invitation, explore;
 let untouched = false; // Whether the sea is still as it was when the break began, so the dive can go on in it.
 // Everything that starts again with each dive.
 function renew(seed) {
@@ -279,6 +281,7 @@ function renew(seed) {
   challenge = new Challenges(encounters.seed,challengeTarget || params.get('try')==='challenge',game.practice>=guiding.enough);
   hints = new Hints();
   invitation = new Invitation();
+  explore = new Explore();
   lesson = learning() ? new Lesson({from:replaying || teaches ? 0 : game.learnt,all:replaying}) : null;
   if (lesson) showLesson ??= picture();
   had = 0;
@@ -306,7 +309,8 @@ if (values) {
   remember(game);
   // Start the lessons again, for trying the guide and the warnings.
   if (params.has('guide') || teaches) game.update({practice:0,jellyfish:0,shark:0,faces:0,hellos:0,walls:0});
-  if (teaches) game.update({welcomed:0});
+  if (teaches) game.update({welcomed:0,mapped:0});
+  if (params.get('try')==='explore') game.update({practice:guiding.enough-1,mapped:0});
   if (params.get('try')==='net') game.update({nets:0});
   if (rides.trying || (params.has('found') || params.has('what')) && !teaches || ['what','bleached','book','litter','bag','net','ship','people','dropped','challenge','flyingfish','leap','kelp','garibaldi','otter','urchin'].includes(params.get('try'))) game.update({practice:guiding.enough}); // They wait for the end of the lesson.
 }
@@ -617,6 +621,12 @@ function rest() {
   transition('paused',{reason:'',novice:novice(),next:log.next(game.score),map:{view:size=>chart.view({...swim,heading:swim.yaw},size),draw:(...where)=>model.draw(...where,swim,time),show:(...what)=>panel?.show(...what),redraw:()=>draw(0)}});
 }
 
+// Someone who opens it when they're asked to has learnt what it's for.
+function openMap() {
+  if (explore.opened()) game.update({mapped:1});
+  pause();
+}
+
 // Pause for the panel about the animal with a box.
 function ask() {
   if (game.phase!=='playing' || !wonder.subject) return;
@@ -772,7 +782,7 @@ play.disabled = false;
 document.querySelector('#finish').onclick = finish;
 document.querySelector('#pause').onclick = pause;
 // Tapping the compass pauses for the map. Not in the countdown, where pausing goes back to the start, or over the lesson or its praise.
-mapButton(document.getElementById('compass'),{press,slide,lift},()=>{ if (game.phase==='playing' && !lesson?.on && game.cue!==guiding.cheer) pause(); });
+mapButton(document.getElementById('compass'),{press,slide,lift},()=>{ if (game.phase==='playing' && !lesson?.on && game.cue!==guiding.cheer) openMap(); });
 document.querySelector('#again').onclick = relearn;
 if (testHost(location.hostname)) import('./screen/try-menu.js').then(({tryMenu})=>tryMenu());
 // A phone makes no click from a second finger while the first is steering, so lifting one off the button counts too.
@@ -1170,11 +1180,11 @@ const nearing = ()=>faraway.nearing || harmless.nearing;
 const whaling = ()=>faraway.kind==='humpbacks', distantShark = ()=>breeds.includes(faraway.kind);
 // Whether the turtle is swimming beside a whale, a whale shark or the submarine.
 const gazing = ()=>faraway.friend.with || faraway.members.some(m=>m.face) || harmless.gazing;
-// A new shell has to be read, so nothing starts over its card or just after it. One that's due also gets a while of quiet to show in.
+// A new shell and the words about the map have to be read, so nothing starts over them or just after a card. One that's due also gets a while of quiet to show in.
 const afterShell = 2, awaitShell = 10; // Seconds.
 let shellRead = 0, shellWait = 0; // The quiet left after a card, and how long a shell has waited for one.
 const owing = ()=>!novice() && due(filling.length,game.prizes).length>0;
-const hushed = ()=>shellRead>0 || owing() && (!!icon?.finding || shellWait<awaitShell);
+const hushed = ()=>!!explore.words || shellRead>0 || owing() && (!!icon?.finding || shellWait<awaitShell);
 // Whether nothing is going on now, so that something new can start. What's only due doesn't count, and nor does anything that's far off
 // or that has already gone past. `own` is the one that's asking, and any others that it doesn't mind.
 const free = (...own)=>idle(...own) && !gazing() && !crossing();
@@ -1573,6 +1583,16 @@ function invite() {
   hints.say('play',invitation.words);
 }
 
+// Tell a new player where to go next and what the map is for, straight after "You've got it!".
+function venture(quiet) {
+  if (!game.mapped) {
+    const clear = !novice() && cheer<=0 && !pressing() && !snagged() && !menaced() && !race.on && !race.words && !rides.busy && !current.on && !visited() && !gazing() && !effort.asks;
+    const ready = quiet && air.level>=asking.air && !invitation.words && !effort.look && !challenge.now && !wonder.subject && !icon.finding && !hushed();
+    if (explore.advance({ready,clear,map:homeward.shown,age:hints.from==='explore' && hints.text===explore.words ? hints.age : 0})) game.update({mapped:1});
+  }
+  hints.say('explore',explore.words);
+}
+
 function teach() {
   const met = encounters.current?.members.some(m=>m.visible || m.distance<guiding.animal) || alongside(guiding.animal).length || [...pod.members,...mates.members].some(m=>m.distance<guiding.animal)
     || harmless.whale.members.some(m=>m.distance<guiding.animal) || harmless.submarine.gazing || wall.busy || ships.busy || rides.busy || current.on;
@@ -1590,11 +1610,12 @@ function teach() {
   const {targets} = race;
   guide.advance(stilled(swim),targets ? {nearby:targets} : lesson?.treats.length ? {nearby:[...lesson.treats,...shoal.nearby]} : shoal,game.practice<guiding.enough,clear && !curiosity && !calling && !race.on && cheer<=0,step);
   // The arrow and its words wait while the turtle looks back.
-  tire(energy.level,clear && !visited() && !game.visiting,step);
+  tire(energy.level,clear && !visited() && !game.visiting && !explore.words,step);
   hints.say('guide',effort.look || effort.asks ? '' : guide.words);
   hints.say('whale',calling);
   hints.say('friend',visit.words);
   invite();
+  venture(clear && !calling);
   hints.say('parade',parade.words);
   hints.say('treat',race.words);
   hints.say('ride',rides.words);
@@ -1610,13 +1631,13 @@ function teach() {
 
 // Note the reefs and pillars the turtle passes, and which way the beach is. The compass
 // waits for anything the player has to read or act on. A turtle can swim home along the surface,
-// so only the breath itself hides it there. "Follow the arrow" must never seem to mean the compass.
+// so only the breath itself hides it there. "Follow the arrow" must never seem to mean the compass, and "Tap the map" does.
 function wayfind() {
   if ((search -= step)<=0) {
     search = charting.every;
     chart.look(swim);
   }
-  homeward.advance(swim,!lesson?.on && !entering && !air.warning && !game.breathing && !race.on && !rides.busy && !threat.target && !threat.near && !hints.text && !snagged()
+  homeward.advance(swim,!lesson?.on && !entering && !air.warning && !game.breathing && !race.on && !rides.busy && !threat.target && !threat.near && (!hints.text || hints.from==='explore') && !snagged()
     && !gazing()); // The view swings away from where the turtle's going.
 }
 
@@ -1699,7 +1720,7 @@ function curious(dt) {
     icon.tell(filling.length-fresh.length);
     if (added.length>first.length) icon.bounce();
   }
-  since = novice() ? 0 : since+dt;
+  since = novice() || explore.words ? 0 : since+dt;
   introduce(dt);
   suggest(sea,dt);
   const {x,y,z} = camera.position;
@@ -1979,7 +2000,7 @@ function frame(now) {
   if (!study) box.draw(wonder.subject,player.body.position,gentle.matches,dt,!glance.seeking && (glance.on ? !glance.leaving : glance.offered),looks);
   if (!study) card.draw(challenge,challenge.way(swim),dt,game.phase==='ready' && time>1,!!glance.sought || !!looks && glance.seeking,!!looks);
   point(effort.look || effort.asks ? '' : guide.way,guide.clear && game.phase==='playing',swim,player.body.position.y,showFish ? [...shoal.nearby,...race.fish] : [],time,dt,guide.target,encounters.current);
-  if (!study) show(homeward,game.phase==='countdown' ? 1 : dt);
+  if (!study) show({shown:homeward.shown,angle:homeward.angle,calls:explore.calls && hints.from==='explore'},game.phase==='countdown' ? 1 : dt);
   if (!study && swimming()) {
     const {near,side} = passing(swim);
     audio.stream(near,side);

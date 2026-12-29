@@ -84,7 +84,7 @@ test('something to tap that goes away by itself stays long enough to notice and 
 test('words by the turtle stay until they’ve been read, however soon their speaker stops', () => {
   const long = [parade.first.deeper, parade.follow].join(' ');
   // These go as soon as they're out of date. A ride's stars only stop early when the player presses Try again.
-  for (const from of ranks.filter(from => !['play', 'whale', 'stars', 'bite'].includes(from))) {
+  for (const from of ranks.filter(from => !['explore', 'play', 'whale', 'stars', 'bite'].includes(from))) {
     const hints = new Hints();
     hints.say(from, long);
     hints.advance(.1);

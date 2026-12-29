@@ -109,7 +109,7 @@ const real = [Air, Current, Danger, Effort, Encounters, Energy, Faraway, Guide, 
 test.beforeEach(() => real.forEach(([prototype, own]) => Object.defineProperties(prototype, own)));
 
 // Someone who has had the first lesson, and has read that they can swim with friendly animals and what fast rides are for. A test about a new player passes its own.
-const played = {turtleTideLearnt: '4', turtleTideJoined: '1', turtleTideCoached: '1'};
+const played = {turtleTideLearnt: '4', turtleTideJoined: '1', turtleTideCoached: '1', turtleTideMapped: '1'};
 let games = 0;
 async function load(search = '', saved = {}, since = 0) {
   const elements = new Map(), frames = [], events = {};
@@ -1563,7 +1563,7 @@ test('study views have no races', async t => {
 // What the compass was last told.
 function compassed(t) {
   const seen = {shown: false, angle: 0, count: 0};
-  globalThis.homed = ({shown, angle}) => Object.assign(seen, {shown, angle, count: seen.count+Number(shown)});
+  globalThis.homed = ({shown, angle, calls}) => Object.assign(seen, {shown, angle, calls, count: seen.count+Number(shown)});
   t.after(() => { delete globalThis.homed; });
   return seen;
 }
@@ -1589,6 +1589,34 @@ test('the compass is there from the shallows on, and hides for low oxygen and th
   }
   game.run(3);
   assert.ok(seen.shown);
+});
+
+test('the words about the map come after “You’ve got it!” with the compass showing, and tapping it opens the map', async t => {
+  for (const taps of [true, false]) {
+    const seen = compassed(t), game = await load('?try=explore&seed=2'), told = [];
+    let cheered = false, called = 0;
+    game.get('cue').append = beat => { cheered ||= /got it/.test(beat.dataset.cue); };
+    begin(game);
+    for (let i = 0; i < 700; i++) {
+      game.frame();
+      const text = game.get('hint').textContent;
+      if (text && text !== told.at(-1)) told.push(text);
+      if (!/Tap the map/.test(text)) { if (called) break; continue; }
+      assert.ok(cheered && seen.shown && seen.calls);
+      if (++called === 20 && taps) {
+        game.get('compass').on.click({detail: 0});
+        assert.equal(game.phase(), 'paused');
+        break;
+      }
+    }
+    assert.ok(called > 10, `${called} ${told}`);
+    assert.match(told.at(-2), /Go deeper/);
+    if (taps) {
+      begin(game);
+      game.run(3);
+    }
+    assert.ok(!seen.calls && !/Tap the map/.test(game.get('hint').textContent));
+  }
 });
 
 test('the compass hides for a dangerous animal, and not for a friendly one', async t => {
@@ -2719,7 +2747,7 @@ function taught(t) {
   t.after(() => { delete globalThis.lessoned; });
   return seen;
 }
-const nobodyYet = {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
+const nobodyYet = {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined, turtleTideMapped: undefined}, learnt = () => localStorage.getItem('turtleTideLearnt');
 
 test('a new player gets the lesson by themselves, once, and it holds back the guide', async t => {
   const seen = taught(t), guided = lesson(t), game = await load('', nobodyYet);
@@ -3645,7 +3673,7 @@ test('fewer rings than the best try change nothing, and nor does a ride that is 
 });
 
 test('a first game has no ring in the lesson, even when one is due', async t => {
-  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined});
+  const {game, seen} = await riders(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined, turtleTideMapped: undefined});
   begin(game);
   game.run(1);
   seen.rides.wait = 0;
@@ -4020,7 +4048,7 @@ test('the great current never takes the turtle with a shark or a ship about, or 
   put();
   game.run(.3);
   assert.ok(seen.current.on);
-  const learner = await drifters(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined});
+  const learner = await drifters(t, '', {turtleTideLearnt: undefined, turtleTideJoined: undefined, turtleTideCoached: undefined, turtleTideMapped: undefined});
   begin(learner.game);
   learner.game.run(6);
   learner.put();

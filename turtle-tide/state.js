@@ -4,7 +4,7 @@ import { starting } from './turtle/energy.js';
 export class GameState {
   #values = {
     phase:'ready', score:0, best:0, beat:null, air:capacity, full:capacity, energy:starting, rings:0, lastRide:0, loops:null, extra:0, stamina:0, race:0, racing:'', riding:'', ride:0, top:0, along:0, stars:0, retry:false, warning:'', breathing:false,
-    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, hellos:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, shell:'olive', prizes:0, night:'', paraded:0, snag:'', lost:0, visiting:'', asking:false, learning:'', novice:false, sound:true, music:true,
+    seconds:600, cue:'', hint:'', hinting:'', reason:'', place:0, next:null, aim:null, map:null, practice:0, jellyfish:0, shark:0, friends:0, faces:0, hellos:0, walls:0, bags:0, nets:0, learnt:4, welcomed:1, joined:1, coached:1, mapped:1, shell:'olive', prizes:0, night:'', paraded:0, snag:'', lost:0, visiting:'', asking:false, learning:'', novice:false, sound:true, music:true,
     tilting:true, tiltable:false, tilt:false, steering:'keys'
   };
   #watchers = new Map();
@@ -59,6 +59,8 @@ export class GameState {
   get joined() { return this.#values.joined; }
   // Whether the player has read what fast rides are for.
   get coached() { return this.#values.coached; }
+  // Whether the player has read where to go next and what the map is for.
+  get mapped() { return this.#values.mapped; }
   // The shell the player last put on or won, and the most pages in the ocean book that one has been given for.
   get shell() { return this.#values.shell; }
   get prizes() { return this.#values.prizes; }

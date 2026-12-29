@@ -587,7 +587,7 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   transform-origin: 0 0;
   position: relative;
   z-index: 1;
-  &:is([data-from=guide], [data-from=play], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
+  &:is([data-from=guide], [data-from=explore], [data-from=play], [data-from=whale], [data-from=friend], [data-from=wall]) { background: #0b6f8fd9; border: 2px solid #d5fbffcc; }
   &[data-from=treat] { max-width: 24em; }
   &[data-from=parade] { border: 3px solid #ffd34d; background: linear-gradient(#0a5a80, #063a5c); color: #fff3b0; }
   &:is([data-from=danger], [data-from=bite], [data-from=litter], [data-from=ship]) {
@@ -776,7 +776,14 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
     transform: rotate(var(--turn)) translateY(-134%) rotate(calc(-1*var(--turn)));
   }
   &[data-facing=true] .ahead { opacity: .75; }
+  /* While a new player is asked to tap it. */
+  &[data-calls=true] {
+    box-shadow: 0 0 0 4px #ffd34f, 0 0 24px 10px #ffd34fb3;
+    & .opens { background: #ffbd36; border: 2px solid white; color: #124455; scale: 1.35; }
+    @media (prefers-reduced-motion: no-preference) { animation: call 1s ease-in-out infinite; }
+  }
 }
+@keyframes call { 35% { scale: 1.1; } }
 /* "What is this?" beside an animal, with a thin bright line to a ring round it. what-box.js moves them. */
 #what, #rival {
   position: absolute;

@@ -87,6 +87,7 @@ export const groups = [
   ]],
   ['Lessons', [
     ['A new player’s first dive','try=learn1'],
+    ['Words about the map, after one fish','try=explore'],
     ['“What is this?” box','try=what'],
     ['Small challenge','try=challenge'],
     ['Find the kelp forest','try=challenge&target=kelp'],
