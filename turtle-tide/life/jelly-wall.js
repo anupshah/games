@@ -14,21 +14,22 @@ export const crowding = {
   first:[50,150], // and how far into the dive it comes.
   soon:.3, again:4, // The same when trying it, and how long after one the next comes.
   retry:.5, // The wait to look for room again.
-  air:45, // The least oxygen for it to come. The turtle is through it about 25 seconds later.
+  air:52, // The least oxygen for it to come. The turtle is through it about 30 seconds later.
   range:56, // It starts this far ahead, which the haze hides.
   turns:[0,.15,-.15,.3,-.3], // The other ways it tries, in radians, when there's no room straight ahead.
   deep:45, // The least depth of water,
   room:8, // and the least room round each column.
   drift:.12, // How fast all of it drifts to one side.
-  // Laid out in columns of stinging ones with an open lane between each two. Every lane goes all the
-  // way through, and up to the surface.
+  // Laid out in columns of stinging ones with an open lane between each two, up to the surface. The
+  // lanes of one row are half a lane to the side of those in the row before, so the turtle has to weave through.
   columns:8, lane:10, // How many columns, and from the middle of one to the middle of the next.
-  rows:4, row:8, // How many of those there are from front to back, and how far apart.
+  rows:7, row:8, // How many of those there are from front to back, and how far apart.
   weave:1.5, // How far the lanes bend to each side.
+  turnBack:.5, // How often the next row moves back the other way when it could go on. No row is more than half a lane from the middle.
   aim:3, // One lane is at most this far to the side of the way the turtle was going.
   levels:[5.8,12.4,19], // How deep the middle of each stinging one is. The water above and below is clear.
   loose:{side:.7,ahead:2,depth:1.1}, // How far each can be from its place.
-  missing:.1, // The share of places left empty,
+  missing:.2, // The share of places left empty,
   few:3, // and one in every so many of the rest on a slower phone.
   // The pale ones, in the lanes.
   reach:2.5, // The turtle draws in a pale one this close to its middle, from further away than it does a fish.
@@ -116,10 +117,10 @@ export class JellyWall {
       const at = (side,ahead)=>({x:turtle.x+sin*ahead+cos*side,z:turtle.z-cos*ahead+sin*side});
       const back = range+(rows-1)*row, open = (side,ahead)=>{ const p = at(side,ahead); return sandDepth(-p.z)>=deep && roomFor(p,room,32); };
       // The middle has to be open water. Further out, a column is left out where there's a reef.
-      if (![-1.5,-.5,.5,1.5].every(c=>[range,(range+back)/2,back,back+14].every(ahead=>open(c*lane,ahead)))) continue;
+      const through = [...Array.from({length:Math.ceil(rows/2)},(_,i)=>range+2*i*row),back+14];
+      if (![-1.5,-.5,.5,1.5].every(c=>through.every(ahead=>open(c*lane,ahead)))) continue;
       if (!clearLine(turtle,{...at(0,range),depth:turtle.depth})) continue;
-      const wet = Array.from({length:columns},(_,c)=>Math.abs(c+.5-columns/2)<2 || [range,back].every(ahead=>open((c+.5-columns/2)*lane,ahead)));
-      this.#fill(at,yaw,wet,few,fish);
+      this.#fill(at,yaw,open,few,fish);
       const way = this.#random()<.5 ? -1 : 1;
       this.#drift = [cos*way*crowding.drift,sin*way*crowding.drift];
       this.#way = [sin,-cos];
@@ -133,10 +134,16 @@ export class JellyWall {
   }
 
   // `few` leaves some out and moves none, so the gaps are always in the same places.
-  #fill(at,yaw,wet,few,fish) {
-    const {range,columns,lane,rows,row,weave,aim,levels,loose,missing,tasty,apart} = crowding, random = this.#random;
+  #fill(at,yaw,open,few,fish) {
+    const {range,columns,lane,rows,row,weave,turnBack,aim,levels,loose,missing,tasty,apart} = crowding, random = this.#random;
     const about = far=>far*(2*random()-1), shift = about(aim), turn = random()*6.28;
-    const bent = r=>shift+weave*Math.sin(turn+r*1.7);
+    const half = lane/2, moved = [0];
+    for (let r=1, way=random()<.5 ? -1 : 1; r<rows; r++) {
+      if (Math.abs(moved[r-1]+way*half)>half || random()<turnBack && !moved[r-1]) way = -way;
+      moved.push(moved[r-1]+way*half);
+    }
+    const bent = r=>shift+weave*Math.sin(turn+r*1.7)+moved[r];
+    const wet = Array.from({length:columns},(_,c)=>moved.map((_,r)=>open((c+.5-columns/2)*lane+bent(r),range+r*row)));
     const one = (side,ahead,level,size)=>({...at(side,ahead),level,scale:between(size,random()),phase:random()*6.28,yaw:random()*6.28,pitch:0,
       east:0,south:0,sunk:0,distance:Infinity});
     const gold = new Map(fish.map(f=>[f.id,f]));
@@ -144,13 +151,13 @@ export class JellyWall {
     const stinging = [], pale = [];
     for (let c=0; c<columns; c++) for (let r=0; r<rows; r++) for (const level of levels) {
       const m = one((c+.5-columns/2)*lane+bent(r)+about(loose.side),range+r*row+loose.ahead*(1+about(1)),level+about(loose.depth),[.9,1.08]);
-      if (random()>=missing && wet[c]) stinging.push(Object.assign(m,{row:r,slide:0,going:false,drift:[0,0],hurry:0,seen:0,visible:false,offsets:null,close:0}));
+      if (random()>=missing && wet[c][r]) stinging.push(Object.assign(m,{row:r,slide:0,going:false,drift:[0,0],hurry:0,seen:0,visible:false,offsets:null,close:0}));
     }
     // There's a lane outside the first and last columns too.
     for (let c=0; c<=columns; c++) for (let r=0; r<rows; r++) for (let i=0; i<tasty.lots; i++) {
       const m = one((c-columns/2)*lane+bent(r)+about(tasty.side),range+r*row+tasty.ahead*(1+about(1)),between(tasty.depth,(i+random())/tasty.lots),tasty.size);
       Object.assign(m,{yaw:yaw+about(.8),tip:.35+.4*random()}); // Tipped back, so its rings face a turtle on its way in.
-      if ((wet[c-1] || wet[c]) && stinging.every(s=>beside(m,s)>=apart)) pale.push(Object.assign(m,{eaten:0}));
+      if ((wet[c-1]?.[r] || wet[c]?.[r]) && stinging.every(s=>beside(m,s)>=apart)) pale.push(Object.assign(m,{eaten:0}));
     }
     const kept = (m,i)=>!few || i%crowding.few>0;
     const clear = m=>![...gold.values()].some(f=>Math.hypot(f.x-m.x,f.z-m.z)<crowding.fish && Math.abs(f.depth-m.level-1)<4);

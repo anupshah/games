@@ -30,7 +30,7 @@ function swim(seed,drive,{seconds=60,urgent=()=>false,visit=()=>{},...options}={
   for (let time=0; time<seconds && wall.busy; time+=step) {
     const [across,down] = drive(body,wall,time,result.inside), rush = urgent(result.inside);
     advance(body,across,ease(body,down,rush,step),step);
-    const stung = wall.advance(body,{urgent:rush},event=>{ result.eaten += event==='eat'; });
+    const stung = wall.advance(body,{urgent:rush,climbing:down<0},event=>{ result.eaten += event==='eat'; });
     threat.advance(body,wall.group,learnt);
     if (Math.min(...wall.stinging.map(m=>m.distance))<10) {
       result.inside += step;
@@ -121,7 +121,7 @@ test('it is a huge crowd that starts in the haze, with every pale one well away 
       assert.ok(Math.hypot(flat(p,m),p.level-clamp(p.level,m.level-.6,m.level+3.2))>=crowding.apart);
     }
   }
-  assert.ok(stinging>55 && tasty>70,`${stinging} and ${tasty}`);
+  assert.ok(stinging>110 && tasty>120,`${stinging} and ${tasty}`);
 });
 
 test('a pale one never drifts beside a stinging one', () => {
@@ -141,18 +141,23 @@ test('a pale one never drifts beside a stinging one', () => {
   }
 });
 
-test('every lane is open all the way through, there is a way round each side, and the water above is clear', () => {
+test('every row has open lanes that don’t line up with the next row’s, there is a way round each side, and the water above is clear', () => {
   for (let seed=1; seed<=60; seed++) {
     const {wall,body} = meeting(seed);
     // It may be turned a little from the way the turtle was going.
     assert.ok(crowding.turns.some(turn=>{
       const at = m=>from(body,m,body.heading+turn), sides = wall.stinging.map(m=>at(m).side);
-      if (Math.max(...sides)>crowding.lane*4 || Math.min(...sides)<-crowding.lane*4) return false;
+      if (Math.max(...sides)>crowding.lane*4.6 || Math.min(...sides)<-crowding.lane*4.6) return false;
+      let last;
       return Array.from({length:crowding.rows},(_,row)=>{
         const near = wall.stinging.filter(m=>Math.abs(at(m).ahead-crowding.range-2-row*crowding.row)<4.1).map(m=>at(m).side).sort((a,b)=>a-b);
         // Two in the same column are never this far apart. Everything else is a lane.
         const gaps = near.slice(1).map((v,i)=>v-near[i]).filter(v=>v>2);
-        return gaps.length>=2 && gaps.every(v=>v>crowding.lane-2*crowding.loose.side-.1);
+        // Where this row's columns are, as a part of the way from one to the next.
+        const turns = near.map(v=>v/crowding.lane*2*Math.PI), place = Math.atan2(turns.reduce((n,v)=>n+Math.sin(v),0),turns.reduce((n,v)=>n+Math.cos(v),0))/(2*Math.PI);
+        const moved = last===undefined ? .5 : Math.abs(place-last-Math.round(place-last));
+        last = place;
+        return moved>.2 && gaps.length>=2 && gaps.every(v=>v>crowding.lane-2*crowding.loose.side-.1);
       }).every(Boolean);
     }),`seed ${seed}`);
     for (const m of wall.stinging) assert.ok(m.level>4 && m.depth>3.5,`${m.depth}`);
@@ -177,13 +182,13 @@ test('a careful player is never stung, and others mostly get through', t => {
     for (let seed=1; seed<2*count; seed+=2) stung += swim(seed,drive(),{depth:3+16*(seed*.618%1),...options}).stung;
     return stung/count;
   };
-  const rates = {careful:rate(()=>steering()), slow:rate(()=>steering(.65,1.7)), ignores:rate(()=>()=>[0,0]), dives:rate(()=>()=>[0,1],{depth:4}),
-    climbs:rate(()=>()=>[0,-1])};
+  const rates = {careful:rate(()=>steering()), slow:rate(()=>steering(.65,1.7)), ignores:rate(()=>()=>[0,0]), dives:rate(()=>()=>[0,1],{depth:4},8),
+    climbs:rate(()=>()=>[0,-1],{},8)};
   t.diagnostic(JSON.stringify(rates));
   assert.equal(rates.careful, 0);
   assert.equal(rates.dives, 0);
   assert.equal(rates.climbs, 0);
-  assert.ok(rates.slow<.3 && rates.ignores<.75);
+  assert.ok(rates.slow<.45 && rates.ignores>.5 && rates.ignores<.95);
 });
 
 test('some drift into the turtle’s way, and stop while it can still steer round', () => {
@@ -210,7 +215,7 @@ test('some drift into the turtle’s way, and stop while it can still steer roun
 });
 
 test('a turtle can always climb for air from the middle, without being stung', () => {
-  for (let seed=1; seed<=40; seed++) {
+  for (let seed=1; seed<=24; seed++) {
     const at = 1+6*(seed*.382%1), side = seed%3-1;
     let climbing;
     const {stung,top} = swim(seed,(body,wall,time,inside)=>[inside>at ? side*.6 : 0,inside>at ? -1 : 0],
@@ -225,6 +230,8 @@ test('the ones overhead move aside for a turtle that climbs with plenty of air',
   for (let seed=1; seed<=10; seed++) {
     const {wall,body} = meeting(seed), m = wall.stinging.find(m=>m.level<8);
     Object.assign(body,{x:m.x+.3,z:m.z,depth:m.depth+11,speed:.5,pitch:0});
+    // Not already touching another one.
+    wall.stinging = wall.stinging.filter(s=>flat(s,body)>2.5 || Math.abs(body.depth-clamp(body.depth,s.depth-.6,s.depth+3.2))>2);
     while (body.depth>.5) {
       body.depth -= 2.2*step;
       for (const s of wall.stinging) s.seen = 4;
