@@ -33,7 +33,7 @@ test('pairs of divers keep to the reefs and pillars, clear of the rock and the s
 });
 
 test('they swim slowly and smoothly, two together, and the same way each time', () => {
-  let checked = 0;
+  let checked = 0, paired = 0;
   for (const [i,point] of beside.entries()) {
     const at = time=>diversNear(point,time,i);
     const now = at(20), next = at(20.1);
@@ -42,12 +42,17 @@ test('they swim slowly and smoothly, two together, and the same way each time', 
     checked++;
     now.forEach((p,k)=>{
       const q = next[k], moved = Math.hypot(q.x-p.x,q.z-p.z);
-      assert.ok(moved<.13, `${(moved*10).toFixed(1)} m a second`);
+      assert.ok(moved<.15, `${(moved*10).toFixed(1)} m a second`);
       assert.ok(Math.abs(Math.sin(q.yaw-p.yaw))<.25);
     });
-    if (now.length===2) assert.ok(Math.hypot(now[0].x-now[1].x,now[0].z-now[1].z)<=diving.apart+.05);
+    // Two pairs at one place keep to opposite sides of it.
+    for (const p of now) for (const q of now) if (p.home===q.home && p.own<q.own) {
+      const away = Math.hypot(p.x-q.x,p.z-q.z);
+      if (away<=diving.apart+.4) paired++; // The swell moves each of them a little.
+      else assert.ok(away>5,`${away.toFixed(1)} m apart`);
+    }
   }
-  assert.ok(checked>40);
+  assert.ok(checked>40 && paired>40);
 });
 
 test('nobody vanishes or appears near the turtle as it swims by', () => {

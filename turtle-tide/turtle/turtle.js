@@ -270,6 +270,10 @@ export function turtle(scene, solid) {
     const inhale = breath > exhaleDuration && breath < 1
       ? Math.sin(Math.PI*(breath-exhaleDuration)/(1-exhaleDuration)) : 0;
     head.rotation.set(p.headPitch + .09*inhale - .04*exhale,p.headYaw,p.headRoll);
+    // It shakes its head to get something off its neck.
+    const shake = caught?.neck ?? 0;
+    head.rotation.y += .3*shake*Math.sin(time*7.5);
+    head.rotation.z += .16*shake*Math.sin(time*7.5+1.1);
     head.position.x = p.headOut;
     head.position.y = .032+p.headLift;
     const gasp = worn*(.65+.35*Math.sin(time*gasping));
@@ -310,6 +314,8 @@ export function turtle(scene, solid) {
     set moment(at) { [phase,lastTime] = at; },
     // A point near the end of a front flipper, for what gets caught on it.
     tip: side => fins.find(f=>!f.rear && f.side===side).fin.localToWorld(end.set(.43*side,0,.13)),
+    // Round its neck, where the head turns.
+    neck: at => { at.position.copy(body.localToWorld(end.set(0,-.01,-.57))); head.getWorldQuaternion(at.quaternion); },
     // A little to one side, so bubbles don't cover its face when it looks back.
     mouth: side => head.localToWorld(lips.set(-.15*side,-.06,-.32)) };
 }

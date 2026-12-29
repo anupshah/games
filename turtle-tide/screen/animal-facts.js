@@ -233,16 +233,40 @@ export const facts = {
   ]},
   // Humans' rubbish. None of this is about the white coral, which has another cause.
   cup:{name:'Plastic cup', called:'a plastic cup', link:'Disposable_cup', says:[
-    ['Humans’ rubbish! In the sea, plastic breaks into bits that animals eat by mistake.','https://oceanservice.noaa.gov/facts/microplastics.html','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html'],
+    ['Humans’ rubbish! Over 700 kinds of animal have eaten plastic by mistake.','https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion'],
     ['Humans can help by using a cup again and again, and putting rubbish in a bin.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
   ]},
   shoe:{name:'Lost shoe', called:'a lost shoe', link:'Sneakers', says:[
-    ['Humans’ rubbish! Many shoes are plastic, which breaks into bits that animals eat.',wiki('Shoe'),'https://oceanservice.noaa.gov/facts/microplastics.html'],
+    ['Humans’ rubbish! A ship once lost thousands of shoes, and they drifted to beaches.',wiki('Hansa_Carrier')],
+    ['Litter gathers in the Great Pacific Garbage Patch. It’s spread out, not an island.','https://oceanservice.noaa.gov/facts/garbagepatch.html','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
     ['Humans can help by taking their things home from the beach.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
   ]},
   bag:{name:'Plastic bag', called:'a plastic bag', link:'Plastic_bag', says:[
     ['It looks like a jellyfish! Turtles eat bags by mistake, or get caught in them.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response'],
     ['Humans can help by using a bag again and again, and not letting it blow away.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  bottle:{name:'Plastic bottle', called:'a plastic bottle', link:'Plastic_bottle', says:[
+    ['Humans’ rubbish! Turtles bite floating bottles, because they mistake them for food.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles'],
+    ['Currents swirl litter into a huge part of the sea, the Great Pacific Garbage Patch.','https://oceanservice.noaa.gov/facts/garbagepatch.html','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
+    ['Humans can help by filling up the same bottle again and again.','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html']
+  ]},
+  can:{name:'Drink can', called:'a drink can', link:'Drink_can', says:[
+    ['Humans’ rubbish! Wind and rain can sweep litter from the land into the sea.','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html'],
+    ['Humans can help by recycling. An old can is made into something new, again and again.',wiki('Aluminium_recycling')]
+  ]},
+  wrapper:{name:'Crisp packet', called:'a crisp packet', link:'Food_packaging', says:[
+    ['Humans’ rubbish! Food wrappers are some of the litter that’s found most on beaches.','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html','https://marinedebris.noaa.gov/what-marine-debris/plastic'],
+    ['All seven kinds of sea turtle have eaten litter by mistake. It can make them ill.','https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion'],
+    ['Humans can help by taking their wrappers home.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  straw:{name:'Plastic straw', called:'a plastic straw', link:'Drinking_straw', says:[
+    ['Humans’ rubbish! A straw once got stuck in a turtle’s nose. Kind people took it out.',wiki('Drinking_straw')],
+    ['Humans can help by using a plastic straw only if they need one.','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html',wiki('Drinking_straw')]
+  ]},
+  rings:{name:'Six-pack rings', called:'a set of six-pack rings', link:'Six-pack_rings', says:[
+    ['They hold drink cans together. In the sea, animals get caught in the loops.','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
+    ['That’s very dangerous for a turtle, because it has to swim up to breathe.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
+    ['Humans can help by cutting every ring open, and then putting them in a bin.',wiki('Six-pack_rings')]
   ]},
   // The fishing ship and its net. Many people who fish take care, and only some nets have a hatch.
   ship:{name:'Fishing ship', called:'a fishing ship', link:'Fishing_trawler', says:[

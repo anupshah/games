@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Air, capacity } from '../turtle/air.js';
 import { ease } from '../turtle/catching.js';
-import { Litter } from '../people/litter.js';
+import { Litter, littering } from '../people/litter.js';
 import { nudge } from '../turtle/nudge.js';
 import { dropping, folk, frame, Paddlers, paddling, posing, waterAt } from '../people/paddlers.js';
 import { reefTop } from '../sea/reef-places.js';
@@ -21,7 +21,7 @@ function dive({seed=1,soon='people',at={x:bank.x,z:bank.z-27,heading:Math.PI},we
         carry(body,d.time);
         advance(body,d.across,ease(body,d.up,d.air.warning,step),step);
         d.air.advance(body.depth ? -body.depth : .062);
-        d.litter.advance(body,{calm:false,open:true,air:d.air,met:true,time:d.time},(event,p)=>events.push([event,p,d.time]));
+        d.litter.advance(body,{calm:false,open:true,air:d.air,met:{bag:true,rings:true},time:d.time},(event,p)=>events.push([event,p,d.time]));
         d.paddlers.advance(body,{welcome:d.welcome,calm:d.calm,litter:d.litter},(event,p,at)=>events.push([event,p,d.time,at,Math.hypot(at.x-body.x,at.z-body.z)]));
         const found = d.paddlers.touching(body).flat();
         if (found.length) nudge(body,found,!!d.air.warning || d.air.breathing,step);
@@ -197,7 +197,12 @@ test('in other dives there is often litter among them, never too much of it and 
     const d = dive({seed,soon:null});
     if (!d.paddlers.people.length) continue;
     visits++;
-    d.run(18,()=>assert.ok(d.litter.pieces.filter(p=>!p.spent).length<=dropping.most));
+    d.run(18,()=>{
+      const about = d.litter.pieces.filter(p=>!p.spent), drifted = about.filter(p=>p.lies);
+      assert.ok(about.length-drifted.length<=dropping.most && drifted.length<=dropping.strewn[1]);
+      // Only what's about to be picked up is ever near another piece.
+      for (const p of drifted) assert.ok(about.every(o=>o===p || Math.hypot(o.x-p.x,o.z-p.z)>littering.room-.6));
+    });
     dropped += named(d,'drop').length;
     picked += named(d,'pick').length>0;
   }

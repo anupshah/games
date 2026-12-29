@@ -1,14 +1,14 @@
 import { randomSource } from '../sea/outcrops.js';
 import { between, near, rise, sandbanks, sandDepth, sandHeight, turned } from '../sea/sand.js';
 import { flow } from '../sea/surge.js';
-import { clamp, from, smooth, step } from '../turtle/swim.js';
+import { clamp, deepest, from, smooth, step } from '../turtle/swim.js';
 
 // People paddling on the sandbanks near the beach, seen from under the water. They never go near the turtle on purpose: one
 // that's walking stops to let it by. Most of them only paddle. Now and then one drops some litter, and now and then
 // somebody picks a piece up. Every value about them is here. Distances are in metres and times in seconds.
 export const paddling = {
-  some:.85, // The share of sandbanks with people in one dive.
-  people:[4,6],
+  some:.95, // The share of sandbanks with people in one dive.
+  people:[7,10],
   size:1.5, // They're this much bigger than life. The turtle is nearly twice as big as a real one, so they look right beside it.
   seen:46, // They're in sight from this close to the middle of the bank,
   gone:54, // and have gone home once the turtle is this far away.
@@ -31,13 +31,15 @@ export const paddling = {
 // Dropping litter and picking it up.
 export const dropping = {
   some:.9, // The chance that anybody on a bank drops something in one visit.
-  most:3, // There are never more pieces than this in the water at once,
-  room:3, // and they're this far apart, so there's a way between them.
+  most:5, // Nobody drops any more while this many that people have dropped are still in the water.
+  strewn:[3,6], // This many have drifted out to the edge of the bank already,
+  edge:[8,18], deep:[2.4,5], // this far from the middle of it, in water this deep.
   lies:.75, // The chance that a piece or two were there already. Somebody picks the first one up.
   starts:30, sees:20, // Those are put there while the turtle is this far away, and the first is picked up once it's this near, where it can see.
-  bag:.25, // The chance that it's a bag.
+  catches:.3, // The chance that it's a bag or some rings, which can catch the turtle,
+  strews:.45, // and the same for each one at the edge.
   wait:[1.5,5], soon:1.2, // How long the turtle has been about before the first one, and the same when trying it.
-  again:[2.5,5], // How long after one the next comes.
+  again:[2,4], // How long after one the next comes.
   from:[8,17], // How far away the turtle has to be, so there's time to see it and steer round it,
   ahead:.8, // and this much of the way to it has to be straight ahead.
   late:6, // They keep hold of it if the turtle has come nearer than this by the time they'd let go.
@@ -59,7 +61,11 @@ export const folk = [
   {name:'gran', tall:1.6, wide:1.1, hips:1, belly:.3, skin:[.62,.42,.29], hair:[.74,.74,.76], long:true, suit:'suit', top:true, cloth:[.12,.15,.36], stripe:[.12,.15,.36]},
   {name:'big brother', tall:1.62, wide:.9, skin:[.27,.16,.11], hair:[.05,.04,.04], suit:'shorts', cloth:[.80,.30,.16], stripe:[.95,.86,.78]},
   {name:'girl', tall:1.34, wide:.92, child:true, skin:[.78,.55,.39], hair:[.16,.09,.05], long:true, suit:'tight', top:true, cloth:[.08,.42,.56], stripe:[.95,.45,.52], holds:'ball'},
-  {name:'grandad', tall:1.72, wide:1.08, belly:1, skin:[.96,.76,.65], hair:[.86,.86,.86], suit:'shorts', top:true, cloth:[.22,.25,.30], stripe:[.55,.60,.64]}
+  {name:'grandad', tall:1.72, wide:1.08, belly:1, skin:[.96,.76,.65], hair:[.86,.86,.86], suit:'shorts', top:true, cloth:[.22,.25,.30], stripe:[.55,.60,.64]},
+  {name:'aunt', tall:1.72, wide:.96, hips:1, skin:[.38,.23,.15], hair:[.08,.05,.04], long:true, suit:'tight', top:true, cloth:[.62,.16,.44], stripe:[.95,.80,.90]},
+  {name:'uncle', tall:1.86, wide:1.06, belly:.6, skin:[.90,.66,.52], hair:[.44,.22,.10], suit:'shorts', cloth:[.70,.16,.14], stripe:[.96,.93,.90]},
+  {name:'big sister', tall:1.6, wide:.88, skin:[.68,.45,.31], hair:[.10,.06,.05], long:true, suit:'swimsuit', top:true, cloth:[.06,.46,.44], stripe:[.06,.46,.44]},
+  {name:'little brother', tall:1.26, wide:.94, child:true, skin:[.52,.33,.22], hair:[.07,.05,.04], suit:'tight', top:true, cloth:[.16,.36,.74], stripe:[.92,.94,.96]}
 ];
 // A body, as shares of an adult's 1.75 metres.
 export const frame = {
@@ -284,7 +290,7 @@ export class Paddlers {
   near = 0; // How near the closest one is, from 0 when they can't be heard to 1 beside the turtle,
   side = 0; // and which side they're on, from -1 on the left to 1.
   closest = Infinity;
-  #seed; #soon; #left = []; #bank = null; #clock = 0; #drop = Infinity; #pieces = []; #again = 0; #lies = 0; #picker = null;
+  #seed; #soon; #left = []; #bank = null; #clock = 0; #drop = Infinity; #pieces = []; #again = 0; #lies = 0; #strewn = 0; #picker = null;
 
   // `soon` is 'people' or 'dropped' to try them.
   constructor(seed=1,soon) {
@@ -330,6 +336,7 @@ export class Paddlers {
       }
     }
     if (litter) {
+      if (this.#strewn) this.#strew(turtle,litter);
       this.#litter(turtle,calm,litter,on);
       this.#tidy(turtle,litter,on);
     }
@@ -398,6 +405,7 @@ export class Paddlers {
     this.#picker = null;
     const chance = random(), at = between(dropping.wait,random());
     this.#drop = this.#soon ? this.#soon==='dropped' ? dropping.soon : dropping.again[0] : chance<dropping.some ? at : Infinity;
+    this.#strewn = Math.round(between(dropping.strewn,random()));
     this.#lies = this.#soon ? Number(this.#soon==='people') : random()<dropping.lies ? 1+Math.floor(2*random()) : 0;
     this.random = random;
   }
@@ -420,7 +428,7 @@ export class Paddlers {
       && this.people.every(o=>o===p || gap(p,to,o,o.goal ?? o)>paddling.apart);
   }
 
-  // Somebody drops a cup or a bag, well ahead of the turtle and only where it can see it.
+  // Somebody drops something, well ahead of the turtle and only where it can see it.
   #litter(turtle,calm,litter,on) {
     const now = this.people.find(p=>p.job?.does==='drop');
     if (now) {
@@ -445,10 +453,10 @@ export class Paddlers {
       }
       return;
     }
-    if (!calm || this.#clock<this.#drop || litter.snag || this.#full(litter) || this.closest>dropping.from[1]) return;
+    if (!calm || this.#clock<this.#drop || litter.snag || this.#pieces.length>=dropping.most || this.closest>dropping.from[1]) return;
     const [least,most] = dropping.from, found = this.people.filter(p=>{
       const [x,,z] = this.#hand(p), {ahead,away:far} = from({...turtle,depth:0},{x,z,depth:0});
-      return !p.floats && !p.holds && !p.job && far>least && far<most && ahead>dropping.ahead*far && this.#apart(litter,{x,z});
+      return !p.floats && !p.holds && !p.job && far>least && far<most && ahead>dropping.ahead*far && litter.apart({x,z});
     });
     if (!found.length) return;
     // Whoever is most nearly straight ahead, so that it's in view on a tall screen too.
@@ -457,7 +465,7 @@ export class Paddlers {
     p.goal = null;
     p.busy = true;
     p.hand = 1;
-    p.job = {does:'drop',t:0,arm:0,at:this.#hand(p),kind:this.random()<dropping.bag ? 'bag' : 'cup'};
+    p.job = {does:'drop',t:0,arm:0,at:this.#hand(p),kind:litter.any(dropping.catches,this.random)};
   }
 
   #mine(piece,pick) {
@@ -465,8 +473,17 @@ export class Paddlers {
     this.#pieces.push(piece);
   }
   #later() { return this.#soon || this.random()<dropping.picks ? this.#clock+between(dropping.after,this.random()) : Infinity; }
-  #full(litter) { return litter.pieces.filter(p=>!p.spent).length>=dropping.most; }
-  #apart(litter,at) { return litter.pieces.every(p=>p.spent || away(p,at)>dropping.room); }
+  // What has drifted out to the edge of the bank, where the water is deeper. It's there before the turtle can see it.
+  #strew(turtle,litter) {
+    const bank = this.#bank, {random} = this;
+    for (let tries=0; tries<60 && this.#strewn; tries++) {
+      const a = 2*Math.PI*random(), far = between(dropping.edge,random()), at = {x:bank.x+1.4*far*Math.sin(a),z:bank.z-far*Math.cos(a)}, deep = waterAt(at.x,at.z);
+      if (deep<dropping.deep[0] || deep>dropping.deep[1] || away(at,turtle)<dropping.from[0] || !litter.apart(at) || this.people.some(p=>away(p,at)<2)) continue;
+      const depth = between([1.2,Math.max(1.2,deep-1)],random());
+      if (depth<=deepest(at) && litter.lay(litter.any(dropping.strews,random),{...at,depth})) this.#strewn--;
+    }
+    this.#strewn = 0;
+  }
 
   // Where a hand is when it's held out over the water.
   #hand(p) {
@@ -479,8 +496,8 @@ export class Paddlers {
     const near = this.people.filter(p=>!p.floats && !p.holds && !p.job).sort(()=>this.random()-.5);
     for (const p of near) for (let i=0; i<8; i++) {
       const a = p.yaw+(i%2 ? -1 : 1)*.5*i, far = .72*p.size+.5, x = p.x+far*Math.sin(a), z = p.z-far*Math.cos(a);
-      if (!p.fits(x,z) || this.people.some(o=>away(o,{x,z})<1) || !this.#apart(litter,{x,z})) continue;
-      const piece = litter.drop(this.random()<.7 ? 'cup' : 'shoe',{x,z});
+      if (!p.fits(x,z) || this.people.some(o=>away(o,{x,z})<1) || !litter.apart({x,z})) continue;
+      const piece = litter.drop(litter.any(0,this.random),{x,z});
       if (!piece) return;
       Object.assign(piece,{depth:piece.falls,falls:undefined,east:0,south:0});
       this.#mine(piece,this.#pieces.length ? this.#later() : 0);

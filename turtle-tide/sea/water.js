@@ -110,7 +110,7 @@ function lightField(uniforms) {
 
 // The people paddling, for the parts of the sea that they change: rings round their legs at the top of the water, and
 // their shadows on the sand. There are none anywhere else, so it costs nothing there.
-const most = 6;
+const most = 10;
 export const paddled = `
   uniform float waders;
   uniform vec3 wader[${most}]; // Where each is, and how big they are.

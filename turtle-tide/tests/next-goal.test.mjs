@@ -18,7 +18,7 @@ test('a shell that is a few finds off comes first, and is named', () => {
   assert.equal(closest(30-effort.ride,15,[]).kind,'shell'); // A tie goes to the shell.
   // A shell that's been won is never asked for again, and the last one stays a surprise.
   assert.equal(closest(29,30,done()).words,'Find 11 more for the Rainbow shell!');
-  assert.equal(closest(52,50,done()).words,'Find 3 more to have them all!');
+  assert.equal(closest(57,50,done()).words,'Find 3 more to have them all!');
 });
 
 test('with every ride finished, it asks for enough rings to add a whole second', () => {

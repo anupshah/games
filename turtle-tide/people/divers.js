@@ -11,13 +11,14 @@ import { clamp, rocksAround, smooth } from '../turtle/swim.js';
 // They keep so close to the rock that no race and no dangerous animal ever comes between
 // them and it, so they can be there at any time. Distances are in metres.
 export const diving = {
-  some:.62, // The share of places with a pair of divers in one dive.
+  some:.62, // The share of places with a pair of divers in one dive. A nurse shark only rests where there are none.
+  second:.85, long:44, // The chance of another pair, where the way round is at least this long. They swim on the far side of it.
   seen:44, // They're in sight from this close.
   out:1.75, // How far from the pillars they swim,
   depth:[4.5,9], // and how deep.
   speed:.75,
   apart:2.3, // Between the two of a pair.
-  most:8 // The most in the water at once. There are hardly ever more than 4, and leaving one out would show.
+  most:12 // The most in the water at once. There are hardly ever more than 8, and leaving one out would show.
 };
 // What the divers do when a turtle comes by, away from a meeting: look at it, smile and wave.
 export const greeting = {
@@ -67,10 +68,10 @@ export function diversNear(swim,time,seed=1) {
     if (random()>diving.some) return;
     const way = wayRound(place);
     if (!way) return;
-    const start = random()*way.length, back = random()<.5;
-    for (let i=0; i<2; i++) {
-      const on = along(way,start+(time*diving.speed-i*diving.apart),back), depth = on.depth+.35*i+.15*Math.sin(time*.5+i*2+start), p = afloat({...on,depth},time);
-      if (Math.hypot(p.x-swim.x,p.z-swim.z)<diving.seen) found.push({...p,depth,y:-depth,pitch:p.pitch+.05,phase:time*3.1+i*2+start,own:i,...greet(p,swim,i)});
+    const start = random()*way.length, back = random()<.5, pairs = way.length>=diving.long && random()<diving.second ? 2 : 1;
+    for (let k=0; k<pairs; k++) for (let i=0; i<2; i++) {
+      const on = along(way,start+k*way.length/2+(time*diving.speed-i*diving.apart),back), depth = on.depth+.35*i+.15*Math.sin(time*.5+i*2+start), p = afloat({...on,depth},time);
+      if (Math.hypot(p.x-swim.x,p.z-swim.z)<diving.seen) found.push({...p,depth,y:-depth,pitch:p.pitch+.05,phase:time*3.1+i*2+start,own:i,home:place,...greet(p,swim,i)});
     }
   }
   banks.forEach((_,k)=>{

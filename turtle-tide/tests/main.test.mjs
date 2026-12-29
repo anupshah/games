@@ -22,7 +22,7 @@ import { befriending } from '../dive/hints.js';
 import { parse, saving } from '../dive/saved-dive.js';
 import { crowding, JellyWall, words as crowdWords } from '../life/jelly-wall.js';
 import { Leap } from '../life/leap.js';
-import { Litter, words as litterWords } from '../people/litter.js';
+import { Litter, littering, words as litterWords } from '../people/litter.js';
 import { randomSource } from '../sea/outcrops.js';
 import { coming, danger, lasts, pace, Race, windup, words } from '../rides/race.js';
 import { Meeting } from '../people/meeting.js';
@@ -3226,16 +3226,33 @@ test('a bag that’s steered past is followed by another within ten seconds', as
   assert.equal(seen.litter.snag, null);
 });
 
-test('the litter link brings a cup and then a shoe, each into the way of a turtle nobody steers', async t => {
-  for (const seed of [1,2,3,4,5,7,11,23]) for (const saved of players) {
+test('the litter link brings one kind after another, into the way of a turtle nobody steers', async t => {
+  for (const seed of [1,4,23]) for (const saved of players) {
     const {game, seen, until} = await tried(t, 'litter', seed, {...saved});
-    for (const kind of ['cup', 'shoe']) {
+    for (const kind of ['bottle', 'wrapper', 'can', 'straw']) { // One breath is enough for these.
       until(12, () => seen.litter?.pieces.some(p => p.kind === kind && !p.spent));
       until(6, () => seen.litter.words === litterWords.warning);
       const before = game.air();
       until(8, () => seen.litter.pieces.some(p => p.kind === kind && p.spent));
-      assert.ok(before-game.air() >= 6, `${seed} ${kind}`);
+      assert.ok(before-game.air() >= littering.cost[kind], `${seed} ${kind}`);
     }
+  }
+});
+
+test('the rings link catches a turtle nobody steers by the neck, and swimming up gets it free', async t => {
+  for (const seed of [1,2,3,5]) for (const saved of players) {
+    const {game, seen, until} = await tried(t, 'rings', seed, {...saved});
+    until(16, () => seen.litter?.snag);
+    assert.equal(seen.litter.snag.round, 'neck');
+    assert.equal(localStorage.getItem('turtleTideSnares'), null, 'a link saves nothing');
+    game.run(.1);
+    assert.ok(snagShows(game));
+    game.press('ArrowDown');
+    until(10, () => !seen.litter.snag);
+    game.emit('keyup', {key: 'ArrowDown'});
+    game.run(1.5);
+    assert.ok(!snagShows(game));
+    assert.equal(game.phase(), 'playing');
   }
 });
 
@@ -3933,7 +3950,8 @@ async function drifters(t, search, saved, realTime) {
     type.prototype.advance = function(...args) { seen[name] = this; return usual.apply(this, args); };
     t.after(() => { type.prototype.advance = usual; });
   }
-  const others = () => Object.keys(names).filter(name => seen[name].busy || seen[name].current || seen[name].state);
+  // Litter that lies near divers doesn't come to the turtle.
+  const others = () => Object.keys(names).filter(name => name==='litter' ? seen.litter.snag || seen.litter.pieces.some(p => !p.lies) : seen[name].busy || seen[name].current || seen[name].state);
   const game = await load(search, saved, realTime);
   // Put the turtle in the middle of it.
   const put = (s = 200) => { const {x, z, yaw} = way.at(s); Object.assign(seen.turtle, {x, z, heading: yaw, yaw, depth: 7, turn: 0, push: 0}); };

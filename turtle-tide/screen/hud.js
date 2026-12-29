@@ -274,7 +274,7 @@ export function bindHUD(game,study) {
     notice.append(show);
   }
   game.watch('warning',warnOf);
-  // A bag on a flipper, or a net, has its own words under the bars, with the same little picture of which way to drag or
+  // A bag or some rings that have caught the turtle, or a net, have its own words under the bars, with the same little picture of which way to drag or
   // tilt. The red edge stays steady.
   function snagOf() {
     const caught = !!game.snag;

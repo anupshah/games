@@ -5,7 +5,7 @@ export const shells = [
   {name:'night', at:30, called:'Glowing'},
   {name:'rainbow', at:40, called:'Rainbow'},
   {name:'gold', at:50, called:'Golden'},
-  {name:'star', at:55, called:'Golden star', secret:true} // The book only shows it once it's won, so 50 never looks like too few.
+  {name:'star', at:60, called:'Golden star', secret:true} // The book only shows it once it's won, so 50 never looks like too few.
 ];
 // Night dives are won with the glowing shell, which looks its best then.
 export const nights = count=>owned(count).some(s=>s.name==='night');

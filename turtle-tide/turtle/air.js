@@ -49,7 +49,7 @@ export class Air {
     return taken*step;
   }
 
-  // One step's worth more, while a bag has hold of a flipper.
+  // One step's worth more, while a bag or some rings have hold of the turtle.
   drain() {
     if (!this.breathing) this.#remaining = Math.max(0,this.#remaining-1);
   }

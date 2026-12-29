@@ -29,7 +29,7 @@ test('each challenge has a few short words, and a picture', () => {
     assert.ok(words.length <= 28 && words.split(' ').length <= 5 && !/[–—!?.]/.test(words), kind);
     assert.ok(entries[kind] || kind === 'sand', kind);
     assert.ok(count || kind === 'sand' || near < within[0] && within[0] < within[1], kind);
-    assert.ok(!['white', 'tiger', 'mauve', 'bag', 'net', 'hatch'].includes(kind));
+    assert.ok(!['white', 'tiger', 'mauve', 'bag', 'rings', 'net', 'hatch'].includes(kind));
   }
   const html = readFileSync(new URL('../../turtle-tide.html', import.meta.url), 'utf8');
   for (const [, id] of readFileSync(new URL('../screen/challenge-card.js', import.meta.url), 'utf8').matchAll(/getElementById\('(\w+)'\)/g)) assert.ok(html.includes(`id="${id}"`), id);
@@ -180,7 +180,7 @@ test('a returning swimmer only gets an early challenge for a missing page', () =
 
 test('a challenge never sends the turtle towards a dangerous animal or through a wall', () => {
   const turtle = swim();
-  for (const kind of ['white','tiger','mauve','bag','net','hatch']) {
+  for (const kind of ['white','tiger','mauve','bag','rings','net','hatch']) {
     const hazard = {...whale,kind,z:turtle.z-15};
     assert.ok(!chances(turtle, sea(hazard), []).some(c=>c.kind===kind));
     if (kind!=='hatch') assert.ok(!chances(turtle, sea(hazard,whale), []).some(c=>c.kind==='humpback'));

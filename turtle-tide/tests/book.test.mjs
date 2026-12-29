@@ -89,17 +89,17 @@ test('the book can explain itself, and how to play covers each way of steering',
 
 test('the count goes up to 50, and then to every page', () => {
   assert.deepEqual(goals, [15, 30, 40, 50]);
-  assert.equal(all.length, 55);
+  assert.equal(all.length, 60);
   assert.deepEqual(goal(0), {next: 15, left: 15, of: 50});
   assert.deepEqual(goal(15), {next: 30, left: 15, of: 50});
   assert.deepEqual(goal(49), {next: 50, left: 1, of: 50});
-  assert.deepEqual(goal(50), {next: 55, left: 5, of: 55});
-  assert.deepEqual(goal(54), {next: 55, left: 1, of: 55});
-  assert.deepEqual(goal(55), {next: 55, left: 0, of: 55});
+  assert.deepEqual(goal(50), {next: 60, left: 10, of: 60});
+  assert.deepEqual(goal(59), {next: 60, left: 1, of: 60});
+  assert.deepEqual(goal(60), {next: 60, left: 0, of: 60});
   assert.match(page(12, 0).words, /^Find 3 more for the .+ shell!$/); // The book says it by its bar.
-  assert.equal(page(50, 0).words, 'Find 5 more to have them all!');
-  assert.equal(page(55, 0), undefined);
-  assert.equal(words.some(55, goal(55).of), 'You’ve found all 55!');
+  assert.equal(page(50, 0).words, 'Find 10 more to have them all!');
+  assert.equal(page(60, 0), undefined);
+  assert.equal(words.some(60, goal(60).of), 'You’ve found all 60!');
 });
 
 test('only the first three finds after the turtle are shown going into the book', () => {

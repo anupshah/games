@@ -65,7 +65,7 @@ export const asking = {
   fish:3 // What the turtle gets.
 };
 const homely = ['seahorse','moray','puffer','lionfish','boxfish','garibaldi'];
-const dangerous = {white:26,tiger:26,mauve:12,bag:8,net:12};
+const dangerous = {white:26,tiger:26,mauve:12,bag:8,rings:8,net:12};
 const forestPages = ['kelp','garibaldi','otter','urchin'];
 const missingForest = seen=>forestPages.filter(kind=>!seen(kind)).length;
 const sandy = {deepest:12, least:4, near:.8}; // Only over shallow sand, from this far above it.

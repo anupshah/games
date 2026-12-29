@@ -17,7 +17,7 @@ export const rules = [
   ['<path d="M12 6Q8 3 3 4v14q5-1 9 2 4-3 9-2V4q-5-1-9 2v14"/>','Every animal you meet goes in your book. Find more to win shells!','book'],
   ['<path d="m3 6 6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14m6-12v14"/>','Tap the compass to see the map.','map'],
   ['<path d="M12 3 22 20H2Z"/><path d="M12 9v5m0 3v.1"/>','If you see this sign, swim away!','danger'],
-  ['<path d="M12 11V2M8 6l4-4 4 4M3 12q9 4 18 0M4 13q1 7 8 9 7-2 8-9M7 14l8 7m2-7-8 7"/>','Caught in a net or a bag? Swim up to get free!','net']
+  ['<path d="M12 11V2M8 6l4-4 4 4M3 12q9 4 18 0M4 13q1 7 8 9 7-2 8-9M7 14l8 7m2-7-8 7"/>','Caught in a net, a bag or some rings? Swim up to get free!','net']
 ];
 
 const item = ([icon,text,kind])=>'<li data-kind="'+kind+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+icon+'</svg><span>'+text+'</span></li>';

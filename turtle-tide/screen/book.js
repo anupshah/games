@@ -25,7 +25,7 @@ export const places = {
   ]}
 };
 export const entries = {...facts,...places};
-export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral','kelp','cup','shoe','bag','ship','net','hatch'].includes(kind))],['Things and places',['submarine','coral','kelp','wreck',...Object.keys(places),'ship','net','hatch','cup','shoe','bag']]];
+export const pages = [['Animals',order.filter(kind=>!['wreck','submarine','coral','kelp','cup','shoe','bag','bottle','can','wrapper','straw','rings','ship','net','hatch'].includes(kind))],['Things and places',['submarine','coral','kelp','wreck',...Object.keys(places),'ship','net','hatch','bottle','cup','can','wrapper','straw','shoe','bag','rings']]];
 export const all = pages.flatMap(([,kinds])=>kinds);
 
 // The ones found so far, given the kinds met and the ids of the places on the map. Finding any wreck counts as seeing one, and so does finding the kelp.
@@ -106,6 +106,11 @@ export const clues = {
   submarine:['open','It’s yellow, with bright lights and a friendly driver.'],
   cup:['open','Somebody dropped it, and now it tumbles about. Don’t bump it!'],
   shoe:['open','It belongs on a foot, but it’s drifting in the sea.'],
+  bottle:['sand','People drink water from it. Look near the beach.'],
+  can:['sand','It’s round and shiny, and it once had fizzy pop in it.'],
+  wrapper:['sand','Somebody ate a snack out of this and let it blow away.'],
+  straw:['open','It’s long and thin and stripy, and it has a bend in it.'],
+  rings:['sand','Six circles that once held some drinks together. Keep away!'],
   bag:['open','It floats like a jellyfish, but it has two handles. Keep away!'],
   ship:['top','Look up for a big dark shape, and listen for a low rumble.'],
   net:['open','It has orange floats along the top. Look, but swim around it!'],

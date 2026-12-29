@@ -36,6 +36,7 @@ const poses = {
   coral:{wide:4.4, turn:0, above:24, up:.3}, hill:{wide:5.6, turn:0, above:20, up:.3}, wreck:{wide:40, turn:-50, above:22, up:-4.5}, submarine:{wide:5, turn:-50, above:10},
   trader:{wide:43, turn:-65, above:28, up:-3.5}, galleon:{wide:40, turn:-105, above:14, up:-4.5}, jars:{wide:25, turn:-40, above:30, up:-2.5},
   cup:{wide:1.75, turn:0, above:8, up:.14}, shoe:{wide:1.5, turn:0, above:6}, bag:{wide:2.15, turn:0, above:4, up:.12},
+  bottle:{wide:1.9, turn:0, above:8}, can:{wide:1.75, turn:0, above:22}, wrapper:{wide:1.9, turn:0, above:6}, straw:{wide:1.85, turn:0, above:6}, rings:{wide:2.2, turn:0, above:10},
   ship:{wide:33, turn:-58, above:-6, up:2.2}, net:{wide:21, turn:150, above:16, up:-2.2}, hatch:{wide:5.4, turn:200, above:30, up:-1.6},
   flashlight:{wide:.46, turn:-118, above:4}, comb:{wide:1.5, turn:-70, above:10},
   banner:{wide:1.8, turn:-110, above:4, up:.17} // It has a long streamer on its back.
@@ -139,7 +140,7 @@ export function portraits(renderer,sea,landscape,player) {
       };
     }),
     kelp:grows, urchin:grows,
-    cup:litter, shoe:litter, bag:litter, ship:trawls, net:trawls, hatch:trawls,
+    cup:litter, shoe:litter, bag:litter, bottle:litter, can:litter, wrapper:litter, straw:litter, rings:litter, ship:trawls, net:trawls, hatch:trawls,
     turtle:()=>stage('turtle',scene=>m=>{
       scene.add(player.body);
       player.pose({x:0,z:-400,depth:8,heading:m.yaw,yaw:m.yaw,turn:0,pitch:.12,speed:3,push:0,agile:1},time,0,0,calm);

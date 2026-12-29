@@ -1,9 +1,100 @@
 import * as THREE from 'three';
+import { declare, pool, sculpt } from '../sculpt.js';
 
-// The cup, the shoe and the plastic bag. Each is turned to show its side to the camera, so that its shape is clear
+// How the litter in litter.js is drawn. Each piece is turned to show its side to the camera, so that its shape is clear
 // however it tumbles. Sizes are in metres, about two or three times
 // bigger than life so they read on a phone, as the turtle is nearly twice as big as a real one.
-const sizes = {cup:.5, shoe:.55, bag:.9};
+const sizes = {cup:.5, shoe:.55, bag:.9, bottle:.72, can:.56, wrapper:.62, straw:.72, rings:1};
+// How far each turns over as it drifts. The ones that only rock stay the way up that they're known by.
+const rocks = {shoe:.5, bag:.25, wrapper:.6, rings:.4};
+const many = 16; // The most of one kind at once.
+
+// The kinds there can be a lot of are each one shape in one draw. A colour's fourth number is 1 where it's clear plastic, and 2 where it's the creased packet, which is painted in `look`.
+const loop = .17, across = 2*loop+.012; // The rings: from the middle of one to its edge, and from one to the next.
+const shapes = {
+  bottle() {
+    const s = sculpt(), clear = [.80,.93,.97,1], label = [.10,.42,.78], pale = [.93,.96,.97], cap = [.10,.30,.68];
+    const round = (rows,paint,sides=18)=>s.tube(rows.map(([y,r])=>[[0,y,0],[r,0,0],[0,0,r]]),sides,paint);
+    round([[-.5,.085],[-.49,.135],[-.46,.158],[-.4,.162],[-.375,.146],[-.35,.162],[-.31,.162],[-.285,.146],[-.26,.162],[-.2,.162],[.13,.162],[.17,.16],[.22,.145],[.28,.112],[.33,.075],[.36,.056],[.42,.054]],clear);
+    round([[-.2,.16],[-.199,.169],[-.13,.169],[-.129,.169],[.05,.169],[.051,.169],[.12,.169],[.121,.16]],p=>p[1]>-.1295 && p[1]<.0505 ? label : pale);
+    round([[.355,.05],[.356,.072],[.372,.072],[.373,.05]],cap,14);
+    round([[.392,.05],[.393,.07],[.48,.068],[.495,.055],[.5,.01]],cap,14);
+    return s.geometry();
+  },
+  // A drink can that somebody has squeezed in the middle.
+  can() {
+    const s = sculpt(), red = [.80,.10,.12], white = [.95,.94,.90], metal = [.74,.78,.80], dark = [.16,.18,.20];
+    const rows = [[-.5,.19],[-.49,.225],[-.44,.262],[-.439,.262],[-.3,.265],[-.14,.265],[-.139,.265],[-.05,.262],[.04,.262],[.129,.265],[.13,.265],[.3,.265],[.41,.262],[.411,.262],[.46,.225],[.49,.225],[.5,.215],[.485,.2],[.484,.03]];
+    s.tube(rows.map(([y,r])=>{
+      const dent = .07*Math.exp(-(((y-.02)/.13)**2));
+      return [[dent*.6,y,0],[r-dent,0,0],[0,0,r+dent*.3]];
+    }),20,(p,_,t)=>{
+      const y = rows[Math.round(t*(rows.length-1))][0];
+      return y<-.4395 || y>.4105 ? metal : y>-.1395 && y<.1295 ? white : red;
+    });
+    s.ball([.05,.492,.02],[.075,.008,.05],dark,10,4); // The hole to drink from, and the tab.
+    s.ball([-.06,.5,0],[.075,.01,.04],metal,8,4);
+    return s.geometry();
+  },
+  // An empty crisp packet, puffed out in the middle, with crimped ends. One is torn open.
+  wrapper() {
+    const s = sculpt(), wide = 10, high = 14;
+    const crease = (i,j)=>{ const n = Math.sin(i*12.9898+j*78.233)*43758.5453; return n-Math.floor(n)-.5; };
+    for (const face of [1,-1]) {
+      const corners = [], joins = [];
+      for (let j=0; j<=high; j++) for (let i=0; i<=wide; i++) {
+        const u = 2*i/wide-1, v = j/high, rim = i===0 || i===wide, end = j<2 || j>high-2;
+        const puff = end ? 0 : .11*Math.sqrt(Math.max(0,1-u*u))*Math.sin(Math.PI*(v*.86+.07));
+        const x = u*(.35-.035*Math.sin(Math.PI*v))+(rim ? 0 : .02*crease(i,j)), torn = j===high ? .05*crease(i,3)-.05*(1-u*u) : 0;
+        corners.push([x+.03*Math.sin(v*4),v-.5+torn,face*(puff+(rim || end ? 0 : .035*crease(i+face,j)))+(end ? .014*(i%2 ? 1 : -1) : 0)+.05*Math.sin(v*3+u)]);
+        if (i<wide && j<high) { const a = j*(wide+1)+i, b = a+wide+1; joins.push(...(i+j)%2 ? [a,a+1,b+1,a,b+1,b] : [a,a+1,b,a+1,b+1,b]); }
+      }
+      s.patch(corners,[1,1,1,2],joins);
+    }
+    return s.geometry();
+  },
+  // A bendy straw with red stripes.
+  straw() {
+    const s = sculpt(), line = new THREE.CatmullRomCurve3([[-.03,-.5,0],[0,-.2,0],[.0,.12,0],[.02,.25,0],[.09,.33,0],[.3,.4,0]].map(p=>new THREE.Vector3(...p))), long = 72, rings = [];
+    for (let i=0; i<=long; i++) {
+      const t = i/long, {x,y,z} = line.getPointAt(t), way = line.getTangentAt(t), pleats = t>.62 && t<.76 && i%2 ? 1.3 : 1, r = .034*pleats;
+      rings.push([[x,y,z],[way.y*r,-way.x*r,0],[0,0,r]]);
+    }
+    s.tube(rings,8,(p,_,t)=>Math.floor(t*long/6)%2 ? [.90,.14,.16] : [.97,.96,.92]);
+    return s.geometry();
+  },
+  // The six rings that hold a pack of drinks together, a little curled.
+  rings() {
+    const s = sculpt(), plastic = [.86,.95,.99], sides = 26, curl = (x,y)=>.07*Math.sin(x*3.4+y*2.6)+.10*y*y;
+    for (const i of [-.5,.5]) for (const j of [-1,0,1]) {
+      const [cx,cy] = [i*across,j*across];
+      s.tube(Array.from({length:sides+1},(_,k)=>{
+        // Each is a little square, as they're pressed out of one sheet. It starts where it's joined to the next, which hides the seam.
+        const a = (i<0 ? 0 : Math.PI)+k*2*Math.PI/sides, u = Math.cos(a), v = Math.sin(a), r = loop*(1+.05*Math.cos(4*a+Math.PI)), x = cx+r*u, y = cy+r*v;
+        return [[x,y,curl(x,y)],[.021*u,.021*v,0],[0,0,.012]];
+      }),6,plastic);
+    }
+    // The webs between them.
+    for (const [x,y,w,h] of [...[-.5,.5].map(j=>[0,j*across,.075,.075]),...[-1,0,1].map(j=>[0,j*across,.03,.06]),...[-.5,.5].flatMap(i=>[-.5,.5].map(j=>[i*across,j*across,.06,.03]))]) {
+      s.patch([[x-w,y,curl(x-w,y)],[x,y-h,curl(x,y-h)],[x+w,y,curl(x+w,y)],[x,y+h,curl(x,y+h)]],plastic,[0,1,2,0,2,3]);
+    }
+    return s.geometry();
+  }
+};
+const look = `
+  vec3 eye = normalize(cameraPosition-world), n = normalize(norm);
+  float edge = 1.-abs(dot(n,eye)), shine = pow(max(0.,dot(reflect(-eye,n),normalize(sun))),18.);
+  float creased = step(1.5,part.x), clear = part.x*(1.-creased);
+  vec3 face = normalize(cross(dFdx(world),dFdy(world)));
+  // Creased foil is flat facets, each with its own shade.
+  float middle = length(local.xy*vec2(1.,.92)), crimped = smoothstep(.405,.41,abs(local.y));
+  vec3 packet = mix(vec3(.98,.46,.12),mix(vec3(.97,.94,.97),vec3(.52,.16,.68),smoothstep(.185,.19,middle)),smoothstep(.13,.135,middle));
+  packet = mix(packet,vec3(.80,.84,.88)*(.8+.2*sin(local.x*150.)),crimped);
+  vec3 paint = mix(tint,packet,creased)*mix(1.,.62+.62*abs(dot(face,normalize(vec3(.5,.7,.6)))),creased);
+  colour = mix(lit(paint),paint,.5)+vec3(.55,.62,.62)*shine*(1.-.8*night);
+  colour += clear*vec3(.20,.24,.24)*edge*edge;
+  glows = .32;
+  float cover = mix(1.,min(1.,.40+.55*edge*edge+.6*shine),clear);`;
 
 export function litterBodies(scene,solid) {
   // Dull colours, shaded by the same light as everything else in the sea.
@@ -134,25 +225,48 @@ export function litterBodies(scene,solid) {
     return g;
   }
 
+  const pools = Object.fromEntries(Object.entries(shapes).map(([kind,shape])=>{
+    const geometry = shape();
+    if (!geometry.attributes.marks) geometry.setAttribute('marks',new THREE.Float32BufferAttribute(new Float32Array(geometry.attributes.position.count*2),2));
+    const p = pool(scene,solid,geometry,many,look,'part = marks;',false), {material} = p.mesh;
+    declare(material,'attribute vec2 marks;\nvarying vec2 part;','varying vec2 part;');
+    if (kind==='bottle') {
+      material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(immerse(colour),cover)');
+      Object.assign(material,{transparent:true,side:THREE.FrontSide});
+      p.mesh.renderOrder = 2;
+    }
+    p.mesh.layers.set(1); // Too small to look for in the reflection.
+    return [kind,p];
+  }));
   const makers = {cup,shoe,bag}, spare = {cup:[],shoe:[],bag:[]}, shown = new Map();
-  const caught = .62; // How big the bag is on a flipper, so that it doesn't hide the turtle.
-  const hook = new THREE.Vector3(), held = new THREE.Vector3();
+  // How big what has caught the turtle is, so that it doesn't hide the turtle, and the point of it that's on the turtle.
+  const caught = {bag:.62, rings:.9}, holds = {bag:side=>[-.24*side,.58,0], rings:side=>[-across/2*side,across,0]};
+  const hook = new THREE.Vector3(), held = new THREE.Vector3(), round = new THREE.Object3D(), leans = new THREE.Quaternion(), lean = new THREE.Euler();
   function take(kind) {
+    if (pools[kind]) return new THREE.Object3D(); // Only where it is.
     const group = spare[kind].pop() ?? makers[kind]();
     group.rotation.order = 'YXZ';
     scene.add(group);
     group.visible = true;
     return group;
   }
+  function put(kind,group) {
+    if (!pools[kind]) return;
+    group.updateMatrix();
+    pools[kind].add({matrix:group.matrix});
+  }
+  function clear() { for (const p of Object.values(pools)) p.clear(); }
+  function done() { for (const p of Object.values(pools)) p.done(); }
   for (const kind in makers) spare[kind].push(makers[kind]()); // Ready before the first one is needed.
 
   return {
-    // `snag` is litter.js's, and `tip` finds a point near the end of a flipper. `still` is for reduced motion.
-    draw(pieces,snag,camera,swim,tip,time,still) {
+    // `snag` is litter.js's, and `player` finds a point near the end of a flipper, and its neck. `still` is for reduced motion.
+    draw(pieces,snag,camera,swim,player,time,still) {
+      clear();
       for (const [piece,group] of shown) if (!pieces.includes(piece)) {
         group.visible = false;
         scene.remove(group);
-        spare[group.userData.kind].push(group);
+        spare[group.userData.kind]?.push(group);
         shown.delete(piece);
       }
       for (const p of pieces) {
@@ -160,40 +274,55 @@ export function litterBodies(scene,solid) {
         if (!group) {
           shown.set(p,group = take(p.kind));
           group.userData.kind = p.kind;
+          group.rotation.order = 'YXZ';
         }
-        // A bag that has slipped off stays the size it was on the flipper.
-        group.scale.setScalar(p.slipped ? p.size*caught/sizes.bag : p.size);
+        // One that has slipped off stays the size it was on the turtle.
+        group.scale.setScalar(p.slipped ? p.size*caught[p.kind]/sizes[p.kind] : p.size);
         if (p===snag?.piece) {
-          // Caught: a handle is over the flipper's tip, and the bag hangs outward and behind, so the flipper shows.
-          const at = tip(snag.side), grow = caught, flap = still ? 0 : .08*Math.sin(time*2.1);
-          group.rotation.set(-.75,-swim.yaw-.35*snag.side+flap,.3*snag.side);
-          hook.set(-.24*snag.side,.58,0).multiplyScalar(grow).applyEuler(group.rotation);
-          held.set(at.x,at.y,at.z).sub(hook);
+          const grow = caught[p.kind], flap = still ? 0 : .08*Math.sin(time*2.1), {side} = snag;
+          if (snag.round==='neck') {
+            // One ring is round the neck. The rest stand up behind the head and to one side, where they show from behind.
+            player.neck(round);
+            lean.set(.5+flap,.12*side,-.62*side+Math.PI);
+            group.quaternion.copy(round.quaternion).multiply(leans.setFromEuler(lean));
+            held.copy(round.position);
+          } else {
+            // A handle or a ring is over the flipper's tip, and the rest hangs outward and behind, so the flipper shows.
+            const at = player.tip(side);
+            group.rotation.set(-.75,-swim.yaw-.35*side+flap,.3*side);
+            held.set(at.x,at.y,at.z);
+          }
+          held.sub(hook.set(...holds[p.kind](side)).multiplyScalar(grow).applyQuaternion(group.quaternion));
           // It slides there from where it was touched.
           if (group.userData.snag!==snag) {
             group.userData.snag = snag;
             group.userData.from = group.position.clone().sub(held);
           }
           const left = Math.max(0,1-snag.age/.35)**2;
-          group.scale.setScalar(grow+(p.size*sizes.bag-grow)*left);
+          group.scale.setScalar(grow+(p.size*sizes[p.kind]-grow)*left);
           group.position.copy(held).addScaledVector(group.userData.from,left);
+          put(p.kind,group);
           continue;
         }
         group.scale.multiplyScalar(sizes[p.kind]);
         const {x,depth,z} = p.at, turned = p.turned*(still ? .25 : 1);
         group.position.set(x,-depth,z);
-        // A cup turns right over. A shoe and a bag only rock, so they stay the way up that they're known by.
         group.rotation.set(.22*Math.sin(turned*.6),Math.atan2(camera.position.x-x,camera.position.z-z)+.4*Math.sin(turned*.45+p.phase),
-          p.kind==='cup' ? turned*.42 : (p.kind==='shoe' ? .5 : .25)*Math.sin(turned*.55));
+          rocks[p.kind] ? rocks[p.kind]*Math.sin(turned*.55) : turned*.42);
+        put(p.kind,group);
       }
+      done();
     },
     // Alone, for its picture in "What is this?".
     portrait(kind,y) {
-      const group = shown.get(kind) ?? take(kind);
+      const group = shown.get(kind) ?? take(kind), [size,lift,turn,roll] = {bag:[.9,.1,0,.08], bottle:[1.2,0,0,-.5], can:[1,0,.5,-.3], wrapper:[1.1,0,.35,-.2], straw:[1.2,0,0,-.35], rings:[1.1,0,.45,-.5]}[kind] ?? [1,0,0,.2];
       shown.set(kind,group);
-      group.position.set(0,kind==='bag' ? y+.1 : y,0);
-      group.scale.setScalar(kind==='bag' ? .9 : 1);
-      group.rotation.set(.1,0,kind==='bag' ? .08 : .2);
+      group.position.set(0,y+lift,0);
+      group.scale.setScalar(size);
+      group.rotation.set(.1,turn,roll);
+      clear();
+      put(kind,group);
+      done();
     }
   };
 }
