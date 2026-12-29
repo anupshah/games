@@ -86,7 +86,7 @@ const stubs = {
   './screen/what-box.js': 'export const whatBox = (camera, open) => { globalThis.asked = open; return {sees: () => true, draw(...args) { globalThis.boxed?.(...args); }}; };',
   './screen/challenge-card.js': 'export const challengeCard = () => ({draw(...args) { globalThis.carded?.(...args); }});',
   './screen/book-icon.js': `export const peeking = {stays: 6}; export const bookIcon = open => { document.getElementById('book').addEventListener('click', open); return globalThis.booked = {counts: [], finds: [], drops: 0, finding: false, ready: true, tell(n) { this.counts.push(n); }, hush(on) { this.hushed = on; }, bounce() { this.bounces = (this.bounces ?? 0)+1; }, fly() {}, peek() { return false; },
-    find(picture, called, then, says, offer) { this.finding = true; this.offer = offer; this.asking = !!offer && !!globalThis.slowly; this.finds.push(called || says); this.arrive = () => { this.finding = this.asking = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = this.asking = false; }}; };`,
+    find(picture, called, then, says, offer, show, asks) { this.button = show && {asks: asks ?? 'Show me', press: show}; this.finding = true; this.offer = offer; this.asking = !!offer && !!globalThis.slowly; this.finds.push(called || says); this.arrive = () => { this.finding = this.asking = false; then(); }; if (!globalThis.slowly) this.arrive(); }, drop() { if (this.finding) this.drops++; this.finding = this.asking = false; }}; };`,
   './screen/what-panel.js': `export const whatPanel = (portraits, known, places, wardrobe) => {
     globalThis.wardrobe = wardrobe;
     globalThis.met = known;
@@ -4781,3 +4781,20 @@ for (const [kind,name] of [['net','a fishing net'],['humpback','a humpback whale
     assert.ok(came);
   });
 }
+
+test('what has just been found can be read about from the words that say so, when the camera can’t go to it', async t => {
+  t.mock.getter(Air.prototype, 'level', () => 90);
+  t.after(() => delete globalThis.wardrobe);
+  const game = await load('?try=book&seed=7', {...seasoned, turtleTidePractice: '20'});
+  begin(game);
+  game.run(3);
+  wardrobe.seek('net');
+  const book = globalThis.booked;
+  for (let i=0; i<60 && book.button?.asks!=='Tell me more'; i++) game.run(2);
+  assert.equal(book.button?.asks, 'Tell me more');
+  book.button.press();
+  assert.equal(game.phase(), 'paused');
+  assert.equal(globalThis.shown, 'net');
+  globalThis.shut();
+  assert.equal(game.phase(), 'countdown');
+});

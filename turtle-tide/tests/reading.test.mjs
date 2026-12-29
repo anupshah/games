@@ -72,7 +72,7 @@ test('something to tap that goes away by itself stays long enough to notice and 
     seek: [[asking.stays-closeup.asks], ['Show me']],
     nightfall: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
     later: [[evening.stays], [[words.won(shells.slice(2,3)), evening.yes, evening.no].join(' ')]],
-    peek: [[peeking.stays], ['Show me']],
+    peek: [[peeking.stays], ['Show me', 'Tell me more']],
     retry: [[riding.offers], ['Try again Your best try counts']]
   };
   const buttons = file('../turtle-tide.html').replace(/<dialog[\s\S]*?<\/dialog>/g, '').match(/<button[^>]*>/g).map(tag => tag.match(/ id="([^"]+)"/)?.[1]);

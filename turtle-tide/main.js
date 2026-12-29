@@ -1769,12 +1769,22 @@ function introduce(dt) {
   };
   const animal = onShow(kind), show = animal && (()=>lookAt(animal));
   if (animal) animal.found = true;
+  // What the camera can't go to can still be read about.
+  const tell = facts[kind] && (()=>readAbout(kind)), offered = show || tell, asks = show ? words.peek : words.more;
   // The camera turns to what was asked for by itself, or it's easy to miss among the coral.
   if (kind===sought) {
-    icon.find(picture,'',done,words.found(called));
+    icon.find(picture,'',done,words.found(called),null,animal ? null : tell,words.more);
     if (animal) peek = animal;
   }
-  else icon.find(picture,called,done,undefined,null,show);
+  else icon.find(picture,called,done,undefined,null,offered,asks);
+}
+// Pause for the panel about something that has just been found.
+function readAbout(kind) {
+  if (game.phase!=='playing') return;
+  if (!session.pause()) return clock();
+  transition('paused',{learning:kind});
+  audio.mute();
+  panel.show(kind,{dive:true,then:carryOn});
 }
 // The shells won since the last one was given. They wait for the finds that won them to be in the book.
 const winning = ()=>fresh.length ? [] : due(filling.length,game.prizes);

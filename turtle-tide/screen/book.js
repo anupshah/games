@@ -128,6 +128,7 @@ export const words = {
   fresh:'New in your ocean book!',
   shadow:'What is this?',
   peek:'Show me',
+  more:'Tell me more',
   seek:'Show me the way',
   unseek:'Stop showing me',
   found:called=>'You found '+called+'!',
