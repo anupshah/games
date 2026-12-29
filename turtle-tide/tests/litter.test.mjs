@@ -4,7 +4,7 @@ import { Air, capacity } from '../turtle/air.js';
 import { placesNear } from '../sea/areas.js';
 import { banks } from '../sea/banks.js';
 import { diversNear } from '../people/divers.js';
-import { around, Litter, littering, words } from '../people/litter.js';
+import { around, Litter, littering, struggle, words } from '../people/litter.js';
 import { randomSource } from '../sea/outcrops.js';
 import { advance, carry, deepest, roomFor, step, swimmer } from '../turtle/swim.js';
 
@@ -15,14 +15,14 @@ const open = (depth=8,heading=0)=>({...swimmer(420,80,depth,heading)});
 // The turtle, its air and the litter, stepped as main.js steps them.
 function dive({depth=8,heading=0,air=capacity,soon,seed=1,body=open(depth,heading)}={}) {
   const litter = new Litter(seed,soon), events = [];
-  const d = {body,litter,air:new Air(air),events,time:0,up:0,across:0,calm:true,open:true,spared:false,divers:undefined,met:{bag:true,rings:true},
+  const d = {body,litter,air:new Air(air),events,time:0,up:0,across:0,calm:true,open:true,spared:false,hush:false,divers:undefined,met:{bag:true,rings:true},
     run(seconds,until) {
       for (let i=0; i<steps(seconds); i++) {
         d.time += step;
         carry(d.body,d.time);
         advance(d.body,d.across,d.up,step);
         d.air.advance(d.body.depth ? -d.body.depth : .062);
-        litter.advance(d.body,{calm:d.calm,open:d.open,spared:d.spared,divers:d.divers,air:d.air,met:d.met,time:d.time},(event,p)=>events.push([event,p.kind]));
+        litter.advance(d.body,{calm:d.calm,open:d.open,spared:d.spared,hush:d.hush,divers:d.divers,air:d.air,met:d.met,time:d.time},(event,p)=>events.push([event,p.kind]));
         if (!d.air.level || until?.()) return true;
       }
       return false;
@@ -148,6 +148,71 @@ test('rings use up oxygen three times as fast, and only as fast as usual once th
   assert.ok(Math.abs(d.time-from-littering.spares.rings)<.1,`${d.time-from}`);
 });
 
+test('only the litter close by makes room when a piece catches the turtle', () => {
+  const d = dive({depth:12}), {x,z,depth} = d.body;
+  d.run(.1);
+  const close = d.litter.lay('can',{x:x+4,z:z-3,depth}), far = d.litter.lay('can',{x:x+14,z:z-10,depth});
+  assert.ok(d.put('rings') && d.run(2,()=>d.litter.snag));
+  assert.deepEqual([close.spent,far.spent],[true,false]);
+  d.run(3);
+  assert.ok(d.litter.pieces.includes(far));
+});
+
+test('the turtle fights to get free, and turns round to look at the player, without going anywhere else', () => {
+  const d = snagged({depth:12},{},'rings'), free = dive({depth:12});
+  let fought = 0, looked = 0, first;
+  d.run(6,()=>{
+    const {fight,look} = d.litter.flipper;
+    assert.ok(fight>=0 && fight<=1 && look>=0 && look<=1);
+    fought = Math.max(fought,fight);
+    if (look===1) { looked += step; first ??= d.litter.snag.age; }
+  });
+  free.run(d.time);
+  assert.ok(fought>.95 && first>struggle.thrash && first<struggle.thrash+struggle.turns+.1,`${fought} ${first}`);
+  assert.ok(looked>struggle.looks-.1 && looked<struggle.looks+.1,`${looked}`);
+  assert.deepEqual([d.body.x,d.body.depth,d.body.heading],[free.body.x,free.body.depth,free.body.heading]);
+});
+
+test('one that is caught at the top of the water still struggles for a while, and uses no more oxygen once it breathes', () => {
+  const d = snagged({depth:1.5},{},'rings');
+  d.up = -1;
+  assert.ok(d.run(3,()=>d.air.breathing));
+  assert.ok(d.litter.snag);
+  assert.ok(d.run(littering.holds+1,()=>!d.litter.snag));
+  assert.ok(d.time>=littering.holds);
+  assert.ok(d.air.level>capacity-2,`${d.air.level}`);
+  // It's calm again soon after.
+  d.run(2);
+  assert.deepEqual([d.litter.flipper.fight,d.litter.flipper.look],[0,0]);
+});
+
+test('while the player finds out what happened, nothing new comes or says anything, and what is touched floats away', () => {
+  const d = dive();
+  d.hush = true;
+  d.run(.1);
+  for (const kind of ['rings','bottle']) assert.ok(d.put(kind));
+  const {level} = d.air;
+  d.run(.5);
+  assert.deepEqual([d.litter.snag,d.litter.words,d.litter.lost,named(d,'snag'),named(d,'bump')],[null,'',0,0,0]);
+  assert.ok(level-d.air.level<.6 && d.litter.pieces.every(p=>p.spent));
+  d.run(100);
+  assert.equal(d.litter.pieces.length,0);
+});
+
+test('among a lot of litter the sign points at each piece, and the words come only now and then', () => {
+  const d = dive(), {x,z,depth} = d.body, times = [];
+  let pointed = 0;
+  d.run(.1);
+  for (let i=1; i<=6; i++) assert.ok(d.litter.lay('bottle',{x:x+1.7*(i%2 ? 1 : -1),z:z-14*i,depth}));
+  d.run(25,()=>{
+    pointed += step*Number(!!d.litter.target);
+    if (d.litter.words===words.warning && !d.said) times.push(d.time);
+    d.said = d.litter.words===words.warning;
+  });
+  assert.ok(pointed>8,`${pointed}`);
+  assert.ok(times.length>=2 && times.length<=3 && times.every((t,i)=>!i || t-times[i-1]>littering.quiet),times.join());
+});
+
 test('nothing catches the turtle again straight after it gets free', () => {
   const d = snagged({depth:3},{},'rings');
   d.up = -1;
@@ -268,7 +333,7 @@ test('a dropped piece falls from the surface to where it was asked for', () => {
   assert.equal(piece.depth,4);
 });
 
-test('most dives have a few pieces of every kind, and never too many', t => {
+test('most dives have a few pieces out at sea, of every kind but the rings, and never too many', t => {
   const counts = [], kinds = Object.fromEntries(Object.keys(littering.radius).map(k=>[k,0]));
   for (let seed=1; seed<=200; seed++) {
     const d = dive({seed,body:open(8,0)}), seen = new Set();
@@ -288,7 +353,8 @@ test('most dives have a few pieces of every kind, and never too many', t => {
   t.diagnostic(`in 3 minutes: none ${share(n=>!n).toFixed(2)}, two or more ${share(n=>n>1).toFixed(2)}, mean ${mean.toFixed(1)}, ${JSON.stringify(kinds)}`);
   assert.ok(share(n=>!n)>.03 && share(n=>!n)<.2);
   assert.ok(share(n=>n>1)>.6);
-  assert.ok(Object.values(kinds).every(n=>n>10));
+  // Those are only ever near people.
+  assert.ok(Object.entries(kinds).every(([kind,n])=>kind==='rings' ? !n : n>10));
   assert.ok(counts.every(n=>n<=littering.most));
 });
 
@@ -327,11 +393,11 @@ test('a piece that somebody has picked up goes once the turtle is far away, even
   assert.deepEqual(d.litter.pieces,[]);
 });
 
-test('no more than two bags and two sets of rings come in one dive, however they come', () => {
+test('only so many bags and sets of rings come in one dive, however they come', () => {
   for (const kind of catchers) {
     const d = dive();
     d.run(.1);
-    for (let i=0; i<littering.each; i++) assert.ok(i ? d.litter.lay(kind,{x:0,z:0,depth:4}) : d.put(kind,{side:15}));
+    for (let i=0; i<littering.each[kind]; i++) assert.ok(i ? d.litter.lay(kind,{x:0,z:0,depth:4}) : d.put(kind,{side:15}));
     assert.equal(d.put(kind,{side:15}),null);
     assert.equal(d.litter.lay(kind,{x:0,z:0,depth:4}),null);
     for (let i=0; i<200; i++) assert.notEqual(d.litter.any(1),kind);
@@ -342,7 +408,7 @@ test('no more than two bags and two sets of rings come in one dive, however they
       d.air = new Air(capacity);
       for (const p of d.litter.pieces) seen.add(p);
     });
-    for (const kind of catchers) assert.ok([...seen].filter(p=>p.kind===kind).length<=littering.each,`seed ${seed}`);
+    for (const kind of catchers) assert.ok([...seen].filter(p=>p.kind===kind).length<=littering.each[kind],`seed ${seed}`);
   }
 });
 

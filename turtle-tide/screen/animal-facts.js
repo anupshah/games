@@ -286,6 +286,27 @@ export const facts = {
   ]}
 };
 // The order in the ocean book, which is in book.js with the clues.
+// The box that asks "Why is litter a problem?" comes once the turtle has got free of some litter, and among a lot of it. What it says fits
+// what has just happened. These aren't in the ocean book. `picture` is what the panel shows, and the rest is as above.
+const why = 'Why is litter a problem?';
+export const whys = {
+  rings:{name:why, picture:'rings', link:'Marine_debris', says:[
+    ['The rings from a pack of drinks caught you! Animals get stuck in litter like this.','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
+    ['You got free, but a real turtle may not be able to swim up to breathe.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
+    ['Humans can help by cutting every ring open, and putting litter in a bin.',wiki('Six-pack_rings'),'https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  bag:{name:why, picture:'bag', link:'Marine_debris', says:[
+    ['A plastic bag caught you! Turtles eat bags too, because they look like jellyfish.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response'],
+    ['You got free, but a real turtle may not be able to swim up to breathe.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
+    ['Humans can help by using a bag again and again, and not letting it blow away.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  litter:{name:why, picture:'bottle', link:'Marine_debris', says:[
+    ['Over 700 kinds of animal have eaten plastic by mistake, and it can make them ill. Others get caught in it.','https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
+    ['Currents swirl litter into a huge part of the sea, the Great Pacific Garbage Patch.','https://oceanservice.noaa.gov/facts/garbagepatch.html','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
+    ['Humans can help by taking litter home, and using things again and again.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://oceanservice.noaa.gov/hazards/marinedebris/plastics-in-the-ocean.html']
+  ]}
+};
+
 export const order = Object.keys(facts).filter(kind=>!facts[kind].night);
 
 // The other words in the panel and the list.

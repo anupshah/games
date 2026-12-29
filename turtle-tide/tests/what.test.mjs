@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { registerHooks } from 'node:module';
 import test from 'node:test';
-import { facts, order, phrases } from '../screen/animal-facts.js';
+import { facts, order, phrases, whys } from '../screen/animal-facts.js';
 import { bleaching, patchNear, patchOn } from '../sea/bleaching.js';
 import { homesNear, kinds as curious } from '../life/curious-fish.js';
 import { animalsNear, inSight, reefHere, risky } from '../screen/nearby.js';
@@ -13,7 +13,7 @@ import { Pod } from '../life/pod.js';
 import { fishes } from '../life/reef-fish.js';
 import { reefAt, reefTop } from '../sea/reef-places.js';
 import { advance, cameraReach, cameraRise, smooth, step, swimmer } from '../turtle/swim.js';
-import { offering, subjects, What } from '../screen/what.js';
+import { offering, subjects, What, whyKey } from '../screen/what.js';
 
 // The box only needs a point that can be moved into the camera's view.
 registerHooks({resolve: (name, context, next) => name !== 'three' ? next(name, context) : {shortCircuit: true, url: 'data:text/javascript,'+encodeURIComponent(`
@@ -148,6 +148,67 @@ test('it stays with the same animal, and with the same diver when the list is ma
   assert.ok(Math.abs(diver.subject.x-1.19) < .02 && !diver.subject.gone);
 });
 
+test('the box about what caught the turtle waits for calm, stays long enough, and only something important ends it', () => {
+  const known = {}, what = new What(known), place = {x: 0, z: 0, depth: 1};
+  what.recall('rings', place, 40, true);
+  const go = (seconds, {telling = true, keep = true} = {}) => { for (let i = 0; i < seconds*60; i++) what.advance(turtle, 1/60, {find: () => [at('nurse')], easy: () => true, quiet: false, telling, keep}); };
+  go(5, {telling: false});
+  assert.ok(!what.subject && what.telling);
+  go(1);
+  assert.deepEqual([what.subject.kind, what.subject.why], ['rings', true]);
+  // Words by the turtle don't take it away.
+  go(offering.tells-2, {telling: false});
+  assert.ok(what.subject);
+  go(1.5);
+  assert.ok(!what.subject && !what.telling);
+  assert.equal(known[whyKey('rings')], 1);
+  // Danger does, and then it comes back.
+  what.begin();
+  what.recall('rings', place, 40, true);
+  go(1);
+  go(.1, {telling: false, keep: false});
+  assert.ok(!what.subject && what.telling);
+  go(1);
+  assert.ok(what.subject?.why);
+  assert.equal(what.open(), 'rings');
+  // Once it has been read it doesn't come again. The one about a bag still can.
+  what.begin();
+  what.recall('rings', place, 40, true);
+  assert.equal(what.telling, false);
+  what.recall('bag', place, 40, true);
+  assert.equal(what.telling, true);
+  assert.ok(!('rings' in known), 'it isn’t the page in the book');
+});
+
+test('the box about litter in general comes after a while among a lot of it, and once in a dive with no other', () => {
+  const what = new What(), {pieces, long} = offering.litter;
+  const among = (many, seconds) => { let due = false; for (let i = 0; i < seconds*60; i++) due = what.among(many, 1/60); return due; };
+  assert.ok(!among(pieces-1, long+2));
+  assert.ok(!among(pieces, long-1) && among(pieces, 1.1));
+  what.recall('litter', turtle, 5, true);
+  run(what, 1, []);
+  what.open();
+  what.begin();
+  assert.ok(!among(pieces, long+2), 'read once');
+  const other = new What();
+  other.recall('bag', turtle, 5, true);
+  run(other, 1, []);
+  other.open();
+  for (let i = 0; i < (long+2)*60; i++) assert.ok(!other.among(pieces, 1/60));
+});
+
+test('the panel about litter says what has just happened, how people can help, and where that came from', () => {
+  assert.deepEqual(Object.keys(whys), ['rings', 'bag', 'litter']);
+  for (const [kind, {name, picture, link, says}] of Object.entries(whys)) {
+    assert.equal(name, 'Why is litter a problem?');
+    assert.ok(facts[picture] && /^[\w()',-]+$/.test(link), kind);
+    assert.equal(says.length, 3);
+    if (kind !== 'litter') assert.match(says[0][0], /caught you!/);
+    assert.match(says[2][0], /^Humans can help/);
+    for (const [text, ...sources] of says) assert.ok(text.length <= 110 && !/[–—]/.test(text) && sources.length && sources.every(s => URL.canParse(s)), text);
+  }
+});
+
 test('everything with a box has a name, a few short sentences with their sources, and a link', () => {
   for (const kind of [...Object.keys(subjects), ...Object.keys(fishes), ...Object.keys(curious), 'turtle']) if (kind !== 'rainbow') assert.ok(facts[kind], kind);
   // The ones that only come out at night have a box and no page.
@@ -187,8 +248,8 @@ test('the kinds met are kept, with any that another tab has added, and anything 
   const {animals, keepAnimals} = preferences(() => storage);
   assert.deepEqual(animals(), {});
   keepAnimals({turtle: 0, octopus: 2});
-  preferences(() => storage).keepAnimals({diver: 1});
-  assert.deepEqual(animals(), {turtle: 0, diver: 1, octopus: 2});
+  preferences(() => storage).keepAnimals({diver: 1, [whyKey('rings')]: 3});
+  assert.deepEqual(animals(), {turtle: 0, diver: 1, octopus: 2, [whyKey('rings')]: 3});
   for (const [saved, read] of [['nonsense', {}], ['[]', {}], ['null', {}], ['{"octopus":-1,"dragon":2,"diver":"3","moray":1}', {moray: 1}]]) {
     data.set('turtleTideAnimals', saved);
     assert.deepEqual(animals(), read);
@@ -382,7 +443,7 @@ test('a box for a quick animal follows the same rules as the others', () => {
 // looks straight ahead from the middle of the water. `messages` are the places of whatever else is on the screen.
 function placed(width, height, animal, {messages = [], looking = null} = {}) {
   const parts = new Map(), part = name => {
-    if (!parts.has(name)) parts.set(name, {hidden: true, style: {setProperty() {}}, offsetWidth: 300, offsetHeight: 62, addEventListener() {}, setAttribute() {},
+    if (!parts.has(name)) parts.set(name, {hidden: true, dataset: {}, style: {setProperty() {}}, offsetWidth: 300, offsetHeight: 62, addEventListener() {}, setAttribute() {},
       querySelector: inner => part(name+inner), getBoundingClientRect: () => name === '.instruments' ? {bottom: 54, width: width} : messages[0]?.for === name ? messages[0] : {width: 0}});
     return parts.get(name);
   };

@@ -1,43 +1,53 @@
 import { randomSource } from '../sea/outcrops.js';
 import { between, near, rise, sandbanks, sandDepth, sandHeight, turned } from '../sea/sand.js';
 import { flow } from '../sea/surge.js';
-import { clamp, deepest, from, smooth, step } from '../turtle/swim.js';
+import { clamp, deepest, from, roomFor, smooth, step } from '../turtle/swim.js';
 
-// People paddling on the sandbanks near the beach, seen from under the water. They never go near the turtle on purpose: one
-// that's walking stops to let it by. Most of them only paddle. Now and then one drops some litter, and now and then
-// somebody picks a piece up. Every value about them is here. Distances are in metres and times in seconds.
+// The crowds of people near the beach, seen from under the water. They stand on the sandbanks and swim round them, and a
+// party of swimmers is further out, near the way out to sea. They never go near the turtle on purpose: one that's in its way stops to let
+// it by. Most of them only play. Now and then one drops some litter, and now and then somebody picks a piece up. Every value
+// about them is here. Distances are in metres and times in seconds.
 export const paddling = {
   some:.95, // The share of sandbanks with people in one dive.
-  people:[7,10],
+  // How many. A phone held upright sees a strip only about a third as wide as a sandbank, so a crowd there needs a lot of people.
+  people:[16,20], // Standing on a sandbank,
+  swimmers:[8,11], // and swimming in the deeper water round it.
+  party:[13,17], // The swimmers further out.
+  most:31, // Never more than this at once.
   size:1.5, // They're this much bigger than life. The turtle is nearly twice as big as a real one, so they look right beside it.
   seen:46, // They're in sight from this close to the middle of the bank,
   gone:54, // and have gone home once the turtle is this far away.
   late:36, // Nobody new appears closer than this in the middle of a dive.
-  busy:24, // While somebody is this near, no race, visit or other animal starts.
+  busy:18, // While somebody is this near, no race, visit or other animal starts.
   apart:2.7, // Room between any two of them, so there's always a way through for the turtle.
   walks:[1.5,6], // How far they go at a time,
   rests:[1.2,5], // and how long they stand in between.
   // How deep the water is where each likes to be, as a share of how tall they are.
-  child:[.55,.72], adult:[.44,.7], floats:[1.7,2.6], // The last is in metres, for somebody in a swimming ring.
+  child:[.55,.72], adult:[.44,.78],
+  floats:[2,4.6], beyond:[8,60], // These are in metres, for the swimmers round a bank and the ones further out.
   speed:.78, // How fast an adult walks with the water at the ankles,
   slows:.45, // and how much of that is lost with it up to the hips. Deeper water slows them a little more.
   stride:.4, // One step, as a share of the length of a leg.
   swings:.8, // The share of the time between steps that a foot is in the air.
   lift:.13, // How high a foot comes up, as a share of the length of a leg.
   yields:[3.4,2], // They stop for a turtle this close in front of them, or this close anywhere.
+  floating:1.6, // How much slower somebody in a swimming ring, or treading water, goes than a swimmer.
   radius:.4, // The room one person takes up, for the turtle to slide round.
   heard:30 // They can be heard from this close.
 };
 // Dropping litter and picking it up.
 export const dropping = {
   some:.9, // The chance that anybody on a bank drops something in one visit.
-  most:5, // Nobody drops any more while this many that people have dropped are still in the water.
-  strewn:[3,6], // This many have drifted out to the edge of the bank already,
-  edge:[8,18], deep:[2.4,5], // this far from the middle of it, in water this deep.
-  lies:.75, // The chance that a piece or two were there already. Somebody picks the first one up.
+  most:8, // Nobody drops any more while this many that people have dropped are still in the water.
+  // How much has drifted out round them already, how far it is from the middle of them, and how deep the water is there.
+  bank:{strewn:[32,38], edge:[4,16], deep:[1.9,5]},
+  party:{strewn:[22,27], edge:[1,9], deep:[8,60]},
+  high:.5, low:6, // It drifts between these depths.
+  lies:.85, // The chance that a few pieces were there among the feet already,
+  few:[6,9], // and how many. Somebody picks the first one up.
   starts:30, sees:20, // Those are put there while the turtle is this far away, and the first is picked up once it's this near, where it can see.
-  catches:.3, // The chance that it's a bag or some rings, which can catch the turtle,
-  strews:.45, // and the same for each one at the edge.
+  catches:.35, // The chance that it's a bag or some rings, which can catch the turtle,
+  strews:.3, // and the same for each one at the edge.
   wait:[1.5,5], soon:1.2, // How long the turtle has been about before the first one, and the same when trying it.
   again:[2,4], // How long after one the next comes.
   from:[8,17], // How far away the turtle has to be, so there's time to see it and steer round it,
@@ -67,6 +77,19 @@ export const folk = [
   {name:'big sister', tall:1.6, wide:.88, skin:[.68,.45,.31], hair:[.10,.06,.05], long:true, suit:'swimsuit', top:true, cloth:[.06,.46,.44], stripe:[.06,.46,.44]},
   {name:'little brother', tall:1.26, wide:.94, child:true, skin:[.52,.33,.22], hair:[.07,.05,.04], suit:'tight', top:true, cloth:[.16,.36,.74], stripe:[.92,.94,.96]}
 ];
+// Everybody there might be. The second and third of each are as tall and dressed for the same thing, in somebody else's colours.
+const swap = (i,by)=>folk[(i+by)%folk.length], pale = ([r])=>r>.7;
+export const everybody = [0,1,2].flatMap(k=>folk.map((who,i)=>{
+  if (!k) return who;
+  const from = swap(i,5*k), {cloth,stripe} = swap(i,7*k);
+  return {...who,name:who.name+' '+(k+1),tall:who.tall*(k===1 ? 1.03 : .97),skin:from.skin,hair:pale(from.hair)!==pale(who.hair) ? who.hair : from.hair,cloth,stripe};
+}));
+// How the ones on top of the water keep up: in a swimming ring, upright and treading water, or lying flat to look down.
+export const strokes = ['swims','treads','ring'];
+// Where they all are. The party is where a turtle that swims straight out from the start goes by, over water that's clear of every reef.
+// It's in sight from the start itself, too far off to be more than haze, and gone by the time a turtle comes into sight of a sandbank.
+export const party = {x:5,z:-49,party:true,wide:7,deep:6,seen:50.5,gone:52};
+const places = [...sandbanks.at,party];
 // A body, as shares of an adult's 1.75 metres.
 export const frame = {
   tall:1.75,
@@ -98,7 +121,10 @@ class Paddler {
     this.size = who.tall/frame.tall*paddling.size; // Every length in `frame` is multiplied by this.
     this.high = who.tall*paddling.size;
     this.leg = (frame.thigh+frame.shin)*this.size;
-    this.range = who.floats ? paddling.floats : (who.child ? paddling.child : paddling.adult).map(n=>n*this.high);
+    this.stroke = who.stroke ?? (who.floats ? 'ring' : '');
+    this.floats = !!this.stroke;
+    if (this.stroke!=='ring' && this.floats && this.holds) this.holds = undefined;
+    this.range = who.offshore ? paddling.beyond : this.floats ? paddling.floats : (who.child ? paddling.child : paddling.adult).map(n=>n*this.high);
   }
   get deep() { return waterAt(this.x,this.z); }
   fits(x,z) { const deep = waterAt(x,z); return deep>=this.range[0] && deep<=this.range[1]; }
@@ -138,12 +164,12 @@ class Paddler {
     this.#walk(quick,Math.max(want,this.speed),turtle,on);
   }
 
-  // In a swimming ring, kicking now and then.
+  // On top of the water, kicking.
   #paddle(want) {
-    this.speed = near(this.speed,.45*want,step,.8);
+    this.speed = near(this.speed,this.stroke==='swims' ? want : .7*want/paddling.floating,step,.8);
     this.x += Math.sin(this.yaw)*this.speed*step;
     this.z -= Math.cos(this.yaw)*this.speed*step;
-    this.beat += (1.3+7*this.speed)*step;
+    this.beat += (this.stroke==='swims' ? 2.6+5*this.speed : this.stroke==='treads' ? 2.8+3*this.speed : 1.3+7*this.speed)*step;
   }
 
   // `soon` is how fast they're about to be going, which is where the first step from standing has to reach.
@@ -190,8 +216,8 @@ class Paddler {
 
   // The room they take up from the sand to the air, for `nudge`.
   parts() {
-    const {x,z,yaw} = this, wide = this.floats ? .62 : paddling.radius;
-    const from = this.floats ? .25 : 0, to = this.floats ? .72*this.leg+.3 : this.deep;
+    const {x,z,yaw,stroke} = this, wide = {swims:.75,treads:.45,ring:.62}[stroke] ?? paddling.radius;
+    const from = this.floats ? .25 : 0, to = stroke==='swims' ? .4 : stroke==='treads' ? .5*this.size+.9*this.leg : stroke ? .72*this.leg+.3 : this.deep;
     return [{x,z,yaw,depth:from,radius:wide,slim:true,joins:true},{x,z,yaw,depth:to,radius:wide,slim:true,joins:false}];
   }
 
@@ -199,6 +225,7 @@ class Paddler {
   pose(time) {
     const {size,leg} = this, water = flow(this.x,this.z,.6,time), sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), at = (ahead,side,y)=>[this.x+sin*ahead+cos*side,y,this.z-cos*ahead+sin*side];
     const long = .992*leg, legs = [];
+    if (this.stroke==='swims' || this.stroke==='treads') return this.#swim(time,water);
     if (this.floats) {
       const x = this.x+water.x, z = this.z+water.z, hip = [x,-.34*size,z];
       const on = (ahead,side,y)=>[x+sin*ahead+cos*side,y,z-cos*ahead+sin*side];
@@ -233,6 +260,22 @@ class Paddler {
     return {hip:[px,y,pz],lean,sway:-.6*weight/size,legs,arms};
   }
 
+  // With no ring: flat on top of the water with the face down, or upright with only the head out of it.
+  #swim(time,water) {
+    const {size,leg,beat} = this, flat = this.stroke==='swims', sin = Math.sin(this.yaw), cos = Math.cos(this.yaw), legs = [];
+    const x = this.x+water.x, z = this.z+water.z, hip = [x,(flat ? -.17 : -.56+.02*Math.sin(beat*.5))*size,z], lean = flat ? 1.38 : .1;
+    const on = (ahead,side,y)=>[x+sin*ahead+cos*side,y,z-cos*ahead+sin*side];
+    for (const side of [-1,1]) {
+      const turn = side>0 ? Math.PI : 0, kick = Math.sin(beat*(flat ? 2 : 1)+turn);
+      const to = flat ? on(-.96*leg,side*.1*size,hip[1]-(.10+.13*kick)*leg) : on(leg*(.12+.3*kick),side*(.13+.05*kick)*size,hip[1]-leg*(.86+.05*kick));
+      const point = flat ? Math.PI-.25-.3*kick : 1.05+.35*Math.sin(beat-.9+turn);
+      legs.push(this.#limb(on(0,side*frame.hips*size,hip[1]),to,flat ? [0,-1,0] : [sin,0,-cos],[sin*Math.cos(point),-Math.sin(point),-cos*Math.cos(point)],side));
+    }
+    // The arms reach out in front and sweep back, or push the water from side to side.
+    const pull = Math.sin(beat*.5), hand = side=>flat ? on((.93+.14*pull)*size,side*(.26-.14*pull)*size,-(.17-.05*pull)*size) : on((.24+.1*pull)*size,side*(.44+.12*Math.sin(beat*.5+1.5))*size,-.2*size);
+    return {hip,lean,sway:flat ? .06*pull : .04*pull,legs,arms:this.#arms(hip,lean,time,hand)};
+  }
+
   // The knee between a hip and an ankle, bent towards `front`.
   #limb(hip,ankle,front,toe,side,[upper,lower]=[frame.thigh,frame.shin]) {
     const a = upper*this.size, b = lower*this.size, way = ankle.map((n,k)=>n-hip[k]), far = clamp(Math.hypot(...way),.3*(a+b),a+b-.0005), one = way.map(n=>n/(Math.hypot(...way) || 1));
@@ -241,7 +284,7 @@ class Paddler {
     return {from:hip,joint:hip.map((n,k)=>n+one[k]*half+bend[k]/size*out),to:hip.map((n,k)=>n+one[k]*far),end:toe,front,side};
   }
 
-  #arms(hip,lean,time) {
+  #arms(hip,lean,time,hand) {
     const {size,yaw,speed} = this, sin = Math.sin(yaw), cos = Math.cos(yaw), [across,up] = frame.shoulder, arms = [];
     const at = (ahead,side,y)=>[hip[0]+sin*ahead+cos*side,y,hip[2]-cos*ahead+sin*side];
     for (const side of [-1,1]) {
@@ -251,7 +294,7 @@ class Paddler {
       slow[i] += (swing-slow[i])*.04;
       const float = smooth(.62,1.05,this.water), wave = .05*Math.sin(time*1.4+this.beat+side);
       const hang = [.14+.2*slow[i]+wave,.27+.17*float+.03*Math.sin(time*1.1+this.beat),Math.max(hip[1]-.07*size,-.16*size+.05*Math.sin(time*1.7+side+this.beat))];
-      let to = at(hang[0]*size,side*hang[1]*size,Math.min(hang[2],hip[1]+.3*size));
+      let to = hand?.(side) ?? at(hang[0]*size,side*hang[1]*size,Math.min(hang[2],hip[1]+.3*size));
       // Holding something out over the water, or reaching down for it.
       const go = side===this.hand ? this.job?.arm ?? 0 : 0;
       if (go) to = to.map((n,k)=>n+(this.job.at[k]-n)*go);
@@ -259,8 +302,8 @@ class Paddler {
       if (n>most) to = shoulder.map((v,k)=>v+point[k]/n*most);
       const limb = this.#limb(shoulder,to,[-sin*.8+cos*side*.45,-.35,cos*.8+sin*side*.45],[0,-1,0],side,frame.arm);
       // The hand carries on from the arm, and bends up a little.
-      const fore = limb.to.map((v,k)=>v-limb.joint[k]), long = Math.hypot(...fore) || 1, hand = fore.map(v=>v/long);
-      limb.end = [hand[0]+.25*sin,hand[1]+.1,hand[2]-.25*cos];
+      const fore = limb.to.map((v,k)=>v-limb.joint[k]), long = Math.hypot(...fore) || 1, palm = fore.map(v=>v/long);
+      limb.end = [palm[0]+.25*sin,palm[1]+.1,palm[2]-.25*cos];
       const e = Math.hypot(...limb.end);
       limb.end = limb.end.map(v=>v/e);
       limb.front = [sin,0,-cos];
@@ -285,6 +328,9 @@ export function posing(name,yaw,foot) {
   }});
 }
 
+// The swimmers further out have rocks and kelp not far away.
+const open = (p,at)=>!p.offshore || roomFor(at,1.6,2.5);
+
 export class Paddlers {
   people = [];
   near = 0; // How near the closest one is, from 0 when they can't be heard to 1 beside the turtle,
@@ -292,10 +338,10 @@ export class Paddlers {
   closest = Infinity;
   #seed; #soon; #left = []; #bank = null; #clock = 0; #drop = Infinity; #pieces = []; #again = 0; #lies = 0; #strewn = 0; #picker = null;
 
-  // `soon` is 'people' or 'dropped' to try them.
+  // `soon` is 'people' or 'dropped' to try them, or 'rings' for the rings that drift among them.
   constructor(seed=1,soon) {
     this.#seed = Math.abs(Math.round(seed));
-    this.#soon = ['people','dropped'].includes(soon) ? soon : '';
+    this.#soon = ['people','dropped','rings'].includes(soon) ? soon : '';
   }
   get trying() { return !!this.#soon; }
   get busy() { return this.closest<paddling.busy; }
@@ -305,6 +351,7 @@ export class Paddlers {
 
   // Banks with people on them, or with people ready to come out when the turtle is in sight.
   get destinations() {
+    // Not the party, which is in deep water and not paddling.
     return sandbanks.at.filter((bank,i)=>this.#bank===bank || !this.#left[i] && (this.#soon || this.#random(i)()<paddling.some));
   }
 
@@ -357,7 +404,7 @@ export class Paddlers {
   // Whether to put people on a bank that has come into sight, or take them away.
   #look(turtle,welcome,now) {
     if (this.#bank) {
-      if (away(this.#bank,turtle)<=paddling.gone) return;
+      if (away(this.#bank,turtle)<=(this.#bank.gone ?? paddling.gone)) return;
       this.#bank = null;
       this.people = [];
       this.closest = Infinity;
@@ -367,36 +414,50 @@ export class Paddlers {
     }
     if (!now && (this.#again -= step)>0) return;
     this.#again = .25;
-    sandbanks.at.forEach((bank,i)=>{
+    if (!this.#bank) places.forEach((bank,i)=>{
       const far = away(bank,turtle);
-      if (far>paddling.gone) this.#left[i] = false;
-      if (far>paddling.seen || this.#left[i]) return;
-      // One chance each time it comes into sight, so that nobody ever appears out of nothing.
+      if (far>(bank.gone ?? paddling.gone)) this.#left[i] = false;
+      if (far>(bank.seen ?? paddling.seen) || this.#left[i] || this.#bank) return;
+      // They wait for whatever else is on, until the turtle is close enough to see somebody appear out of nothing. There's one chance
+      // each time it comes into sight.
+      const hidden = now || far>paddling.late || this.#soon;
+      if (hidden && !welcome) return;
       this.#left[i] = true;
-      if (welcome && (now || far>paddling.late || this.#soon)) this.#fill(bank,i);
+      if (hidden) this.#fill(bank,i);
     });
   }
 
   #fill(bank,i) {
     const random = this.#random(i);
     if (!this.#soon && random()>paddling.some) return;
-    const who = [...folk], [least,most] = paddling.people, many = least+Math.floor(random()*(most-least+1)), found = [];
-    // Somebody grown up is always there with the children.
-    const order = [];
+    const pick = ([least,most])=>least+Math.floor(random()*(most-least+1)), found = [], who = [...everybody], order = [];
+    const many = bank.party ? 0 : pick(paddling.people), afloat = pick(bank.party ? paddling.party : paddling.swimmers);
     while (who.length) order.push(who.splice(Math.floor(random()*who.length),1)[0]);
-    const chosen = [order.find(p=>!p.child),...order.filter(p=>p.child).slice(0,Math.floor(many/2))];
-    chosen.push(...order.filter(p=>!p.child && p!==chosen[0]).slice(0,many-chosen.length));
-    // The rest are there in case there's no room for all the children, who can only stand near the top.
-    for (const one of [...chosen,...order.filter(p=>!p.child && !chosen.includes(p))]) {
-      if (found.length===many) break;
-      const p = new Paddler(one,found.length,random), [wide,deep] = sandbanks.flat;
+    const stand = order.filter(p=>!p.floats);
+    // Somebody grown up is always there with the children.
+    const chosen = [stand.find(p=>!p.child),...stand.filter(p=>p.child).slice(0,Math.floor(many/3))];
+    chosen.push(...stand.filter(p=>!p.child && p!==chosen[0]).slice(0,many-chosen.length));
+    const put = (one,wide,deep)=>{
+      const p = new Paddler(one,found.length,random);
       for (let tries=0; tries<200; tries++) {
-        const x = bank.x+1.5*wide*(2*random()-1), z = bank.z+1.6*deep*(2*random()-1);
-        if (!p.fits(x,z) || found.some(o=>away(o,{x,z})<paddling.apart)) continue;
+        const x = bank.x+wide*(2*random()-1), z = bank.z+deep*(2*random()-1);
+        if (!p.fits(x,z) || found.some(o=>away(o,{x,z})<paddling.apart) || !open(p,{x,z})) continue;
         p.put(x,z,random()*6.28);
-        found.push(p);
-        break;
+        return void found.push(p);
       }
+    };
+    // The rest are there in case there's no room for all the children, who can only stand near the top.
+    const [wide,deep] = sandbanks.flat;
+    if (many) for (const one of [...chosen,...stand.filter(p=>!p.child && !chosen.includes(p))]) {
+      if (found.length===many) break;
+      put(one,1.6*wide,1.8*deep);
+    }
+    const waders = found.length, spare = order.filter(p=>!found.some(f=>f.name===p.name));
+    for (const one of spare) {
+      if (found.length===waders+afloat) break;
+      const stroke = one.floats ? 'ring' : strokes[found.length%strokes.length];
+      if (bank.party) put({...one,stroke,offshore:true},bank.wide,bank.deep);
+      else put({...one,stroke},2*wide,3*deep);
     }
     this.people = found;
     this.#bank = bank;
@@ -405,8 +466,9 @@ export class Paddlers {
     this.#picker = null;
     const chance = random(), at = between(dropping.wait,random());
     this.#drop = this.#soon ? this.#soon==='dropped' ? dropping.soon : dropping.again[0] : chance<dropping.some ? at : Infinity;
-    this.#strewn = Math.round(between(dropping.strewn,random()));
-    this.#lies = this.#soon ? Number(this.#soon==='people') : random()<dropping.lies ? 1+Math.floor(2*random()) : 0;
+    this.#strewn = Math.round(between(dropping[bank.party ? 'party' : 'bank'].strewn,random()));
+    this.#lies = bank.party ? 0 : this.#soon==='people' || random()<dropping.lies ? Math.round(between(dropping.few,random())) : 0;
+    if (this.#soon==='dropped') this.#lies = 0; // Somebody would go to pick one up before anything is dropped.
     this.random = random;
   }
 
@@ -425,7 +487,8 @@ export class Paddlers {
   }
   #clear(p,to) {
     return [.33,.66,1].every(t=>p.fits(p.x+(to.x-p.x)*t,p.z+(to.z-p.z)*t))
-      && this.people.every(o=>o===p || gap(p,to,o,o.goal ?? o)>paddling.apart);
+      && this.people.every(o=>o===p || gap(p,to,o,o.goal ?? o)>paddling.apart)
+      && [.33,.66,1].every(t=>open(p,{x:p.x+(to.x-p.x)*t,z:p.z+(to.z-p.z)*t}));
   }
 
   // Somebody drops something, well ahead of the turtle and only where it can see it.
@@ -475,11 +538,11 @@ export class Paddlers {
   #later() { return this.#soon || this.random()<dropping.picks ? this.#clock+between(dropping.after,this.random()) : Infinity; }
   // What has drifted out to the edge of the bank, where the water is deeper. It's there before the turtle can see it.
   #strew(turtle,litter) {
-    const bank = this.#bank, {random} = this;
-    for (let tries=0; tries<60 && this.#strewn; tries++) {
-      const a = 2*Math.PI*random(), far = between(dropping.edge,random()), at = {x:bank.x+1.4*far*Math.sin(a),z:bank.z-far*Math.cos(a)}, deep = waterAt(at.x,at.z);
-      if (deep<dropping.deep[0] || deep>dropping.deep[1] || away(at,turtle)<dropping.from[0] || !litter.apart(at) || this.people.some(p=>away(p,at)<2)) continue;
-      const depth = between([1.2,Math.max(1.2,deep-1)],random());
+    const bank = this.#bank, {random} = this, {edge,deep:[least,most]} = dropping[bank.party ? 'party' : 'bank'], {high,low} = dropping;
+    for (let tries=0; tries<200 && this.#strewn; tries++) {
+      const a = 2*Math.PI*random(), far = between(edge,random()), at = {x:bank.x+1.4*far*Math.sin(a),z:bank.z-far*Math.cos(a)}, deep = waterAt(at.x,at.z);
+      if (deep<least || deep>most || away(at,turtle)<dropping.from[0] || !litter.apart(at)) continue;
+      const depth = between([high,Math.max(high,Math.min(low,deep-.9))],random());
       if (depth<=deepest(at) && litter.lay(litter.any(dropping.strews,random),{...at,depth})) this.#strewn--;
     }
     this.#strewn = 0;
@@ -499,7 +562,7 @@ export class Paddlers {
       if (!p.fits(x,z) || this.people.some(o=>away(o,{x,z})<1) || !litter.apart({x,z})) continue;
       const piece = litter.drop(litter.any(0,this.random),{x,z});
       if (!piece) return;
-      Object.assign(piece,{depth:piece.falls,falls:undefined,east:0,south:0});
+      Object.assign(piece,{depth:piece.falls,falls:undefined,lies:true,east:0,south:0});
       this.#mine(piece,this.#pieces.length ? this.#later() : 0);
       this.#picker ??= p;
       return;

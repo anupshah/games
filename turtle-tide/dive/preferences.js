@@ -1,5 +1,6 @@
 import { guiding } from '../turtle/catching.js';
-import { facts } from '../screen/animal-facts.js';
+import { facts, whys } from '../screen/animal-facts.js';
+import { whyKey } from '../screen/what.js';
 import { add } from './dives.js';
 import { warning } from '../life/danger.js';
 import { inviting } from '../life/face.js';
@@ -46,7 +47,7 @@ export function preferences(storage = () => localStorage, open) {
   function animals() {
     try {
       const saved = JSON.parse(storage().getItem(animalsKey));
-      return Object.fromEntries(Object.keys(facts).filter(kind=>Number.isSafeInteger(saved[kind]) && saved[kind]>=0).map(kind=>[kind,saved[kind]]));
+      return Object.fromEntries([...Object.keys(facts),...Object.keys(whys).map(whyKey)].filter(kind=>Number.isSafeInteger(saved[kind]) && saved[kind]>=0).map(kind=>[kind,saved[kind]]));
     } catch { return {}; }
   }
   const keepAnimals = known=>save(animalsKey,JSON.stringify({...animals(),...known}));

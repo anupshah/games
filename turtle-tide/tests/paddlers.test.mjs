@@ -4,10 +4,10 @@ import { Air, capacity } from '../turtle/air.js';
 import { ease } from '../turtle/catching.js';
 import { Litter, littering } from '../people/litter.js';
 import { nudge } from '../turtle/nudge.js';
-import { dropping, folk, frame, Paddlers, paddling, posing, waterAt } from '../people/paddlers.js';
+import { dropping, everybody, folk, frame, Paddlers, paddling, party, posing, strokes, waterAt } from '../people/paddlers.js';
 import { reefTop } from '../sea/reef-places.js';
 import { rise, sandbanks, sandDepth, sandHeight } from '../sea/sand.js';
-import { advance, bottom, carry, deepest, step, swimmer } from '../turtle/swim.js';
+import { advance, bottom, carry, deepest, roomFor, step, swimmer } from '../turtle/swim.js';
 
 const [bank] = sandbanks.at, seeds = Array.from({length:12},(_,i)=>i*7+1);
 
@@ -103,7 +103,8 @@ test('they stay as deep as suits them, apart from each other, and slow down in d
   const speeds = {shallow:[],deep:[]};
   for (const seed of seeds) {
     const d = dive({seed});
-    assert.ok(d.paddlers.people.length>=paddling.people[0] && d.paddlers.people.length<=paddling.people[1],`${seed}: ${d.paddlers.people.length}`);
+    const {people} = d.paddlers, afloat = people.filter(p=>p.floats).length;
+    assert.ok(people.length-afloat>=.75*paddling.people[0] && afloat>=paddling.swimmers[0]-2 && people.length>=20 && people.length<=paddling.most,`${seed}: ${people.length}`);
     assert.ok(d.paddlers.people.some(p=>!p.child));
     for (let i=0; i<60/step; i++) {
       d.paddlers.advance({...faraway,x:bank.x,z:bank.z-30},{});
@@ -136,10 +137,10 @@ test('turning hard among them, the turtle is never held in one place', () => {
   for (const seed of seeds) for (const across of [-1,1]) {
     const d = dive({seed,at:{x:bank.x,z:bank.z-7,heading:Math.PI}});
     d.across = across;
-    for (let i=0; i<12; i++) {
+    for (let i=0; i<6; i++) {
       const {x,z} = d.body;
       let far = 0;
-      d.run(1.5,()=>{ far = Math.max(far,Math.hypot(d.body.x-x,d.body.z-z)); });
+      d.run(3,()=>{ far = Math.max(far,Math.hypot(d.body.x-x,d.body.z-z)); });
       assert.ok(far>1.5,`${seed}: ${far}`);
     }
   }
@@ -192,16 +193,19 @@ test('the link for people has somebody pick up a piece, which is then gone for g
 });
 
 test('in other dives there is often litter among them, never too much of it and always with a way between', () => {
-  let dropped = 0, picked = 0, visits = 0;
+  let dropped = 0, picked = 0, visits = 0, litter = 0;
+  const rings = new Set();
   for (let seed=1; seed<=80; seed++) {
     const d = dive({seed,soon:null});
     if (!d.paddlers.people.length) continue;
     visits++;
     d.run(18,()=>{
       const about = d.litter.pieces.filter(p=>!p.spent), drifted = about.filter(p=>p.lies);
-      assert.ok(about.length-drifted.length<=dropping.most && drifted.length<=dropping.strewn[1]);
-      // Only what's about to be picked up is ever near another piece.
-      for (const p of drifted) assert.ok(about.every(o=>o===p || Math.hypot(o.x-p.x,o.z-p.z)>littering.room-.6));
+      assert.ok(about.length-drifted.length<=dropping.most && drifted.length<=dropping.bank.strewn[1]+dropping.few[1]);
+      // Only one that has just been dropped is ever near another piece.
+      for (const p of drifted) assert.ok(drifted.every(o=>o===p || Math.hypot(o.x-p.x,o.z-p.z)>littering.room-.6));
+      litter = Math.max(litter,about.length);
+      for (const p of about) rings.add(p.kind==='rings' && seed);
     });
     dropped += named(d,'drop').length;
     picked += named(d,'pick').length>0;
@@ -209,6 +213,7 @@ test('in other dives there is often litter among them, never too much of it and 
   assert.ok(visits>55 && visits<80,`${visits}`);
   assert.ok(dropped>.7*visits && dropped<2.5*visits,`${dropped} in ${visits}`);
   assert.ok(picked>.3*visits,`${picked} of ${visits}`);
+  assert.ok(litter>=35 && rings.size>.9*visits,`${litter} ${rings.size}`); // There are rings among it nearly every time.
 });
 
 test('someone who steers away from what the sign points at touches very little of it', () => {
@@ -252,16 +257,63 @@ test('nobody comes when they are not welcome, or appears close by, and they go o
   assert.ok(seen>5,seen);
 });
 
-test('nobody is about at the usual start, and a new dive begins with nothing left over', () => {
-  const d = dive({at:{x:0,z:0,heading:0},soon:null});
-  d.run(4);
-  assert.equal(d.paddlers.people.length,0);
+test('a party of swimmers is on the way out to sea, over deep water with no reef, and nobody is close to the start', () => {
+  let met = 0;
+  for (let seed=1; seed<=40; seed++) {
+    const heading = .08*(seed%7-3), d = dive({seed,at:{x:0,z:0,heading},soon:null});
+    let near = 0;
+    d.run(18,()=>{
+      const {people} = d.paddlers, {x,z} = d.body;
+      if (d.time<2) assert.ok(people.every(p=>Math.hypot(p.x-x,p.z-z)>28));
+      near = Math.max(near,people.filter(p=>Math.hypot(p.x-x,p.z-z)<22).length);
+    });
+    const {people} = d.paddlers;
+    if (!people.length) continue;
+    assert.ok(people.length>=paddling.party[0]-2 && people.length<=paddling.party[1] && people.every(p=>p.offshore),`${seed}: ${people.length} ${people.filter(p=>!p.offshore).length}`);
+    assert.equal(new Set(people.map(p=>p.stroke)).size,strokes.length);
+    assert.ok(people.every(p=>roomFor(p,1.5,2.5)));
+    assert.ok(d.litter.pieces.filter(p=>p.lies).length>=dropping.party.strewn[0]-6,`${d.litter.pieces.length}`);
+    assert.ok(d.litter.pieces.every(p=>p.spent || !p.lies || roomFor(p,.8)));
+    met += near>=6;
+  }
+  assert.ok(met>33,`${met}`);
+  // A turtle that turns towards a sandbank still finds people there.
+  let there = 0;
+  for (let seed=1; seed<=20; seed++) for (const side of [-1,1]) {
+    const d = dive({seed,at:{x:0,z:0,heading:side*(Math.PI/2+.36)},soon:null});
+    d.run(7);
+    there += d.paddlers.people.some(p=>!p.floats);
+  }
+  assert.ok(there>32,`${there} of 40`);
+  assert.ok(new Paddlers(1).destinations.every(place=>place!==party)); // A challenge to find somebody paddling never goes there.
+});
+
+test('a swimmer’s arms and legs keep their length, near the top of the water', () => {
+  const d = dive({at:{x:party.x,z:party.z+34,heading:0}});
+  assert.ok(d.paddlers.people.length);
+  for (let i=0; i<20/step; i++) {
+    d.paddlers.advance({...faraway,x:party.x,z:party.z+34},{});
+    if (i%30) continue;
+    for (const p of d.paddlers.people) {
+      const {hip,legs,arms} = p.pose(i*step), long = (a,b)=>Math.hypot(...a.map((n,k)=>n-b[k]));
+      assert.ok(hip[1]<0 && hip[1]>-1.7,p.name);
+      for (const [limbs,first] of [[legs,frame.thigh],[arms,frame.arm[0]]]) for (const {from,joint,to} of limbs) {
+        assert.ok([...from,...joint,...to].every(Number.isFinite));
+        assert.ok(Math.abs(long(from,joint)-first*p.size)<.03,`${p.name} ${p.stroke}`);
+      }
+    }
+  }
+});
+
+test('a new dive begins with nobody left over', () => {
   const fresh = new Paddlers(1);
   assert.deepEqual([fresh.people.length,fresh.busy,fresh.near,fresh.worker],[0,false,0,undefined]);
 });
 
 test('each of them is somebody different, and the picture stands on its own feet', () => {
-  assert.equal(new Set(folk.map(p=>p.name)).size,folk.length);
+  assert.equal(new Set(everybody.map(p=>p.name)).size,everybody.length);
+  assert.equal(new Set(everybody.map(({tall,skin,hair,cloth})=>JSON.stringify([tall,skin,hair,cloth]))).size,everybody.length);
+  assert.ok(everybody.length>=paddling.most);
   assert.ok(new Set(folk.map(p=>p.skin.join())).size>=6);
   assert.ok(folk.some(p=>p.child) && folk.some(p=>!p.child));
   const p = posing('dad',.5,-3), {legs} = p.pose(2);

@@ -256,6 +256,9 @@ export function turtle(scene, solid) {
   // `mood` is the turtle's effort, and `friend` is the meeting with the divers.
   function pose(swim, time, greeting, breath = 0, mood, friend, caught) {
     // Slow the greeting without jumping to a different stroke on Swim.
+    // What it's caught in makes it look round at the player as a tired turtle does, only upset.
+    const turned = smooth(0,1,caught?.look ?? 0), fight = caught?.fight ?? 0;
+    if (turned) mood = {stroke:mood.stroke,lids:0,tired:mood.tired,perk:mood.perk,rush:mood.rush,look:Math.max(mood.look,turned),side:mood.look>turned ? mood.side : -caught.side};
     const slow = 1-.4*greeting, {stroke,look:worn} = mood;
     // Its eyes close a little as it nuzzles, because it likes it.
     const lids = Math.max(mood.lids,.62*(friend?.nuzzle ?? 0));
@@ -266,6 +269,11 @@ export function turtle(scene, solid) {
     lastTime = time;
     const p = motion(swim,phase,greeting,time,mood,friend);
     body.rotation.set(p.pitch,p.yaw,p.roll+(swim.lean ?? 0));
+    // It twists and rolls to pull free, unevenly, so it doesn't look like a machine.
+    const jerk = (rate,late)=>fight*(.7*Math.sin(time*rate+late)+.3*Math.sin(time*rate*1.7+2.1*late));
+    body.rotation.x += .20*jerk(8.3,.4);
+    body.rotation.y += .24*jerk(6.1,1.9);
+    body.rotation.z += .42*jerk(7.2,0);
     const exhale = breath < exhaleDuration ? Math.sin(Math.PI*breath/exhaleDuration) : 0;
     const inhale = breath > exhaleDuration && breath < 1
       ? Math.sin(Math.PI*(breath-exhaleDuration)/(1-exhaleDuration)) : 0;
@@ -294,8 +302,14 @@ export function turtle(scene, solid) {
     if (swim.depth < 1) head.localToWorld(nose.set(0,.013,-.313));
     flex.value = p.flex/.065;
     for (const {fin,side,rear} of fins) {
-      if (rear) trail(fin.rotation,p,side);
-      else row(fin.rotation,p,side,side===friend?.flipper ? p.wave : 0,side===caught?.side ? caught.hold : 0);
+      if (rear) {
+        trail(fin.rotation,p,side);
+        fin.rotation.x += .5*jerk(13,side);
+        continue;
+      }
+      row(fin.rotation,p,side,side===friend?.flipper ? p.wave : 0,side===caught?.side ? caught.hold : 0);
+      fin.rotation.z += side*.62*jerk(11.5,1.3*side);
+      fin.rotation.y += .38*jerk(9.4,.8+side);
     }
     return p.bob;
   }

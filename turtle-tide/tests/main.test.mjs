@@ -36,7 +36,7 @@ import { ReefShark } from '../life/reef-shark.js';
 import { advance, from, plunge, step, swimmer } from '../turtle/swim.js';
 import { extraAir, prize, rides, Rides, riding, starsFor } from '../rides/rides.js';
 import { hull, Trawler, words as netWords } from '../people/trawler.js';
-import { What } from '../screen/what.js';
+import { offering, What } from '../screen/what.js';
 import { Turtles } from '../life/turtles.js';
 
 // Run the real game loop with the drawing and sound replaced, a clock the
@@ -832,6 +832,10 @@ test('the box about an animal pauses the dive, and closing the panel counts down
   globalThis.boxed = subject => boxes.push(subject?.kind);
   globalThis.heard = name => notes.push(name);
   t.after(() => { for (const name of ['boxed', 'heard', 'beside', 'asked', 'met', 'shown', 'shut']) delete globalThis[name]; });
+  // People and their litter have boxes of their own.
+  const {advance} = Paddlers.prototype;
+  Paddlers.prototype.advance = () => {};
+  t.after(() => { Paddlers.prototype.advance = advance; });
   const game = await load('', {turtleTideCatches: 9, turtleTidePractice: '99'});
   globalThis.beside = (swim, add) => add('nurse', m, {x: swim.x+2*Math.cos(swim.heading)+8*Math.sin(swim.heading), z: swim.z-8*Math.cos(swim.heading), depth: swim.depth});
   begin(game);
@@ -3241,6 +3245,9 @@ test('the litter link brings one kind after another, into the way of a turtle no
 
 test('the rings link catches a turtle nobody steers by the neck, and swimming up gets it free', async t => {
   for (const seed of [1,2,3,5]) for (const saved of players) {
+    let box = null;
+    globalThis.boxed = subject => { box = subject; };
+    t.after(() => { delete globalThis.boxed; });
     const {game, seen, until} = await tried(t, 'rings', seed, {...saved});
     until(16, () => seen.litter?.snag);
     assert.equal(seen.litter.snag.round, 'neck');
@@ -3250,9 +3257,14 @@ test('the rings link catches a turtle nobody steers by the neck, and swimming up
     game.press('ArrowDown');
     until(10, () => !seen.litter.snag);
     game.emit('keyup', {key: 'ArrowDown'});
-    game.run(1.5);
+    // The question comes, and nothing takes it away before there's been time to read and tap it.
+    until(3, () => box?.why);
     assert.ok(!snagShows(game));
+    game.run(offering.tells-1);
+    assert.ok(box?.why && !seen.litter.snag && seen.litter.words === '', `${seed}: gone early`);
     assert.equal(game.phase(), 'playing');
+    globalThis.asked();
+    assert.equal(game.phase(), 'paused');
   }
 });
 
@@ -3919,6 +3931,7 @@ test('nothing else comes while there is a ring or a ride', async t => {
     const {game, seen} = await riders(t, `?seed=${seed}`, {...seasoned});
     begin(game);
     game.run(20);
+    Object.assign(live.litter, {pieces: [], snag: null}); // A ring never comes while there's litter close by.
     offer(seen, seed-2);
     // Only what was there already can still be there.
     const had = Object.keys(live).filter(name => live[name].busy || live[name].current || live[name].state);
@@ -4311,7 +4324,7 @@ test('the dolphins’ link says that they can be swum with to anyone who hasn’
 });
 
 // A dive with a seahorse beside it, whose box is up. `globalThis.show` presses "Show me".
-async function besideOne(t, search = '?try=what') {
+async function besideOne(t, search = '?try=what&seed=7') {
   const m = {}, seen = {...watch(t), box: null, card: null, bounds: []}, live = watch(t);
   t.after(() => { for (const name of ['boxed', 'carded', 'beside', 'asked', 'shown', 'shut', 'met', 'lived', 'reduced']) delete globalThis[name]; });
   globalThis.boxed = (subject, body, still, dt, shows, looking) => { seen.box = {subject, shows, looking}; };

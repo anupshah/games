@@ -842,6 +842,12 @@ svg.bubbles { width: 1em; fill: #a5fff2; stroke: none; vertical-align: -.12em; }
   text-wrap: balance;
   white-space: pre-line;
 }
+/* "Why is litter a problem?" is about what has happened, and not an animal, so it looks different. */
+#what[data-why='true'] #ask {
+  border-color: #ffb347;
+  background: #7a3b12f0;
+  & b { background: #ffb347; color: #4a2208; }
+}
 /* The two buttons are one above the other, and move together. */
 .asks {
   position: absolute;

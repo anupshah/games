@@ -7,7 +7,7 @@ import { declare, pool, sculpt } from '../sculpt.js';
 const sizes = {cup:.5, shoe:.55, bag:.9, bottle:.72, can:.56, wrapper:.62, straw:.72, rings:1};
 // How far each turns over as it drifts. The ones that only rock stay the way up that they're known by.
 const rocks = {shoe:.5, bag:.25, wrapper:.6, rings:.4};
-const many = 16; // The most of one kind at once.
+const many = 24; // The most of one kind at once.
 
 // The kinds there can be a lot of are each one shape in one draw. A colour's fourth number is 1 where it's clear plastic, and 2 where it's the creased packet, which is painted in `look`.
 const loop = .17, across = 2*loop+.012; // The rings: from the middle of one to its edge, and from one to the next.
@@ -63,20 +63,28 @@ const shapes = {
     s.tube(rings,8,(p,_,t)=>Math.floor(t*long/6)%2 ? [.90,.14,.16] : [.97,.96,.92]);
     return s.geometry();
   },
-  // The six rings that hold a pack of drinks together, a little curled.
+  // The six rings that hold a pack of drinks together, pulled out of shape by whoever took the drinks. The top two are flat, because one of those goes
+  // round the turtle, and the rest twist away from them and fold over.
   rings() {
-    const s = sculpt(), plastic = [.86,.95,.99], sides = 26, curl = (x,y)=>.07*Math.sin(x*3.4+y*2.6)+.10*y*y;
+    const s = sculpt(), plastic = [.80,.88,.89], sides = 26;
+    const bend = (x,y)=>{
+      const down = Math.max(0,(across-y)/(2*across)), turn = 1.5*down*down+.25*down, out = x*(1-.12*down);
+      return [out*Math.cos(turn)+.13*Math.sin(2.6*down),y+.16*down*down,out*Math.sin(turn)+.30*down*down*down-.13*Math.sin(3.1*down)+.03*down*Math.sin(11*x+7*y)];
+    };
+    const less = (a,b)=>a.map((n,k)=>n-b[k]), sized = (v,size)=>v.map(n=>n*size/(Math.hypot(...v) || 1)), cross = (a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+    const pulled = {'-0.5,0':[.94,1.1], '0.5,0':[1.12,.88], '-0.5,-1':[1.1,.84], '0.5,-1':[.86,1.14]}; // How wide and how tall each has been pulled.
     for (const i of [-.5,.5]) for (const j of [-1,0,1]) {
-      const [cx,cy] = [i*across,j*across];
+      const [cx,cy] = [i*across,j*across], [w,h] = pulled[i+','+j] ?? [1,1];
       s.tube(Array.from({length:sides+1},(_,k)=>{
         // Each is a little square, as they're pressed out of one sheet. It starts where it's joined to the next, which hides the seam.
-        const a = (i<0 ? 0 : Math.PI)+k*2*Math.PI/sides, u = Math.cos(a), v = Math.sin(a), r = loop*(1+.05*Math.cos(4*a+Math.PI)), x = cx+r*u, y = cy+r*v;
-        return [[x,y,curl(x,y)],[.021*u,.021*v,0],[0,0,.012]];
+        const at = (n,far=0)=>{ const a = (i<0 ? 0 : Math.PI)+n*2*Math.PI/sides, r = loop*(1+.05*Math.cos(4*a+Math.PI))+far; return bend(cx+w*r*Math.cos(a),cy+h*r*Math.sin(a)); };
+        const out = less(at(k,.01),at(k)), along = less(at(k+.1),at(k-.1));
+        return [at(k),sized(out,.021),sized(cross(along,out),.012)];
       }),6,plastic);
     }
     // The webs between them.
     for (const [x,y,w,h] of [...[-.5,.5].map(j=>[0,j*across,.075,.075]),...[-1,0,1].map(j=>[0,j*across,.03,.06]),...[-.5,.5].flatMap(i=>[-.5,.5].map(j=>[i*across,j*across,.06,.03]))]) {
-      s.patch([[x-w,y,curl(x-w,y)],[x,y-h,curl(x,y-h)],[x+w,y,curl(x+w,y)],[x,y+h,curl(x,y+h)]],plastic,[0,1,2,0,2,3]);
+      s.patch([bend(x-w,y),bend(x,y-h),bend(x+w,y),bend(x,y+h)],plastic,[0,1,2,0,2,3]);
     }
     return s.geometry();
   }

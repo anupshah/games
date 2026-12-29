@@ -1,4 +1,4 @@
-import { facts } from './animal-facts.js';
+import { facts, whys } from './animal-facts.js';
 import { stayToTap } from './reading.js';
 import { clamp, from } from '../turtle/swim.js';
 
@@ -7,7 +7,10 @@ import { clamp, from } from '../turtle/swim.js';
 
 // All that a box can ask. With reduced motion it names the animal.
 const questions = f=>f.asks ?? ['What is '+f.called+'?'];
-const asks = ['What is this?','What was that?',...Object.values(facts).flatMap(questions)];
+const asks = ['What is this?','What was that?',...Object.values(facts).flatMap(questions),...Object.values(whys).map(w=>w.name)];
+// What the number of "Why is litter a problem?" boxes is kept as, beside those for each kind.
+export const whyKey = kind=>'why/'+kind;
+const keyOf = s=>s.why ? whyKey(s.kind) : s.kind;
 // And all that it can ask about an animal that the turtle swims past, which the one about getting out of a net isn't.
 const passing = ['What was that?',...Object.entries(facts).flatMap(([kind,f])=>kind==='hatch' ? [] : questions(f))];
 export const offering = {
@@ -31,6 +34,9 @@ export const offering = {
   glimpse:.25,
   recalls:3.5,
   tells:stayToTap(asks,10), // How long the box stays that asks about something that has just happened to the turtle.
+  // The box that asks why litter is a problem. One comes when the turtle is free of what caught it, once in a dive for each kind that did, and one
+  // when it has been among this many pieces, this near, for this long, once in a dive with no other. The rule for `times` is the same.
+  litter:{pieces:5, near:12, long:4},
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
   met:1, // An animal goes in the ocean book once it's been easy to see for this long.
   air:32, // The least oxygen. The low oxygen warning starts below this.
@@ -96,7 +102,7 @@ const towards = (turtle,a)=>{
 export class What {
   subject = null; // The animal with a box now: its `kind`, where it is, and `m`, the animal itself. It's `gone` once it's out of view, and from the start if it's `quick`.
   age = 0; // How long its box has shown.
-  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #past = 0; #flash = null; #told = null; #reef = {id:null,kinds:new Set(),away:0};
+  #known; #wait; #apart; #first; #asked = new Set(); #since = 0; #look = 0; #seen = new Map(); #lost = 0; #past = 0; #flash = null; #told = null; #litter = 0; #reef = {id:null,kinds:new Set(),away:0};
 
   constructor(known={},soon=false) {
     this.#known = known;
@@ -112,6 +118,7 @@ export class What {
     this.#since = 0;
     this.#asked.clear();
     this.#flash = this.#told = null;
+    this.#litter = 0;
     this.#reef = {id:null,kinds:new Set(),away:0};
   }
 
@@ -122,14 +129,14 @@ export class What {
   advance(turtle,dt,{find,easy,quiet,telling=quiet,keep=quiet,crowded=false,reef=()=>null}) {
     this.#wait -= dt;
     this.#since += dt;
-    if (this.subject) return this.#follow(turtle,dt,find,easy,{quiet:this.subject.told ? telling : quiet,keep,crowded});
+    if (this.subject) return this.#follow(turtle,dt,find,easy,{quiet,keep,crowded});
     if (this.#told && (this.#told.left -= dt)<=0) this.#told = null;
     if (this.#told && telling) {
       this.subject = {...this.#told,gone:true};
       this.#told = this.#flash = null;
       this.age = this.#lost = this.#past = 0;
-      if (this.subject.kind in this.#known) return false;
-      this.#known[this.subject.kind] = 0;
+      if (keyOf(this.subject) in this.#known) return false;
+      this.#known[keyOf(this.subject)] = 0;
       return true;
     }
     if (this.#flash && (this.#flash.left -= dt)<=0) this.#flash = null;
@@ -182,14 +189,23 @@ export class What {
   // The box has been opened, so this kind doesn't need another.
   open() {
     const {kind} = this.subject;
-    this.#known[kind] = offering.times;
+    this.#known[keyOf(this.subject)] = offering.times;
     this.#close(true);
     return kind;
   }
 
   // Ask about something that has just happened to the turtle, before anything else, as soon as it's quiet enough within `left` seconds.
-  recall(kind,{x,z,depth},left) {
-    if (this.#may(kind)) this.#told = {kind,x,z,depth,...subjectOf(kind),quick:true,told:true,left};
+  // `why` asks why it's a problem, and not what it was.
+  recall(kind,{x,z,depth},left,why=false) {
+    const told = {kind,x,z,depth,...subjectOf(kind),quick:true,told:true,left,why};
+    if (this.#may(keyOf(told))) this.#told = told;
+  }
+  // Whether there's a box like that, or one is about to come.
+  get telling() { return !!(this.#told || this.subject?.told); }
+  // Whether the turtle is among so much litter that it's time to ask about that. `about` is how many pieces are near.
+  among(about,dt) {
+    this.#litter = about>=offering.litter.pieces ? this.#litter+dt : 0;
+    return this.#litter>=offering.litter.long && !this.telling && !this.subject && this.#may(whyKey('litter')) && !Object.keys(whys).some(kind=>this.#asked.has(whyKey(kind)));
   }
 
   // The dive has stopped, or something more important has started, so the box goes without counting.
@@ -201,8 +217,8 @@ export class What {
   #had(kind) { return this.#known[kind] ?? 0; }
 
   #close(counts) {
-    if (counts) this.#asked.add(this.subject.kind);
-    if (counts && subjectOf(this.subject.kind).reef) this.#reef.kinds.add(this.subject.kind);
+    if (counts) this.#asked.add(keyOf(this.subject));
+    if (counts && !this.subject.told && subjectOf(this.subject.kind).reef) this.#reef.kinds.add(this.subject.kind);
     // One about something that has just happened comes back if it was cut short.
     if (!counts && this.subject.told) this.#told = this.subject;
     this.subject = this.#flash = null;
@@ -217,7 +233,8 @@ export class What {
     if (s.quick) {
       this.age += dt;
       if (!crowded) this.#past += dt;
-      return (s.told ? quiet && this.age<offering.tells : keep && this.#past<offering.lingers) ? false : this.#end();
+      // A message by the turtle doesn't take away one about what has just happened. Only something important does.
+      return (s.told ? keep && this.#past<offering.tells : keep && this.#past<offering.lingers) ? false : this.#end();
     }
     const same = find(s.kind).filter(a=>a.kind===s.kind), off = a=>Math.hypot(a.x-s.x,a.z-s.z,a.depth-s.depth);
     const now = same.find(a=>a.m===s.m) ?? same.filter(a=>off(a)<1.5).sort((a,b)=>off(a)-off(b))[0];
@@ -233,8 +250,8 @@ export class What {
   }
 
   #end() {
-    const {kind} = this.subject, counts = this.age>=offering.counts;
-    if (counts) this.#known[kind] = clamp(this.#had(kind)+1,1,offering.times);
+    const key = keyOf(this.subject), counts = this.age>=offering.counts;
+    if (counts) this.#known[key] = clamp(this.#had(key)+1,1,offering.times);
     this.#close(counts);
     return counts;
   }

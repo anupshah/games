@@ -217,7 +217,7 @@ export function paddlerBodies(scene,solid,size,uniforms) {
   const grown = `p.y = ${chin}+(p.y-${chin})*beat; p.xz *= beat;`; // A child's head is bigger for its body.
   const tops = `${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.2);`;
   const heads = pool(scene,solid,face(),size,tops,grown), hairs = pool(scene,solid,hair(),size,tops,`if (p.y<.69 && p.z>-.03) p.y -= effort*.17*smoothstep(.69,.61,p.y);${grown}`);
-  const toy = geometry=>pool(scene,solid,geometry,2,`${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.25);`);
+  const toy = geometry=>pool(scene,solid,geometry,Math.max(4,Math.ceil(size/2)),`${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.25);`);
   const toys = {ring:toy(swimRing()), bucket:toy(bucket()), ball:toy(beachBall())};
   const all = [legs,arms,body,heads,hairs,...Object.values(toys)], place = new THREE.Object3D();
   for (const {mesh} of all) {

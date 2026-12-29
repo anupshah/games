@@ -115,9 +115,11 @@ export const paddled = `
   uniform float waders;
   uniform vec3 wader[${most}]; // Where each is, and how big they are.
 `;
+// Every one of them is looked at for each pixel of the sand, so only the nearest few have a shadow and make ripples.
 export function ashore(uniforms,people) {
+  const {x,z} = uniforms.turtle.value, far = p=>Math.hypot(p.x-x,p.z-z);
   uniforms.waders.value = Math.min(most,people.length);
-  people.slice(0,most).forEach((p,i)=>uniforms.wader.value[i].set(p.x,p.z,p.size));
+  [...people].sort((a,b)=>far(a)-far(b)).slice(0,most).forEach((p,i)=>uniforms.wader.value[i].set(p.x,p.z,p.size));
 }
 export const waderShadow = `
   float waderShade(vec3 at) {

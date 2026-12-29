@@ -1,4 +1,4 @@
-import { facts } from './animal-facts.js';
+import { facts, whys } from './animal-facts.js';
 import { inSight } from './nearby.js';
 import { screen } from './screen.js';
 import { showButton } from './show-button.js';
@@ -21,7 +21,7 @@ export function whatBox(camera,open,show) {
   const element = document.getElementById('what'), pair = element.querySelector('.asks'), button = document.getElementById('ask'), line = element.querySelector('.line'), circle = element.querySelector('.ring');
   const label = button.querySelector('span'), said = document.getElementById('spotted'), bars = document.querySelector('.instruments');
   const others = ['notice','hint','race','compass','stats','book','challenge'].map(id=>document.getElementById(id)), project = screen(camera), more = showButton(document.getElementById('show'),show);
-  let kind = '', alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0,step:0}, measured = -Infinity, bottom = 0, drawn = '';
+  let kind = '', asked = false, alpha = 0, aim = 1, look = 0, spot = null, box = null, at = null, seen = null, size = {width:0,height:0,step:0}, measured = -Infinity, bottom = 0, drawn = '';
 
   // It opens as the finger lifts, because a phone sends no click while another finger is steering.
   button.addEventListener('pointerup',event=>{ if (event.button===0) open(); });
@@ -95,14 +95,16 @@ export function whatBox(camera,open,show) {
       return;
     }
     if (subject) {
-      const {called,asks:[here,past,full] = ['What is this?','What was that?','What is '+called+'?']} = facts[subject.kind];
+      const why = subject.why && whys[subject.kind].name, {called,asks:[here,past,full] = why ? [why,why,why] : ['What is this?','What was that?','What is '+called+'?']} = subject.why ? {} : facts[subject.kind];
       element.hidden = false;
       const fresh = !kind;
-      if (kind!==subject.kind) {
+      if (kind!==subject.kind || asked!==!!subject.why) {
         kind = subject.kind;
+        asked = !!subject.why;
+        element.dataset.why = asked;
         label.textContent = still ? full : here;
         button.setAttribute('aria-label',full);
-        said.textContent = (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
+        said.textContent = why ? why+' Press Enter to find out.' : (subject.quick ? 'That was ' : 'You can see ')+called+'. Press Enter to find out about it.';
         spot = at = box = null;
         look = 0;
         aim = Number(!subject.quick);
