@@ -12,6 +12,7 @@ import { WhaleShark, gliding } from './whale-shark.js';
 export const sharing = {
   apart:15, // The least time between two of them over deep water.
   retry:.5, // The wait to look for room again.
+  back:15, // One that was still about when the dive was saved comes again this long after the dive carries on.
   air:34, // The least oxygen for one to come.
   near:13, // Nothing else comes while the turtle is this near one,
   reached:4 // and it can only touch one that's this near.
@@ -40,7 +41,7 @@ export class Harmless {
   // Whether the whale shark is due. It comes once in a dive at most, so it goes ahead of what comes more often.
   get waiting() { return !this.#now && this.#shark; }
   // How long until each one is due, and null for one that has been or never comes.
-  get waits() { return this.#turns.map(t=>t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
+  get waits() { return this.#turns.map(t=>t.animal===this.#now && !this.#now.members[0]?.leaving ? sharing.back : t.at<Infinity ? Math.max(0,t.at-this.#clock) : null); }
   set waits(list) { this.#turns.forEach((t,i)=>{ t.at = list[i]===null ? Infinity : this.#clock+list[i]; }); }
   // Whether the turtle is with one, so that nothing else should come. One that's leaving doesn't count, or a
   // child who followed it would have the sea to themselves for the whole dive.

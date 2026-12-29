@@ -109,6 +109,15 @@ test('a wall that finds no room stays due, and a dive that carries on doesn’t 
   assert.ok(!again.due);
 });
 
+test('a wall that was about when the dive was saved comes again, but not one that was leaving', () => {
+  const wall = new JellyWall(1), body = Object.assign(swimmer(),{x:-220,z:-900,heading:2,depth:6,speed:4,turn:0});
+  wall.wait = 0;
+  for (let i=0; i<5/step && !wall.busy; i++) wall.advance(body);
+  assert.ok(wall.busy && wall.wait===crowding.back);
+  wall.leaving = true;
+  assert.equal(wall.wait,null);
+});
+
 test('it is a huge crowd that starts in the haze, with every pale one well away from the stinging ones', () => {
   let stinging = 0, tasty = 0;
   for (let seed=1; seed<=60; seed++) {

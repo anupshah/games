@@ -12,6 +12,7 @@ export const trawling = {
   first:[40,150], // How far into the dive it comes,
   soon:4, // and how long after one the next comes when trying it.
   retry:.5, again:2, // The wait to look for room again, and the wait after one that found no way through the reefs.
+  back:15, // One that was still about when the dive was saved comes again this long after the dive carries on, unless its net has caught the turtle.
   air:50, // The least oxygen for one to come. The turtle is past it about 25 seconds later.
   // Where it starts: how far ahead of the turtle the front of the net, or the middle of a ship without one, is. The first is for
   // most dives, when the haze hides it, and the second is for trying it.
@@ -257,7 +258,7 @@ export class Trawler {
   get busy() { return this.crafts.length>0; }
   // Whether it's time for one, and how long until it is, or null for never.
   get due() { return !this.busy && this.#ready; }
-  get wait() { return this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
+  get wait() { return this.crafts.some(c=>!c.placed && !c.spent) ? trawling.back : this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
   set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
   // `quiet` is true when nothing else is about, and `turn` when it can look for room. `up` is true while the player holds up. `still` is for reduced motion.

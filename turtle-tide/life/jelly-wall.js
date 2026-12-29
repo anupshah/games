@@ -14,6 +14,7 @@ export const crowding = {
   first:[50,150], // and how far into the dive it comes.
   soon:.3, again:4, // The same when trying it, and how long after one the next comes.
   retry:.5, // The wait to look for room again.
+  back:15, // One that was still about when the dive was saved comes again this long after the dive carries on.
   air:52, // The least oxygen for it to come. The turtle is through it about 30 seconds later.
   range:56, // It starts this far ahead, which the haze hides.
   turns:[0,.15,-.15,.3,-.3], // The other ways it tries, in radians, when there's no room straight ahead.
@@ -87,7 +88,7 @@ export class JellyWall {
   // Whether it's time for one and the water here is deep enough.
   get due() { return !this.busy && this.#ready; }
   // How long until it is, or null for never.
-  get wait() { return this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
+  get wait() { return this.busy && !this.leaving ? crowding.back : this.#at<Infinity ? Math.max(0,this.#at-this.#clock) : null; }
   set wait(seconds) { this.#at = seconds===null ? Infinity : this.#clock+seconds; }
 
   // `quiet` is true when nothing else is about, `turn` when it can look for room, `few` on a slower

@@ -264,6 +264,15 @@ test('one comes in most dives, and never without plenty of oxygen and deep, open
   }
 });
 
+test('one that was about when the dive was saved comes again, unless its net has caught the turtle', () => {
+  const ships = new Trawler(1), body = {...swimmer(),...open,depth:8}, air = new Air();
+  ships.wait = 0;
+  for (let i=0; i<steps(5) && !ships.busy; i++) ships.advance(body,{air});
+  assert.ok(ships.busy && ships.wait===trawling.back);
+  ships.crafts[0].spent = true;
+  assert.equal(ships.wait,null);
+});
+
 test('one that comes by itself has room all round, starts out of sight, and has gone after a while', t => {
   let came = 0, longest = 0, nearest = Infinity;
   for (let k=0; k<60; k++) {

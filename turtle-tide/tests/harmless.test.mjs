@@ -196,6 +196,23 @@ test('a dive that carries on has the same ones still to come, and doesn’t wait
   assert.ok(JSON.stringify(gentle.waits)===JSON.stringify(JSON.parse(JSON.stringify(gentle.waits))));
 });
 
+test('one that was about when the dive was saved comes again, but not one that was leaving', () => {
+  for (const [i,name] of ['whaleshark','sunfish','submarine'].entries()) {
+    const gentle = new Harmless(3), again = new Harmless(8), body = turtle(name);
+    gentle.waits = [0,1,2].map(k=>k===i ? 0 : null);
+    for (let k=0; k<steps(5) && !only(gentle,name); k++) gentle.advance(body);
+    const {waits} = gentle;
+    assert.deepEqual(waits,[0,1,2].map(k=>k===i ? sharing.back : null),name);
+    again.waits = JSON.parse(JSON.stringify(waits));
+    for (let k=0; k<steps(sharing.back-1); k++) again.advance(body);
+    assert.ok(!only(again,name),name);
+    for (let k=0; k<steps(3); k++) again.advance(body);
+    assert.ok(only(again,name),name);
+    gentle.advance(body,{hurry:true});
+    assert.ok(only(gentle,name).leaving && gentle.waits[i]===null,name);
+  }
+});
+
 test('following one that is leaving never keeps everything else away', () => {
   const met = new Set();
   for (let seed=1; seed<=20; seed+=2) {
