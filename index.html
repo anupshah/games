@@ -134,7 +134,7 @@
           gap: 0.75rem;
 
           /* Not display: none when empty, because screen readers can miss text added to a hidden status */
-          &:has(button:not([hidden])) {
+          &:has(progress:not([hidden]), button:not([hidden])) {
             margin-top: 1rem;
             padding: 0.75rem 1rem;
             background: var(--card);
@@ -146,6 +146,11 @@
             margin: 0;
             color: var(--text);
             font-weight: 600;
+          }
+
+          progress {
+            width: 8rem;
+            max-width: 100%;
           }
         }
 
@@ -298,6 +303,7 @@
     <p>Games work offline after setup.</p>
     <div class="update">
       <p id="updateStatus" role="status"></p>
+      <progress id="updateProgress" aria-label="Update download progress" hidden></progress>
       <button type="button" id="updateBtn" hidden>Update</button>
     </div>
     <div class="actions">
@@ -449,10 +455,12 @@
     if ('serviceWorker' in navigator) {
       const workers = navigator.serviceWorker;
       const updateStatus = document.getElementById('updateStatus');
+      const updateProgress = document.getElementById('updateProgress');
       const updateBtn = document.getElementById('updateBtn');
       // The worker this page's files came from. A first visit has none until one takes over.
       let pageWorker = workers.controller;
       let registration;
+      let downloadingWorker;
       let checkedAt = Date.now();
 
       // Each release saves its files in a cache named in worker.js, so that name is the version.
@@ -463,6 +471,24 @@
         if (cacheName) document.getElementById('version').textContent = cacheName.replace('mini-games-', '');
       }).catch(() => {});
 
+      function showDownloadingUpdate() {
+        const worker = registration?.installing || registration?.waiting;
+        // On the first visit this is the initial offline setup, rather than an update.
+        if (!pageWorker || !updateBtn.hidden || !worker || worker === downloadingWorker || worker.state === 'redundant') return;
+        downloadingWorker = worker;
+        updateStatus.textContent = 'Downloading update';
+        updateProgress.hidden = false;
+
+        worker.addEventListener('statechange', () => {
+          if (worker.state !== 'redundant' || downloadingWorker !== worker || !updateBtn.hidden) return;
+          // Installation failed, so clear the progress indicator and retry on the next check.
+          downloadingWorker = null;
+          updateStatus.textContent = '';
+          updateProgress.hidden = true;
+          checkedAt = 0;
+        });
+      }
+
       function showNewVersion() {
         if (!pageWorker) {
           pageWorker = workers.controller;
@@ -472,6 +498,7 @@
         if (workers.controller === pageWorker && pageWorker.state !== 'redundant') return;
         if (!updateBtn.hidden) return;
         updateStatus.textContent = 'New version ready';
+        updateProgress.hidden = true;
         updateBtn.hidden = false;
       }
 
@@ -485,6 +512,7 @@
 
       function lookAgain() {
         showNewVersion();
+        showDownloadingUpdate();
         checkForNewVersion();
       }
 
@@ -492,12 +520,13 @@
       document.addEventListener('visibilitychange', lookAgain);
       window.addEventListener('pageshow', lookAgain);
       updateBtn.addEventListener('click', () => location.reload());
-      window.addEventListener('load', async () => {
-        try {
-          registration = await workers.register('./worker.js');
-        } catch (error) {
-          console.warn('Offline setup could not start', error);
-        }
+      workers.register('./worker.js').then(result => {
+        registration = result;
+        registration.addEventListener('updatefound', showDownloadingUpdate);
+        // A browser-initiated check may have already started installing an update.
+        lookAgain();
+      }).catch(error => {
+        console.warn('Offline setup could not start', error);
       });
     }
   </script>
