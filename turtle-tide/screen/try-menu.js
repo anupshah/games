@@ -69,6 +69,7 @@ export const groups = [
     ['Litter, one piece after another','try=litter'],
     ['Rings from a pack of drinks','try=rings'],
     ['Plastic bag','try=bag'],
+    ['A helping hand','try=rescue'],
     ['Plastic bottle','try=bottle'],
     ['Drink can','try=can'],
     ['Crisp packet','try=wrapper'],

@@ -100,11 +100,11 @@ function snagged(options,aside={},kind='bag') {
   return d;
 }
 
-test('a bag catches a flipper, drains twice as fast and slips off at the surface', () => {
-  const d = snagged({depth:12});
+test('a bag catches a flipper, drains three times as fast and slips off at the surface', () => {
+  const d = snagged({depth:12},{side:.8});
   const before = d.air.level;
   d.run(5);
-  assert.ok(Math.abs(before-d.air.level-10)<.05,`${before-d.air.level}`);
+  assert.ok(Math.abs(before-d.air.level-15)<.05,`${before-d.air.level}`);
   assert.ok(d.litter.flipper.hold>.99);
   assert.equal(d.litter.words,'');
   // Nothing else comes, and nothing can be added.
@@ -126,8 +126,7 @@ test('rings met head on go over the neck, and others catch a flipper', () => {
   const neck = snagged({depth:12},{},'rings'), flipper = snagged({depth:12},{side:.8},'rings'), other = snagged({depth:12},{side:-.8},'rings');
   assert.equal(neck.litter.snag.round,'neck');
   assert.deepEqual([flipper,other].map(d=>[d.litter.snag.round,d.litter.snag.side]),[['flipper',1],['flipper',-1]]);
-  // A bag never goes round the neck.
-  assert.equal(snagged({depth:12}).litter.snag.round,'flipper');
+  assert.equal(snagged({depth:12}).litter.snag.round,'neck');
   for (const [d,on,off] of [[neck,'neck','hold'],[flipper,'hold','neck']]) {
     d.run(1);
     assert.ok(d.litter.flipper[on]>.95 && d.litter.flipper[off]===0);
@@ -281,9 +280,9 @@ test('from the deepest bag or rings with the least oxygen, going up always gets 
 });
 
 test('a snagged turtle that never goes up runs out, and a new dive has nothing left over', () => {
-  const d = snagged({depth:12,air:46});
-  assert.ok(d.run(25,()=>!d.air.level));
-  assert.ok(Math.abs(d.time-.1-23)<.2,`${d.time}`);
+  const d = snagged({depth:12,air:51});
+  assert.ok(d.run(30,()=>!d.air.level));
+  assert.ok(Math.abs(d.time-.1-27)<.2,`${d.time}`);
   const again = new Litter(2);
   assert.equal(again.snag,null);
   assert.equal(again.flipper.hold,0);
@@ -447,7 +446,23 @@ test('only a piece that is close by holds other things back', () => {
   d.litter.lay('bottle',{x:x+10,z,depth:8});
   d.run(.1);
   assert.equal(d.litter.busy,false);
-  d.litter.lay('can',{x:x+4,z,depth:8});
+  d.litter.lay('can',{x:x+3,z,depth:8});
   d.run(.1);
   assert.equal(d.litter.busy,true);
+});
+
+test('a hand that falls short lets go of the attempt and the turtle can still get free', () => {
+  const d = snagged({depth:1.4});
+  d.run(1.7);
+  const {body,litter,air} = d;
+  const person = {x:body.x+1.1,z:body.z-.8,yaw:-Math.PI/2,size:1,speed:0,feet:[{down:true},{down:true}],
+    pose:()=>({arms:[{to:[body.x+1,0,body.z],end:[0,-1,0]},{to:[body.x+1,0,body.z],end:[0,-1,0]}]})};
+  const tick = ()=>litter.advance(body,{air,people:[person]});
+  tick();
+  assert.ok(litter.rescue.helping);
+  for (let i=0;i<steps(1.6);i++) tick();
+  assert.ok(!litter.rescue.helping && !person.busy && !person.job);
+  assert.ok(litter.snag && !litter.snag.piece.held);
+  d.up = -1;
+  assert.ok(d.run(5,()=>!litter.snag));
 });

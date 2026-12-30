@@ -47,24 +47,76 @@ function trunk() {
   return s.geometry();
 }
 
-// A head only ever shows through the top of the water, so it's a simple one. It's about the middle of the hips, like the trunk.
+// The head turns with the trunk. Keep the brow, cheeks and chin in silhouette from below.
 const chin = .57;
 function face() {
   const s = sculpt();
-  s.ball([0,.675,-.004],[.08,.118,.098],skin,14,10);
-  s.ball([0,.665,-.102],[.013,.02,.018],skin,6,4);
-  for (const way of [-1,1]) {
-    s.ball([way*.031,.692,-.09],[.012,.014,.01],[.12,.12,.16],6,4);
-    s.ball([way*.08,.67,0],[.014,.03,.02],skin,6,4);
+  limb(s,[
+    [.786,.008,.02,.026],[.763,.006,.061,.074],[.73,.003,.075,.095],
+    [.7,0,.078,.101],[.68,.002,.077,.097],[.66,-.003,.077,.098],
+    [.638,-.009,.074,.09],[.622,-.016,.07,.085],[.612,-.018,.067,.085],[.602,-.022,.063,.077],[.59,-.033,.055,.066],
+    [.577,-.056,.034,.038],[chin,-.067,.018,.018]
+  ],20,(p,v,row)=>{
+    if (v<-.8 && Math.abs(p[1]-.68)<.001) return [.81,.75,.73]; // Eye sockets.
+    if (v<-.65 && Math.abs(p[1]-.66)<.001) return [1.06,.91,.87];
+    return skin;
+  });
+  // Narrow bridge, rounded tip and shadow underneath.
+  limb(s,[[.699,-.093,.008,.008],[.674,-.096,.01,.012],[.651,-.103,.013,.018],
+    [.644,-.103,.017,.015],[.637,-.097,.011,.008]],8,(p,v,t)=>t<.75 ? skin : [.8,.64,.59]);
+  for (const side of [-1,1]) {
+    s.ball([side*.011,.644,-.106],[.008,.007,.009],skin,8,5);
+    s.tube([[.699,.004,.006],[.69,.01,.014],[.67,.012,.015],[.65,.009,.012],[.642,.005,.006]]
+      .map(([y,w,d])=>[[side*.076,y,.18*(y-.67)],[w,0,0],[0,0,d]]),6,[1,.88,.83]);
   }
-  s.ball([0,.62,-.086],[.026,.008,.01],[.75,.30,.30],6,4);
   return s.geometry();
 }
+
 function hair() {
   const s = sculpt();
-  s.ball([0,.705,.02],[.093,.108,.10],skin,14,10);
+  // From the forehead to the nape on each side. A short sideburn sits just in
+  // front of the ear, with a notch round its rim and longer hair behind it.
+  const hairline = [1.1,1.08,1.1,1.14,1.19,1.26,1.42,1.63,1.88,1.65,1.54,1.56,1.8,2.03,2.13,2.2,2.25,2.29,2.32,2.34,2.35];
+  s.loft([.04,.25,.48,.68,.84,.96,1,1].map((t,row)=>Array.from({length:40},(_,i)=>{
+    const a = i*Math.PI/20, front = Math.cos(a), side = Math.sin(a);
+    const edge = hairline[Math.min(i,40-i)]+.1*Math.sin(3*a+.6)*Math.max(0,front);
+    const r = Math.sin(t*edge)*(row===7 ? .76 : 1+.05*Math.sin(7*a+t*3));
+    return [.088*r*side-.009*(1-t),.693+.117*Math.cos(t*edge),.006-.114*r*front];
+  })),(p,row,i)=>{
+    const light = row===7 ? .55 : .94+.13*Math.sin(i*Math.PI*.7+row*.4)+.16*(p[1]-.69)/.12;
+    return [light,light,light];
+  });
   return s.geometry();
 }
+
+// Paint the small features on the skin so they follow the face even when it's only a few pixels wide.
+const features = `
+  vec3 look = tint;
+  float x = abs(local.x), y = local.y, px = clamp(.5*fwidth(y),.0006,.004);
+  if (local.z<-.056) {
+    // Soft shadows under the brows and nose, and a little warmth over the cheekbones.
+    vec2 cheek = (vec2(x,y)-vec2(.044,.652))/vec2(.026,.014);
+    look *= mix(vec3(1.),vec3(1.13,.88,.83),exp(-dot(cheek,cheek)));
+    vec2 socket = (vec2(x,y)-vec2(.031,.685))/vec2(.023,.012);
+    look *= 1.-.22*exp(-dot(socket,socket));
+    float nostril = length(vec2(x-.009,(y-.641)*1.6));
+    look *= 1.-.54*(1.-smoothstep(.002,.005+px,nostril))*step(local.z,-.105);
+    float eye = (x-.031)/.016, lid = y-.68-.0015*eye;
+    float opening = .005*(1.-eye*eye);
+    float iris = 1.-smoothstep(.005-px,.005+px,length(vec2(x-.031,lid-.001)));
+    vec3 gaze = mix(vec3(.62,.58,.52),vec3(.085,.054,.038),iris);
+    look = mix(look,gaze,1.-smoothstep(opening-px,opening+px,abs(lid)));
+    float lashes = abs(lid-opening)-.0016;
+    float arch = (x-.033)/.022;
+    float brow = abs(y-.699+.005*arch*arch-.002*arch)-.003*(1.-.55*arch);
+    float shade = min(max(lashes,abs(x-.031)-.016),max(brow,abs(x-.033)-.021));
+    look = mix(look,tint*vec3(.32,.26,.22),1.-smoothstep(-px,px,shade));
+    float lip = x/.025, line = abs(y-.615-.002*lip*lip+.0015*sin(5.*lip));
+    look *= mix(vec3(1.),vec3(.94,.66,.64),1.-smoothstep(.003,.009,line+.006*lip*lip));
+    look *= .43+.57*smoothstep(.0018-px,.0018+px,max(line,x-.024));
+  }
+  colour = raised ? sunlit(look)*.84 : mix(lit(look),look,.2);
+`;
 
 function swimRing() {
   const s = sculpt(), n = 28;
@@ -114,7 +166,7 @@ function limbs(scene,solid,geometry,size,first,second,paint) {
     vec3 from = instanceMatrix[0].xyz, joint = instanceMatrix[1].xyz, to = instanceMatrix[2].xyz, end = instanceMatrix[3].xyz;
     vec4 dress = vec4(instanceMatrix[0].w,instanceMatrix[1].w,instanceMatrix[2].w,instanceMatrix[3].w);
     vec3 rest = p, turnedNormal = normal;
-    float cloth = marks.x, side = dress.w, scale = dress.x;
+    float cloth = marks.x, side = sign(dress.w), scale = dress.x;
     if (cloth>.5) {
       // Loose shorts open out a little as the water moves through them.
       float low = clamp(-rest.y/.3,0.,1.);
@@ -125,6 +177,14 @@ function limbs(scene,solid,geometry,size,first,second,paint) {
         rest.xz *= 1.+low*(.05+.05*sin(time*1.9+from.x*3.+from.z*2.+rest.x*22.));
       }
     }
+    // Close the fingers round the strap, keeping the knuckles on the palm.
+    ${foot ? '' : `float curl = abs(dress.w)-1.;
+    float finger = max(0.,-rest.y-${n(first+second+.088)});
+    if (curl>0. && finger>0.) {
+      float arc = 36.*finger;
+      rest.x -= curl*(1.-cos(arc))/36.;
+      rest.y += curl*(finger-sin(arc)/36.);
+    }`}
     rest.x *= side;
     turnedNormal.x *= side;
     rest.xz *= dress.y;
@@ -152,7 +212,7 @@ function limbs(scene,solid,geometry,size,first,second,paint) {
     add(l,p,dress) {
       const i = made.mesh.count;
       if (i>=size) return;
-      matrix.elements = [...l.from,p.size,...l.joint,p.wide,...l.to,dress,...l.end,l.side];
+      matrix.elements = [...l.from,p.size,...l.joint,p.wide,...l.to,dress,...l.end,l.side*(1+(l.curl ?? 0))];
       made.add({matrix,colour:p.skin});
       extra.front.setXYZ(i,...l.front);
       extra.wear.setXYZ(i,...p.cloth);
@@ -216,7 +276,20 @@ export function paddlerBodies(scene,solid,size,uniforms) {
   declare(body.mesh.material,`${Object.entries(own).map(([name,n])=>`attribute vec${n} ${name};`).join('\n')}\nvarying vec4 worn;\nvarying vec3 clothing, striped;`,'varying vec4 worn;\nvarying vec3 clothing, striped;');
   const grown = `p.y = ${chin}+(p.y-${chin})*beat; p.xz *= beat;`; // A child's head is bigger for its body.
   const tops = `${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.2);`;
-  const heads = pool(scene,solid,face(),size,tops,grown), hairs = pool(scene,solid,hair(),size,tops,`if (p.y<.69 && p.z>-.03) p.y -= effort*.17*smoothstep(.69,.61,p.y);${grown}`);
+  const heads = pool(scene,solid,face(),size,thin+features,grown);
+  const hairs = pool(scene,solid,hair(),size,tops,`
+    if (effort>.5) {
+      if (p.y<.69 && p.z>-.03) p.y -= .17*(1.-smoothstep(.61,.69,p.y));
+    } else {
+      // Crop the back close to the skull, tapering in towards the neck behind the ears.
+      float back = smoothstep(.024,.073,p.z);
+      float nape = 1.-smoothstep(.606,.692,p.y);
+      p.z -= back*(.034*nape+.014*(1.-smoothstep(.675,.76,p.y)));
+      p.x *= 1.-.09*back*nape;
+      p.y -= .012*back*nape;
+    }
+    ${grown}
+  `);
   const toy = geometry=>pool(scene,solid,geometry,Math.max(4,Math.ceil(size/2)),`${thin}colour = raised ? sunlit(tint)*.84 : mix(lit(tint),tint,.25);`);
   const toys = {ring:toy(swimRing()), bucket:toy(bucket()), ball:toy(beachBall())};
   const all = [legs,arms,body,heads,hairs,...Object.values(toys)], place = new THREE.Object3D();
@@ -232,6 +305,11 @@ export function paddlerBodies(scene,solid,size,uniforms) {
       for (const p of all) p.clear();
       people.forEach((p,i)=>{
         const {hip,lean,sway,legs:two,arms:both,float} = p.pose(time), {size,suit,top,hips=0,belly=0} = p;
+        if (p.job?.does==='rescue' && p.job.held) {
+          const {to,end} = both[Number(p.hand>0)];
+          const [x,y,z] = to.map((v,k)=>v+end[k]*frame.palm*size);
+          Object.assign(p.job.piece.at,{x,depth:-y,z});
+        }
         for (const l of two) legs.add(l,p,suits[suit]);
         for (const l of both) arms.add(l,p,top ? suits[suit]===1 ? .2 : suits[suit] : .1);
         const n = body.mesh.count, child = p.child ? 1.2 : 1;

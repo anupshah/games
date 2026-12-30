@@ -1,3 +1,4 @@
+import { Rescue } from './rescue.js';
 import { stayFor } from '../screen/reading.js';
 import { shell } from '../life/encounters.js';
 import { randomSource } from '../sea/outcrops.js';
@@ -7,7 +8,7 @@ import { afloat } from '../sea/surge.js';
 import { clamp, clearLine, clearOfRock, deepest, from, near, roomFor, step } from '../turtle/swim.js';
 
 // Humans' rubbish, drifting in the sea. Most of it is near people, and that's the only place for the rings from a pack of drinks. It takes
-// some oxygen, a plastic bag can catch a flipper, and the rings can catch the neck or a flipper, but it never ends a dive by itself. Every value about it is here. Distances are in metres and times in seconds.
+// some oxygen, a bag or the rings can catch the neck or a flipper, but it never ends a dive by itself. Every value about it is here. Distances are in metres and times in seconds.
 export const words = {
   warning:'Watch out! Litter!',
   bumped:'Bump! Litter took\nsome oxygen',
@@ -23,8 +24,8 @@ export const littering = {
   apart:[35,75], // how long after one the next comes,
   most:5, // and no more than this many in one dive.
   catches:.25, // The chance that each one is a bag.
-  rings:.65, // Of what can catch the turtle near people, the share that's rings and not a bag.
-  each:{bag:3, rings:5}, // How many there can be in one dive.
+  rings:.5, // Of what can catch the turtle near people, the share that's rings and not a bag.
+  each:{bag:5, rings:5}, // How many there can be in one dive.
   soon:.5, again:6, // The first one and the next when trying it,
   later:14, // or the next after this long when one has caught the turtle, once the box about it has gone.
   aside:1.6, // A turtle this far to the side of one that's being tried has steered clear of it.
@@ -36,10 +37,10 @@ export const littering = {
   air:20, // The least oxygen for one to come.
   // A bag or some rings only come with plenty of oxygen, and only catch a turtle that still has enough to get up
   // from anywhere with it draining faster. Each pair is [for any of them, for a player's first].
-  comesAir:{bag:[45,75], rings:[50,75]}, snagAir:{bag:[30,60], rings:[36,60]},
-  drains:{bag:1, rings:2}, // How many times as much again they use. The rings are the more dangerous,
-  spares:{bag:0, rings:15}, // but with this much oxygen left they use no more than usual.
-  neck:.45, // Rings that the turtle meets this nearly head on go over its neck. Any others catch a flipper.
+  comesAir:{bag:[50,75], rings:[50,75]}, snagAir:{bag:[36,60], rings:[36,60]},
+  drains:{bag:2, rings:2}, // How many times as much again they use.
+  spares:{bag:15, rings:15}, // With this much oxygen left they use no more than usual.
+  neck:.45, // Bags and rings that the turtle meets this nearly head on go over its neck. Any others catch a flipper.
   // The turtle struggles for this long at least, even at the top of the water, so what has happened can be seen. It uses no oxygen there.
   holds:4,
   rests:25, // After getting free, nothing else catches it for this long.
@@ -52,7 +53,7 @@ export const littering = {
   far:48, past:10, // It has gone once it's this far away, or this far behind.
   clears:7, // Pieces this near make room for the turtle when one of them catches it.
   lies:74, // One that lies near people stays until it's this far away.
-  busy:16, besides:6, // While one is this near, no race, visit or other animal starts. The second is for one that lies near people.
+  busy:16, besides:4, // While one is this near, no race, visit or other animal starts. The second is for one that lies near people.
   room:2.6, // Pieces near people are this far apart, so there's a way between them.
   radius:{cup:.2, shoe:.24, bottle:.22, can:.18, wrapper:.22, straw:.16, bag:.6, rings:.5},
   sinks:.7, settles:[3,6], // A piece that's dropped falls this fast, to this depth.
@@ -77,12 +78,13 @@ export const around = {
   from:[3.5,8], // How far from the divers it is, on the side away from the rock,
   hidden:24, // and never nearer to the turtle than this, so it isn't seen to appear.
   stream:9, // It's this far from the great current, which would sweep the turtle past it.
-  most:60, // No more is added once there's this much about.
+  most:120, // No more is added once there's this much about.
   look:1 // How often it looks for divers.
 };
 
 export class Litter {
   pieces = [];
+  rescue = new Rescue();
   snag = null; // What has caught the turtle: the `piece`, whether it's `round` the 'neck' or a 'flipper', on which `side`, and how long it's been there.
   // How much of a flipper's sweep it takes away, how much the turtle shakes its head to get it off, how much the whole body thrashes, and how
   // far round it has turned to look at the player. All are from 0 to 1.
@@ -96,9 +98,9 @@ export class Litter {
   constructor(seed=1,soon) {
     this.#random = randomSource(1+Math.abs(Math.round(seed)*30269%2147483646));
     for (let i=0; i<5; i++) this.#random();
-    this.#soon = soon==='litter' || soon in littering.radius ? soon : '';
+    this.#soon = soon==='rescue' ? 'bag' : soon==='litter' || soon in littering.radius ? soon : '';
     const none = this.#random()<littering.none, at = between(littering.first,this.#random());
-    this.#left = this.#soon ? Infinity : none ? 0 : littering.most;
+    this.#left = soon==='rescue' ? 1 : this.#soon ? Infinity : none ? 0 : littering.most;
     this.#at = this.#soon ? littering.soon : this.#left ? at : Infinity;
   }
 
@@ -127,13 +129,14 @@ export class Litter {
   // whether a player has met a bag before, and rings. `hush` is true while the player finds out what has just caught the turtle, when
   // nothing new comes, and a piece that's touched only floats away. `divers` finds the divers about, for what drifts near them. `on` hears about
   // 'met', 'bump', 'snag' and 'free'.
-  advance(turtle,{calm=true,turn=true,open=true,spared=false,hush=false,air,met={bag:true,rings:true},divers,time=0},on=()=>{}) {
+  advance(turtle,{calm=true,turn=true,open=true,spared=false,hush=false,air,met={bag:true,rings:true},divers,people=[],time=0},on=()=>{}) {
     this.#clock += step;
     this.#met = met;
     for (const kind of catchers) this.#fits[kind] = open && !air.breathing
       && air.level>=(this.#soon ? littering.snagAir[kind][0] : littering.comesAir[kind][Number(!met[kind])]);
     this.#said = Math.max(0,this.#said-step);
     if (!this.#said) this.lost = 0;
+    this.rescue.advance(turtle,people,this,air,time,on);
     if (this.snag) this.#caught(turtle,air,on);
     this.#fight();
     for (const [name,round] of [['hold','flipper'],['neck','neck']]) {
@@ -274,7 +277,7 @@ export class Litter {
         p.gone += step;
         p.size = clamp(3.5-p.gone,0,1);
       } else p.size = Math.min(1,p.age*1.5);
-      p.depth = Math.min(p.depth,Math.max(.15,deepest(p)));
+      if (!p.lies || p.spent || p.east || p.south || p.age<=1+step) p.depth = Math.min(p.depth,Math.max(.15,deepest(p)));
       const {x,z} = afloat(p,time);
       Object.assign(p.at,{x,z,depth:p.depth});
     }
@@ -298,7 +301,7 @@ export class Litter {
   #bump(turtle,p,air,open,on,hush) {
     const across = from(turtle,p.at).side, side = Math.sign(across) || 1, catches = catchers.includes(p.kind);
     if (catches && open && !hush && this.#clock>=this.#rests && air.level>=littering.snagAir[p.kind][Number(p.first && !this.#soon)] && !air.breathing && turtle.depth>1) {
-      const round = p.kind==='rings' && Math.abs(across)<littering.neck ? 'neck' : 'flipper';
+      const round = Math.abs(across)<littering.neck ? 'neck' : 'flipper';
       this.snag = {side,round,piece:p,age:0};
       if (this.#soon) this.#at = Math.max(this.#at,this.#clock+littering.later);
       this.flipper.side = side;
@@ -326,10 +329,10 @@ export class Litter {
     let looking = false;
     if (snag) {
       const round = again+2*turns+looks;
-      looking = snag.age>thrash && (snag.age-thrash)%round<turns+looks;
+      looking = !snag.steady && snag.age>thrash && (snag.age-thrash)%round<turns+looks;
     }
     flipper.look = clamp(flipper.look+(looking ? step : -step)/turns,0,1);
-    flipper.fight = near(flipper.fight,snag ? looking ? calmer : 1 : 0,step,snag ? .12 : .3);
+    flipper.fight = near(flipper.fight,snag ? (looking ? calmer : 1)*(1-(snag.steady ?? 0)) : 0,step,snag ? .12 : .3);
     if (flipper.fight<.002 && !snag) flipper.fight = 0;
   }
 
@@ -349,6 +352,7 @@ export class Litter {
     this.snag.breathed ||= air.breathing;
     if (this.snag.breathed && this.snag.age<littering.holds) return;
     if (!this.snag.breathed) {
+      if (this.rescue.helping) return;
       for (let i=0; i<littering.drains[piece.kind] && air.level>littering.spares[piece.kind]; i++) air.drain();
       return;
     }
@@ -356,6 +360,11 @@ export class Litter {
     const {side} = this.snag, sin = Math.sin(turtle.heading), cos = Math.cos(turtle.heading), carried = .75*turtle.speed;
     Object.assign(piece,{x:turtle.x+cos*side*.9,z:turtle.z+sin*side*.9,depth:turtle.depth+.35,
       east:cos*side*.3+sin*carried,south:sin*side*.3-cos*carried,down:.5,spin:2,slipped:true});
+    this.release(on);
+  }
+
+  release(on) {
+    const {piece} = this.snag;
     this.snag = null;
     this.#rests = this.#clock+(this.#soon ? 0 : littering.rests);
     on('free',piece);

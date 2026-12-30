@@ -1,3 +1,5 @@
+import { from, smooth } from '../turtle/swim.js';
+import { bag as carrier } from './rescue.js';
 import * as THREE from 'three';
 import { declare, pool, sculpt } from '../sculpt.js';
 
@@ -8,7 +10,7 @@ const sizes = {cup:.5, shoe:.55, bag:.9, bottle:.72, can:.56, wrapper:.62, straw
 // How far each turns over as it drifts. The ones that only rock stay the way up that they're known by.
 const rocks = {shoe:.5, bag:.25, wrapper:.6, can:.55, rings:.4};
 const tipped = {can:.55}; // Towards the camera, so that its top shows.
-const many = 24; // The most of one kind at once.
+const many = 120; // The most of one kind at once.
 
 // The kinds there can be a lot of are each one shape in one draw. A colour's fourth number is 1 where it's clear plastic, 2 where it's the creased packet and 3 where it's shiny metal. The last two are painted in `look`.
 const loop = .17, across = 2*loop+.012; // The rings: from the middle of one to its edge, and from one to the next.
@@ -143,8 +145,8 @@ export function litterBodies(scene,solid) {
       float light = abs(dot(face,normalize(vec3(.5,.7,.6)))), edge = 1.-abs(dot(face,normalize(cameraPosition-world)));
       colour = pigment*(.55+.65*light)*(.8+.2*exp(min(0.,world.y)*.11));
       glows = .3;
-      float cover = min(1.,${thick.toFixed(2)}+.28*edge+.18*step(.82,light));
-    `,{pigment:{value:new THREE.Color(hex).convertLinearToSRGB()}},'p.z += .035*sin(time*1.3+p.y*7.+p.x*5.);');
+      float cover = smoothstep(.55,1.7,distance(cameraPosition,world))*min(1.,${thick.toFixed(2)}+.28*edge+.18*step(.82,light));
+    `,{pigment:{value:new THREE.Color(hex).convertLinearToSRGB()}},'p.z += .035*(1.-smoothstep(.3,.55,p.y))*sin(time*1.3+p.y*7.+p.x*5.);');
     material.fragmentShader = material.fragmentShader.replace('vec4(immerse(colour),1.)','vec4(immerse(colour),cover)');
     Object.assign(material,{transparent:true,depthWrite:false,side:THREE.DoubleSide});
     return material;
@@ -208,6 +210,14 @@ export function litterBodies(scene,solid) {
   // A carrier bag: a creased pouch. Its sides run up into two flat straps, each folded over at the top from the front to the back.
   function bag() {
     const g = new THREE.Group(), skin = film('#dfe6df',.46), strap = film('#e6ece6',.62);
+    const opening = g.userData.opening = {value:0};
+    // The two sheets billow apart as the open bag fills with water. The straps are sewn to both lips.
+    for (const material of [skin,strap]) {
+      material.uniforms.opening = opening;
+      declare(material,'uniform float opening; attribute vec3 spread;','uniform float opening;');
+      material.vertexShader = material.vertexShader.replace('vec3 p = position;', 'vec3 p = position; p = mix(p,spread,opening);');
+    }
+    skin.fragmentShader = skin.fragmentShader.replace('immerse(colour),cover','immerse(colour),min(1.,cover+.16*opening)');
     // The same creases every time.
     const crease = (i,j)=>Math.sin(i*12.9898+j*78.233)*43758.5453%1;
     const across = 8, up = 10;
@@ -227,6 +237,14 @@ export function litterBodies(scene,solid) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
       geometry.computeVertexNormals();
+      const spread = [];
+      for (let i=0;i<points.length;i+=3) {
+        const [x,y,z] = points.slice(i,i+3);
+        const wide = Math.sqrt(Math.max(0,1-(x/.4)**2));
+        const swell = smooth(.12,-.48,y);
+        spread.push(x*1.22,y+.1*smooth(-.33,.12,y),(z ? face*.38*wide*smooth(-.54,-.2,y)+z*.22 : 0)-.19*swell);
+      }
+      geometry.setAttribute('spread',new THREE.Float32BufferAttribute(spread,3));
       mesh(g,geometry,skin);
     }
     for (const side of [-1,1]) {
@@ -247,12 +265,24 @@ export function litterBodies(scene,solid) {
       const geometry = new THREE.BufferGeometry();
       geometry.setAttribute('position',new THREE.Float32BufferAttribute(points,3));
       geometry.computeVertexNormals();
+      // Both sides of each loop rise back towards the player, with clear space between them.
+      const open = new THREE.CatmullRomCurve3([[.34,.24,-.26],[.36,.34,-.39],[.34,.51,-.57],[.225,.57,-.62],[.14,.48,-.56],[.13,.31,-.42],[.13,.20,-.36]].map(([x,y,z])=>new THREE.Vector3(side*x,y,z)));
+      const spread = [], ribbon = (i,e)=>{
+        const t = i/long, point = open.getPoint(t), tangent = open.getTangent(t);
+        const width = .043+.018*Math.abs(2*t-1);
+        const across = new THREE.Vector3(-tangent.z,0,tangent.x).normalize();
+        spread.push(...point.addScaledVector(across,e*width).toArray());
+      };
+      for (let i=0;i<long;i++) for (const e of [-1,0]) {
+        ribbon(i,e); ribbon(i,e+1); ribbon(i+1,e+1);
+        ribbon(i,e); ribbon(i+1,e+1); ribbon(i+1,e);
+      }
+      geometry.setAttribute('spread',new THREE.Float32BufferAttribute(spread,3));
       mesh(g,geometry,strap);
     }
     for (const m of g.children) {
       m.renderOrder = 2;
-      m.position.multiplyScalar(1.2);
-      m.scale.multiplyScalar(1.2);
+      m.scale.multiplyScalar(carrier.scale);
     }
     return g;
   }
@@ -272,7 +302,7 @@ export function litterBodies(scene,solid) {
   }));
   const makers = {cup,shoe,bag}, spare = {cup:[],shoe:[],bag:[]}, shown = new Map();
   // How big what has caught the turtle is, so that it doesn't hide the turtle, and the point of it that's on the turtle.
-  const caught = {bag:.62, rings:.9}, holds = {bag:side=>[-.24*side,.58,0], rings:side=>[-across/2*side,across,0]};
+  const caught = {bag:carrier.size, rings:.9}, holds = {bag:side=>[-.225*side,.57,.02].map(v=>v*carrier.scale), rings:side=>[-across/2*side,across,0]};
   const hook = new THREE.Vector3(), held = new THREE.Vector3(), round = new THREE.Object3D(), leans = new THREE.Quaternion(), lean = new THREE.Euler();
   function take(kind) {
     if (pools[kind]) return new THREE.Object3D(); // Only where it is.
@@ -310,9 +340,28 @@ export function litterBodies(scene,solid) {
         }
         // One that has slipped off stays the size it was on the turtle.
         group.scale.setScalar(p.slipped ? p.size*caught[p.kind]/sizes[p.kind] : p.size);
+        const opening = group.userData.opening;
+        if (opening) opening.value = 0;
+        if (p.grip) {
+          opening.value = 1-p.lift;
+          const [x,y,z] = carrier.grip;
+          group.scale.setScalar(carrier.size);
+          group.rotation.set(carrier.tilt*(1-p.lift*p.lift),-p.yaw-p.grip*p.lift*1.35,0);
+          group.position.set(p.at.x,-p.at.depth,p.at.z).sub(hook.set(x*p.grip,y,z+(.02-z)*p.lift).multiplyScalar(carrier.size*carrier.scale).applyQuaternion(group.quaternion));
+          continue;
+        }
         if (p===snag?.piece) {
           const grow = caught[p.kind], flap = still ? 0 : .08*Math.sin(time*2.1), {side} = snag;
-          if (snag.round==='neck') {
+          const inside = snag.round==='neck' && p.kind==='bag';
+          if (inside) {
+            opening.value = 1;
+            // The head turns inside the pouch. As the hand comes down, the turtle faces forward again.
+            const steady = snag.steady ?? 0;
+            group.rotation.set(carrier.tilt,-swim.yaw,0);
+            held.set(swim.x+carrier.ahead*Math.sin(swim.yaw),carrier.height-swim.depth,swim.z-carrier.ahead*Math.cos(swim.yaw));
+            player.joints.head.localToWorld(hook.set(0,.035,-.075));
+            held.lerp(hook,1-steady);
+          } else if (snag.round==='neck') {
             // One ring is round the neck. The rest stand up behind the head and to one side, where they show from behind.
             player.neck(round);
             lean.set(.5+flap,.12*side,-.62*side+Math.PI);
@@ -324,7 +373,7 @@ export function litterBodies(scene,solid) {
             group.rotation.set(-.75,-swim.yaw-.35*side+flap,.3*side);
             held.set(at.x,at.y,at.z);
           }
-          held.sub(hook.set(...holds[p.kind](side)).multiplyScalar(grow).applyQuaternion(group.quaternion));
+          if (!inside) held.sub(hook.set(...holds[p.kind](side)).multiplyScalar(grow).applyQuaternion(group.quaternion));
           // It slides there from where it was touched.
           if (group.userData.snag!==snag) {
             group.userData.snag = snag;
@@ -341,6 +390,13 @@ export function litterBodies(scene,solid) {
         group.position.set(x,-depth,z);
         group.rotation.set((tipped[p.kind] ?? 0)+.22*Math.sin(turned*.6),Math.atan2(camera.position.x-x,camera.position.z-z)+.4*Math.sin(turned*.45+p.phase),
           rocks[p.kind] ? rocks[p.kind]*Math.sin(turned*.55) : turned*.42);
+        if (opening && !p.spent) {
+          const {ahead,side,down} = from(swim,p.at);
+          const face = smooth(7,2,ahead)*smooth(0,.75,ahead)*smooth(1.6,.45,Math.hypot(side,down));
+          opening.value = face;
+          lean.set(carrier.tilt,-swim.yaw,0,'YXZ');
+          group.quaternion.slerp(leans.setFromEuler(lean),face);
+        }
         put(p.kind,group);
       }
       done();

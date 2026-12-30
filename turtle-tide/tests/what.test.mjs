@@ -180,6 +180,25 @@ test('the box about what caught the turtle waits for calm, stays long enough, an
   assert.ok(!('rings' in known), 'it isn’t the page in the book');
 });
 
+test('a rescue has its own question and it comes back if there was too little time to tap', () => {
+  const known = {[whyKey('bag')]: offering.times}, what = new What(known);
+  const go = (seconds, safe, crowded = false) => what.advance(turtle, seconds, {find: () => [], quiet: safe, crowded});
+  what.recall('rescued', turtle, 40, true);
+  go(5, false);
+  assert.equal(what.subject, null);
+  go(.1, true);
+  assert.equal(what.subject.kind, 'rescued');
+  go(6, true, true);
+  go(3, true);
+  go(.1, false);
+  assert.ok(!what.subject && what.telling);
+  go(.1, true);
+  go(offering.tells-.5, true);
+  assert.equal(what.open(), 'rescued');
+  assert.equal(known[whyKey('rescued')], offering.times);
+  assert.ok(!('rescued' in known));
+});
+
 test('the box about litter in general comes after a while among a lot of it, and once in a dive with no other', () => {
   const what = new What(), {pieces, long} = offering.litter;
   const among = (many, seconds) => { let due = false; for (let i = 0; i < seconds*60; i++) due = what.among(many, 1/60); return due; };
@@ -198,13 +217,19 @@ test('the box about litter in general comes after a while among a lot of it, and
 });
 
 test('the panel about litter says what has just happened, how people can help, and where that came from', () => {
-  assert.deepEqual(Object.keys(whys), ['rings', 'bag', 'litter']);
+  assert.deepEqual(Object.keys(whys), ['rings', 'bag', 'rescued', 'litter']);
   for (const [kind, {name, picture, link, says}] of Object.entries(whys)) {
     assert.equal(name, 'Why is litter a problem?');
     assert.ok(facts[picture] && /^[\w()',-]+$/.test(link), kind);
     assert.equal(says.length, 3);
-    if (kind !== 'litter') assert.match(says[0][0], /caught you!/);
-    assert.match(says[2][0], /^Humans can help/);
+    if (kind === 'rescued') {
+      assert.match(says[0][0], /helped you get free/);
+      assert.match(says[1][0], /far out to sea.*nobody/);
+      assert.match(says[2][0], /Don’t touch.*grown-up.*wildlife rescue team/);
+    } else {
+      if (kind !== 'litter') assert.match(says[0][0], /caught you!/);
+      assert.match(says[2][0], /^Humans can help/);
+    }
     for (const [text, ...sources] of says) assert.ok(text.length <= 110 && !/[–—]/.test(text) && sources.length && sources.every(s => URL.canParse(s)), text);
   }
 });

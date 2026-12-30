@@ -13,8 +13,8 @@ import { littering, words as litter } from '../people/litter.js';
 import { words as current } from '../rides/current.js';
 import { words as race } from '../rides/race.js';
 import { prize, riding, words as rides } from '../rides/rides.js';
-import { facts } from '../screen/animal-facts.js';
 import { peeking } from '../screen/book-icon.js';
+import { facts, whys } from '../screen/animal-facts.js';
 import { closeup } from '../screen/look-closer.js';
 import { reading, stayFor, stayToTap, timing } from '../screen/reading.js';
 import { offering } from '../screen/what.js';
@@ -66,7 +66,7 @@ test('something to tap that goes away by itself stays long enough to notice and 
   const stays = ['met', 'help-button', 'cog', 'play', 'finish', 'sky', 'again', 'pause', 'book', 'look', 'onward', // These don't go by themselves.
     'compass']; // It only makes way for something more important, and comes back. Pause shows the same map meanwhile.
   const timed = {
-    ask: [[offering.stays, offering.tells], boxes],
+    ask: [[offering.stays, offering.tells], [...boxes, ...Object.values(whys).map(w => w.name)]],
     lingers: [[offering.lingers], passing], // The same button, once the turtle has swum past.
     show: [[offering.stays, offering.lingers, offering.tells], ['Show me']],
     seek: [[asking.stays-closeup.asks], ['Show me']],

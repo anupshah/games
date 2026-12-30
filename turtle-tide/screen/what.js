@@ -34,8 +34,8 @@ export const offering = {
   glimpse:.25,
   recalls:3.5,
   tells:stayToTap(asks,10), // How long the box stays that asks about something that has just happened to the turtle.
-  // The box that asks why litter is a problem. One comes when the turtle is free of what caught it, once in a dive for each kind that did, and one
-  // when it has been among this many pieces, this near, for this long, once in a dive with no other. The rule for `times` is the same.
+  // Ask why litter is a problem once the turtle is free. Bags, rings and rescues each have their own question, once a dive.
+  // In a dive with none of these, ask after this long among this many pieces this close. The rule for `times` is the same.
   litter:{pieces:5, near:12, long:4},
   further:1.5, // It can be this much further away than the same animal when it's taking its time.
   met:1, // An animal goes in the ocean book once it's been easy to see for this long.
@@ -250,7 +250,9 @@ export class What {
   }
 
   #end() {
-    const key = keyOf(this.subject), counts = this.age>=offering.counts;
+    // If danger hid a litter question before there was time to tap, try again when it is safe.
+    const key = keyOf(this.subject);
+    const counts = this.subject.why ? this.#past>=stayToTap(whys[this.subject.kind].name) : this.age>=offering.counts;
     if (counts) this.#known[key] = clamp(this.#had(key)+1,1,offering.times);
     this.#close(counts);
     return counts;

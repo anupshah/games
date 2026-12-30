@@ -296,9 +296,14 @@ export const whys = {
     ['Humans can help by cutting every ring open, and putting litter in a bin.',wiki('Six-pack_rings'),'https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
   ]},
   bag:{name:why, picture:'bag', link:'Marine_debris', says:[
-    ['A plastic bag caught you! Turtles eat bags too, because they look like jellyfish.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response'],
-    ['You got free, but a real turtle may not be able to swim up to breathe.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
-    ['Humans can help by using a bag again and again, and not letting it blow away.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+    ['A plastic bag caught you! Even one handle can trap a flipper.','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing','https://www.fisheries.noaa.gov/new-england-mid-atlantic/marine-life-distress/sea-turtle-disentanglement-network'],
+    ['A turtle tangled in plastic may struggle to swim up for air.','https://oceanservice.noaa.gov/news/marinedebris/ten-things.html'],
+    ['Humans can help by taking the same bag shopping again and again.','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
+  ]},
+  rescued:{name:why, picture:'bag', link:'Marine_debris', says:[
+    ['Someone helped you get free! Plastic bags and rings can trap real turtles too.','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],
+    ['Some litter drifts far out to sea, where there may be nobody to help.','https://marinedebris.noaa.gov/discover-marine-debris/garbage-patches'],
+    ['Don’t touch a wild turtle or pull litter off it. Ask a grown-up to call a wildlife rescue team.','https://www.fisheries.noaa.gov/insight/entanglement-marine-life-risks-and-response','https://www.fisheries.noaa.gov/feature-story/what-can-you-do-help-sea-turtles']
   ]},
   litter:{name:why, picture:'bottle', link:'Marine_debris', says:[
     ['Over 700 kinds of animal have eaten plastic by mistake, and it can make them ill. Others get caught in it.','https://marinedebris.noaa.gov/why-marine-debris-problem/ingestion','https://marinedebris.noaa.gov/why-marine-debris-problem/wildlife-entanglement-and-ghost-fishing'],

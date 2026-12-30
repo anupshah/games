@@ -2984,7 +2984,7 @@ test('a bag shows its words, holds everything else back, waits through a pause a
   assert.ok(snagShows(game));
   const before = seen.air.level;
   game.run(3);
-  assert.ok(Math.abs(before-seen.air.level-6) < .2, `${before-seen.air.level}`);
+  assert.ok(Math.abs(before-seen.air.level-9) < .2, `${before-seen.air.level}`);
   assert.equal(seen.held.at(-1), true);
   assert.equal(seen.litter.drop('cup', {x: 0, z: -400}), null, 'nothing more comes');
   game.get('pause').onclick();
@@ -4798,4 +4798,29 @@ test('what has just been found can be read about from the words that say so, whe
   assert.equal(globalThis.shown, 'net');
   globalThis.shut();
   assert.equal(game.phase(), 'countdown');
+});
+
+test('the rescue link leaves time to struggle, then a helping hand saves air and keeps the bag', async t => {
+  const {game,seen,until} = await tried(t,'rescue',1,{});
+  until(12,()=>seen.litter?.snag);
+  const {litter} = seen, {piece} = litter.snag;
+  until(6,()=>litter.rescue.helping);
+  assert.ok(litter.snag.age>1.6);
+  const before = game.air();
+  until(2,()=>!litter.snag);
+  assert.ok(piece.held && piece.grip);
+  until(2,()=>litter.rescue.wave);
+  assert.equal(game.air(),before);
+  game.run(2);
+  assert.ok(piece.held && !litter.rescue.helping && !litter.rescue.wave);
+});
+
+test('swimming up during the reach frees the turtle without a rescue', async t => {
+  const {game,seen,until} = await tried(t,'rescue',7,{});
+  until(12,()=>seen.litter?.rescue.helping);
+  const {litter} = seen, {piece} = litter.snag;
+  game.press('ArrowDown');
+  until(1,()=>!litter.rescue.helping);
+  until(4,()=>!litter.snag);
+  assert.ok(piece.slipped && !piece.held && !litter.rescue.wave);
 });
